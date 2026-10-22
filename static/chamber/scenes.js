@@ -44,6 +44,9 @@ export const CONF = {
       st.orreryTick = (t) => { for (const R of rings) { R.piv.rotation.y = R.ph + t * R.w; const a = R.ph + t * R.w * 2.6; R.b.position.set(Math.cos(a) * R.r, Math.sin(a) * R.r, 0); } };
     },
     tick: (st, t) => st.orreryTick(t) },
+  /* the coffee cup: the painting shows the cup turned over on its saucer (the reading's moment); the real cup, porcelain
+     with its gold rim and the grounds swirling, comes in the stage, over the painting out of focus */
+  coffee: { el: 0, az: 0, fov: 40, k: 1, keep: (st, soft) => soft > .5 ? [st.cup] : [], stage: "room", panelZoom: 1.02, panelOff: .22 },
 };
 
 const VS = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }";
@@ -53,7 +56,7 @@ uniform vec4 uRect;     // the plate on the screen, css px: left, top, width, he
 uniform vec2 uView;     // the screen, css px
 uniform vec2 uTex;      // the plate's texture size, px
 uniform vec2 uPar;      // parallax of the atmosphere, -1..1
-uniform float uBlur, uReady, uTime, uFade, uLife;
+uniform float uBlur, uReady, uTime, uFade, uLife, uLod0;   // uLod0: the plate's own mip level on this screen
 uniform vec4 uMoon;     // a painted moon: centre (plate UV), radius (of the plate's height), on (1)
 uniform vec3 uSun;      // tonight's sun round the moon (x: right, z: towards us)
 uniform vec4 uGa, uGb;  // a painted glass: corners TL, TR (uGa) and BR, BL (uGb), plate UV; uGlass = on
@@ -73,9 +76,18 @@ vec2 inQuad(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d) {
 }
 vec3 plate(vec2 uv) {
   if (uBlur < 0.05) return texture2D(tMap, uv).rgb;
-  vec2 o = exp2(uBlur) * 0.85 / uTex;   // five taps a mip level apart: a soft round blur
+#if __VERSION__ >= 300
+  /* out of focus: a ring of eight taps round the centre, all from the mip level of the blur (explicit, so a magnified
+     plate blurs as much as a small one), a little turned each frame-free so the taps never line up into a grid */
+  float lod = uBlur + uLod0; vec2 o = exp2(lod) * 1.1 / uTex;
+  vec3 c = textureLod(tMap, uv, lod).rgb * 0.2;
+  for (int i = 0; i < 8; i++) { float a = float(i) * 0.785398 + 0.39; c += textureLod(tMap, uv + vec2(cos(a), sin(a)) * o, lod).rgb * 0.1; }
+  return c;
+#else
+  vec2 o = exp2(uBlur) * 0.85 / uTex;
   return texture2D(tMap, uv, uBlur).rgb * 0.36 + (texture2D(tMap, uv + vec2(o.x, o.y), uBlur).rgb + texture2D(tMap, uv + vec2(-o.x, o.y), uBlur).rgb
     + texture2D(tMap, uv + vec2(o.x, -o.y), uBlur).rgb + texture2D(tMap, uv + vec2(-o.x, -o.y), uBlur).rgb) * 0.16;
+#endif
 }
 /* dust motes (slow, everywhere, glinting in the light) and sparks (fast, rising from the flames) */
 vec3 motes(vec2 p, float L, float cell, float speed, float share, float size, float par, float seed) {
@@ -154,7 +166,7 @@ export async function createScenes({ THREE, renderer, room, B, V, level, STATION
   const U = {
     tMap: { value: blank }, tLight: { value: blank }, uRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uView: { value: new THREE.Vector2(1, 1) },
     uTex: { value: new THREE.Vector2(1, 1) }, uPar: { value: new THREE.Vector2() }, uBlur: { value: 0 }, uReady: { value: 0 }, uTime: { value: 0 },
-    uFade: { value: 1 }, uLife: { value: B.reduced ? 0 : 1 }, uMoon: { value: new THREE.Vector4() }, uSun: { value: new THREE.Vector3() },
+    uFade: { value: 1 }, uLod0: { value: 0 }, uLife: { value: B.reduced ? 0 : 1 }, uMoon: { value: new THREE.Vector4() }, uSun: { value: new THREE.Vector3() },
     uGa: { value: new THREE.Vector4() }, uGb: { value: new THREE.Vector4() }, uGlass: { value: 0 },
   };
   try { const m = B.moonNow(), a = (m.age_days || 0) / 29.53 * Math.PI * 2; U.uSun.value.set(Math.sin(a), 0, -Math.cos(a)); } catch {}
@@ -202,7 +214,6 @@ export async function createScenes({ THREE, renderer, room, B, V, level, STATION
   /* ── the 3D parts shown over a painting and the camera fitted to it ── */
   const _b = new THREE.Box3(), _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _q = new THREE.Quaternion();
   const fits = new Map();   // id -> { key, T (world), s (size), dir (unit, world: object -> camera) }
-  function keepOf(id) { const st = room.stations.get(id); return (CONF[id].keep(st) || []).filter(Boolean); }
   function fitOf(id) {
     const st = room.stations.get(id), cf = CONF[id], parts = (cf.fit || cf.keep)(st).filter(Boolean);
     const key = parts.map((o) => o.uuid).join();
@@ -236,9 +247,9 @@ export async function createScenes({ THREE, renderer, room, B, V, level, STATION
 
   /* ── hide what the painting already shows, for one draw, and put it back ── */
   const hidden = [];
-  function isolate(id, scene, extra) {
+  function isolate(id, scene, extra, soft) {
     const st = room.stations.get(id), keep = new Set();
-    for (const k of keepOf(id)) k.traverse((o) => keep.add(o));
+    for (const k of (CONF[id].keep(st, soft) || []).filter(Boolean)) k.traverse((o) => keep.add(o));
     for (const r of [st.grp, scene]) r.traverse((o) => { if (o.userData.stageOwned) o.traverse((x) => keep.add(x)); });   // a stage's own things, wherever they hang
     for (const k of extra || []) k.traverse((o) => keep.add(o));
     scene.traverse((o) => {
@@ -253,22 +264,23 @@ export async function createScenes({ THREE, renderer, room, B, V, level, STATION
   const _p = new THREE.Vector3();
   function draw(id, scene, camera, W, H, opts) {
     const c = want(id), P = plates[id], f = fitOf(id), pl = placement(id, W, H);
-    const soft = opts.soft || 0, D = pose(id, W, H).D, d = Math.max(.05, camera.position.distanceTo(f.T)), zoom = Math.max(D / d, 1 + soft * .35);
+    const soft = opts.soft || 0, D = pose(id, W, H).D, d = Math.max(.05, camera.position.distanceTo(f.T)), zoom = soft > 0 ? Math.min(Math.max(D / d, 1 + soft * .35), 1.5) : D / d;   // a room-camera stage: the backdrop grows a little, never huge
     _p.copy(f.T).project(camera);
     const px = (_p.x + 1) / 2 * W, py = (1 - _p.y) / 2 * H, ph = pl.ph * zoom, pw = pl.pw * zoom;
     U.uRect.value.set(px - P.anchor[0] * pw, py - P.anchor[1] * ph, pw, ph);
     U.uView.value.set(W, H);
+    U.uLod0.value = c && c.ready ? Math.max(0, Math.log2(c.h / (ph * renderer.getPixelRatio()))) : 0;
     U.uBlur.value = Math.max(soft * 2.6, Math.min(2.4, Math.max(0, zoom - 1.04) * 5));
     if (c && c.ready) { U.tMap.value = c.tex; U.tLight.value = c.light; U.uTex.value.set(c.w, c.h); c.shown = Math.min(1, (performance.now() - c.at) / 450); c.used = performance.now(); }
     else { U.tMap.value = blank; U.tLight.value = blank; U.uTex.value.set(1, 1); }
     U.uReady.value = c && c.ready ? c.shown * c.shown * (3 - 2 * c.shown) : 0;
     if (P.moon) U.uMoon.value.set(P.moon[0], P.moon[1], P.moon[2], 1); else U.uMoon.value.set(0, 0, 1, 0);
     if (P.glass) { const g = P.glass; U.uGa.value.set(g[0][0], g[0][1], g[1][0], g[1][1]); U.uGb.value.set(g[2][0], g[2][1], g[3][0], g[3][1]); U.uGlass.value = 1; } else U.uGlass.value = 0;
-    U.uTime.value = opts.time; U.uPar.value.copy(opts.par || _zero); U.uFade.value = 1 - soft * .3;
+    U.uTime.value = opts.time; U.uPar.value.copy(opts.par || _zero); U.uFade.value = 1 - soft * .42;
     if (CONF[id].tick) CONF[id].tick(room.stations.get(id), opts.time);
     renderer.render(bg, bgCam);
     const bgc = scene.background; scene.background = null;
-    isolate(id, scene, opts.keep); try { renderer.render(scene, camera); } finally { restore(); scene.background = bgc; }
+    isolate(id, scene, opts.keep, soft); try { renderer.render(scene, camera); } finally { restore(); scene.background = bgc; }
     return c && c.ready && c.shown < 1;   // still fading in: keep drawing
   }
   const _zero = new THREE.Vector2();

@@ -52,6 +52,8 @@ PLATES = {
              "glass": [(0.468, 0.152), (0.788, 0.132), (0.738, 0.818), (0.388, 0.808)]},
     # the astrolabe: the painted armillary stays; 3D rings orbit just outside it (size = their diameter)
     "num": {"src": "03_54_54 PM.png", "crop": [0.05, 0, 0.95, 1], "anchor": (0.505, 0.32), "size": 0.47},
+    # the coffee cup turned over on its saucer stays painted; the stage brings the real cup
+    "coffee": {"src": "03_51_16 PM.png", "crop": [0.04, 0, 0.94, 1], "anchor": (0.53, 0.55), "size": 0.4},
 }
 
 
