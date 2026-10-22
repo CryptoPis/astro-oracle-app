@@ -295,3 +295,37 @@ html #chat .msg.ai::before { content: ""; position: absolute; left: -6px; top: -
 .ch.intro-on :is(.ch-zl-box, .ch-hz-box, .ch-hud-foot, .ch-symbols, .ch-answer),
 html.sheet-on .ch :is(.ch-zl-box, .ch-hz-box, .ch-hud, .ch-hud-foot, .ch-symbols, .ch-answer, .ch-coin) {
   opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; transition: opacity var(--t1) var(--ease), visibility 0s var(--t1); }
+
+/* ── the magic layer (magic.js): the arch with the zodiac ring and the motto, the sigil, the gilded plaque and panel ── */
+.ch { --px: 0; --py: 0; }
+.ch-arch { position: fixed; z-index: 3; left: 50%; top: calc(var(--ch-top) + 34px); width: min(560px, 118vw); overflow: visible; pointer-events: none;
+  transform: translate3d(calc(-50% + var(--px) * 7px), calc(var(--py) * -5px), 0); transition: opacity var(--t2) var(--ease); }
+.ch-arch .ln { fill: none; stroke: rgba(226,189,106,.26); stroke-width: .8; }
+.ch-arch .dash { stroke: rgba(226,189,106,.34); stroke-dasharray: 2 6; }
+.ch-arch .gl { font: 15px "Noto Sans Symbols", var(--oracle); fill: rgba(240,210,142,.42); text-anchor: middle; dominant-baseline: central; }
+.ch-arch-spin { transform-box: view-box; transform-origin: 200px -150px; animation: ch-spin 360s linear infinite; }
+@keyframes ch-spin { to { transform: rotate(360deg); } }
+.ch-motto { font: italic 500 13.5px var(--oracle); fill: rgba(240,210,142,.8); letter-spacing: .05em; paint-order: stroke;
+  stroke: rgba(10,6,20,.6); stroke-width: 2.5px; transition: opacity .45s var(--ease); }
+.ch-motto.out { opacity: 0; }
+.panel-on .ch-arch, .stage-on .ch-arch, .intro-on .ch-arch, .ch.compass-on .ch-arch { opacity: 0; }
+.ch-sigil { width: 30px; height: 30px; margin: -2px auto 1px; overflow: visible; transform: translate3d(calc(var(--px) * -3px), calc(var(--py) * 2px), 0); }
+.ch-sigil .o { fill: none; stroke: rgba(226,189,106,.45); stroke-width: 2.4; }
+.ch-sigil .s { fill: none; stroke: var(--gold-hi); stroke-width: 3; stroke-linejoin: round; stroke-dasharray: 600; filter: drop-shadow(0 0 3px rgba(240,200,120,.6)); }
+.ch-sigil.draw .s { animation: ch-draw 1.6s var(--ease) both; }
+@keyframes ch-draw { from { stroke-dashoffset: 600; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .ch-arch-spin, .ch-sigil.draw .s { animation: none; } .ch-arch, .ch-sigil { transform: translate3d(-50%, 0, 0); } .ch-sigil { transform: none; } }
+/* the plaque: a gilded cartouche, a double rule, gold studs at its ends, the name in the oracle's serif */
+.ch-plaque { padding: 10px 28px 13px; border-radius: 14px; border-color: rgba(226,189,106,.6);
+  background: radial-gradient(120% 140% at 50% 0%, rgba(58,40,110,.8), rgba(14,10,36,.88) 70%);
+  box-shadow: inset 0 0 0 3px rgba(13,10,36,.55), inset 0 0 0 4px rgba(226,189,106,.26), 0 0 26px rgba(226,189,106,.12), 0 10px 30px rgba(0,0,0,.45); }
+.ch-plaque::before, .ch-plaque::after { content: ""; position: absolute; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; transform: rotate(45deg);
+  background: linear-gradient(135deg, #f6dc9a, #a77a2c); box-shadow: 0 0 8px rgba(240,200,120,.5); }
+.ch-plaque::before { left: -5px; } .ch-plaque::after { right: -5px; }
+.ch-plaque b { font-size: 1.36rem; text-shadow: 0 0 14px rgba(240,200,120,.35); }
+.ch-plaque span { padding-top: 5px; border-top: 1px solid transparent; border-image: linear-gradient(90deg, transparent, rgba(226,189,106,.5), transparent) 1; }
+/* the panel: a gilded rule with a lozenge and two scrolls under its title, the gold edge brighter */
+html #scroller { border-top-color: rgba(226,189,106,.62); box-shadow: 0 -24px 70px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,240,210,.16), inset 0 0 0 1px rgba(226,189,106,.1), 0 -1px 18px rgba(226,189,106,.12); }
+.ch-phead::after { content: ""; position: absolute; left: 18px; right: 18px; bottom: 0; height: 9px; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='9' viewBox='0 0 64 9'%3E%3Cpath d='M32 0L36.5 4.5L32 9L27.5 4.5Z' fill='%23e2bd6a'/%3E%3Cpath d='M26 4.5C20 0 13 9 4 4.5M38 4.5C44 0 51 9 60 4.5' fill='none' stroke='%23e2bd6a' stroke-width='1'/%3E%3C/svg%3E") center / 64px 9px no-repeat,
+    linear-gradient(90deg, transparent, rgba(226,189,106,.4) 18%, rgba(226,189,106,.4) 82%, transparent) center / 100% 1px no-repeat; }

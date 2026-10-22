@@ -41,6 +41,9 @@ const TX = {
     next: "შემდეგი", skip: "გამოტოვება", begin: "დავიწყოთ",
     birthday: "გილოცავ დაბადების დღეს! დღეს ოთახი შენთვის ოქროსფრად ანათებს.",
     tabKundli: "კუნდლი", tabCompat: "თავსებადობა",
+    motto_tarot: "რაც დაფარულია, კარტები გაამჟღავნებს", motto_sphere: "ჩაიხედე ღრმად და ნისლი გაიფანტება", motto_moon: "მთვარე იცვლება და ჩვენც მასთან ერთად", motto_advisor: "იკითხე და ალი გიპასუხებს",
+    motto_dream: "ღამე წერს, დილა კითხულობს", motto_num: "ყველაფერი რიცხვია", motto_chart: "როგორც ზევით, ისე ქვევით", motto_aura: "სარკე შინაგან სინათლეს აჩვენებს",
+    motto_coffee: "ფინჯანს ყველაფერი ახსოვს", motto_gift: "ყოველი დღე საჩუქარია", motto_horo: "ვარსკვლავები მიდრეკენ, მაგრამ არ აიძულებენ", motto_profile: "შენი ვარსკვლავი შენთანაა",
   },
   en: {
     st_tarot: "Tarot table", st_sphere: "Crystal ball", st_moon: "Moon window", st_advisor: "The oracle's candle",
@@ -59,6 +62,9 @@ const TX = {
     next: "Next", skip: "Skip", begin: "Let's begin",
     birthday: "Happy birthday! Today the room glows gold for you.",
     tabKundli: "Kundli", tabCompat: "Compatibility",
+    motto_tarot: "What is hidden, the cards reveal", motto_sphere: "Look deep, and the mist will part", motto_moon: "As the moon changes, so do we", motto_advisor: "Ask, and the flame will answer",
+    motto_dream: "Night writes, morning reads", motto_num: "All is number", motto_chart: "As above, so below", motto_aura: "The mirror shows the light within",
+    motto_coffee: "The cup remembers everything", motto_gift: "Every day is a gift", motto_horo: "The stars incline, they do not compel", motto_profile: "Your star is with you",
   },
   ru: {
     st_tarot: "Стол таро", st_sphere: "Хрустальный шар", st_moon: "Лунное окно", st_advisor: "Свеча оракула",
@@ -77,6 +83,9 @@ const TX = {
     next: "Далее", skip: "Пропустить", begin: "Начнём",
     birthday: "С днём рождения! Сегодня комната светится золотом для тебя.",
     tabKundli: "Кундли", tabCompat: "Совместимость",
+    motto_tarot: "Сокрытое откроют карты", motto_sphere: "Вглядись глубже, и туман рассеется", motto_moon: "Луна меняется, и мы вместе с ней", motto_advisor: "Спроси, и пламя ответит",
+    motto_dream: "Ночь пишет, утро читает", motto_num: "Всё есть число", motto_chart: "Как вверху, так и внизу", motto_aura: "Зеркало покажет свет внутри",
+    motto_coffee: "Чашка помнит всё", motto_gift: "Каждый день — подарок", motto_horo: "Звёзды склоняют, но не принуждают", motto_profile: "Твоя звезда с тобой",
   },
 };
 

@@ -125,6 +125,9 @@ export async function start(B) {
     zodiac.off = off;
   }
   zodiacLabels().catch((e) => console.warn("zodiac labels", e));
+  /* the magic layer (magic.js): the arch with the zodiac ring and the station's motto, the sigil on the plaque */
+  let magic = null;
+  load("magic").then((m) => { magic = m.createMagic({ root, B, T, engine }); plaque(); }).catch((e) => console.warn("magic layer", e));
   async function swapToLite(why) {
     if (engine.tier !== "full") return; console.warn("chamber: switching to the light version", why);
     if (why === "slow") B.store.set("astro.chSlow", V);   // High and Medium were both too slow: remembered for this build only
@@ -136,6 +139,7 @@ export async function start(B) {
   function plaque(i) {
     const up = engine.up, s = up ? byId("horo") : STATIONS[i != null ? i : engine.index()];
     $("#chName").textContent = stationName(s); $("#chSub").textContent = up ? T("domeTap") : T("sub_" + s.id);
+    if (magic) magic.show(s.id);
     $("#chPlaque").setAttribute("aria-label", `${stationName(s)}: ${up ? T("domeTap") : T("sub_" + s.id)}`);
     $("#chHint").textContent = up ? T("down") : B.store.get("astro.chTurned") ? T("up") : T("swipe");
     $("#chTitle").textContent = "";

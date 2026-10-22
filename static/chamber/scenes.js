@@ -180,6 +180,9 @@ void main() {
       st += smoothstep(0.0055, 0.0, length(pa)) * (0.7 + 0.3 * sin(uTime * 2.1 + float(i) * 1.7)) + smoothstep(0.0055, 0.0, length(pa - ba)); }
     col += vec3(0.95, 0.78, 0.45) * g * 0.55 * uReady + vec3(1.0, 0.94, 0.82) * min(st, 1.0) * 0.8 * uReady;
   }
+  /* glints on the gold: a slow light sweeping across the painting's gilt, and a few sparkles twinkling on it */
+  float lg = dot(col, vec3(0.3, 0.59, 0.11)), sg = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
+  float goldm = smoothstep(0.24, 0.55, lg) * smoothstep(0.16, 0.38, sg) * step(col.b * 1.3, col.g) * step(col.g, col.r * 1.05) * uLife;
   float L = texture2D(tLight, cu).r;
   float inside = smoothstep(0.0, 0.02, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)) + 0.01);
   col = mix(night, col, inside * uReady);
@@ -195,6 +198,12 @@ void main() {
     vec3 m = motes(p, L, 38.0, 0.035, 0.12, 0.07, 6.0, 0.0) * (0.12 + L * 0.9) + motes(p, L, 22.0, 0.06, 0.08, 0.09, 14.0, 9.0) * (0.06 + L * 0.5);
     m += motes(p, L, 30.0, 0.55, 0.1, 0.06, 3.0, 21.0) * smoothstep(0.35, 0.8, L) * 1.6;
     col += m * uReady * uLife * (1.0 - smoothstep(0.5, 2.0, uBlur));
+  }
+  if (goldm > 0.0) {
+    float sweep = smoothstep(0.07, 0.0, abs(fract((p.x * 0.55 + p.y) / (uView.y * 1.6) - uTime * 0.03) - 0.5));
+    vec2 gc = floor(p / 9.0); float hs = hash(gc + 91.0);
+    float tw = hs > 0.982 ? pow(max(0.0, sin(uTime * (0.8 + hs * 2.5) + hs * 50.0)), 18.0) * smoothstep(0.5, 0.0, length(fract(p / 9.0) - 0.5)) : 0.0;
+    col += vec3(1.0, 0.86, 0.56) * goldm * (sweep * 0.2 + tw * 0.7) * uReady * (1.0 - smoothstep(0.3, 1.2, uBlur));
   }
   /* a soft vignette: the painting's edges sink into the room's night */
   vec2 v = (vUv - 0.5) * vec2(1.1, 0.9); col *= 1.0 - 0.32 * dot(v, v) * 2.0;

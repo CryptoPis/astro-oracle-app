@@ -399,6 +399,7 @@ export async function createFull(THREE, B, ctx, mods) {
       if (focused === "horo") { nav.up = false; nav.pitch = nav.pitchT = -.1; ctx.onLook(false); }
       const to = painted(focused) ? paintedPose(focused) : { pos: pose.pos.clone(), look: roomLook(new THREE.Vector3()), off: 0 }; room.focus(null); await glide(to, 900); focused = null; },
     get focused() { return focused; },
+    get parallax() { return par; },   // -1..1, smoothed (the magic layer drifts with it)
     scenes, get painted() { return P; },
     sceneReady: () => scenes ? scenes.loaded(STATIONS[index()].id) : Promise.resolve(false),
     pause(on) { paused = on; if (!on) kick(); else if (raf) { cancelAnimationFrame(raf); raf = 0; } },
