@@ -216,6 +216,57 @@ def test_vision(client, monkeypatch):
     assert r2.status_code == 422 and r2.json()["detail"]["code"] == "bad_photo"
 
 
+def test_vision_photo_is_used_once_and_never_stored(client, monkeypatch):
+    """"The photo is used only for the reading and not stored": the model gets a re-encoded copy (JPEG, at most 1024 px,
+    no EXIF: no location, no camera data), and afterwards nothing in the database holds the photo or any copy of it."""
+    import base64
+    import io
+
+    from PIL import Image
+    from sqlalchemy import inspect, text
+
+    from app.ai import provider
+    from app.db import engine
+
+    big = Image.new("RGB", (2400, 1800), (40, 120, 200))
+    exif = big.getexif(); exif[0x0112] = 6; exif[0x010F] = "PhoneMaker"   # orientation + camera make
+    exif.get_ifd(0x8825)[2] = (41.0, 43.0, 1.0)                                # GPS latitude
+    buf = io.BytesIO(); big.save(buf, "JPEG", quality=92, exif=exif.tobytes()); raw = buf.getvalue()
+    seen = {}
+
+    class Recorder(provider.MockProvider):
+        async def complete_json(self, system, user, schema, **k):
+            seen["image"] = k.get("image")
+            return await super().complete_json(system, user, schema, **k)
+    monkeypatch.setattr(provider, "_provider", Recorder())
+    r = client.post("/api/vision/aura", headers=auth(321), files={"file": ("me.jpg", raw, "image/jpeg")})
+    assert r.status_code == 200, r.text
+    sent = seen["image"]
+    assert sent and sent[:2] == b"\xff\xd8" and sent != raw
+    with Image.open(io.BytesIO(sent)) as im:
+        assert max(im.size) <= 1024 and im.size == (768, 1024)   # turned upright by its EXIF, then scaled
+        assert not im.getexif() and "exif" not in im.info          # no metadata left (location, camera)
+    marks = [base64.b64encode(sent[:48]).decode()[:40], base64.b64encode(raw[:48]).decode()[:40]]
+
+    import asyncio
+
+    async def scan():
+        found = []
+        async with engine.connect() as conn:
+            tables = await conn.run_sync(lambda c: inspect(c).get_table_names())
+            for tname in tables:
+                for row in (await conn.execute(text(f'SELECT * FROM "{tname}"'))).fetchall():
+                    for v in row:
+                        if isinstance(v, (bytes, bytearray, memoryview)) and len(bytes(v)) > 1000:
+                            found.append((tname, "binary"))
+                        elif isinstance(v, str) and (any(m in v for m in marks) or "/9j/" in v):
+                            found.append((tname, "base64"))
+        return found
+    assert asyncio.run(scan()) == []
+    # the reading itself is kept (the journal of readings), without any image in it
+    assert "image" not in r.json()["reading"] and "photo" not in r.json()["reading"]
+
+
 def test_kundli(client, monkeypatch):
     from app.core.chart import Place
     from app.api import kundli as K

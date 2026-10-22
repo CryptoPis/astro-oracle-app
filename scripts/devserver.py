@@ -13,9 +13,14 @@ class Quiet(SimpleHTTPRequestHandler):
         pass
 
 
+class Server(ThreadingHTTPServer):
+    request_queue_size = 128   # the room loads many modules at once; the default backlog (5) refused some on Windows
+    daemon_threads = True
+
+
 def serve(directory=None):
     """Starts a server on a free port in a background thread; stop it with .shutdown()."""
     handler = partial(Quiet, directory=str(directory or DIST))
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    httpd = Server(("127.0.0.1", 0), handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     return httpd
