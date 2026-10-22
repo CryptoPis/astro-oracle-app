@@ -46,6 +46,7 @@ PLATES = {
     # paintings alone (no 3D object): the anchor only places the plate
     "advisor": {"src": "03_57_39 PM.png", "crop": [0.1, 0, 1.0, 1], "anchor": (0.6, 0.42), "size": 0.5},
     "dream": {"src": "03_52_57 PM.png", "crop": [0.05, 0, 0.95, 1], "anchor": (0.5, 0.45), "size": 0.3},
+    "chart": {"src": "03_56_13 PM.png", "crop": [0.05, 0, 0.95, 1], "anchor": (0.48, 0.52), "size": 0.3},
 }
 
 
