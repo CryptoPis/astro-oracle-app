@@ -46,7 +46,7 @@ export function createStage({ THREE, engine, station, B, ui, F }) {
     lidT = 1; glowT = 1; B.haptic.ok(); ui.sound("chest");
     const at = station.center.clone().add(new THREE.Vector3(0, .12, 0));
     fx.add(F.burst(engine.scene, at, { count: 70, speed: .7, size: 12 }));
-    const star = F.glow(engine.X.T.glow, 0xffe2a8, .1, 1); star.position.copy(at); engine.scene.add(star);
+    const star = F.glow(engine.X.T.glow, 0xffe2a8, .1, 1); star.position.copy(at); star.userData.stageOwned = true; engine.scene.add(star);
     const t0 = performance.now(); fx.add({ update() { const k = (performance.now() - t0) / 900; star.scale.setScalar(.1 + k * 1.6); star.material.opacity = Math.max(0, 1 - k);
       if (k >= 1) { this.dispose(); return false; } return true; }, dispose() { engine.scene.remove(star); star.material.dispose(); } });
     if (reward) { setTimeout(() => flyCoins(Math.min(12, 6 + Math.round((reward.coins_earned || 50) / 25))), 350); }

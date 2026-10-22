@@ -22,7 +22,7 @@ export function createStage({ THREE, engine, station, B, ui, F }) {
   const tx = (k) => (TX[B.S.lang] || TX.en)[k];
   const { el, $ } = B, grp = station.grp;
   const TOP = .838, W = .142, H = .216, TH = .003, N = 22, FAN = 9;
-  const root = new THREE.Group(); grp.add(root);
+  const root = new THREE.Group(); root.userData.stageOwned = true; grp.add(root);   // stage-owned: shown over a painting too
   const deckPos = new THREE.Vector3(0, TOP, -.25);
   station.deck.visible = false;
 

@@ -1,0 +1,209 @@
+/* Astro Room (FULL tier): the painted scenes. Every station is a painting from the project's art set (scene/*.webp, built
+   by scripts/scene_assets.py) with the station's real 3D object in front of it, where the painted one was (erased from the
+   plate: what is left is the object's soft contact shadow). The camera of each station is fitted to its painting: it
+   looks down at the painter's angle, from the side the painter stood, at the distance that makes the 3D object as big
+   as the painted one, and its frustum is shifted so the object sits where the painter put it.
+   The plate is drawn first, full screen, behind the object; it stays glued to the object: when the camera glides in, it
+   grows by the same factor round the object's point and goes out of focus (the mip levels, so the blur is nearly free).
+   The same pass adds the room's life on the painting: the candles' light flickers where it falls (a tiny light map per
+   plate), dust motes drift and glint in it, a few sparks rise from the flames, a low fog moves near the floor.
+   Plates load when their station comes near (the one in view first, then its neighbours), at most three on the GPU. */
+
+const S0 = 1.06;   // the plate's height over the screen's at rest: a little room for the breathing and the tilt
+/* per station: el = the painter's angle down (degrees), az = round the object from its front (degrees, + = from its
+   right), fov = vertical field of view, k = size trim, keep = the 3D parts shown over the painting (the rest of the
+   station, its table or stand, is the painting's), fit = the parts whose box sets the size and the anchor (default keep),
+   stage = the camera of the station's interactive stage: { el, zoom, off }, or "room": the room's own stage camera */
+export const CONF = {
+  tarot: { el: 38, az: -40, fov: 38, k: 1, keep: (st) => [st.deck], stage: "room" },   // the spread is laid out for the room's top-down camera
+};
+
+const VS = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }";
+const FS = `
+uniform sampler2D tMap, tLight;
+uniform vec4 uRect;     // the plate on the screen, css px: left, top, width, height
+uniform vec2 uView;     // the screen, css px
+uniform vec2 uTex;      // the plate's texture size, px
+uniform vec2 uPar;      // parallax of the atmosphere, -1..1
+uniform float uBlur, uReady, uTime, uFade, uLife;
+varying vec2 vUv;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+vec3 plate(vec2 uv) {
+  if (uBlur < 0.05) return texture2D(tMap, uv).rgb;
+  vec2 o = exp2(uBlur) * 0.85 / uTex;   // five taps a mip level apart: a soft round blur
+  return texture2D(tMap, uv, uBlur).rgb * 0.36 + (texture2D(tMap, uv + vec2(o.x, o.y), uBlur).rgb + texture2D(tMap, uv + vec2(-o.x, o.y), uBlur).rgb
+    + texture2D(tMap, uv + vec2(o.x, -o.y), uBlur).rgb + texture2D(tMap, uv + vec2(-o.x, -o.y), uBlur).rgb) * 0.16;
+}
+/* dust motes (slow, everywhere, glinting in the light) and sparks (fast, rising from the flames) */
+vec3 motes(vec2 p, float L, float cell, float speed, float share, float size, float par, float seed) {
+  vec2 q = (p + uPar * par) / cell + vec2(0.0, uTime * speed);
+  vec2 id = floor(q), f = fract(q) - 0.5;
+  float h = hash(id + seed);
+  if (h < 1.0 - share) return vec3(0.0);
+  vec2 o = (vec2(hash(id + 3.1 + seed), hash(id + 7.7 + seed)) - 0.5) * 0.6 + 0.18 * vec2(sin(uTime * 0.7 + h * 40.0), cos(uTime * 0.5 + h * 30.0));
+  float d = length(f - o), tw = 0.55 + 0.45 * sin(uTime * (1.3 + h * 2.0) + h * 60.0);
+  return vec3(1.0, 0.8, 0.52) * smoothstep(size, 0.0, d) * tw;
+}
+void main() {
+  vec2 p = vec2(vUv.x, 1.0 - vUv.y) * uView;          // css px, y down
+  vec2 uv = (p - uRect.xy) / uRect.zw;                 // the plate, y down (the texture is not flipped)
+  vec2 cu = clamp(uv, 0.0, 1.0);
+  vec3 night = mix(vec3(0.07, 0.045, 0.11), vec3(0.03, 0.02, 0.05), vUv.y);
+  vec3 col = plate(cu);
+  float L = texture2D(tLight, cu).r;
+  float inside = smoothstep(0.0, 0.02, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)) + 0.01);
+  col = mix(night, col, inside * uReady);
+  if (uLife > 0.0) {
+    /* the candles: two slow waves and a quick tremble, stronger where their light falls */
+    float t = uTime, fl = 0.55 * sin(t * 2.1) + 0.3 * sin(t * 5.3 + 1.7) + 0.25 * (vnoise(vec2(t * 7.0, 0.5)) - 0.5);
+    col *= 1.0 + L * (0.07 + 0.09 * fl) * uLife;
+    col += vec3(1.0, 0.62, 0.3) * L * L * 0.035 * (1.0 + fl) * uLife;
+    /* fog low in the room, drifting */
+    float fogY = smoothstep(0.55, 1.0, 1.0 - vUv.y), fn = vnoise(p * 0.006 + vec2(uTime * 0.03, uTime * 0.01)) * 0.6 + vnoise(p * 0.015 - vec2(uTime * 0.05, 0.0)) * 0.4;
+    col = mix(col, vec3(0.2, 0.14, 0.3), fogY * fn * 0.22 * uLife);
+    /* dust glints in the light; sparks near the flames */
+    vec3 m = motes(p, L, 38.0, 0.035, 0.12, 0.07, 6.0, 0.0) * (0.12 + L * 0.9) + motes(p, L, 22.0, 0.06, 0.08, 0.09, 14.0, 9.0) * (0.06 + L * 0.5);
+    m += motes(p, L, 30.0, 0.55, 0.1, 0.06, 3.0, 21.0) * smoothstep(0.35, 0.8, L) * 1.6;
+    col += m * uReady * uLife * (1.0 - smoothstep(0.5, 2.0, uBlur));
+  }
+  /* a soft vignette: the painting's edges sink into the room's night */
+  vec2 v = (vUv - 0.5) * vec2(1.1, 0.9); col *= 1.0 - 0.32 * dot(v, v) * 2.0;
+  gl_FragColor = vec4(col * uFade, 1.0);
+}`;
+
+export async function createScenes({ THREE, renderer, room, B, V, level, STATIONS }) {
+  const base = new URL("./scene/", import.meta.url), url = (p) => new URL(`${p}?v=${V}`, base).href;
+  let manifest;
+  try { manifest = await (await fetch(url("scenes.json"))).json(); } catch (e) { console.warn("scenes manifest", e); return null; }
+  const plates = manifest.plates || {};
+  const ids = Object.keys(CONF).filter((id) => plates[id] && room.stations.get(id));
+  if (!ids.length) return null;
+
+  /* ── the plate pass: its own scene and camera, drawn before the room's ── */
+  const blank = new THREE.DataTexture(new Uint8Array([18, 12, 28, 255]), 1, 1); blank.needsUpdate = true;
+  const U = {
+    tMap: { value: blank }, tLight: { value: blank }, uRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uView: { value: new THREE.Vector2(1, 1) },
+    uTex: { value: new THREE.Vector2(1, 1) }, uPar: { value: new THREE.Vector2() }, uBlur: { value: 0 }, uReady: { value: 0 }, uTime: { value: 0 },
+    uFade: { value: 1 }, uLife: { value: B.reduced ? 0 : 1 },
+  };
+  const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: FS, depthTest: false, depthWrite: false });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); quad.frustumCulled = false;
+  const bg = new THREE.Scene(); bg.add(quad);
+  const bgCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+  /* ── textures: fetched and decoded off the main thread, three at most on the GPU ── */
+  const cache = new Map();   // id -> { tex, light, ready, shown (0..1 fade-in), used }
+  const size = level === "high" ? "high" : "medium";
+  function want(id) {
+    if (!plates[id]) return null;
+    let c = cache.get(id); if (c) { c.used = performance.now(); return c; }
+    c = { tex: null, light: null, ready: false, shown: 0, used: performance.now() }; cache.set(id, c);
+    const f = plates[id].files[size];
+    const lightImg = new Image(); lightImg.src = plates[id].light;
+    c.loading = (async () => {
+      const res = await fetch(url(f.path)); if (!res.ok) throw new Error(`${f.path} ${res.status}`);
+      const bmp = await createImageBitmap(await res.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+      await lightImg.decode().catch(() => {});
+      const tex = new THREE.Texture(bmp); tex.flipY = false; tex.colorSpace = THREE.NoColorSpace;
+      tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true;
+      const light = new THREE.Texture(lightImg); light.flipY = false; light.colorSpace = THREE.NoColorSpace; light.needsUpdate = true;
+      renderer.initTexture(tex); renderer.initTexture(light);
+      c.tex = tex; c.light = light; c.w = f.w; c.h = f.h; c.ready = true; c.at = performance.now();
+      trim();
+    })().catch((e) => { console.warn("scene plate", id, e); c.failed = true; });
+    return c;
+  }
+  function trim() {
+    const keep = new Set(near(cur, 1));
+    const live = [...cache.entries()].filter(([, c]) => c.ready).sort((a, b) => b[1].used - a[1].used);
+    for (const [id, c] of live.slice(3)) if (!keep.has(id)) { c.tex.dispose(); c.light.dispose(); if (c.tex.image && c.tex.image.close) c.tex.image.close(); cache.delete(id); }
+  }
+  const slotOf = (id) => STATIONS.find((s) => s.id === id).slot;
+  const near = (id, r) => { if (!id) return []; const out = [id]; for (let d = 1; d <= r; d++) for (const s of [-d, d]) { const n = STATIONS[((slotOf(id) + s) % 10 + 10) % 10].id; if (plates[n] && CONF[n]) out.push(n); } return out; };
+  let cur = null;
+  function facing(id) {   // the station in view changed: its plate first, then its neighbours'
+    if (id === cur) return; cur = id; const c = want(id);
+    const next = () => near(id, 1).slice(1).forEach(want);
+    if (c && c.loading) c.loading.then(next); else next();
+  }
+
+  /* ── the 3D parts shown over a painting and the camera fitted to it ── */
+  const _b = new THREE.Box3(), _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _q = new THREE.Quaternion();
+  const fits = new Map();   // id -> { key, T (world), s (size), dir (unit, world: object -> camera) }
+  function keepOf(id) { const st = room.stations.get(id); return (CONF[id].keep(st) || []).filter(Boolean); }
+  function fitOf(id) {
+    const st = room.stations.get(id), cf = CONF[id], parts = (cf.fit || cf.keep)(st).filter(Boolean);
+    const key = parts.map((o) => o.uuid).join();
+    let f = fits.get(id); if (f && f.key === key) return f;
+    st.grp.updateMatrixWorld(true); const inv = _m.copy(st.grp.matrixWorld).invert(); const box = new THREE.Box3();
+    for (const p of parts) p.traverse((o) => { if (!o.isMesh || !o.geometry) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      _b.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); box.union(_b); });
+    if (box.isEmpty()) box.setFromCenterAndSize(st.grp.worldToLocal(st.center.clone()), new THREE.Vector3(.3, .3, .3));
+    const el = cf.el * Math.PI / 180, az = cf.az * Math.PI / 180;
+    st.grp.getWorldQuaternion(_q);
+    const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).applyQuaternion(_q).normalize();
+    f = { key, T: st.grp.localToWorld(box.getCenter(new THREE.Vector3())), s: box.getSize(_v).length(), dir, q: _q.clone() };
+    fits.set(id, f); return f;
+  }
+  /* the painted placement on a W x H screen: the plate's rect and where the object's point lands */
+  function placement(id, W, H) {
+    const P = plates[id], aspect = P.files[size].w / P.files[size].h, s0 = Math.max(S0, W / (aspect * H) * 1.02);
+    const ph = H * s0, pw = ph * aspect;
+    const x = Math.min(0, Math.max(W - pw, W / 2 - P.anchor[0] * pw)), y = (H - ph) / 2;
+    return { s0, pw, ph, sx: x + P.anchor[0] * pw, sy: y + P.anchor[1] * ph };
+  }
+  /* the station's camera at rest: { pos, look, fov, ox, oy (the frustum shift, px), D } */
+  function pose(id, W, H, zoom = 1, el = null) {
+    const cf = CONF[id], f = fitOf(id), pl = placement(id, W, H), fov = cf.fov;
+    const D = f.s * cf.k / (2 * Math.tan(fov * Math.PI / 360) * plates[id].size * pl.s0);
+    let dir = f.dir;
+    if (el != null) { const a = cf.az * Math.PI / 180, e = el * Math.PI / 180; dir = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).applyQuaternion(f.q).normalize(); }
+    return { pos: f.T.clone().addScaledVector(dir, D / zoom), look: f.T.clone(), fov, ox: W / 2 - pl.sx, oy: H / 2 - pl.sy, D };
+  }
+
+  /* ── hide what the painting already shows, for one draw, and put it back ── */
+  const hidden = [];
+  function isolate(id, scene, extra) {
+    const st = room.stations.get(id), keep = new Set();
+    for (const k of keepOf(id)) k.traverse((o) => keep.add(o));
+    for (const r of [st.grp, scene]) r.traverse((o) => { if (o.userData.stageOwned) o.traverse((x) => keep.add(x)); });   // a stage's own things, wherever they hang
+    for (const k of extra || []) k.traverse((o) => keep.add(o));
+    scene.traverse((o) => {
+      if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.visible) return;   // lights stay: their count is part of every shader
+      if (keep.has(o)) return;
+      o.visible = false; hidden.push(o);
+    });
+  }
+  function restore() { for (const o of hidden) o.visible = true; hidden.length = 0; }
+
+  /* ── one painted panel: the plate, then the station's own 3D parts; the camera is already aimed ── */
+  const _p = new THREE.Vector3();
+  function draw(id, scene, camera, W, H, opts) {
+    const c = want(id), P = plates[id], f = fitOf(id), pl = placement(id, W, H);
+    const soft = opts.soft || 0, D = pose(id, W, H).D, d = Math.max(.05, camera.position.distanceTo(f.T)), zoom = Math.max(D / d, 1 + soft * .35);
+    _p.copy(f.T).project(camera);
+    const px = (_p.x + 1) / 2 * W, py = (1 - _p.y) / 2 * H, ph = pl.ph * zoom, pw = pl.pw * zoom;
+    U.uRect.value.set(px - P.anchor[0] * pw, py - P.anchor[1] * ph, pw, ph);
+    U.uView.value.set(W, H);
+    U.uBlur.value = Math.max(soft * 2.6, Math.min(2.4, Math.max(0, zoom - 1.04) * 5));
+    if (c && c.ready) { U.tMap.value = c.tex; U.tLight.value = c.light; U.uTex.value.set(c.w, c.h); c.shown = Math.min(1, (performance.now() - c.at) / 450); c.used = performance.now(); }
+    else { U.tMap.value = blank; U.tLight.value = blank; U.uTex.value.set(1, 1); }
+    U.uReady.value = c && c.ready ? c.shown * c.shown * (3 - 2 * c.shown) : 0;
+    U.uTime.value = opts.time; U.uPar.value.copy(opts.par || _zero); U.uFade.value = 1 - soft * .3;
+    renderer.render(bg, bgCam);
+    const bgc = scene.background; scene.background = null;
+    isolate(id, scene, opts.keep); try { renderer.render(scene, camera); } finally { restore(); scene.background = bgc; }
+    return c && c.ready && c.shown < 1;   // still fading in: keep drawing
+  }
+  const _zero = new THREE.Vector2();
+
+  return {
+    ids, has: (id) => ids.includes(id), conf: (id) => CONF[id], plates, facing, want, pose, fitOf, draw,
+    ready: (id) => { const c = cache.get(id); return !!(c && (c.ready || c.failed)); },
+    loaded: (id) => { const c = want(id); return c && c.loading ? c.loading.then(() => true, () => false) : Promise.resolve(false); },
+    bytes: (id) => plates[id] && plates[id].files[size].bytes,
+    dispose() { for (const c of cache.values()) if (c.ready) { c.tex.dispose(); c.light.dispose(); } cache.clear(); mat.dispose(); quad.geometry.dispose(); blank.dispose(); },
+  };
+}

@@ -1,0 +1,31 @@
+{
+ "note": "Built by scripts/scene_assets.py from the project's own art references (runtime copies only). No text in any image.",
+ "plates": {
+  "tarot": {
+   "files": {
+    "high": {
+     "path": "tarot-1536.webp",
+     "w": 922,
+     "h": 1536,
+     "bytes": 74070
+    },
+    "medium": {
+     "path": "tarot-1024.webp",
+     "w": 614,
+     "h": 1024,
+     "bytes": 42024
+    }
+   },
+   "anchor": [
+    0.5077,
+    0.525
+   ],
+   "size": 0.2889,
+   "src_px": [
+    1106,
+    1843
+   ],
+   "light": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAABkCAAAAAD/Sgw0AAAC8klEQVR42u2WzY/bVBTFz3kfsZ1knGS+K6rSUSsBLUIgUQkJIbFFLODv5D9BLGGBxAI0VTtD28w44yS2X/zeZdEOBIod0hFSF/4tbR2f++69vvcBHR0dbxFsf0uBECAgstVn1UabdueTD5houJUr3I9LvuZtmnzl4NFQj9IAESrA3vr+/DV1s/jOp7mqfaTFu1I4f7g40wGyHq2YxpD10nGQDiK4ZZHXpoy0B0AwXAdA3aRVn6eht7N762AvgQs1/OG7l2QNSNRPBkncs6puSJgK979xSEfH9+6YKjv/7XQOsajkyWMpPxuIQfBq+UOj+MHXJXYmxx9/CAA/f5d5CBS1Eq7Y1/SVo208swAQvyxFKBxNVjMSIl4oOh0kyhX5wjcnDKIKi2cEwXg8LxwBkOAw2d+15ZRu1ShWEPi8Pp+lAPQwjtx1jk2cHvZL44pZo3gJG+Czi+d6SFDwV4MITZTY5SBKGkolvBymiCmLp6fT2fTx71fF6jq3utfv27DIc9fS273+5JOTyo4nE1Nk2UwAAQFR44OjkZ6dXSxaEuZcdnQPvlAF62ruAW3ECxkWts50kZfzFjF0MHaBvNAMtURKzV/YsXFgdVnlyrurB23igF/u3vYUQFn5NZueTs3xw/dF6FZaia/3Wv9niv0o0gYIPvvp1bP733pPEUD1vtgwhuRvhRcQOHj0nlMAduIvTatY8OcsCuFV0z5zaeahBsn4yGyYZOGfw2Oid+NRVYrVwx215bTtTaiGup+qlyfZEgkq0d6oVZgXekttiNTt/VL5ZaU8txXLsj45dMU8wMkTs23YYfGirCQiJDhuv5/6++8osaTcvcme+8rgDXYjX3Yfb+Lcf0t3e8f/mW7+l+uSYS2A4RvUyu7FqANhCHC9t3tRvlE8GtawAATC2qzFnI53IKuL0OocACGF0KuzdedaIiDOWsVlAoYqEHT5mrNgJqmhbw/70gz88+Jfm5tpXFxtupJK6Jq0o6Ojo6Ojo+PG/AFd/0pan3YQlAAAAABJRU5ErkJggg=="
+  }
+ }
+}

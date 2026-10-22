@@ -58,6 +58,13 @@ export async function createFull(THREE, B, ctx, mods) {
   const X = mods.tex.makeTextures(THREE, B), F = mods.fx.makeFx(THREE, X);
   const room = mods.room.buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH: mods.shell });
   const scene = room.scene;
+  /* the painted scenes (scenes.js): a station with a painting is drawn as that painting with its 3D object in front, from
+     a camera fitted to the painting; one swipe moves one station (the panels slide like turning). Stations without a
+     painting, and the dome, keep the room's own view from its middle. */
+  let scenes = null;
+  if (mods.load) try { scenes = await (await mods.load("scenes")).createScenes({ THREE, renderer, room, B, V: mods.V || "dev", level: gfx, STATIONS }); }
+  catch (e) { console.warn("chamber scenes", e); scenes = null; }
+  const P = !!scenes;
   /* the particle layers' point sizes follow the pixel ratio; their share follows the level and the adaptive scale */
   const particles = () => { F.setPx(renderer.getPixelRatio()); F.setBudget(AD.particleShare(gfx, quality.scale)); };
   particles();
@@ -136,31 +143,44 @@ export async function createFull(THREE, B, ctx, mods) {
 
   /* ── pose: yaw/pitch in the room, or a focus on one object ── */
   const nav = { yaw: 0, yawT: 0, pitch: -.1, pitchT: -.1, tiltY: 0, tiltP: 0, tY: 0, tP: 0, up: false };
-  const pose = { pos: new THREE.Vector3(0, EYE, 0), look: new THREE.Vector3(), off: 0 };
+  const pose = { pos: new THREE.Vector3(0, EYE, 0), look: new THREE.Vector3(), off: 0, ox: 0, oy: 0, soft: 0 };   // soft: 1 = a room-camera stage over a painting (the plate out of focus); ox, oy: a painted camera's frustum shift (px)
   let focus = null;   // { id, from: {pos, look, off}, to: {...}, t0, dur, resolve }
   let focused = null; // station id while focused
   const roomLook = (out) => out.set(Math.sin(nav.yaw + nav.tiltY) * Math.cos(nav.pitch + nav.tiltP), Math.sin(nav.pitch + nav.tiltP), -Math.cos(nav.yaw + nav.tiltY) * Math.cos(nav.pitch + nav.tiltP)).add(pose.pos);
   const index = () => ((Math.round(nav.yaw / STEP) % 10) + 10) % 10;
 
+  const painted = (id) => P && scenes.has(id);
+  /* a painted station's camera at rest, at the glide's end ("panel": a little closer, raised over the panel; "stage": the
+     stage's own angle and closeness) */
+  function paintedPose(id, mode) {
+    const cf = scenes.conf(id), W = innerWidth, H = innerHeight;
+    if (mode === "stage") { const sg = cf.stage || {}, p = scenes.pose(id, W, H, sg.zoom || 1.3, sg.el != null ? sg.el : null); return { pos: p.pos, look: p.look, off: sg.off || 0, ox: p.ox, oy: p.oy }; }
+    if (mode === "panel") { const p = scenes.pose(id, W, H, cf.panelZoom || 1.12); return { pos: p.pos, look: p.look, off: cf.panelOff != null ? cf.panelOff : .3, ox: p.ox, oy: p.oy }; }
+    const p = scenes.pose(id, W, H); return { pos: p.pos, look: p.look, off: 0, ox: p.ox, oy: p.oy };
+  }
+  /* a stage made for the room's own camera (stage: "room") keeps it, the painting glued and blurred behind */
   function focusPose(id, mode) {
+    if (painted(id) && !(mode === "stage" && scenes.conf(id).stage === "room")) return paintedPose(id, mode);
     const st = room.stations.get(id);
     if (id === "horo" || !st) {   // the dome: look up from the middle of the room (also when opened from the compass)
       nav.up = true; nav.pitch = nav.pitchT = 1.02;
-      const look = roomLook(new THREE.Vector3()); return { pos: new THREE.Vector3(0, EYE, 0), look, off: mode === "panel" ? .3 : 0 }; }
+      const look = roomLook(new THREE.Vector3()); return { pos: new THREE.Vector3(0, EYE, 0), look, off: mode === "panel" ? .3 : 0, ox: 0, oy: 0 }; }
     const c = st.center, flat = new THREE.Vector3(-c.x, 0, -c.z).normalize();
     const dist = st.dist * (mode === "stage" ? (st.stageDist || 1) : (st.panelDist || 1));   // panelDist: stands back so the object shows above the panel
     const pos = c.clone().addScaledVector(flat, dist); pos.y = Math.max(.95, c.y + dist * (st.stageRise != null && mode === "stage" ? st.stageRise : .42));
-    return { pos, look: c.clone(), off: mode === "panel" ? .36 : (st.stageOff || 0) };
+    return { pos, look: c.clone(), off: mode === "panel" ? .36 : (st.stageOff || 0), ox: 0, oy: 0, soft: 1 };
   }
   function glide(to, dur = 900) {
-    return new Promise((resolve) => { const from = { pos: eye.clone(), look: currentLook.clone(), off: pose.off };
+    return new Promise((resolve) => { const from = { pos: eye.clone(), look: currentLook.clone(), off: pose.off, ox: pose.ox, oy: pose.oy, soft: pose.soft };
       if (focus && focus.resolve) focus.resolve(); focus = { from, to, t0: performance.now(), dur: B.reduced ? 1 : dur, resolve }; kick(); });
   }
   const currentLook = new THREE.Vector3();
 
   /* ── input ── */
   let ptr = null, stage = null, paused = false;
-  const pick = (x, y, list) => { const ray = new THREE.Raycaster(), v = new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
+  const turnK = () => P ? STEP / innerWidth : (TAU / innerWidth) * .42;   // yaw per px of swipe: painted, one screen = one station
+  const pick = (x, y, list) => { if (P && !nav.up && painted(STATIONS[index()].id)) return STATIONS[index()].id;   // a painting: a touch anywhere opens it
+    const ray = new THREE.Raycaster(), v = new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
     ray.setFromCamera(v, camera); const hits = ray.intersectObjects(list, false); return hits.length ? hits[0].object.userData.station : null; };
   const ringHits = () => [...room.stations.values()].filter((s) => s.id !== "horo").map((s) => s.hit);
   const touchPar = (e) => parT.set(Math.max(-1, Math.min(1, (e.clientX / innerWidth - .5) * 2)), Math.max(-1, Math.min(1, (e.clientY / innerHeight - .5) * -2)));
@@ -175,7 +195,7 @@ export async function createFull(THREE, B, ctx, mods) {
     if (stage && stage.move && stage.move(e)) return;
     if (!ptr || focused) return; const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
     if (!ptr.axis && Math.hypot(dx, dy) > 8) ptr.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
-    if (ptr.axis === "x" && !nav.up) { nav.yaw = nav.yawT = ptr.yaw - dx * (TAU / innerWidth) * .42; ptr.hist.push([performance.now(), e.clientX]); if (ptr.hist.length > 6) ptr.hist.shift(); ctx.onTurning(); kick(); }
+    if (ptr.axis === "x" && !nav.up) { nav.yaw = nav.yawT = ptr.yaw - dx * turnK(); ptr.hist.push([performance.now(), e.clientX]); if (ptr.hist.length > 6) ptr.hist.shift(); ctx.onTurning(); kick(); }
     if (ptr.axis === "y" && Math.abs(dy) > 50 && !ptr.done) { ptr.done = true; if (dy < 0 && !nav.up) lookUp(true); else if (dy > 0 && nav.up) lookUp(false); }
   }
   function up(e) {
@@ -185,8 +205,11 @@ export async function createFull(THREE, B, ctx, mods) {
     if (!p.axis && performance.now() - p.t < 450) { if (focused) return ctx.onTapFocused && ctx.onTapFocused(e);
       const id = pick(e.clientX, e.clientY, nav.up ? [room.stations.get("horo").hit] : ringHits()); if (id) ctx.onPick(id); return; }
     if (p.axis === "x") { const h = p.hist, a = h[0], b = h[h.length - 1], dt = Math.max(16, b[0] - a[0]);
-      const v = -(b[1] - a[1]) / dt * (TAU / innerWidth) * .42 * 1000;   // rad/s
-      nav.yawT = Math.round((nav.yaw + Math.max(-1.2, Math.min(1.2, v * .28))) / STEP) * STEP; kick();
+      const v = -(b[1] - a[1]) / dt * turnK() * 1000;   // rad/s
+      if (P) { const from = Math.round(p.yaw / STEP), d = nav.yaw / STEP - from, fl = v / STEP;   // painted: a flick or a third of the screen moves one station
+        nav.yawT = (from + (Math.abs(fl) > 1.2 ? Math.sign(fl) : Math.abs(d) > .3 ? Math.sign(d) : 0)) * STEP; }
+      else nav.yawT = Math.round((nav.yaw + Math.max(-1.2, Math.min(1.2, v * .28))) / STEP) * STEP;
+      kick();
       ctx.onTurned(((Math.round(nav.yawT / STEP) % 10) + 10) % 10); }
   }
   cv.addEventListener("pointerdown", down); addEventListener("pointermove", move, { passive: true }); addEventListener("pointerup", up); addEventListener("pointercancel", up);
@@ -221,23 +244,34 @@ export async function createFull(THREE, B, ctx, mods) {
     nav.tiltY += (nav.tY - nav.tiltY) * k; nav.tiltP += (nav.tP - nav.tiltP) * k;
     if (focus) { const p = Math.min(1, (now - focus.t0) / focus.dur), e = ease(p);
       eye.lerpVectors(focus.from.pos, focus.to.pos, e); currentLook.lerpVectors(focus.from.look, focus.to.look, e); pose.off = focus.from.off + (focus.to.off - focus.from.off) * e;
+      pose.ox = focus.from.ox + ((focus.to.ox != null ? focus.to.ox : 0) - focus.from.ox) * e; pose.oy = focus.from.oy + ((focus.to.oy != null ? focus.to.oy : 0) - focus.from.oy) * e;
+      pose.soft = focus.from.soft + ((focus.to.soft || 0) - focus.from.soft) * e;
       if (p >= 1) { const r = focus.resolve; focus = null; r && r(); } }
     else if (!focused) { eye.copy(pose.pos); roomLook(currentLook); }
+    if (!B.reduced) { const kp = 1 - Math.exp(-dt * 3); par.x += (parT.x - par.x) * kp; par.y += (parT.y - par.y) * kp; }
+    if (orbTo) { orb.position.lerp(orbTo, 1 - Math.exp(-dt * 2.4)); orb.material.opacity += (.9 - orb.material.opacity) * k; orbCore.material.opacity = orb.material.opacity; }
+    else if (orb.material.opacity > .001) { orb.material.opacity *= 1 - k; orbCore.material.opacity = orb.material.opacity; }
+    if (P) { const t = (now - t0) / 1000; room.update(t, dt, camera); if (stage && stage.update) stage.update(t, dt);
+      if (compiling || (now < holdUntil && !focus && !warm)) { raf = requestAnimationFrame(frame); return; }
+      if (warm) warmStep();
+      if (!focused) scenes.facing(STATIONS[index()].id);
+      if (post) post.render(drawPanels); else drawPanels(null);
+      return after(now, rawMs); }
     camera.position.copy(eye); camera.lookAt(currentLook);
     /* parallax and breathing (none with reduced motion): the eye shifts a few centimetres with the tilt or the finger and
        rises and falls by a few millimetres; it keeps looking at the same point, so near things slide against far ones */
-    if (!B.reduced) { const kp = 1 - Math.exp(-dt * 3); par.x += (parT.x - par.x) * kp; par.y += (parT.y - par.y) * kp;
-      const tt = (now - t0) / 1000, near = focused ? .5 : 1;
+    if (!B.reduced) { const tt = (now - t0) / 1000, near = focused ? .5 : 1;
       _r.setFromMatrixColumn(camera.matrixWorld, 0); _u.setFromMatrixColumn(camera.matrixWorld, 1);
       camera.position.addScaledVector(_r, (par.x * .045 + Math.sin(tt * .31) * .004) * near).addScaledVector(_u, (par.y * .03 + Math.sin(tt * .83) * .0045) * near);
       camera.lookAt(currentLook); }
     applyOffset();
-    if (orbTo) { orb.position.lerp(orbTo, 1 - Math.exp(-dt * 2.4)); orb.material.opacity += (.9 - orb.material.opacity) * k; orbCore.material.opacity = orb.material.opacity; }
-    else if (orb.material.opacity > .001) { orb.material.opacity *= 1 - k; orbCore.material.opacity = orb.material.opacity; }
     const t = (now - t0) / 1000; room.update(t, dt, camera); if (stage && stage.update) stage.update(t, dt);
     if (compiling || (now < holdUntil && !focus && !warm)) { raf = requestAnimationFrame(frame); return; }   // hold the last frame
     if (warm) warmStep();
     if (post) post.render(scene, camera); else renderer.render(scene, camera);
+    after(now, rawMs);
+  }
+  function after(now, rawMs) {
     for (const f of hooks) f(now);
     adaptStep(rawMs, now);
     frames++; if (frames === 2) { ctx._ready(); if (forcedGfx) loadTextures(); }   // a forced level needs no measuring
@@ -254,6 +288,57 @@ export async function createFull(THREE, B, ctx, mods) {
     if (step === "medium") { setGfx("medium").then(() => { samples = []; mStart = frames + TR.SETTLE; }); return; }   // textures wait for the verdict
     settledLevel = true; loadTextures();
   }
+  /* ── painted mode: the panels in view, each drawn from its own camera inside its own part of the screen ── */
+  const _look = new THREE.Vector3();
+  function place(pos, look, near) {   // the eye, with the parallax and the breathing (none with reduced motion)
+    camera.position.copy(pos); camera.lookAt(look);
+    if (B.reduced) return;
+    const tt = (performance.now() - t0) / 1000;
+    _r.setFromMatrixColumn(camera.matrixWorld, 0); _u.setFromMatrixColumn(camera.matrixWorld, 1);
+    camera.position.addScaledVector(_r, (par.x * .045 + Math.sin(tt * .31) * .004) * near).addScaledVector(_u, (par.y * .03 + Math.sin(tt * .83) * .0045) * near);
+    camera.lookAt(look);
+  }
+  function aim(p, W, H) {
+    if (p.dome || !painted(p.id)) {   // the room's own view from its middle
+      camera.fov = 66; let off = 0;
+      if (focused === p.id) { place(eye, currentLook, .5); off = pose.off; }
+      else { const yaw = p.dome ? nav.yaw : STATIONS.find((s) => s.id === p.id).slot * STEP, pitch = p.dome ? 1.02 : -.1;
+        _look.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)).add(pose.pos); place(pose.pos, _look, 1); }
+      camera.setViewOffset(W, H, -p.sx, -p.sy + off * H, W, H); return;
+    }
+    const rest = scenes.pose(p.id, W, H), f = focused === p.id;
+    camera.fov = rest.fov;
+    if (f) place(eye, currentLook, .4); else place(rest.pos, rest.look, .4);
+    if (f) camera.setViewOffset(W, H, pose.ox, pose.oy + pose.off * H, W, H);
+    else camera.setViewOffset(W, H, rest.ox - p.sx, rest.oy - p.sy, W, H);
+  }
+  const stationAt = (i) => STATIONS[((i % 10) + 10) % 10].id;
+  function drawPanels(rt) {
+    const W = innerWidth, H = innerHeight, pr = renderer.getPixelRatio(), list = [];
+    if (focused) list.push({ id: focused, sx: 0, sy: 0, w: 1 });
+    else {
+      const up = Math.max(0, Math.min(1, (nav.pitch + .1) / 1.12)), u = nav.yaw / STEP, i0 = Math.floor(u + 1e-4), fr = Math.max(0, u - i0);
+      if (fr < 1e-3) list.push({ id: stationAt(i0), sx: 0, sy: up * H, w: 1 });
+      else list.push({ id: stationAt(i0), sx: -fr * W, sy: up * H, w: 1 - fr }, { id: stationAt(i0 + 1), sx: (1 - fr) * W, sy: up * H, w: fr });
+      if (up > 1e-3) { list.forEach((q) => { q.w *= 1 - up; }); list.push({ id: "horo", dome: true, sx: 0, sy: (up - 1) * H, w: up }); }
+    }
+    list.sort((a, b) => a.w - b.w);   // the biggest last: the camera stays aimed at it (project(), the labels, the stages)
+    const ac = renderer.autoClear; renderer.autoClear = false;
+    const time = (performance.now() - t0) / 1000;
+    for (const q of list) {
+      const x0 = Math.max(0, q.sx), x1 = Math.min(W, q.sx + W), y0 = Math.max(0, q.sy), y1 = Math.min(H, q.sy + H);
+      if (x1 - x0 < .5 || y1 - y0 < .5) continue;
+      if (rt) { rt.scissor.set(Math.floor(x0 * pr), Math.floor((H - y1) * pr), Math.ceil((x1 - x0) * pr), Math.ceil((y1 - y0) * pr)); rt.scissorTest = true; renderer.setRenderTarget(rt); }
+      else { renderer.setScissor(x0, H - y1, x1 - x0, y1 - y0); renderer.setScissorTest(true); }
+      renderer.clear();
+      aim(q, W, H);
+      if (!q.dome && painted(q.id)) scenes.draw(q.id, scene, camera, W, H, { time, par, keep: orbKeep, soft: focused === q.id ? pose.soft : 0 });
+      else renderer.render(scene, camera);
+    }
+    if (rt) { rt.scissorTest = false; renderer.setRenderTarget(rt); } else renderer.setScissorTest(false);
+    renderer.autoClear = ac;
+  }
+  const orbKeep = [orb, orbCore];
   let offW = 0;
   function applyOffset() { const w = innerWidth, h = innerHeight;
     if (Math.abs(pose.off) < .001) { if (camera.view && camera.view.enabled) camera.clearViewOffset(); }
@@ -295,7 +380,9 @@ export async function createFull(THREE, B, ctx, mods) {
       try { await Promise.race([renderer.compileAsync(tmp, camera, scene), new Promise((r) => setTimeout(r, 4000))]); } catch {}
       tmp.clear(); objs.forEach((o) => { o.visible = true; }); kick(); },
     index, get up() { return nav.up; },
-    turnTo(i) { if (focused) return; nav.up = false; nav.pitchT = -.1; const cur = nav.yawT; let target = i * STEP; while (target - cur > Math.PI) target -= TAU; while (cur - target > Math.PI) target += TAU; nav.yawT = target; kick(); ctx.onTurned(((i % 10) + 10) % 10); },
+    turnTo(i) { if (focused) return; nav.up = false; nav.pitchT = -.1; const cur = nav.yawT; let target = i * STEP; while (target - cur > Math.PI) target -= TAU; while (cur - target > Math.PI) target += TAU;
+      if (P && Math.abs(target - nav.yaw) > STEP * 1.5) nav.yaw = target - Math.sign(target - nav.yaw) * STEP;   // painted: a far station slides in from its neighbour's place
+      nav.yawT = target; kick(); ctx.onTurned(((i % 10) + 10) % 10); },
     step(d) { api.turnTo(index() + d); },
     lookUp,
     look(yaw, pitch) { if (focused) return; nav.up = false; nav.yaw = nav.yawT = yaw; nav.pitch = nav.pitchT = pitch; kick(); },   // tools: aim between objects
@@ -303,14 +390,16 @@ export async function createFull(THREE, B, ctx, mods) {
       api.pause(false);   // a glide only finishes in a rendered frame
       if (id !== "horo" && nav.up) { nav.up = false; nav.pitchT = -.1; }
       if (id !== "horo") { const st = room.stations.get(id); if (st) { const slot = STATIONS.find((s) => s.id === id).slot; api.turnTo(slot); nav.yaw = nav.yawT; } }
-      if (!focused) { eye.copy(pose.pos); camera.position.copy(pose.pos); roomLook(currentLook); }
+      if (!focused) { if (painted(id)) { const r = paintedPose(id); eye.copy(r.pos); currentLook.copy(r.look); pose.off = 0; pose.ox = r.ox; pose.oy = r.oy; pose.soft = 0; } else { eye.copy(pose.pos); roomLook(currentLook); pose.ox = pose.oy = 0; } camera.position.copy(eye); }
       focused = id; room.focus(id); await glide(focusPose(id, mode), 900);
     },
     async refocus(mode) { api.pause(false); if (focused) await glide(focusPose(focused, mode), 480); },
     async unfocus() { if (!focused) return; api.pause(false);
       if (focused === "horo") { nav.up = false; nav.pitch = nav.pitchT = -.1; ctx.onLook(false); }
-      const to = { pos: pose.pos.clone(), look: roomLook(new THREE.Vector3()), off: 0 }; room.focus(null); await glide(to, 900); focused = null; },
+      const to = painted(focused) ? paintedPose(focused) : { pos: pose.pos.clone(), look: roomLook(new THREE.Vector3()), off: 0 }; room.focus(null); await glide(to, 900); focused = null; },
     get focused() { return focused; },
+    scenes, get painted() { return P; },
+    sceneReady: () => scenes ? scenes.loaded(STATIONS[index()].id) : Promise.resolve(false),
     pause(on) { paused = on; if (!on) kick(); else if (raf) { cancelAnimationFrame(raf); raf = 0; } },
     setNew(map) { for (const [id, v] of Object.entries(map)) { const s = room.stations.get(id); if (s) s.isNew = !!v; } kick(); },
     setBusy(on, path) { room.setBusy(on, path); kick(); },

@@ -47,7 +47,7 @@ export function makePost(THREE, renderer, { strength = .42, threshold = .72 } = 
   return {
     setSize,
     render(world, camera) {
-      renderer.setRenderTarget(scene); renderer.render(world, camera);
+      renderer.setRenderTarget(scene); if (typeof world === "function") world(scene); else renderer.render(world, camera);   // a function draws the painted panels itself
       pass(bright, half[0]);
       const hw = half[0].width, hh = half[0].height;
       blur.uniforms.tSrc.value = half[0].texture; blur.uniforms.uDir.value.set(1 / hw, 0); pass(blur, half[1]);
