@@ -40,6 +40,9 @@ PLATES = {
               "anchor": (0.445, 0.61), "size": 0.52},
     # the painted ball stays (the 3D glass is a living layer over it); size = its diameter
     "sphere": {"src": "03_38_02 PM.png", "crop": [0.12, 0, 0.88, 1], "top": 0.45, "anchor": (0.498, 0.405), "size": 0.63},
+    # no 3D object: the room's shader shades tonight's real phase on the painted moon (moon: centre x, y, diameter / H)
+    "moon": {"src": "03_33_18 PM.png", "crop": [0.12, 0, 0.88, 1], "top": 0.3, "anchor": (0.505, 0.42), "size": 0.5,
+             "moon": (0.653, 0.255, 0.24)},
 }
 
 
@@ -170,7 +173,11 @@ def build(name: str, cfg: dict, art: Path) -> dict:
         fn = f"{name}-{H}.webp"
         out.save(OUT / fn, "WEBP", quality=cfg.get("q", 80), method=6)
         files[level] = {"path": fn, "w": W, "h": H, "bytes": (OUT / fn).stat().st_size}
-    return {"files": files, "anchor": [round(ax, 4), round(ay, 4)], "size": round(size, 4), "src_px": [pw, ph],
+    extra = {}
+    if cfg.get("moon"):   # the painted moon's disc on the plate: centre (UV) and radius (a fraction of the plate's height)
+        mx, my, md = cfg["moon"]
+        extra["moon"] = [round((mx * W0 - px0) / pw, 4), round((my * H0 - py0 + top) / ph, 4), round(md * H0 / 2 / ph, 4)]
+    return {**extra, "files": files, "anchor": [round(ax, 4), round(ay, 4)], "size": round(size, 4), "src_px": [pw, ph],
             "light": "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()}
 
 

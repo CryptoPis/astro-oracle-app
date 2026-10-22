@@ -20,6 +20,8 @@ export const CONF = {
   /* the painted ball stays: the 3D glass over it is a living layer (its nebula turning, the mist, the rim, the glints) */
   sphere: { el: 6, az: 0, fov: 34, k: 1, span: "max", keep: (st) => [st.ball], stage: { zoom: 1.12, off: .03 },
     setup: (st) => { st.ball.material.uniforms.uOver.value = 1; } },
+  /* the window: the painting alone; tonight's real phase is shaded on its moon (the plate's "moon" disc) */
+  moon: { el: 0, az: 0, fov: 40, k: 1, keep: () => [], panelZoom: 1, panelOff: .1, stage: { zoom: 1.04, off: .06 } },
 };
 
 const VS = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }";
@@ -30,6 +32,8 @@ uniform vec2 uView;     // the screen, css px
 uniform vec2 uTex;      // the plate's texture size, px
 uniform vec2 uPar;      // parallax of the atmosphere, -1..1
 uniform float uBlur, uReady, uTime, uFade, uLife;
+uniform vec4 uMoon;     // a painted moon: centre (plate UV), radius (of the plate's height), on (1)
+uniform vec3 uSun;      // tonight's sun round the moon (x: right, z: towards us)
 varying vec2 vUv;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -56,6 +60,13 @@ void main() {
   vec2 cu = clamp(uv, 0.0, 1.0);
   vec3 night = mix(vec3(0.07, 0.045, 0.11), vec3(0.03, 0.02, 0.05), vUv.y);
   vec3 col = plate(cu);
+  if (uMoon.w > 0.5) {   // the phase: only the moon's own pixels (bright, colourless) darken; the window's bars stay
+    vec2 d = (cu - uMoon.xy) * vec2(uRect.z / uRect.w, 1.0) / uMoon.z; float r2 = dot(d, d);
+    if (r2 < 1.0) { vec3 n = vec3(d.x, -d.y, sqrt(1.0 - r2)); float lit = smoothstep(-0.05, 0.09, dot(n, uSun));
+      float lum = dot(col, vec3(0.3, 0.59, 0.11)), sat = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
+      float mo = smoothstep(0.18, 0.42, lum) * (1.0 - smoothstep(0.16, 0.34, sat)) * (1.0 - smoothstep(0.9, 1.0, r2));
+      col = mix(col, col * vec3(0.06, 0.065, 0.09), (1.0 - lit) * mo); }
+  }
   float L = texture2D(tLight, cu).r;
   float inside = smoothstep(0.0, 0.02, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)) + 0.01);
   col = mix(night, col, inside * uReady);
@@ -91,8 +102,9 @@ export async function createScenes({ THREE, renderer, room, B, V, level, STATION
   const U = {
     tMap: { value: blank }, tLight: { value: blank }, uRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uView: { value: new THREE.Vector2(1, 1) },
     uTex: { value: new THREE.Vector2(1, 1) }, uPar: { value: new THREE.Vector2() }, uBlur: { value: 0 }, uReady: { value: 0 }, uTime: { value: 0 },
-    uFade: { value: 1 }, uLife: { value: B.reduced ? 0 : 1 },
+    uFade: { value: 1 }, uLife: { value: B.reduced ? 0 : 1 }, uMoon: { value: new THREE.Vector4() }, uSun: { value: new THREE.Vector3() },
   };
+  try { const m = B.moonNow(), a = (m.age_days || 0) / 29.53 * Math.PI * 2; U.uSun.value.set(Math.sin(a), 0, -Math.cos(a)); } catch {}
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: FS, depthTest: false, depthWrite: false });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); quad.frustumCulled = false;
   const bg = new THREE.Scene(); bg.add(quad);
@@ -197,6 +209,7 @@ export async function createScenes({ THREE, renderer, room, B, V, level, STATION
     if (c && c.ready) { U.tMap.value = c.tex; U.tLight.value = c.light; U.uTex.value.set(c.w, c.h); c.shown = Math.min(1, (performance.now() - c.at) / 450); c.used = performance.now(); }
     else { U.tMap.value = blank; U.tLight.value = blank; U.uTex.value.set(1, 1); }
     U.uReady.value = c && c.ready ? c.shown * c.shown * (3 - 2 * c.shown) : 0;
+    if (P.moon) U.uMoon.value.set(P.moon[0], P.moon[1], P.moon[2], 1); else U.uMoon.value.set(0, 0, 1, 0);
     U.uTime.value = opts.time; U.uPar.value.copy(opts.par || _zero); U.uFade.value = 1 - soft * .3;
     renderer.render(bg, bgCam);
     const bgc = scene.background; scene.background = null;

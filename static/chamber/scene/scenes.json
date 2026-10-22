@@ -1,6 +1,37 @@
 {
  "note": "Built by scripts/scene_assets.py from the project's own art references (runtime copies only). No text in any image.",
  "plates": {
+  "moon": {
+   "moon": [
+    0.7016,
+    0.2704,
+    0.0789
+   ],
+   "files": {
+    "high": {
+     "path": "moon-1536.webp",
+     "w": 922,
+     "h": 1536,
+     "bytes": 152060
+    },
+    "medium": {
+     "path": "moon-1024.webp",
+     "w": 614,
+     "h": 1024,
+     "bytes": 82652
+    }
+   },
+   "anchor": [
+    0.5071,
+    0.3788
+   ],
+   "size": 0.3286,
+   "src_px": [
+    1045,
+    1742
+   ],
+   "light": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAABkCAAAAAD/Sgw0AAAC0ElEQVR42u2Vy24bRxBFq7p6ep7kkJIo21AMI/Am2fj/vySbBFCMxLZCUSTnPf2sLLywvZmhtAqQOZvuzalqoIF7ARYWFhYWFhYWFv5f4A8Hv3wCACA+00MGWEUCIZguPHtplO1WAAjMemgr+wwZ+ep1zAGYAZAQzceWAfnCzdkvnoFZkGDvGQnYNJ1rL5KLt4rBF+soQg7j2GvMCR7/Gi5ZTr8Ss/jpVSoAEFW+SkcAzlXnLtn8AVjc7QKmCXqj9chh6DSI4c9u/tvxA9DdTm5uhHfOaOvaGrB+DESfH+affUvvS5W93ea725tMoY9TZ7KkYc5WrGdkCUKCvN4U765DvVdJUXfKHJM3BytKdZ7b/EpcCXWXXP98W5YZWKfSEYqR8joEMiPOyWtB6+TdtlTxJokjx8pz1tPWWdi2Zk5eMaXZdbImxoRkJkNJoQxR6IFX8ein5W3gwqe0TgFFHvlU+CuArJMBPZbt1MvpdUhSEyEkYicAMKYoUUU8hFqWtg1wnpTf8FDIIXOpUyUCYJTdliqqvenD0DBNy4XypgixVFQnMUKgiPLUPvb2BFUtxLTc70C7tU8GyY0bWy0jRtF+OjZnXw04I3tagS3YpRWag7GWcuT+8PHUPfHYz8nQbqLQ5wFV7fnYaS90ff58P9Q1VRpFNSkjmy26LtNWjVrpoWuG/nR/6L7w+SjAP0z+M4DGAq3euFrgACTlePrnydUH2AeQ5yNOy9g0a2U6GfeQ9lo7Mzp73FuovKD9MCMDmr6IbNvGPBKRkmJ4+KSxalV3307mAQEAoDmqdXANxc0w6O50qjw87eX4dz+dJfQ1T0KbxBEbkojeGd3VX45y/F3jpU2TrW+kVVGSCHZ97wj/6OYS9PvZ8d3KA6MAYED0v812j/x2Ffp8hfg1MhGgx2cUJABSUSgSyMDONtVL+hYQXsa3esaXjlhYWFhY+O/yL2uXger+evLXAAAAAElFTkSuQmCC"
+  },
   "sphere": {
    "files": {
     "high": {
