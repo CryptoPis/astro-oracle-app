@@ -692,6 +692,10 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 #splash { position: fixed; inset: 0; z-index: 40; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; padding: 24px;
   background: radial-gradient(70% 50% at 50% 42%, #221a55, var(--void) 70%); transition: opacity .6s cubic-bezier(.22,.8,.24,1), visibility 0s .6s; }
 #splash.gone { opacity: 0; visibility: hidden; }
+#splash .seal { fill: none; stroke: #f0d28e; stroke-width: 1.4; stroke-linejoin: round; stroke-dasharray: 420; filter: drop-shadow(0 0 4px rgba(240,200,120,.7));
+  animation: sp-seal 3.2s cubic-bezier(.2,.7,.1,1) infinite; }
+@keyframes sp-seal { 0% { stroke-dashoffset: 420; opacity: .2; } 55% { stroke-dashoffset: 0; opacity: 1; } 85% { opacity: 1; } 100% { stroke-dashoffset: 0; opacity: .15; } }
+@media (prefers-reduced-motion: reduce) { #splash .seal { animation: none; } }
 .sp-orbit { width: 168px; height: 168px; overflow: visible; }
 .sp-orbit .ring { fill: none; stroke: rgba(226,189,106,.35); stroke-width: .6; }
 .sp-orbit .ring.d { stroke-dasharray: 1 4; }
@@ -716,6 +720,7 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
     <g class="rot"><circle class="ring" cx="100" cy="100" r="46"/><circle class="planet" cx="146" cy="100" r="3.2"/></g>
     <g class="rot2"><circle class="planet" cx="100" cy="8" r="2.2"/></g>
     <path class="line" d="M62 128 L84 92"/><path class="line" d="M84 92 L112 102"/><path class="line" d="M112 102 L130 70"/><path class="line" d="M112 102 L138 132"/>
+    <path class="seal" d="M100.0 64.0L115.6 132.4L71.9 77.6L135.1 108.0L64.9 108.0L128.1 77.6L84.4 132.4Z"/>
     <circle class="star" cx="62" cy="128" r="1.8"/><circle class="star" cx="84" cy="92" r="2.4"/><circle class="star" cx="112" cy="102" r="2"/>
     <circle class="star" cx="130" cy="70" r="2.6"/><circle class="star" cx="138" cy="132" r="1.6"/>
   </svg>

@@ -13,7 +13,7 @@ MANIFEST = json.loads((SC / "scenes.json").read_text("utf-8"))
 PLATES = MANIFEST["plates"]
 CONF_IDS = re.findall(r"^  (\w+): \{ el:", (ROOT / "static" / "chamber" / "scenes.js").read_text("utf-8"), re.M)
 STATIONS = re.findall(r'\{ id: "(\w+)", view:', (ROOT / "static" / "chamber" / "stations.js").read_text("utf-8"))
-BUDGET = {"high": 260 * 1024, "medium": 140 * 1024}   # one plate, bytes
+BUDGET = {"high": 260 * 1024, "medium": 140 * 1024, "lite": 140 * 1024}   # one plate, bytes
 
 
 def test_every_configured_station_has_a_plate():

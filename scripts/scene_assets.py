@@ -160,7 +160,9 @@ def light_mask(a: np.ndarray) -> np.ndarray:
 def build(name: str, cfg: dict, art: Path) -> dict:
     a = load(art / (PREFIX + cfg["src"]))
     H0, W0 = a.shape[:2]
-    if cfg.get("erase"):
+    lite = None
+    if cfg.get("erase"):   # the light version has no 3D object: it gets the painting whole (Medium size)
+        lite = build(name + "-whole", {**cfg, "erase": None}, art)["files"]["medium"]
         a = erase(a, cfg["erase"], cfg.get("dark", 0.5))
     x0, y0, x1, y1 = cfg["crop"]
     px0, py0, px1, py1 = int(x0 * W0), int(y0 * H0), int(x1 * W0), int(y1 * H0)
@@ -194,6 +196,9 @@ def build(name: str, cfg: dict, art: Path) -> dict:
         extra["moon"] = [round((mx * W0 - px0) / pw, 4), round((my * H0 - py0 + top) / ph, 4), round(md * H0 / 2 / ph, 4)]
     if cfg.get("glass"):   # a painted glass: its corners on the plate (UV)
         extra["glass"] = [[round((x * W0 - px0) / pw, 4), round((y * H0 - py0 + top) / ph, 4)] for x, y in cfg["glass"]]
+    if lite:
+        files["lite"] = lite
+        (OUT / f"{name}-whole-{HEIGHTS['high']}.webp").unlink(missing_ok=True)   # only the Medium size of the whole painting is kept
     return {**extra, "files": files, "anchor": [round(ax, 4), round(ay, 4)], "size": round(size, 4), "src_px": [pw, ph],
             "light": "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()}
 

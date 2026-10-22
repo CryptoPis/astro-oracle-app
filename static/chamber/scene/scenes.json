@@ -297,6 +297,12 @@
      "w": 614,
      "h": 1024,
      "bytes": 40700
+    },
+    "lite": {
+     "path": "tarot-whole-1024.webp",
+     "w": 614,
+     "h": 1024,
+     "bytes": 58566
     }
    },
    "anchor": [

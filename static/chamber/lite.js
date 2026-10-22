@@ -29,9 +29,23 @@ export async function createLite(B, ctx) {
   let cur = 0, dragX = 0, up = false, focused = null, anim = false;
   const W = () => innerWidth;
   const rel = (i) => { let r = (i - cur) % n; if (r > n / 2) r -= n; if (r < -n / 2) r += n; return r; };
+  /* the paintings (scene/*.webp at the Medium size, as in FULL): a station with one shows it behind its bay, which then
+     hides its own engraving; each loads when its bay is in view or next to it, and fades in once decoded */
+  let plates = null;
+  const V = new URL(import.meta.url).searchParams.get("v") || "dev", sceneUrl = (p) => new URL(`./scene/${p}?v=${V}`, import.meta.url).href;
+  fetch(sceneUrl("scenes.json")).then((r) => r.json()).then((m) => { plates = m.plates || {};
+    if (STATIONS.every((s) => plates[s.id])) root.classList.add("lt-painted");   // every station painted: the stone wall and the floor go
+    layout(); }).catch(() => {});
+  function paint(b) {
+    const P = plates && plates[b.dataset.id]; if (!P || b.dataset.painted) return; b.dataset.painted = "1";
+    const d = document.createElement("div"); d.className = "lt-paint"; d.style.backgroundPosition = `${(P.anchor[0] * 100).toFixed(1)}% 50%`; b.prepend(d);
+    const img = new Image(), src = sceneUrl((P.files.lite || P.files.medium).path);   // lite: the painting whole (no 3D object here)
+    img.decoding = "async"; img.src = src;
+    img.decode().then(() => { d.style.backgroundImage = `url("${src}")`; b.classList.add("painted"); requestAnimationFrame(() => d.classList.add("on")); }).catch(() => {});
+  }
   function layout(withAnim) {
     const w = W(); root.classList.toggle("lt-anim", !!withAnim);
-    bays.forEach((b, i) => { const r = rel(i), x = r * w + dragX; b.hidden = Math.abs(r) > 1; b.style.transform = `translate3d(${x}px,0,0)`; });
+    bays.forEach((b, i) => { const r = rel(i), x = r * w + dragX; b.hidden = Math.abs(r) > 1; b.style.transform = `translate3d(${x}px,0,0)`; if (!b.hidden) paint(b); });
     const off = ((((-cur * w * .55 + dragX * .55) % 256) + 256) % 256) - 256;   // the stone tile is 256 px: seamless
     wall.style.transform = `translate3d(${off}px,0,0)`;
     floor.style.transform = `translate3d(${dragX * 1.25}px,0,0)`;

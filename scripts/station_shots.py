@@ -4,6 +4,7 @@
     python -m scripts.station_shots --label before                  # -> dist/screens/phase2/before-<station>-{room,open}.png
     python -m scripts.station_shots --label after --only tarot sphere
     python -m scripts.station_shots --label after --services        # also the list of practices (the compass)
+    python -m scripts.station_shots --label lite --tier lite          # the light version
 
 Per station: the room turned toward it, then the station opened (its stage or its panel) after the painted scene and
 the hero object have arrived. 390x844 at device pixel ratio 3, English, FULL tier at the automatic graphics level.
@@ -28,12 +29,13 @@ def main() -> None:
     ap.add_argument("--only", nargs="*", default=None)
     ap.add_argument("--services", action="store_true")
     ap.add_argument("--gfx", default=None)
+    ap.add_argument("--tier", default="full", choices=("full", "lite"))
     ap.add_argument("--dist", type=Path, default=ROOT / "dist")
     ap.add_argument("--out", type=Path, default=ROOT / "dist" / "screens" / "phase2")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     httpd = serve(args.dist)
-    base = f"http://127.0.0.1:{httpd.server_address[1]}/preview.html?tier=full" + (f"&gfx={args.gfx}" if args.gfx else "")
+    base = f"http://127.0.0.1:{httpd.server_address[1]}/preview.html?tier={args.tier}" + (f"&gfx={args.gfx}" if args.gfx else "")
     names = [n for n in RING + ["horo"] if not args.only or n in args.only]
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=True, args=ARGS)

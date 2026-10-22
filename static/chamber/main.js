@@ -125,6 +125,9 @@ export async function start(B) {
     zodiac.off = off;
   }
   zodiacLabels().catch((e) => console.warn("zodiac labels", e));
+  /* the veil (the splash with its seal) stays until the first station's painting is decoded and on the GPU, 2.5 s at most:
+     the first thing seen is the painted room, not the plate's stand-in */
+  if (engine.sceneReady) { performance.mark("chamber-scene-wait"); await Promise.race([engine.sceneReady(), new Promise((r) => setTimeout(r, 2500))]); performance.mark("chamber-scene-in"); }
   /* the magic layer (magic.js): the arch with the zodiac ring and the station's motto, the sigil on the plaque */
   let magic = null;
   load("magic").then((m) => { magic = m.createMagic({ root, B, T, engine }); plaque();

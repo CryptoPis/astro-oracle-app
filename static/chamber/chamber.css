@@ -351,3 +351,10 @@ html #scroller { border-top-color: rgba(226,189,106,.62); box-shadow: 0 -24px 70
 .ch-seal { position: absolute; right: -16px; bottom: -20px; width: 96px; height: 96px; pointer-events: none; opacity: .09; }
 .ch-seal circle, .ch-seal path { fill: none; stroke: #e2bd6a; stroke-width: 2.2; }
 .ch-item-new { position: absolute; top: 9px; right: 10px; }
+
+/* LITE: a painted station shows its painting behind the bay; its engraving, niche and candles step aside */
+.lt-paint { position: absolute; inset: 0; background: #0d0a24 center / cover no-repeat; opacity: 0; transition: opacity .5s var(--ease); }
+.lt-paint.on { opacity: 1; }
+.lt-paint::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(8,5,18,.55)); }
+.lt-bay.painted :is(.lt-niche, .lt-obj, .lt-candle, .lt-medal, .lt-moon) { display: none; }
+.lt-painted :is(.lt-wall, .lt-floor) { display: none; }
