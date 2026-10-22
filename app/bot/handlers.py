@@ -19,11 +19,11 @@ settings = get_settings()
 router = Router()
 
 WELCOME = {
-    "ka": "✨ <b>მოგესალმები $Astro ✧ Oracle-ში!</b>\n\nჰოროსკოპი, ტარო, სიზმრების ახსნა და 🪐 $AST ჯილდოები. ყველაფერი ერთ აპლიკაციაში.",
-    "ru": "✨ <b>Добро пожаловать в $Astro ✧ Oracle!</b>\n\nГороскопы, таро, толкование снов и награды 🪐 $AST в одном приложении.",
-    "en": "✨ <b>Welcome to $Astro ✧ Oracle!</b>\n\nHoroscopes, tarot, dream interpretation and 🪐 $AST rewards, all in one app.",
+    "ka": "✨ <b>კეთილი იყოს შენი მობრძანება Astro Room-ში!</b>\n\nმისნის ოთახი, სადაც ყოველი საგანი ერთი პრაქტიკაა: ჰოროსკოპი, ტარო, სიზმრების წიგნი, აურის სარკე და 🪐 $AST მონეტები.",
+    "ru": "✨ <b>Добро пожаловать в Astro Room!</b>\n\nКомната оракула, где каждый предмет это практика: гороскоп, таро, книга снов, зеркало ауры и монеты 🪐 $AST.",
+    "en": "✨ <b>Welcome to Astro Room!</b>\n\nAn oracle's room where every object is a practice: horoscope, tarot, the book of dreams, the aura mirror and 🪐 $AST coins.",
 }
-OPEN_BTN = {"ka": "🔮 აპლიკაციის გახსნა", "ru": "🔮 Открыть приложение", "en": "🔮 Open the app"}
+OPEN_BTN = {"ka": "🔮 Astro Room-ის გახსნა", "ru": "🔮 Открыть Astro Room", "en": "🔮 Open Astro Room"}
 
 
 def open_app_kb(lang: str) -> InlineKeyboardMarkup:

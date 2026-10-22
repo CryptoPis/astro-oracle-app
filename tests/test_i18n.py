@@ -54,7 +54,7 @@ def test_app_texts_have_the_same_keys_in_three_languages():
 
 
 # texts that stay the same in every language (brand, currency, symbols)
-SAME_EVERYWHERE = re.compile(r"^[\s\d$%+·×/:.,!?()\-–—…'\"«»„“”№#&*]*(Astro Oracle|\$AST|AST|D\d+|[A-Z]{1,3})?[\s\d$%+·×/:.,!?()\-–—…]*$")
+SAME_EVERYWHERE = re.compile(r"^[\s\d$%+·×/:.,!?()\-–—…'\"«»„“”№#&*]*(Astro Room|\$AST|AST|D\d+|[A-Z]{1,3})?[\s\d$%+·×/:.,!?()\-–—…]*$")
 
 
 def test_georgian_and_russian_texts_are_really_translated():
@@ -99,10 +99,6 @@ def test_dynamic_key_families_are_complete():
         for m in members:
             for l in LANGS:
                 assert f"{prefix}{m}" in tx[l], f"{l}.{prefix}{m}"
-    st = lang_blocks(CH / "stations.js")
-    for why in ("forced", "reduced", "desktop", "weak", "slowBefore", "noWebgl", "slow", "lost", "error"):
-        for l in LANGS:
-            assert f"why_{why}" in st[l], f"stations.js {l}.why_{why}"
 
 
 def _object_after(src: str, start: int) -> str:

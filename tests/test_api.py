@@ -248,7 +248,7 @@ def test_health_cron_gzip(client):
     assert client.get("/cron/morning?key=cron-test-secret").status_code == 503  # bot disabled in tests
     r = client.get("/", headers={"Accept-Encoding": "gzip"})
     assert r.status_code == 200 and r.headers.get("content-encoding") == "gzip"
-    img = client.get("/static/img/zodiac/leo.webp")
+    img = client.get("/static/img/tarot/back.webp")
     assert img.status_code == 200 and "max-age=604800" in img.headers["cache-control"]
 
 

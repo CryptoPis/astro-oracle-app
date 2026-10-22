@@ -1,7 +1,7 @@
-/* Oracle chamber: entry point, loaded by frontend/app.html only when the chamber UI is on.
-   The room (FULL: three.js, LITE: 2.5D) is the home screen; every practice is an object. Touching one glides the
-   camera in and opens the practice in a glass-and-gold panel: the panel shows the app's own views (same API, auth,
-   i18n, economy and readings as the classic UI), which this module never duplicates. */
+/* Astro Room: entry point, loaded by frontend/app.html at boot. The room (FULL: three.js, LITE: 2.5D) is the
+   whole interface; every practice is an object. Touching one glides the camera in and opens the practice in a
+   glass-and-gold panel: the panel shows the app's own views (its API, auth, i18n, economy and readings), which this
+   module never duplicates. */
 
 const V = new URL(import.meta.url).searchParams.get("v") || "dev";
 const load = (name) => import(new URL(`./${name}.js?v=${V}`, import.meta.url).href);
@@ -19,9 +19,10 @@ function webglOK() {
   catch { return false; }
 }
 /* FULL on capable phones; LITE on Telegram Desktop and the web, on weak phones, without fast WebGL and with reduced
-   motion. ?tier=full|lite or the Profile choice override it. */
-export function chooseTier(B, TR) {   // { tier, why }: why says what chose LITE (shown in the Profile)
-  let forced = null; try { forced = new URLSearchParams(location.search).get("tier") || B.store.get("astro.chTier"); } catch {}
+   motion. Chosen automatically, never by the person: weak phones silently get the light room. Measuring tools force
+   one with ?tier=full|lite, in the browser demo only (never inside Telegram). */
+export function chooseTier(B, TR) {   // { tier, why }: why says what chose LITE (diagnostics)
+  let forced = null; try { if (B.S.demo) forced = new URLSearchParams(location.search).get("tier"); } catch {}
   if (forced === "full" || forced === "lite") return { tier: forced, forced: true, why: "forced" };
   if (B.reduced) return { tier: "lite", why: "reduced" };
   if (["tdesktop", "macos", "weba", "webk", "web", "unigram"].includes(B.PERF.plat)) return { tier: "lite", why: "desktop" };
@@ -55,12 +56,7 @@ export async function start(B) {
   try { if (tg && tg.initData) { tg.setHeaderColor("#0d0a24"); tg.setBackgroundColor("#0d0a24"); tg.disableVerticalSwipes && tg.disableVerticalSwipes();
     if (tg.requestFullscreen && tg.isVersionAtLeast && tg.isVersionAtLeast("8.0") && ["android", "ios"].includes(tg.platform)) tg.requestFullscreen(); } } catch {}
 
-  /* ── re-home the Home blocks the room replaces: energy + sky -> the dome's panel; numbers -> astrolabe; gift -> chest ── */
-  const horo = $("#v-horo"), energies = document.querySelectorAll("#v-home .energy");
-  if (energies[0]) horo.prepend(energies[0]);
-  for (const id of ["#skySec", "#report"]) { const n = $(id); if (n) horo.append(n); }
-  if (energies[1]) $("#v-num").prepend(energies[1]);
-  const giftBox = $("#gift");
+  const giftBox = B.GIFT;   // the gift block: shown in the chest's panel
 
   /* ── shell ── */
   const root = el("div", "ch"); root.id = "ch";
@@ -89,9 +85,7 @@ export async function start(B) {
   const phead = el("div", "ch-phead"); phead.innerHTML = `<i class="ch-grip" aria-hidden="true"></i><h2 id="chPTitle"></h2><div class="ch-tabs" id="chTabs" hidden></div><button class="ch-btn" id="chPClose" type="button">${ICON.x}</button>`;
   scroller.prepend(phead);
 
-  /* coins: the classic counter stays the source of truth (setCoins); the top bar mirrors it */
-  const coinSrc = $("#coinVal"), coinDst = $("#chCoinVal"), mirror = () => { coinDst.textContent = coinSrc.textContent; };
-  mirror(); new MutationObserver(mirror).observe(coinSrc, { childList: true, characterData: true, subtree: true });
+  /* coins: the app's setCoins writes the pill (#chCoinVal) directly */
   const me = $("#chMe"), u0 = B.S.user || {};
   if (u0.photo_url) { const i = el("img"); i.src = u0.photo_url; i.alt = ""; me.append(i); } else me.textContent = (u0.first_name || "✦").slice(0, 1);
 
@@ -134,13 +128,7 @@ export async function start(B) {
   async function swapToLite(why) {
     if (engine.tier !== "full") return; console.warn("chamber: switching to the light version", why);
     if (why === "slow") B.store.set("astro.chSlow", V);   // High and Medium were both too slow: remembered for this build only
-    liteWhy = why; const old = engine; html.dataset.ctier = "lite"; engine = await makeEngine("lite"); old.dispose(); if (zodiac) { zodiac.dispose(); zodiac = null; } refreshNew(); plaque(); showTier();
-  }
-  /* the Profile shows the tier that is really running (High / Medium / Lite) and why Lite, next to the graphics choice */
-  function showTier() {
-    const n = document.getElementById("tierNow"); if (!n) return;
-    const level = engine.tier === "full" ? (engine.gfx === "medium" ? T("gfxMedium") : T("gfxHigh")) : T("gfxLite");
-    n.textContent = `${T("tierNow")}: ${level}${engine.tier !== "full" && liteWhy ? " · " + T("why_" + liteWhy) : ""}`; n.hidden = false;
+    liteWhy = why; const old = engine; html.dataset.ctier = "lite"; engine = await makeEngine("lite"); old.dispose(); if (zodiac) { zodiac.dispose(); zodiac = null; } refreshNew(); plaque();
   }
 
   /* ── labels ── */
@@ -163,7 +151,7 @@ export async function start(B) {
       const txt = el("span", "ch-item-txt"); txt.append(el("b", null, stationName(s)), el("small", null, T("sub_" + s.id)));
       const dot = el("i", "ch-item-new"); dot.setAttribute("aria-label", T("newToday"));
       b.append(art, txt, dot); b.addEventListener("click", () => { closeCompass(); open(s.id); }); return b; }));
-    plaque(); refreshNew(); showTier();
+    plaque(); refreshNew();
     if (zodiac) zodiac.setTexts(B.SIGNS.map((s) => `${B.g(s)} ${B.sname(s)}`));
   }
 
@@ -209,7 +197,6 @@ export async function start(B) {
     root.classList.remove("panel-on"); engine.pause(false); await engine.refocus("stage"); syncBack();
   }
   B.S.onGo = (name) => {
-    if (name === "profile") showTier();
     if (name === "home") { if (state.stage && state.panel) hidePanel(); else closeAll(); return; }
     const s = name === "chamber" ? byId(state.station) : stationOfView(name);
     if (s && s.id !== "profile" && engine.focused !== s.id && !state.opening) { state.station = s.id; engine.focus(s.id, "panel"); }
@@ -327,14 +314,14 @@ export async function start(B) {
   // the language can change in the Profile panel: re-label the chamber
   new MutationObserver(texts).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
 
-  texts(); syncBack();
+  texts(); syncBack(); B.S.syncBack = syncBack;
   if (!B.store.get("astro.chIntro")) setTimeout(showIntro, 700);
   const day = B.todayKey();
   if (engine.room && engine.room.birthday && B.store.get("astro.chBday") !== day) { B.store.set("astro.chBday", day); setTimeout(() => B.toast(T("birthday")), 1600); }
 
   // scripts (demo only) can drive the chamber
   if (B.S.demo) window.__chamber = { open, close: () => B.go("home"), turn: (i) => engine.turnTo(i), up: (on) => engine.lookUp(on), get engine() { return engine; },
-    compass: () => openCompass(), state, tier: () => engine.tier, STATIONS };
+    compass: () => openCompass(), state, tier: () => engine.tier, why: () => liteWhy, STATIONS };
   performance.mark("chamber-ready");
   return { tier: engine.tier };
 }

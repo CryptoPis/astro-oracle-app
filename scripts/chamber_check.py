@@ -15,7 +15,7 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
-from scripts.perf_probe import serve
+from scripts.devserver import serve
 
 VP = {"width": 390, "height": 844}
 ARGS = ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11", "--enable-unsafe-swiftshader"]
@@ -174,7 +174,7 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     perf = "--perf" in sys.argv
     httpd = serve()
-    base = f"http://127.0.0.1:{httpd.server_address[1]}/preview.html?ui=chamber"
+    base = f"http://127.0.0.1:{httpd.server_address[1]}/preview.html?demo=1"
     all_fails, report = [], {}
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=True, args=ARGS)

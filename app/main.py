@@ -1,4 +1,4 @@
-"""$Astro Oracle: FastAPI backend + aiogram bot in one process.
+"""Astro Room: FastAPI backend + aiogram bot in one process.
 
 Run:  uvicorn app.main:app --host 0.0.0.0 --port 8000
 Render: see render.yaml (single worker; the bot dispatcher and the scheduler live in this process).
@@ -62,7 +62,7 @@ async def lifespan(app: FastAPI):
         if settings.webapp_url.startswith("https://"):
             with contextlib.suppress(Exception):
                 await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(
-                    text="🔮 Open", web_app=WebAppInfo(url=settings.webapp_url)))
+                    text="🔮 Astro Room", web_app=WebAppInfo(url=settings.webapp_url)))
         if settings.morning_push_mode == "internal":
             sched = start_scheduler(bot)
     yield
@@ -77,7 +77,7 @@ async def lifespan(app: FastAPI):
         await bot.session.close()
 
 
-app = FastAPI(title="$Astro Oracle API", version="2.0.0", lifespan=lifespan,
+app = FastAPI(title="Astro Room API", version="2.0.0", lifespan=lifespan,
               docs_url="/docs" if settings.is_dev else None, redoc_url=None)
 
 app.add_middleware(GZipMiddleware, minimum_size=1024)   # index.html ~100 KB -> ~25 KB

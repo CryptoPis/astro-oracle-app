@@ -42,7 +42,7 @@ function colourFinish(THREE) {
 
 export async function createFull(THREE, B, ctx, mods) {
   const { STATIONS, STEP } = ctx;
-  let forcedGfx = null; try { forcedGfx = new URLSearchParams(location.search).get("gfx"); } catch {}
+  let forcedGfx = null; try { if (B.S.demo) forcedGfx = new URLSearchParams(location.search).get("gfx"); } catch {}   // measuring tools, browser demo only
   if (!GFX[forcedGfx]) forcedGfx = null;
   let gfx = forcedGfx || "high";
   const host = ctx.host, AD = mods.adapt;
@@ -85,9 +85,8 @@ export async function createFull(THREE, B, ctx, mods) {
       warm = 11; await new Promise((r) => { warmDone = r; kick(); });
       texDone({ level: gfx, size: texSize, failed }); kick();
       if (room.late && room.late.length) await api.showLate(room.late);   // the extra effects, compiled in the background
-      /* then the hero assets, one station at a time, within the budget (?hero=0 keeps the simple objects, for comparisons) */
-      let noHero = false; try { noHero = new URLSearchParams(location.search).get("hero") === "0"; } catch {}
-      if (!noHero && mods.load) api.heroes = Promise.all([mods.load("hero"), mods.load("budget")]).then(([H, BG]) =>
+      /* then the hero assets, one station at a time, within the budget */
+      if (mods.load) api.heroes = Promise.all([mods.load("hero"), mods.load("budget")]).then(([H, BG]) =>
         H.startHeroes({ THREE, engine: api, room, SH: mods.shell, X, B, budget: BG, level: gfx, V: mods.V || "dev", STATIONS }))
         .catch((e) => { console.warn("chamber heroes", e); return { failed: [String(e)] }; }); });
   }
@@ -103,10 +102,9 @@ export async function createFull(THREE, B, ctx, mods) {
     compiling = false; kick();
   }
   /* adaptive quality: once the level is settled, every WINDOW frames the render scale may step (adapt.js) */
-  let qSamples = [], settledLevel = !!forcedGfx, loading = false, noAdapt = false;
-  try { noAdapt = new URLSearchParams(location.search).get("adapt") === "0"; } catch {}   // tools: measure a level as it is
+  let qSamples = [], settledLevel = !!forcedGfx, loading = false;
   function adaptStep(rawMs, now) {
-    if (noAdapt || !settledLevel || compiling || warm || loading) { qSamples = []; return; }   // a model arriving is not the device's pace
+    if (!settledLevel || compiling || warm || loading) { qSamples = []; return; }   // a model arriving is not the device's pace
     qSamples.push(rawMs); if (qSamples.length < AD.WINDOW) return;
     const q = AD.quantile(qSamples); qSamples = [];
     const next = AD.adapt(quality, q, now, gfx), changed = next.scale !== quality.scale; quality = next;

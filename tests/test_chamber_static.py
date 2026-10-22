@@ -55,12 +55,29 @@ def test_chamber_texts_have_the_same_keys_in_three_languages():
             assert CYRILLIC.search(v), f"{name} ru.{k} is not Russian"
 
 
-def test_default_ui_does_not_load_the_chamber_or_three():
+def test_the_room_is_the_only_interface():
+    """Astro Room: the page always loads the room's module; the 3D engine comes only through it (the light room never
+    downloads it). No classic interface, no switch between interfaces, no old URL flags."""
     page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
-    assert "three-0.160" not in page and "vendor/three" not in page and "THREE." not in page   # only the chamber module imports the 3D engine
+    assert "three-0.160" not in page and "vendor/three" not in page and "THREE." not in page   # only the room's module imports the 3D engine
     assert re.search(r'CHAMBER_URL = "\./static/chamber/main\.js\?v=[0-9a-f]{10}"', page), "the build stamps a content hash"
     src = (ROOT / "frontend" / "app.html").read_text(encoding="utf-8")
-    assert 'import(CHAMBER_URL)' in src and 'UI === "chamber"' in src
+    assert "import(CHAMBER_URL)" in src and "<title>Astro Room</title>" in src and "Astro Oracle" not in src
+    for gone in ('UI === "chamber"', "astro.ui", "ui_chamber", 'get("ui")', 'class="tabs"', 'id="v-home"', 'id="uiSeg"', 'id="tierSeg"',
+                 "livingArt", "Tilt", 'id="sky"', "renderPractices", 'get("hero")', 'get("adapt")'):
+        assert gone not in src, gone
+    chamber = "".join(p.read_text(encoding="utf-8") for p in CH.glob("*.js"))
+    for gone in ('data-ui', 'get("hero")', 'get("adapt")', "astro.chTier", "#v-home", "#coinVal"):
+        assert gone not in chamber, gone
+    assert 'data-ui' not in (CH / "chamber.css").read_text(encoding="utf-8")
+
+
+def test_a_room_that_cannot_load_never_leaves_an_empty_screen():
+    """No classic fallback any more: if the room's module cannot load or start, the splash stays with a message and a
+    button that reloads (a half-started room is never started twice)."""
+    src = (ROOT / "frontend" / "app.html").read_text(encoding="utf-8")
+    assert 'catch (e) { console.warn("room", e); return splashFail({ code: "room" }); }' in src
+    assert 'e.code === "room" ? t("roomFail")' in src and 'if (e.code === "room") location.reload(); else boot();' in src
 
 
 def test_three_is_vendored_and_pinned():

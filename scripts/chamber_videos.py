@@ -14,7 +14,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from scripts.chamber_check import ARGS
-from scripts.perf_probe import DIST, serve
+from scripts.devserver import DIST, serve
 
 OUT = DIST / "motion" / "chamber"
 SHOTS = DIST / "screens" / "chamber"
@@ -318,7 +318,7 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     want = [a for a in sys.argv[1:] if not a.startswith("--")]
     httpd = serve()
-    base = f"http://127.0.0.1:{httpd.server_address[1]}/preview.html?ui=chamber"
+    base = f"http://127.0.0.1:{httpd.server_address[1]}/preview.html?demo=1"
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=True, args=ARGS)
         if "--shots" in sys.argv:

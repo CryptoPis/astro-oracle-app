@@ -61,8 +61,9 @@ def test_engine_uses_the_rules():
     assert 'if (step === "lite") { ctx.onSlow(); return; }' in full and full.count("ctx.onSlow()") == 1
     assert 'setGfx("medium").then(() => { samples = []; mStart = frames + TR.SETTLE; })' in full
     assert "compiled.then(() => { mStart = frames + TR.SETTLE; })" in full
-    # the Profile label: the element exists (hidden until the chamber fills it) and the texts exist in ka/en/ru
-    assert 'id="tierNow" hidden' in (ROOT / "frontend" / "app.html").read_text(encoding="utf-8")
-    st = (CH / "stations.js").read_text(encoding="utf-8")
-    for key in ("tierNow", "gfxHigh", "gfxMedium", "gfxLite", "why_forced", "why_reduced", "why_desktop", "why_weak", "why_slowBefore", "why_noWebgl", "why_slow", "why_lost", "why_error"):
-        assert st.count(f"{key}:") == 3, key
+    # the tier is never a person's choice: no Profile selector, no stored override; a URL can force it only in the
+    # browser demo (measuring tools), never inside Telegram
+    app = (ROOT / "frontend" / "app.html").read_text(encoding="utf-8")
+    assert "tierSeg" not in app and "tierNow" not in app and "astro.chTier" not in main + app and "astro.tier" not in app
+    assert 'if (B.S.demo) forced = new URLSearchParams(location.search).get("tier")' in main
+    assert 'if (B.S.demo) forcedGfx = new URLSearchParams(location.search).get("gfx")' in full

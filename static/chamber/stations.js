@@ -1,5 +1,5 @@
 /* Oracle chamber: the stations (objects in the room) and the chamber's own texts in ka/en/ru.
-   Every practice of the app is one object; `view` is the classic view the glass panel shows for it. */
+   Every practice of the app is one object; `view` is the app's view the glass panel shows for it. */
 
 export const STEP = Math.PI * 2 / 10;   // ten objects around the room, 36° apart
 
@@ -31,14 +31,11 @@ const TX = {
     sub_tarot: "დღის კარტი და სამკარტიანი გაშლა", sub_sphere: "დასვი კითხვა და გადაწმინდე ნისლი", sub_moon: "დღევანდელი მთვარის რიტუალი",
     sub_advisor: "ჰკითხე ორაკულს, ხმა ალიდან მოდის", sub_dream: "სიზმრის ახსნა და დღიური", sub_num: "ნუმეროლოგია და დღის რიცხვები",
     sub_chart: "კუნდლი და თავსებადობა", sub_aura: "აურა ფოტოთი", sub_coffee: "ყავის ნალექის მკითხაობა",
-    sub_gift: "დღის საჩუქარი და სერია", sub_horo: "ჰოროსკოპი შენი რუკით და ცა ახლა", sub_profile: "დაბადების მონაცემები, ენა, ხმა, გრაფიკა",
+    sub_gift: "დღის საჩუქარი და სერია", sub_horo: "ჰოროსკოპი შენი რუკით და ცა ახლა", sub_profile: "დაბადების მონაცემები, ენა, ხმა",
     swipe: "გადაუსვი თითი და მიმოიხედე · შეეხე საგანს", up: "ზემოთ გადაუსვი: ვარსკვლავების გუმბათი", down: "ქვემოთ გადაუსვი: ოთახში დაბრუნება",
     domeTap: "შეეხე გუმბათს: შენი ჰოროსკოპი", compass: "ყველა პრაქტიკა", close: "დახურვა", toRoom: "ოთახში დაბრუნება",
     newToday: "დღეს ახალია", loading: "ოთახი ინთება…", lite: "მსუბუქი ვერსია", profile: "პროფილი",
-    tierNow: "ახლა მუშაობს", gfxHigh: "მაღალი", gfxMedium: "საშუალო", gfxLite: "მსუბუქი", why_forced: "ხელით არჩეული", why_reduced: "შემცირებული მოძრაობა",
-    why_desktop: "კომპიუტერი ან ვები", why_weak: "სუსტი მოწყობილობა", why_slowBefore: "ადრე ნელა მუშაობდა", why_noWebgl: "WebGL არ არის", why_slow: "ნელა მუშაობს",
-    why_lost: "გრაფიკა გაითიშა", why_error: "შეცდომა",
-    intro1: "ეს შენი მისნის ოთახია. თითის გადასმით მიმოიხედე.",
+    intro1: "კეთილი იყოს შენი მობრძანება Astro Room-ში. თითის გადასმით მიმოიხედე.",
     intro2: "შეეხე საგანს და მისი პრაქტიკა გაიხსნება: კარტები, სფერო, სარკე, წიგნი…",
     intro3: "ზემოთ ვარსკვლავების გუმბათია შენი ჰოროსკოპით. კომპასში ყველა პრაქტიკა ერთადაა.",
     next: "შემდეგი", skip: "გამოტოვება", begin: "დავიწყოთ",
@@ -52,18 +49,15 @@ const TX = {
     sub_tarot: "Card of the day and the three-card spread", sub_sphere: "Ask, then wipe the mist away", sub_moon: "Tonight's moon ritual",
     sub_advisor: "Ask the oracle: the voice comes from the flame", sub_dream: "Dream reading and journal", sub_num: "Numerology and the numbers of the day",
     sub_chart: "Kundli and compatibility", sub_aura: "Aura from a photo", sub_coffee: "Coffee grounds reading",
-    sub_gift: "Daily gift and streak", sub_horo: "Your horoscope from your chart, and the sky now", sub_profile: "Birth data, language, sound, graphics",
+    sub_gift: "Daily gift and streak", sub_horo: "Your horoscope from your chart, and the sky now", sub_profile: "Birth data, language, sound",
     swipe: "Swipe to look around · touch an object", up: "Swipe up: the star dome", down: "Swipe down: back to the room",
     domeTap: "Touch the dome: your horoscope", compass: "All practices", close: "Close", toRoom: "Back to the room",
-    newToday: "New today", loading: "The chamber is lighting up…", lite: "Light version", profile: "Profile",
-    tierNow: "Running now", gfxHigh: "High", gfxMedium: "Medium", gfxLite: "Lite", why_forced: "chosen by hand", why_reduced: "reduce motion",
-    why_desktop: "desktop or web", why_weak: "weak device", why_slowBefore: "slow earlier", why_noWebgl: "no WebGL", why_slow: "too slow",
-    why_lost: "graphics lost", why_error: "error",
-    intro1: "This is your oracle's chamber. Swipe to look around.",
+    newToday: "New today", loading: "The room is lighting up…", lite: "Light version", profile: "Profile",
+    intro1: "Welcome to Astro Room. Swipe to look around.",
     intro2: "Touch an object to open its practice: the cards, the sphere, the mirror, the book…",
     intro3: "Above you is the star dome with your horoscope. The compass lists every practice.",
     next: "Next", skip: "Skip", begin: "Let's begin",
-    birthday: "Happy birthday! Today the chamber glows gold for you.",
+    birthday: "Happy birthday! Today the room glows gold for you.",
     tabKundli: "Kundli", tabCompat: "Compatibility",
   },
   ru: {
@@ -73,14 +67,11 @@ const TX = {
     sub_tarot: "Карта дня и расклад на три карты", sub_sphere: "Задай вопрос и сотри туман", sub_moon: "Лунный ритуал на сегодня",
     sub_advisor: "Спроси оракула: голос звучит из пламени", sub_dream: "Толкование снов и дневник", sub_num: "Нумерология и числа дня",
     sub_chart: "Кундли и совместимость", sub_aura: "Аура по фото", sub_coffee: "Гадание на кофейной гуще",
-    sub_gift: "Подарок дня и серия", sub_horo: "Гороскоп по твоей карте и небо сейчас", sub_profile: "Данные рождения, язык, звук, графика",
+    sub_gift: "Подарок дня и серия", sub_horo: "Гороскоп по твоей карте и небо сейчас", sub_profile: "Данные рождения, язык, звук",
     swipe: "Проведи пальцем, чтобы осмотреться · коснись предмета", up: "Проведи вверх: звёздный купол", down: "Проведи вниз: назад в комнату",
     domeTap: "Коснись купола: твой гороскоп", compass: "Все практики", close: "Закрыть", toRoom: "Назад в комнату",
     newToday: "Новое сегодня", loading: "Комната зажигается…", lite: "Лёгкая версия", profile: "Профиль",
-    tierNow: "Сейчас работает", gfxHigh: "Высокая", gfxMedium: "Средняя", gfxLite: "Лёгкая", why_forced: "выбрано вручную", why_reduced: "уменьшение движения",
-    why_desktop: "компьютер или веб", why_weak: "слабое устройство", why_slowBefore: "раньше было медленно", why_noWebgl: "нет WebGL", why_slow: "слишком медленно",
-    why_lost: "графика отключилась", why_error: "ошибка",
-    intro1: "Это твоя комната оракула. Проведи пальцем, чтобы осмотреться.",
+    intro1: "Добро пожаловать в Astro Room. Проведи пальцем, чтобы осмотреться.",
     intro2: "Коснись предмета, и откроется его практика: карты, шар, зеркало, книга…",
     intro3: "Над тобой звёздный купол с твоим гороскопом. В компасе собраны все практики.",
     next: "Далее", skip: "Пропустить", begin: "Начнём",
@@ -89,7 +80,7 @@ const TX = {
   },
 };
 
-/* chamber text first, then the app's own i18n (so practice names stay identical in both interfaces) */
+/* the room's own text first, then the app's i18n */
 export function makeT(B) {
   return (k, vars) => {
     let s = (TX[B.S.lang] && TX[B.S.lang][k]) ?? TX.en[k];

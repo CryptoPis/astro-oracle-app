@@ -15,7 +15,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from scripts.chamber_check import ARGS
-from scripts.perf_probe import serve
+from scripts.devserver import serve
 
 ROOT = Path(__file__).resolve().parent.parent
 STEP = 0.6283185
@@ -40,7 +40,7 @@ def main() -> None:
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     httpd = serve(args.dist)
-    base = f"http://127.0.0.1:{httpd.server_address[1]}/preview.html?ui=chamber&tier=full"
+    base = f"http://127.0.0.1:{httpd.server_address[1]}/preview.html?tier=full"
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=True, args=ARGS)
         for gfx in args.gfx:

@@ -1,4 +1,4 @@
-"""Phone screenshots of every oracle-chamber station (dev tool, uses the demo build).
+"""Phone screenshots of every Astro Room station (dev tool, uses the demo build).
 
     python -m scripts.build_frontend
     python -m scripts.chamber_stations --label before                 # FULL High, FULL Medium and LITE, 360x800, Georgian
@@ -15,7 +15,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from scripts.chamber_check import ARGS
-from scripts.perf_probe import serve
+from scripts.devserver import serve
 
 ROOT = Path(__file__).resolve().parent.parent
 VP = {"width": 360, "height": 800}
@@ -54,11 +54,10 @@ def main() -> None:
     ap.add_argument("--only", nargs="*", default=None)
     ap.add_argument("--lang", default="ka")
     ap.add_argument("--out", type=Path, default=ROOT / "dist" / "screens" / "chamber-stations")
-    ap.add_argument("--no-hero", action="store_true", help="keep the simple objects (?hero=0), for before/after")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     httpd = serve()
-    base = f"http://127.0.0.1:{httpd.server_address[1]}/preview.html?ui=chamber"
+    base = f"http://127.0.0.1:{httpd.server_address[1]}/preview.html?demo=1"
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=True, args=ARGS)
         for tier in args.tiers:
@@ -68,7 +67,7 @@ def main() -> None:
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.on("console", lambda m: errors.append(m.text) if m.type == "error" and "favicon" not in m.text and "404" not in m.text else None)
-            page.goto(base + TIERS[tier] + ("&hero=0" if args.no_hero else ""))
+            page.goto(base + TIERS[tier])
             page.wait_for_function("window.__chamber && document.getElementById('splash').hidden", timeout=30000)
             page.evaluate("Promise.race([window.__chamber.engine.texReady || Promise.resolve(), new Promise((r) => setTimeout(r, 20000))])")
             # the hero assets arrive after the photographic set: wait for all of them (FULL only)

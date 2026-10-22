@@ -1,13 +1,13 @@
-<title>Astro Oracle</title>
+<title>Astro Room</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#0d0a24">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant:ital,wght@0,500;0,600;1,500;1,600&family=Jost:wght@300;400;500;600&family=Manrope:wght@400;500;600;700&family=Noto+Sans+Georgian:wdth,wght@62.5..100,300..700&family=Noto+Serif+Georgian:wght@400;500&family=Noto+Sans+Symbols:wght@400;500&display=swap">
 <style>
-/* Layout: one phone column under a living night sky. The home screen opens on a tilting "living" card of the
-   user's sign (painting or 3D constellation, different every day); practices sit in swipeable rails; a floating
-   glass tab bar. Modern sans for UI, an old-style serif only for the oracle's own voice. */
+/* Astro Room: the room (static/chamber/: three.js, or 2.5D layers on weak devices) is the whole interface; every
+   practice is an object in it. These styles are the glass-and-gold panel's content (the practices' own views), the
+   cold-start splash, toasts and sheets. Modern sans for UI, an old-style serif only for the oracle's own voice. */
 :root {
   --void: #0d0a24;        /* night sky, taken from the coin artwork */
   --dusk: #19133d;        /* raised surfaces */
@@ -25,10 +25,8 @@
   --display: "Jost", "Noto Sans Georgian", system-ui, sans-serif;
   --body: "Manrope", "Noto Sans Georgian", system-ui, sans-serif;
   --oracle: "Cormorant", "Noto Serif Georgian", Georgia, serif;
-  --tx: 0; --ty: 0;
   --glyph: "Noto Sans Symbols", "Segoe UI Symbol", "DejaVu Sans", serif;
 
-  --tab-h: 76px;
 
   /* motion language: one curve for everything, a spring only where it means something (arrival, reward) */
   /* motion language "slow celestial ritual": one calm curve, three durations, ambient loops of 20-60 s */
@@ -45,8 +43,7 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
-/* The page itself never scrolls: one dedicated scroller sits above the fixed sky, so the compositor only moves
-   one layer while scrolling and the fixed sky, fog and tab bar are never repainted by it. */
+/* The page itself never scrolls: the panel (#scroller) is the one scrolling layer, over the room. */
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 body {
   margin: 0; background: var(--void); color: var(--mist);
@@ -61,47 +58,14 @@ button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
 .sym { font-family: var(--glyph); font-variant-emoji: text; }
 
-/* ── atmosphere ── */
-/* stars are painted once into three layers; only their opacity animates (compositor, no redraw) */
-#sky { position: fixed; inset: 0; z-index: 0; pointer-events: none; contain: strict; }
-#sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-[data-tier="full"] #sky canvas:nth-child(2) { animation: twinkle 5.5s ease-in-out infinite alternate; }
-[data-tier="full"] #sky canvas:nth-child(3) { animation: twinkle 3.7s ease-in-out -2s infinite alternate; }
-@keyframes twinkle { from { opacity: .2; } to { opacity: 1; } }
-.fog { position: fixed; left: -50%; width: 200%; height: 46vh; bottom: 0; z-index: 0; pointer-events: none;
-  background:
-    radial-gradient(40% 60% at 25% 80%, rgba(139,108,255,.16), transparent 70%),
-    radial-gradient(35% 55% at 70% 90%, rgba(226,189,106,.07), transparent 70%),
-    radial-gradient(50% 70% at 50% 100%, rgba(90,70,190,.22), transparent 75%);
-  animation: drift 70s ease-in-out infinite alternate; will-change: transform; }
-[data-tier="lite"] .fog { animation: none; will-change: auto; }
-.fog.f2 { height: 34vh; opacity: .8; animation-duration: 95s; animation-direction: alternate-reverse;
-  background:
-    radial-gradient(30% 60% at 60% 85%, rgba(139,108,255,.14), transparent 70%),
-    radial-gradient(40% 50% at 15% 95%, rgba(200,190,255,.08), transparent 70%); }
-@keyframes drift { from { transform: translateX(-8%); } to { transform: translateX(8%); } }
-
 #app { position: relative; min-height: 100%; box-sizing: border-box;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-block: calc(var(--top-safe) + 8px) calc(var(--tab-h) + env(safe-area-inset-bottom, 0px) + 44px);
+  padding-block: 4px calc(env(safe-area-inset-bottom, 0px) + 34px);
   max-width: 520px; margin: 0 auto; }
 
-/* ── top bar ── */
-.top { display: flex; align-items: center; gap: 8px; min-height: 44px; min-width: 0; }
-.brand { display: flex; align-items: center; gap: 9px; margin-right: auto; min-width: 0; }
-.brand img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 1px rgba(226,189,106,.45); }
-.brand span { font: italic 600 1.3rem/1 var(--oracle); color: var(--ivory); letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.coins { display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px 6px 7px; border-radius: 99px; flex: none; white-space: nowrap; min-height: 36px;
-  background: rgba(226,189,106,.09); border: 1px solid rgba(226,189,106,.28); color: var(--ivory);
-  font-weight: 700; font-variant-numeric: tabular-nums; font-size: .95rem; }
-.coins small { color: var(--gold); font-weight: 500; font-size: .78rem; }
-.coin { width: 20px; height: 20px; flex: none; }
-.coins.bump { animation: bump .6s ease; }
+/* the coin pill in the room's top bar: a bump and a burst of sparks when coins arrive */
 @keyframes bump { 40% { transform: scale(1.12); box-shadow: 0 0 24px rgba(226,189,106,.5); } }
-.demo { font-size: .68rem; color: var(--haze); border: 1px dashed var(--veil); border-radius: 99px; padding: 3px 8px; white-space: nowrap; }
-@media (max-width: 420px) { .demo { display: none; } .coins small { display: none; } }
-@media (max-width: 350px) { .brand span { display: none; } }
 
 /* ── type ── */
 h1, h2, h3 { font-family: var(--display); color: var(--ivory); font-weight: 500; font-stretch: 87.5%; letter-spacing: -.01em; text-wrap: balance; margin: 0; }
@@ -116,7 +80,6 @@ p { margin: 0; }
 .view.enter > * { animation: fade-up var(--t3) var(--ease) both; animation-delay: calc(var(--i, 0) * 45ms); }
 @keyframes fade-up { from { opacity: 0; transform: translateY(14px); } }
 [data-tier="lite"] .view.enter > * { animation-name: fade-in; animation-duration: var(--t2); }
-.view.enter > .hero-card { animation: none; }   /* the living card has its own motion; an opacity group over its 3D tilt rasterizes badly */
 @keyframes fade-in { from { opacity: 0; } }
 .view-head { display: grid; gap: 4px; }
 .ornament { display: flex; align-items: center; gap: 12px; color: var(--gold-deep); }
@@ -142,46 +105,7 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { font-size: .85rem; padding: 4px 11px; border-radius: 99px; border: 1px solid var(--veil); color: var(--mist); background: rgba(25,19,61,.6); }
 
-/* ── home ── */
-/* living art */
-.living { position: relative; overflow: hidden; isolation: isolate; background: #0b0820; }
-.la-stage { position: absolute; inset: -6%; z-index: 0; transform: translate(calc(var(--tx) * -5px), calc(var(--ty) * -4px)); }
-.la-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: var(--fx, 50%) var(--fy, 50%);
-  filter: hue-rotate(var(--hue, 0deg)) saturate(1.08); animation: kenburns 26s ease-in-out infinite alternate; }
-[data-tier="lite"] .la-img { animation: none; transform: scale(1.06); }
-@keyframes kenburns { from { transform: scale(1.03); } to { transform: scale(1.17) translate(-1.5%, -1%); } }
-.la-fx, .la-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.la-shine { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.la-shine::before { content: ""; position: absolute; top: -10%; bottom: -10%; left: -70%; width: 60%;
-  background: linear-gradient(105deg, transparent, rgba(255,236,190,.13) 50%, transparent); animation: sweep 9s ease-in-out infinite; }
-@keyframes sweep { 0%, 55% { transform: translateX(0); } 100% { transform: translateX(330%); } }
-[data-tier="lite"] .la-shine { display: none; }
-.la-dots { position: absolute; z-index: 3; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 5px; }
-.la-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.3); }
-.la-dots i.on { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
-
-/* home hero */
-.hero-card { position: relative; border-radius: 30px; aspect-ratio: 3 / 4; max-height: 72vh; width: 100%; max-width: 100%; cursor: pointer;
-  box-shadow: 0 34px 80px -28px rgba(120,86,240,.7), 0 0 0 1px rgba(226,189,106,.22);
-  transform: perspective(1100px) rotateX(calc(var(--ty) * -1.6deg)) rotateY(calc(var(--tx) * 2deg)); }
-.hero-card::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
-  background: linear-gradient(180deg, rgba(11,8,32,.55) 0%, transparent 22%, transparent 48%, rgba(11,8,32,.94) 100%); }
-.astro-wrap { position: absolute; z-index: 1; width: 135%; aspect-ratio: 1 / 1; left: -17.5%; top: -4%; opacity: .5; pointer-events: none;
-  transform: translate(calc(var(--tx) * 6px), calc(var(--ty) * 4px)); }
-#astrolabe { width: 100%; height: 100%; display: block; animation: spin 240s linear infinite; }
-[data-tier="lite"] #astrolabe { animation: none; }
-.hero-ov { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; justify-content: space-between; padding: 16px 18px 20px; pointer-events: none; }
-.hero-ov button { pointer-events: auto; }
-.hero-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-.pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 99px; font-size: .8rem; color: var(--ivory);
-  background: rgba(11,8,32,.62); border: 1px solid rgba(255,255,255,.14); }
-.pill canvas { width: 18px; height: 18px; display: block; }
-.hero-bottom { display: grid; gap: 6px; }
-.greet { font: italic 500 1.12rem/1.3 var(--oracle); color: var(--mist); }
-.hero-sign { font: 300 3.1rem/1 var(--display); font-stretch: 80%; letter-spacing: -.02em; color: var(--ivory); text-shadow: 0 2px 30px rgba(0,0,0,.6); }
-.hero-sub { font-size: .88rem; color: var(--mist); opacity: .85; }
-.hero-actions { display: flex; gap: 8px; margin-top: 8px; }
-.hero-actions .btn { flex: 1 1 0; min-width: 0; padding: 0 10px; font-size: .86rem; white-space: nowrap; }
+/* ── daily energy, numbers, gift ── */
 .energy { display: grid; gap: 14px; }
 .quote { font: italic 500 1.7rem/1.24 var(--oracle); color: var(--ivory); text-wrap: pretty; }
 .focus { color: var(--haze); font-size: .92rem; }
@@ -200,24 +124,6 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 .sec { display: grid; gap: 12px; }
 .sec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .sec-head span { font-size: .82rem; color: var(--haze); }
-.rail { display: flex; align-items: stretch; gap: 12px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; overscroll-behavior-x: contain; scrollbar-width: none; padding-block: 8px 26px;
-  margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); padding-inline: max(16px, env(safe-area-inset-left, 0px)); scroll-padding-inline: max(16px, env(safe-area-inset-left, 0px)); }
-.rail::-webkit-scrollbar { display: none; }
-.pcard { --c: #8b6cff; flex: 0 0 146px; scroll-snap-align: start; position: relative; display: grid; justify-items: center; align-content: start; gap: 7px;
-  padding: 14px 10px 14px; border-radius: 24px; border: 1px solid var(--glass-edge); color: var(--mist); text-align: center;
-  background: radial-gradient(110% 80% at 50% 0%, color-mix(in srgb, var(--c) 34%, transparent), transparent 72%), linear-gradient(180deg, rgba(37,28,88,.8), rgba(16,12,44,.9));
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 18px 40px -24px color-mix(in srgb, var(--c) 80%, transparent);
-  /* flat on purpose: Android WebView drops the paint of 3D-transformed items inside a horizontal scroller
-     (only the floating icon stayed visible). Tilt lives on the single hero card only. */
-  isolation: isolate; transition: filter var(--t1) var(--ease), border-color var(--t1) var(--ease); }
-.pcard:active { filter: brightness(1.18); }
-
-@keyframes bob { 50% { transform: translateY(-5px); } }
-.pcard b { font: 500 .96rem/1.2 var(--display); font-stretch: 87.5%; color: var(--ivory); text-wrap: balance; }
-.pcard small { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; max-width: 100%;
-  font: 700 .82rem/1 var(--body); color: #f8e3a8; padding: 5px 10px 5px 6px; border-radius: 99px;
-  background: rgba(226,189,106,.17); font-variant-numeric: tabular-nums; letter-spacing: .01em; }
-.mini-coin { width: 15px; height: 15px; flex: none; }
 
 /* ── zodiac strip ── */
 .strip { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; overscroll-behavior-x: contain; scrollbar-width: none;
@@ -235,8 +141,11 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 .sign .own { font-size: .64rem; color: var(--gold); margin-top: -4px; }
 
 .reading { display: grid; gap: 18px; }
-.sign-card { position: relative; border-radius: 26px; aspect-ratio: 16 / 11; max-height: 42vh; width: 100%; max-width: 100%; margin: 0 auto; cursor: pointer;
-  box-shadow: 0 26px 60px -26px rgba(120,86,240,.7), 0 0 0 1px rgba(226,189,106,.2); }
+/* the sign's engraved art above a horoscope */
+.sign-card { position: relative; border-radius: 26px; aspect-ratio: 16 / 11; max-height: 42vh; width: 100%; max-width: 100%; margin: 0 auto;
+  display: grid; place-items: center; overflow: hidden;
+  background: radial-gradient(70% 60% at 50% 42%, color-mix(in srgb, var(--aura, #8b6cff) 22%, transparent), transparent 70%), radial-gradient(90% 80% at 50% 50%, #1a1347, #0b0820 75%); }
+.sign-card .art { width: auto; height: 82%; aspect-ratio: 1 / 1; }
 .sign-name { display: grid; gap: 2px; text-align: center; }
 .sign-name h1 { font-weight: 300; font-size: 2.3rem; font-stretch: 80%; }
 .medal { width: 112px; height: 112px; margin: 6px auto 0; border-radius: 50%; display: grid; place-items: center; font-size: 3.4rem; color: var(--gold);
@@ -315,7 +224,6 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 .empty { color: var(--haze); font-style: italic; padding: 8px 0; }
 
 /* ── sub-views ── */
-.back-link { justify-self: start; display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 4px 0; color: var(--gold); font-size: .95rem; }
 .num-hero { position: relative; display: grid; place-items: center; width: min(280px, 100%); aspect-ratio: 1 / 1; max-width: 100%; margin: 0 auto; }
 .num-hero img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .5; animation: spin 240s linear infinite; }
 [data-tier="lite"] .num-hero img { animation: none; }
@@ -346,16 +254,6 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 .orb-stage[data-tone="no"] { --tone-c: rgba(200,210,230,.45); }
 .center { text-align: center; }
 
-/* ── advisor banner ── */
-.oracle { display: grid; grid-template-columns: 78px 1fr auto; align-items: center; gap: 14px; width: 100%; text-align: left;
-  padding: 12px 18px 12px 12px; border-radius: 24px; border: 1px solid rgba(226,189,106,.3); color: var(--mist);
-  background: radial-gradient(120% 160% at 0% 50%, rgba(63,184,168,.25), transparent 60%), linear-gradient(160deg, rgba(43,35,96,.85), rgba(20,15,52,.9));
-  box-shadow: 0 20px 50px -28px rgba(63,184,168,.8); }
-.oracle img { width: 78px; height: 78px; animation: bob 6s ease-in-out infinite; }
-.oracle b { display: block; font: 500 1.25rem/1.15 var(--display); font-stretch: 87.5%; color: var(--ivory); }
-.oracle span { font-size: .88rem; color: var(--haze); }
-.oracle i { font-style: normal; color: var(--gold); font-size: 1.6rem; }
-
 /* ── moon ── */
 #moonCanvas { width: min(240px, 70%); aspect-ratio: 1 / 1; max-width: 100%; display: block; margin: 0 auto; }
 .facts { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
@@ -383,7 +281,7 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 .msg.ai.typing { display: flex; align-items: center; gap: 10px; color: var(--haze); font-style: italic; }
 .msg.ai.typing .orb { width: 20px; height: 20px; }
 .chips.ask button { font: inherit; font-size: .86rem; padding: 7px 12px; border-radius: 99px; border: 1px solid rgba(226,189,106,.35); background: rgba(25,19,61,.7); color: var(--mist); text-align: left; }
-.composer { position: sticky; bottom: calc(var(--tab-h) + env(safe-area-inset-bottom, 0px) + 12px); display: flex; gap: 8px; padding: 8px; border-radius: 18px;
+.composer { position: sticky; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); display: flex; gap: 8px; padding: 8px; border-radius: 18px;
   background: rgba(13,10,36,.96); border: 1px solid var(--veil); }
 .composer .field { border: 0; background: transparent; padding: 10px; min-height: 0; flex: 1; min-width: 0; resize: none; }
 .composer .btn { min-height: 44px; padding: 0 16px; }
@@ -442,7 +340,6 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 .inline .field { flex: 1; min-width: 0; }
 .ledger { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .ledger td { padding: 9px 2px; border-bottom: 1px solid var(--veil); }
-.ch-opts { display: grid; gap: 8px; margin-top: 10px; }
 .ledger td:last-child { text-align: right; color: var(--gold); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ledger td small { color: var(--haze); }
 
@@ -451,23 +348,6 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 .orb { width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f6e2ae, var(--gold) 40%, transparent 72%);
   box-shadow: 0 0 40px rgba(226,189,106,.45), 0 0 80px rgba(139,108,255,.35); animation: breathe 1.8s ease-in-out infinite; }
 @keyframes breathe { 50% { transform: scale(.82); opacity: .7; } }
-
-/* ── tabs ── */
-.tab-fade { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; pointer-events: none;
-  height: calc(var(--tab-h) + env(safe-area-inset-bottom, 0px) + 48px);
-  background: linear-gradient(180deg, rgba(13,10,36,0), rgba(13,10,36,.78) 55%, rgba(13,10,36,.96)); }
-.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; justify-content: center; pointer-events: none;
-  padding: 0 max(12px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)); }
-.tabs-in { display: flex; width: 100%; max-width: 500px; pointer-events: auto; padding: 4px; border-radius: 26px;
-  background: rgba(20,14,52,.72); border: 1px solid var(--glass-edge); box-shadow: 0 18px 40px -12px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.07);
-}
-[data-tier="full"] .tabs-in { backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3); }
-[data-tier="lite"] .tabs-in { background: linear-gradient(180deg, rgba(30,22,72,.97), rgba(16,12,44,.98)); }
-.tab { flex: 1; display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 56px; border: 0; border-radius: 22px; background: none; color: var(--haze); font-size: .7rem; transition: background .25s, color .25s; }
-
-.tab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.tab[aria-current="page"] { color: var(--gold); }
-.tab[aria-current="page"] svg { filter: drop-shadow(0 0 6px rgba(226,189,106,.6)); }
 
 /* ── toast & sheet ── */
 #toast { position: fixed; left: 50%; top: calc(var(--top-safe) + 12px); transform: translate(-50%, -140%); z-index: 20; max-width: min(92vw, 420px);
@@ -492,21 +372,14 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 :lang(ka) .quote { font-size: 1.5rem; line-height: 1.35; }
 
 /* surfaces */
-.gift, .oracle, .seg, .composer, .advice, .msg.ai, .photo-pick, #toast, .sheet form .field, .rashi {
+.gift, .seg, .composer, .advice, .msg.ai, .photo-pick, #toast, .sheet form .field, .rashi {
   border: 1px solid transparent; background: var(--surf) padding-box, var(--hair) border-box; box-shadow: var(--inner); }
 .gift { border-radius: 26px; }
 .advice { background: linear-gradient(180deg, rgba(226,189,106,.09), rgba(40,30,90,.55)) padding-box, var(--hair) border-box; padding: 18px 20px; }
-.oracle { background: radial-gradient(120% 160% at 0% 50%, rgba(63,184,168,.24), transparent 60%) padding-box, var(--surf) padding-box, var(--hair) border-box;
-  box-shadow: var(--inner), 0 20px 50px -28px rgba(63,184,168,.8); }
 .photo-pick { border-style: solid; }
 .field { transition: border-color var(--t1) var(--ease), box-shadow var(--t1) var(--ease); }
 .field:focus { outline: none; border-color: rgba(226,189,106,.55); box-shadow: 0 0 0 3px rgba(226,189,106,.12); }
 .chip { background: linear-gradient(rgba(25,19,61,.6), rgba(25,19,61,.6)) padding-box, linear-gradient(155deg, rgba(226,189,106,.45), rgba(139,108,255,.2)) border-box; border-color: transparent; }
-.pill { background: linear-gradient(rgba(11,8,32,.62), rgba(11,8,32,.62)) padding-box, linear-gradient(155deg, rgba(240,210,142,.5), rgba(255,255,255,.06) 50%, rgba(226,189,106,.25)) border-box; border-color: transparent; }
-.pcard { border: 1px solid transparent;
-  background: radial-gradient(110% 80% at 50% 0%, color-mix(in srgb, var(--c) 34%, transparent), transparent 72%) padding-box,
-    linear-gradient(180deg, rgba(37,28,88,.82), rgba(16,12,44,.92)) padding-box, var(--hair) border-box; }
-.pcard small { border: 1px solid rgba(226,189,106,.4); }
 
 /* engraved corners */
 .gift, .advice, .photo-pick, .sheet form { position: relative; }
@@ -544,38 +417,15 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--aura, #e2bd6a) 16%, transparent), 0 0 26px color-mix(in srgb, var(--aura, #e2bd6a) 55%, transparent);
   background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--aura, #e2bd6a) 30%, #2a2160), var(--dusk)); }
 
-/* element aura on the living cards */
-.hero-card { box-shadow: 0 34px 80px -28px color-mix(in srgb, var(--aura, #7856f0) 75%, transparent), 0 0 0 1px rgba(226,189,106,.24); }
+/* the element's aura round the sign's art */
 .sign-card { box-shadow: 0 26px 64px -24px color-mix(in srgb, var(--aura, #7856f0) 75%, transparent), 0 0 0 1px rgba(226,189,106,.22); }
 
-/* tab bar: a gold lens slides to the current tab */
-.tabs-in { position: relative; border: 1px solid transparent; background: linear-gradient(rgba(20,14,52,.78), rgba(20,14,52,.78)) padding-box, var(--hair) border-box; }
-[data-tier="lite"] .tabs-in { background: linear-gradient(180deg, rgba(30,22,72,.97), rgba(16,12,44,.98)) padding-box, var(--hair) border-box; }
-.tab { position: relative; z-index: 1; transition: color var(--t2) var(--ease); }
-.tab svg { transition: transform var(--t2) var(--ease-spring); }
-.tab[aria-current="page"] svg { transform: translateY(-2px); }
-.tab:active svg { transform: scale(.9); }
-.tab-ind { position: absolute; z-index: 0; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 5); border-radius: 22px; pointer-events: none;
-  background: radial-gradient(90% 100% at 50% 0%, rgba(226,189,106,.24), rgba(226,189,106,.05) 70%);
-  box-shadow: inset 0 0 0 1px rgba(226,189,106,.3), inset 0 1px 0 rgba(255,240,210,.18);
-  transform: translateX(calc(var(--ti, 0) * 100%)); transition: transform 460ms var(--ease-spring); }
-.tab-ind::after { content: ""; position: absolute; left: 50%; bottom: 5px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 8px var(--gold); }
-
-/* constellation drawn across the sky when you travel between views */
-#veil { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: 0; }
-#veil path { fill: none; stroke: rgba(240,210,142,.55); stroke-width: .9; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
-#veil circle { fill: #fbe7b3; }
-#veil.on { animation: veil-fade 2.2s var(--ease) forwards; }
-#veil.on path { animation: veil-draw 1s var(--ease) forwards; }
-@keyframes veil-draw { to { stroke-dashoffset: 0; } }
-@keyframes veil-fade { 0% { opacity: 0; } 12%, 55% { opacity: 1; } 100% { opacity: 0; } }
-
 /* coins: count-up and a burst of sparks */
-.coins { position: relative; }
-.coins .spark { position: absolute; left: 16px; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; pointer-events: none;
+.ch-coins { position: relative; }
+.ch-coins .spark { position: absolute; left: 16px; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle, #fff6d6, #e2bd6a 55%, transparent 72%); animation: spark .85s var(--ease) forwards; }
 @keyframes spark { from { transform: rotate(var(--a)) translateX(0) scale(1.3); opacity: 1; } to { transform: rotate(var(--a)) translateX(var(--d)) scale(.2); opacity: 0; } }
-.coins.bump { animation: bump var(--t3) var(--ease-spring); }
+.ch-coins.bump { animation: bump var(--t3) var(--ease-spring); }
 #toast { transform: translate(-50%, calc(-100% - 48px)); visibility: hidden; transition: transform 520ms var(--ease-spring), visibility 0s 520ms; }
 #toast.show { transform: translate(-50%, 0); visibility: visible; transition: transform 520ms var(--ease-spring), visibility 0s; }
 
@@ -717,21 +567,10 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 @keyframes tw { from { opacity: .25; } to { opacity: 1; } }
 [data-tier="full"] .art.live .glow { animation: glow-pulse 5s ease-in-out infinite; transform-origin: 60px 60px; }
 @keyframes glow-pulse { 50% { opacity: .55; } }
-.pcard-art { width: 108px; height: 108px; max-width: 100%; display: block; animation: bob 6s ease-in-out infinite; }
-.pcard:nth-child(2n) .pcard-art { animation-delay: -2s; } .pcard:nth-child(3n) .pcard-art { animation-delay: -4s; }
-.scrolling .pcard-art, .scrolling .oracle .ic { animation-play-state: paused; }
-.oracle .ic { width: 78px; height: 78px; display: block; }
 .ball .art { filter: drop-shadow(0 0 26px rgba(139,108,255,.45)); }
 .ball.charging .art { animation: charge 1.6s ease-in-out; }
 .num-hero .art { position: absolute; inset: 0; opacity: .75; }
 .photo-pick .hero-ic { width: 120px; height: 120px; }
-.la-engrave { position: absolute; inset: 0; display: grid; place-items: center;
-  background: radial-gradient(70% 60% at 50% 42%, color-mix(in srgb, var(--aura, #8b6cff) 22%, transparent), transparent 70%),
-    radial-gradient(90% 80% at 50% 50%, #1a1347, #0b0820 75%); }
-.la-engrave .art { width: 74%; height: 74%; }
-/* home hero (portrait): the art keeps to the upper part, the greeting and sign name sit on empty sky below it */
-.hero-card .la-engrave { place-items: start center; padding-top: 11%; }
-.hero-card .la-engrave .art { width: 52%; height: auto; aspect-ratio: 1 / 1; }
 .empty::before, .note.empty-art::before { content: ""; display: block; width: 44px; height: 44px; margin: 0 auto 8px; opacity: .8;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44' fill='none' stroke='%23e2bd6a'%3E%3Ccircle cx='22' cy='22' r='20' stroke-width='.8'/%3E%3Ccircle cx='22' cy='22' r='15' stroke-width='.5' stroke-dasharray='1 3'/%3E%3Cpath d='M22 12 24 20 32 22 24 24 22 32 20 24 12 22 20 20Z' fill='%23e2bd6a' stroke='none'/%3E%3C/svg%3E") center / contain no-repeat; }
 .empty { text-align: center; }
@@ -762,29 +601,10 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 
 
 /* ═════════ motion: slow celestial ritual ═════════ */
-/* living sky: three depth layers drift at their own pace, a nebula breathes, a rare meteor */
-#sky canvas.layer { inset: -24px; width: calc(100% + 48px); height: calc(100% + 48px); }
-#sky #nebula { inset: -6%; width: 112%; height: 112%; opacity: .75; }
-[data-tier="full"] #sky #nebula { animation: neb-breathe 46s ease-in-out infinite alternate; }
-@keyframes neb-breathe { from { opacity: .55; transform: scale(1); } to { opacity: .9; transform: scale(1.05); } }
-[data-tier="full"] #sky canvas.l0 { animation: drift-far 60s ease-in-out infinite alternate, twinkle 7s ease-in-out infinite alternate; }
-[data-tier="full"] #sky canvas.l1 { animation: drift-mid 42s ease-in-out infinite alternate, twinkle 5.5s ease-in-out -2s infinite alternate; }
-[data-tier="full"] #sky canvas.l2 { animation: drift-near 28s ease-in-out infinite alternate, twinkle 3.9s ease-in-out -1s infinite alternate; }
-@keyframes drift-far { to { transform: translate3d(-6px, -4px, 0); } }
-@keyframes drift-mid { to { transform: translate3d(-12px, -7px, 0); } }
-@keyframes drift-near { to { transform: translate3d(-20px, -12px, 0); } }
-#sky .meteor { position: absolute; width: 140px; height: 1.5px; border-radius: 2px; opacity: 0; pointer-events: none;
-  background: linear-gradient(90deg, rgba(255,246,220,0), rgba(255,246,220,.95)); transform-origin: 100% 50%; }
-#sky .meteor.go { animation: meteor 1.3s var(--ease) forwards; }
-@keyframes meteor { 0% { opacity: 0; transform: rotate(var(--ang)) translateX(0) scaleX(.3); } 15% { opacity: 1; }
-  100% { opacity: 0; transform: rotate(var(--ang)) translateX(260px) scaleX(1); } }
-.scrolling #sky #nebula { animation-play-state: paused; }
-
 /* screen arrival: content rises out of a soft blur into focus, in order */
 .view.enter > * { animation: rise-focus var(--t3) var(--ease) both; animation-delay: calc(var(--i, 0) * 70ms); }
 @keyframes rise-focus { from { opacity: 0; filter: blur(8px); transform: translateY(16px); } }
 [data-tier="lite"] .view.enter > * { animation-name: fade-in; animation-duration: var(--t2); }
-#veil.on path { animation-duration: var(--t3); }
 
 /* code-drawn art: a slow light travels along the lines (live art, full tier) */
 .art .sheen > * { stroke: #fff4d6; stroke-width: 1.7; stroke-dasharray: .05 .95; stroke-dashoffset: 1; opacity: 0; }
@@ -833,9 +653,8 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 .ring-loader .r2 { transform-origin: 32px 32px; animation: spin 11s linear infinite reverse; }
 .msg.ai.typing .ring-loader { width: 22px; height: 22px; }
 
-/* paused while the user scrolls, or while the element is off screen */
-.scrolling .la-img, .scrolling .la-shine::before, .scrolling .fog, .scrolling #astrolabe, .scrolling .pcard img, .scrolling .fan .fc,
-.scrolling #sky canvas, .scrolling .oracle img, [data-off] *, [data-off] { animation-play-state: paused !important; }
+/* paused while the user scrolls */
+.scrolling .fan .fc { animation-play-state: paused !important; }
 .coll, .journal, .ledger { content-visibility: auto; contain-intrinsic-size: auto 420px; }
 
 /* ── cold start ── */
@@ -869,41 +688,15 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
     <circle class="star" cx="62" cy="128" r="1.8"/><circle class="star" cx="84" cy="92" r="2.4"/><circle class="star" cx="112" cy="102" r="2"/>
     <circle class="star" cx="130" cy="70" r="2.6"/><circle class="star" cx="138" cy="132" r="1.6"/>
   </svg>
-  <p class="sp-title">Astro Oracle</p>
+  <p class="sp-title">Astro Room</p>
   <p class="sp-text" id="splashText"></p>
   <button class="btn ghost" id="splashRetry" type="button" hidden></button>
 </div>
-<div id="sky" aria-hidden="true"></div>
-<div class="fog" aria-hidden="true"></div>
-<div class="fog f2" aria-hidden="true"></div>
-<svg id="veil" aria-hidden="true"></svg>
-
 <div id="scroller">
 <div id="app">
-  <header class="top">
-    <div class="brand"><img src="static/img/logo.webp" alt=""><span>Astro Oracle</span></div>
-    <span class="demo" id="demoPill" hidden data-i18n="demo"></span>
-    <div class="coins" id="coins" aria-live="polite">
-      <svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><defs><radialGradient id="cg" cx="40%" cy="35%"><stop offset="0" stop-color="#f8e3a8"/><stop offset=".6" stop-color="#e2bd6a"/><stop offset="1" stop-color="#a9813c"/></radialGradient></defs><circle cx="12" cy="12" r="11" fill="url(#cg)"/><circle cx="12" cy="12" r="8.2" fill="none" stroke="#7d5c24" stroke-width=".8"/><path d="M12 6.5l1.4 4.1 4.1 1.4-4.1 1.4L12 17.5l-1.4-4.1L6.5 12l4.1-1.4z" fill="#5b3f12"/></svg>
-      <span id="coinVal">–</span><small>$AST</small>
-    </div>
-  </header>
-
   <main>
-    <!-- HOME -->
-    <section class="view" id="v-home">
-      <div class="hero-card" id="heroCard">
-        <div class="astro-wrap" aria-hidden="true"><canvas id="astrolabe"></canvas></div>
-        <div class="hero-ov">
-          <div class="hero-top"><span class="pill" id="todayLine"></span><span class="pill"><canvas id="moonMini" aria-hidden="true"></canvas><span id="moonLine"></span></span></div>
-          <div class="hero-bottom">
-            <p class="greet" id="greet"></p>
-            <h1 class="hero-sign" id="heroSign"></h1>
-            <p class="hero-sub" id="heroSub"></p>
-            <div class="hero-actions"><button class="btn glass" id="heroHoro" data-i18n="heroHoro"></button><button class="btn glass" data-go="tarot" data-i18n="cardOfDay"></button></div>
-          </div>
-        </div>
-      </div>
+    <!-- HOROSCOPE -->
+    <section class="view" id="v-horo" hidden>
       <div class="energy">
         <p class="label" data-i18n="energy"></p>
         <p class="quote" id="quote">…</p>
@@ -912,6 +705,14 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
         <p class="energy-why" id="energyWhy" hidden></p>
         <p class="energy-day" id="energyDay" hidden></p>
       </div>
+      <div class="view-head"><h1 data-i18n="horoTitle"></h1><p class="muted" data-i18n="horoSub"></p></div>
+      <div class="strip" id="strip" role="group"></div>
+      <div class="seg" id="periodSeg">
+        <button data-period="day" aria-pressed="true" data-i18n="pDay"></button>
+        <button data-period="week" aria-pressed="false" data-i18n="pWeek"></button>
+        <button data-period="month" aria-pressed="false" data-i18n="pMonth"></button>
+      </div>
+      <div id="horoOut"></div>
       <div class="sec sky-sec" id="skySec" hidden>
         <div class="sec-head"><h2 data-i18n="skyNow"></h2><span id="skyAt"></span></div>
         <div class="retro" id="retro" hidden></div>
@@ -921,32 +722,6 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
         <div class="pl-list" id="plList"></div>
       </div>
       <div class="report" id="report" hidden></div>
-      <div class="gift" id="gift">
-        <div class="gift-top"><h3 data-i18n="giftTitle"></h3><span class="muted" id="streakText"></span></div>
-        <div class="pips" id="pips" aria-hidden="true"></div>
-        <p class="frz" id="frz" hidden></p>
-        <button class="btn wide" id="giftBtn"></button>
-      </div>
-      <div class="sec"><div class="sec-head"><h2 data-i18n="secToday"></h2></div><div class="rail" id="railToday"></div></div>
-      <button class="oracle" data-go="advisor"><span class="ic" id="oracleArt"></span><div><b data-i18n="advTitle"></b><span data-i18n="advBanner"></span></div><i aria-hidden="true">›</i></button>
-      <div class="sec"><div class="sec-head"><h2 data-i18n="secDivination"></h2></div><div class="rail" id="railDiv"></div></div>
-      <div class="sec"><div class="sec-head"><h2 data-i18n="secChart"></h2></div><div class="rail" id="railChart"></div></div>
-      <div class="energy">
-        <p class="label" data-i18n="lucky"></p>
-        <div class="lucky" id="lucky"></div>
-      </div>
-    </section>
-
-    <!-- HOROSCOPE -->
-    <section class="view" id="v-horo" hidden>
-      <div class="view-head"><h1 data-i18n="horoTitle"></h1><p class="muted" data-i18n="horoSub"></p></div>
-      <div class="strip" id="strip" role="group"></div>
-      <div class="seg" id="periodSeg">
-        <button data-period="day" aria-pressed="true" data-i18n="pDay"></button>
-        <button data-period="week" aria-pressed="false" data-i18n="pWeek"></button>
-        <button data-period="month" aria-pressed="false" data-i18n="pMonth"></button>
-      </div>
-      <div id="horoOut"></div>
     </section>
 
     <!-- TAROT -->
@@ -990,14 +765,16 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 
     <!-- NUMEROLOGY -->
     <section class="view" id="v-num" hidden>
-      <button class="back-link" data-go="home"><span aria-hidden="true">‹</span><span data-i18n="back"></span></button>
+      <div class="energy">
+        <p class="label" data-i18n="lucky"></p>
+        <div class="lucky" id="lucky"></div>
+      </div>
       <div class="view-head center"><h1 data-i18n="numTitle"></h1><p class="muted" data-i18n="numSub"></p></div>
       <div id="numOut"></div>
     </section>
 
     <!-- SPHERE -->
     <section class="view" id="v-sphere" hidden>
-      <button class="back-link" data-go="home"><span aria-hidden="true">‹</span><span data-i18n="back"></span></button>
       <div class="view-head center"><h1 data-i18n="sphereTitle"></h1><p class="muted" data-i18n="sphereSub"></p></div>
       <input class="field" id="sphereQ" maxlength="200" data-i18n-ph="spherePh">
       <div class="orb-stage">
@@ -1013,7 +790,6 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 
     <!-- MOON RITUAL -->
     <section class="view" id="v-moon" hidden>
-      <button class="back-link" data-go="home"><span aria-hidden="true">‹</span><span data-i18n="back"></span></button>
       <div class="view-head center"><h1 data-i18n="moonTitle"></h1><p class="muted" data-i18n="moonSub"></p></div>
       <canvas id="moonCanvas" aria-hidden="true"></canvas>
       <div id="moonOut"></div>
@@ -1021,7 +797,6 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 
     <!-- COMPATIBILITY -->
     <section class="view" id="v-compat" hidden>
-      <button class="back-link" data-go="home"><span aria-hidden="true">‹</span><span data-i18n="back"></span></button>
       <div class="view-head center"><h1 data-i18n="compatTitle"></h1><p class="muted" data-i18n="compatSub"></p></div>
       <div class="duo" id="duo"></div>
       <form class="form-grid" id="compatForm">
@@ -1035,7 +810,6 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 
     <!-- AI ASTROLOGER -->
     <section class="view" id="v-advisor" hidden>
-      <button class="back-link" data-go="home"><span aria-hidden="true">‹</span><span data-i18n="back"></span></button>
       <div class="view-head center"><h1 data-i18n="advTitle"></h1><p class="muted" data-i18n="advSub"></p></div>
       <div class="chat" id="chat" aria-live="polite"></div>
       <div class="chips ask" id="askChips"></div>
@@ -1048,13 +822,11 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 
     <!-- AURA / COFFEE -->
     <section class="view" id="v-aura" hidden>
-      <button class="back-link" data-go="home"><span aria-hidden="true">‹</span><span data-i18n="back"></span></button>
       <div class="view-head center"><h1 data-i18n="auraTitle"></h1><p class="muted" data-i18n="auraSub"></p></div>
       <div class="photo-pick" data-kind="aura"></div>
       <div id="auraOut"></div>
     </section>
     <section class="view" id="v-coffee" hidden>
-      <button class="back-link" data-go="home"><span aria-hidden="true">‹</span><span data-i18n="back"></span></button>
       <div class="view-head center"><h1 data-i18n="coffeeTitle"></h1><p class="muted" data-i18n="coffeeSub"></p></div>
       <div class="photo-pick" data-kind="coffee"></div>
       <div id="coffeeOut"></div>
@@ -1062,7 +834,6 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 
     <!-- KUNDLI -->
     <section class="view" id="v-kundli" hidden>
-      <button class="back-link" data-go="home"><span aria-hidden="true">‹</span><span data-i18n="back"></span></button>
       <div class="view-head center"><h1 data-i18n="kundliTitle"></h1><p class="muted" data-i18n="kundliSub"></p></div>
       <div id="kundliOut"></div>
     </section>
@@ -1099,25 +870,11 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
           <button data-lang="ru" aria-pressed="false">Русский</button>
         </div>
       </div>
-      <div class="form-row" id="uiRow">
-        <span class="label" data-i18n="uiLabel"></span>
-        <div class="seg" id="uiSeg">
-          <button data-ui="classic" aria-pressed="false" data-i18n="uiClassic"></button>
-          <button data-ui="chamber" aria-pressed="false" data-i18n="uiChamber"></button>
-        </div>
-        <div class="ch-opts" id="chOpts" hidden>
-          <span class="label" data-i18n="tierLabel"></span>
-          <div class="seg" id="tierSeg">
-            <button data-tier="auto" aria-pressed="false" data-i18n="tierAuto"></button>
-            <button data-tier="full" aria-pressed="false" data-i18n="tierFull"></button>
-            <button data-tier="lite" aria-pressed="false" data-i18n="tierLite"></button>
-          </div>
-          <p class="hint" id="tierNow" hidden></p><!-- the chamber fills it: the tier really running, and why Lite -->
-          <span class="label" data-i18n="soundLabel"></span>
-          <div class="seg" id="soundSeg">
-            <button data-sound="off" aria-pressed="false" data-i18n="soundOff"></button>
-            <button data-sound="on" aria-pressed="false" data-i18n="soundOn"></button>
-          </div>
+      <div class="form-row">
+        <span class="label" data-i18n="soundLabel"></span>
+        <div class="seg" id="soundSeg">
+          <button data-sound="off" aria-pressed="false" data-i18n="soundOff"></button>
+          <button data-sound="on" aria-pressed="false" data-i18n="soundOn"></button>
         </div>
       </div>
       <div class="form-row">
@@ -1131,23 +888,18 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
         <table class="ledger"><tbody id="ledger"></tbody></table>
       </div>
     </section>
-    <!-- ORACLE CHAMBER: the glass panel's own content (only used when the chamber UI is on) -->
-    <section class="view" id="v-chamber" hidden><div id="chPanel"></div></section>
+    <!-- the panel's own content for the room's objects (a stage's reading, the gift chest) -->
+    <section class="view" id="v-chamber" hidden><div id="chPanel">
+      <div class="gift" id="gift">
+        <div class="gift-top"><h3 data-i18n="giftTitle"></h3><span class="muted" id="streakText"></span></div>
+        <div class="pips" id="pips" aria-hidden="true"></div>
+        <p class="frz" id="frz" hidden></p>
+        <button class="btn wide" id="giftBtn"></button>
+      </div>
+    </div></section>
   </main>
 </div>
 </div>
-
-<div class="tab-fade" aria-hidden="true"></div>
-<nav class="tabs" data-i18n-aria="navMain">
-  <div class="tabs-in">
-    <i class="tab-ind" aria-hidden="true"></i>
-    <button class="tab" data-tab="home" aria-current="page"><svg viewBox="0 0 24 24"><path d="M15.5 4.5a8 8 0 1 0 4 11.5 6.5 6.5 0 0 1-4-11.5z"/><path d="M18 3.5l.6 1.6 1.6.6-1.6.6L18 7.9l-.6-1.6-1.6-.6 1.6-.6z"/></svg><span data-i18n="tHome"></span></button>
-    <button class="tab" data-tab="horo"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2 2M17.4 17.4l2 2M4.6 19.4l2-2M17.4 6.6l2-2"/></svg><span data-i18n="tHoro"></span></button>
-    <button class="tab" data-tab="tarot"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="10" height="15" rx="1.5" transform="rotate(-10 8.5 12.5)"/><rect x="10" y="3.5" width="10" height="15" rx="1.5"/><path d="M15 8.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span data-i18n="tTarot"></span></button>
-    <button class="tab" data-tab="dream"><svg viewBox="0 0 24 24"><path d="M6.5 18.5h11a4 4 0 0 0 .4-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 6.5 18.5z"/><path d="M9 21.5h6"/></svg><span data-i18n="tDream"></span></button>
-    <button class="tab" data-tab="profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span data-i18n="tProfile"></span></button>
-  </div>
-</nav>
 
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -1177,11 +929,10 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 const I18N = {
   ka: {
     waking:"ცა იღვიძებს…", wakeSlow:"სერვერი იღვიძებს. ამას ნახევარი წუთი შეიძლება დასჭირდეს.", wakeFail:"ვარსკვლავებს ვერ დავუკავშირდით.", retry:"თავიდან ცდა",
-    demo:"დემო რეჟიმი", tHome:"ცა", tHoro:"ჰოროსკოპი", tTarot:"ტარო", tDream:"სიზმრები", tProfile:"პროფილი",
     energy:"დღის ენერგია", lucky:"დღის რიცხვები", giftTitle:"დღის საჩუქარი", focusLbl:"დღის თემა",
     giftBtn:"მიიღე +{n} $AST", giftDone:"დღევანდელი საჩუქარი მიღებულია. ხვალ ისევ შემოიარე.", streak:"სერია: {n} დღე",
-    cardOfDay:"დღის კარტი", cardOfDaySub:"ერთი კარტი, ერთი გზავნილი დღევანდელი დღისთვის.", open:"გაშლა",
-    morning:"დილა მშვიდობისა", day:"გამარჯობა", evening:"საღამო მშვიდობისა", night:"ღამე მშვიდობისა",
+    cardOfDay:"დღის კარტი", open:"გაშლა",
+    day:"გამარჯობა", evening:"საღამო მშვიდობისა", night:"ღამე მშვიდობისა",
     illum:"განათება {n}%",
     horoTitle:"ჰოროსკოპი", horoSub:"აირჩიე ნიშანი და პერიოდი.", pDay:"დღე", pWeek:"კვირა", pMonth:"თვე", yours:"შენი",
     love:"სიყვარული", career:"კარიერა", health:"ჯანმრთელობა", finance:"ფინანსები", luckyColor:"იღბლიანი ფერი", mood:"განწყობა",
@@ -1204,26 +955,23 @@ const I18N = {
     e_auth:"სესია ამოიწურა. დახურე და თავიდან გახსენი აპლიკაცია.", e_net:"კავშირი ვერ დამყარდა. შეამოწმე ინტერნეტი.", e_generic:"რაღაც ვერ გამოვიდა. სცადე თავიდან.",
     a_horoscope_day:"დღის ჰოროსკოპი", a_horoscope_week:"კვირის ჰოროსკოპი", a_horoscope_month:"თვის ჰოროსკოპი", a_tarot:"ტარო", a_dream:"სიზმრის ახსნა",
     a_daily:"დღის საჩუქარი", a_ref:"მეგობრის მოწვევა",
-    practices:"პრაქტიკები", soon:"მალე", soonToast:"ეს პრაქტიკა მალე დაემატება.",
-    pr_day:"დღის ჰოროსკოპი", pr_week:"კვირის ჰოროსკოპი", pr_month:"თვის ჰოროსკოპი", pr_tarot:"ტარო", pr_dream:"სიზმრები",
-    pr_compat:"თავსებადობა", pr_numerology:"ნუმეროლოგია", pr_moon:"მთვარის რიტუალი", pr_sphere:"ჯადოსნური სფერო",
-    pr_advisor:"AI ასტროლოგი", pr_aura:"აურა", pr_coffee:"ყავაზე მკითხაობა",
+    
+    
     back:"ცა", numTitle:"ნუმეროლოგია", numSub:"შენი ბედისწერის რიცხვი და რას ნიშნავს ის.", master:"მასტერ-რიცხვი",
     strengths:"ძლიერი მხარეები", challenges:"გამოწვევები", purpose:"დანიშნულება", personalYear:"პირადი წელი · {y}",
     needDateNum:"ნუმეროლოგიისთვის შენი დაბადების თარიღი გვჭირდება. მიუთითე ის პროფილში.",
     sphereTitle:"ჯადოსნური სფერო", sphereSub:"ჩაიფიქრე კითხვა, რომელსაც დიახ ან არა შეიძლება ეპასუხოს, და შეეხე სფეროს.",
     spherePh:"შენი კითხვა (არასავალდებულო)", sphereBtn:"სფეროს კითხვა", tone_yes:"დიახ", tone_wait:"მოიცადე", tone_no:"არა",
     sphereLeft:"დღის ჯილდოები: {u} / {l}", a_numerology:"ნუმეროლოგია", a_sphere:"ჯადოსნური სფერო",
-    pr_kundli:"კუნდლი", heroHoro:"დღის ჰოროსკოპი", secToday:"დღეს შენთვის", secDivination:"მისნობა", secChart:"შენი რუკა",
-    season:"{s}-ის სეზონი", tapToChange:"შეეხე სურათს, რომ შეცვალო", collection:"შენი კოლექცია", collHint:"კარტები, რომლებიც უკვე გაგეშალა. შეაგროვე სრული დასტა.",
+    collection:"შენი კოლექცია", collHint:"კარტები, რომლებიც უკვე გაგეშალა. შეაგროვე სრული დასტა.",
     pickOne:"აირჩიე ერთი კარტი", pickThree:"აირჩიე სამი კარტი · {n}/3", locked:"ჯერ არ გაგშლია", a_compatibility:"თავსებადობა", a_moon:"მთვარის რიტუალი", a_advisor:"AI ასტროლოგი", a_aura:"აურა", a_coffee:"ყავაზე მკითხაობა", a_kundli:"კუნდლი",
     moonTitle:"მთვარის რიტუალი", moonSub:"დღევანდელი ფაზა და მისთვის შექმნილი რიტუალი.", moonAge:"მთვარის ასაკი: {n} დღე",
     ritual:"რიტუალი", affirmation:"აფირმაცია", avoid:"მოერიდე",
     compatTitle:"თავსებადობა", compatSub:"შეადარე შენი ნიშანი პარტნიორის ნიშანს.", partnerName:"პარტნიორის სახელი (არასავალდებულო)",
     partnerDate:"პარტნიორის დაბადების თარიღი", compatBtn:"თავსებადობის გაგება", you:"შენ", partner:"პარტნიორი",
-    communication:"კომუნიკაცია", trust:"ნდობა", growth:"ზრდა", needDateCompat:"თავსებადობისთვის შენი დაბადების თარიღიც გვჭირდება. მიუთითე ის პროფილში.",
+    communication:"კომუნიკაცია", trust:"ნდობა", growth:"ზრდა", 
     advTitle:"AI ასტროლოგი", advSub:"დასვი ნებისმიერი კითხვა. პასუხი შენს ნიშანსა და დღევანდელ ცას ეფუძნება.",
-    advBanner:"ჰკითხე ვარსკვლავებს პირადად", advPh:"დაწერე კითხვა…", send:"გაგზავნა", advLeft:"დღეს დარჩენილი კითხვები: {n}",
+    advPh:"დაწერე კითხვა…", send:"გაგზავნა", advLeft:"დღეს დარჩენილი კითხვები: {n}",
     advHello:"გამარჯობა. მე ვარ შენი ასტროლოგი. რაზე გინდა ვისაუბროთ: სიყვარულზე, საქმეზე თუ იმაზე, რაც დღეს გაწუხებს?",
     q1:"რა მელის სიყვარულში?", q2:"როგორ გავაუმჯობესო ფინანსები?", q3:"რას მეუბნება დღევანდელი მთვარე?", q4:"რომელი მიმართულება ავირჩიო კარიერაში?",
     auraTitle:"აურა", auraSub:"გადაიღე სელფი ან ხელის გული და გაიგე, რა ფერისაა შენი ენერგია.", auraHint:"სელფი ან ხელის გული, კარგ განათებაში.",
@@ -1257,7 +1005,7 @@ const I18N = {
     rx_saturn:"დროა გადახედო ძველ ვალდებულებებს და გამართო საზღვრები.",
     frzReady:"სერიის დაცვა მზადაა: ერთი გამოტოვებული დღე ამ კვირაში სერიას არ გაანულებს.",
     frzSaving:"გუშინ გამოტოვე, მაგრამ დაცვა სერიას შეგინარჩუნებს. აიღე დღევანდელი საჩუქარი.",
-    frzUsed:"ამ კვირის დაცვა გამოყენებულია. ახალი ორშაბათს გამოჩნდება.", frzToast:"სერია გადარჩა!", navMain:"მთავარი მენიუ",
+    frzUsed:"ამ კვირის დაცვა გამოყენებულია. ახალი ორშაბათს გამოჩნდება.", frzToast:"სერია გადარჩა!", 
     repTitle:"კვირის ცის ანგარიში", repMoonL:"მთვარე", repRetroL:"რეტროგრადული", repNone:"არცერთი", repStreakL:"შენი სერია", repDays:"{n} დღე",
     repDoneL:"პრაქტიკა 7 დღეში", repWax:"მთვარე იზრდება: კარგი კვირაა დასაწყებად და ახალი ჩანაფიქრებისთვის.",
     repWane:"მთვარე კლებულობს: კარგი კვირაა დასასრულებლად და ზედმეტისგან გასათავისუფლებლად.",
@@ -1266,19 +1014,18 @@ const I18N = {
     nat_harmonious:"ხელსაყრელი", nat_challenging:"რთული", nat_blend:"ძლიერი", retroNow:"რეტროგრადული:",
     personalHint:"მიუთითე დაბადების თარიღი, დრო და ქალაქი და ჰოროსკოპი შენს ნატალურ რუკაზე აეწყობა.",
     housesHint:"დაბადების დრო და ქალაქიც თუ მიუთითე, ჰოროსკოპი სახლებსაც გაითვალისწინებს.", energyWhy:"დღის მთავარი ტრანზიტი", dayOf:"დღის პლანეტა",
-    uiLabel:"ინტერფეისი", uiClassic:"კლასიკური", uiChamber:"მისნის ოთახი", tierLabel:"გრაფიკა", tierAuto:"ავტომატური", tierFull:"სრული 3D",
-    tierLite:"მსუბუქი", soundLabel:"ხმა", soundOff:"გამორთული", soundOn:"ჩართული", chFail:"ოთახი ვერ ჩაიტვირთა: გაიხსნა კლასიკური ინტერფეისი.",
+    soundLabel:"ხმა", soundOff:"გამორთული", soundOn:"ჩართული", 
     ab_sun:"მზ", ab_moon:"მთ", ab_mars:"მა", ab_mercury:"მე", ab_jupiter:"იუ", ab_venus:"ვე", ab_saturn:"სა", ab_rahu:"რა", ab_ketu:"კე",
     birthData:"დაბადების მონაცემები", birthTime:"დაბადების დრო (არასავალდებულო)", birthCity:"დაბადების ქალაქი (არასავალდებულო)", birthCityPh:"მაგ. თბილისი",
-    birthHint:"დრო და ქალაქი კუნდლისთვის გვჭირდება: ლაგნასა და სახლებს ზუსტად ისინი განსაზღვრავს."
+    birthHint:"დრო და ქალაქი კუნდლისთვის გვჭირდება: ლაგნასა და სახლებს ზუსტად ისინი განსაზღვრავს.",
+    roomFail:"ოთახი ვერ ჩაიტვირთა. შეამოწმე ინტერნეტი და სცადე თავიდან."
   },
   en: {
     waking:"The sky is waking…", wakeSlow:"The server is waking up. This can take up to half a minute.", wakeFail:"Couldn't reach the stars.", retry:"Try again",
-    demo:"Demo mode", tHome:"Sky", tHoro:"Horoscope", tTarot:"Tarot", tDream:"Dreams", tProfile:"Profile",
     energy:"Energy of the day", lucky:"Numbers of the day", giftTitle:"Daily gift", focusLbl:"Theme of the day",
     giftBtn:"Claim +{n} $AST", giftDone:"Today's gift is claimed. Come back tomorrow.", streak:"Streak: {n} days",
-    cardOfDay:"Card of the day", cardOfDaySub:"One card, one message for today.", open:"Open",
-    morning:"Good morning", day:"Hello", evening:"Good evening", night:"Good night", illum:"{n}% illuminated",
+    cardOfDay:"Card of the day", open:"Open",
+    day:"Hello", evening:"Good evening", night:"Good night", illum:"{n}% illuminated",
     horoTitle:"Horoscope", horoSub:"Choose a sign and a period.", pDay:"Day", pWeek:"Week", pMonth:"Month", yours:"yours",
     love:"Love", career:"Career", health:"Health", finance:"Finance", luckyColor:"Lucky color", mood:"Mood",
     reading:"Reading the stars…", needDate:"Add your birth date in Profile to see your horoscope.",
@@ -1299,26 +1046,23 @@ const I18N = {
     e_auth:"Session expired. Close and reopen the app.", e_net:"No connection. Check your internet.", e_generic:"Something went wrong. Try again.",
     a_horoscope_day:"Daily horoscope", a_horoscope_week:"Weekly horoscope", a_horoscope_month:"Monthly horoscope", a_tarot:"Tarot", a_dream:"Dream reading",
     a_daily:"Daily gift", a_ref:"Invite a friend",
-    practices:"Practices", soon:"Soon", soonToast:"This practice is coming soon.",
-    pr_day:"Daily horoscope", pr_week:"Weekly horoscope", pr_month:"Monthly horoscope", pr_tarot:"Tarot", pr_dream:"Dreams",
-    pr_compat:"Compatibility", pr_numerology:"Numerology", pr_moon:"Moon ritual", pr_sphere:"Magic sphere",
-    pr_advisor:"AI astrologer", pr_aura:"Aura", pr_coffee:"Coffee reading",
+    
+    
     back:"Sky", numTitle:"Numerology", numSub:"Your life path number and what it means.", master:"Master number",
     strengths:"Strengths", challenges:"Challenges", purpose:"Purpose", personalYear:"Personal year · {y}",
     needDateNum:"Add your birth date in Profile to see your numerology.",
     sphereTitle:"Magic sphere", sphereSub:"Think of a yes-or-no question and touch the sphere.",
     spherePh:"Your question (optional)", sphereBtn:"Ask the sphere", tone_yes:"Yes", tone_wait:"Wait", tone_no:"No",
     sphereLeft:"Rewards today: {u} / {l}", a_numerology:"Numerology", a_sphere:"Magic sphere",
-    pr_kundli:"Kundli", heroHoro:"Today's horoscope", secToday:"Today for you", secDivination:"Divination", secChart:"Your chart",
-    season:"{s} season", tapToChange:"Tap the picture to change it", collection:"Your collection", collHint:"Cards you have drawn so far. Collect the whole deck.",
+    collection:"Your collection", collHint:"Cards you have drawn so far. Collect the whole deck.",
     pickOne:"Pick one card", pickThree:"Pick three cards · {n}/3", locked:"Not drawn yet", a_compatibility:"Compatibility", a_moon:"Moon ritual", a_advisor:"AI astrologer", a_aura:"Aura", a_coffee:"Coffee reading", a_kundli:"Kundli",
     moonTitle:"Moon ritual", moonSub:"Today's phase and a ritual made for it.", moonAge:"Moon age: {n} days",
     ritual:"Ritual", affirmation:"Affirmation", avoid:"Avoid",
     compatTitle:"Compatibility", compatSub:"Compare your sign with your partner's.", partnerName:"Partner's name (optional)",
     partnerDate:"Partner's birth date", compatBtn:"Check compatibility", you:"You", partner:"Partner",
-    communication:"Communication", trust:"Trust", growth:"Growth", needDateCompat:"Add your own birth date in Profile to check compatibility.",
+    communication:"Communication", trust:"Trust", growth:"Growth", 
     advTitle:"AI astrologer", advSub:"Ask anything. Answers draw on your sign and today's sky.",
-    advBanner:"Ask the stars, personally", advPh:"Type a question…", send:"Send", advLeft:"Questions left today: {n}",
+    advPh:"Type a question…", send:"Send", advLeft:"Questions left today: {n}",
     advHello:"Hello, I'm your astrologer. What would you like to talk about: love, work, or what's on your mind today?",
     q1:"What awaits me in love?", q2:"How can I improve my finances?", q3:"What is today's moon telling me?", q4:"Which career direction should I choose?",
     auraTitle:"Aura", auraSub:"Take a selfie or a photo of your palm to see the colors of your energy.", auraHint:"A selfie or your palm, in good light.",
@@ -1352,7 +1096,7 @@ const I18N = {
     rx_saturn:"Time to review old commitments and set your boundaries right.",
     frzReady:"Streak freeze ready: one missed day this week won't reset your streak.",
     frzSaving:"You missed yesterday, but the freeze keeps your streak. Claim today's gift.",
-    frzUsed:"This week's freeze is used. A new one comes on Monday.", frzToast:"Streak saved!", navMain:"Main menu",
+    frzUsed:"This week's freeze is used. A new one comes on Monday.", frzToast:"Streak saved!", 
     repTitle:"Weekly sky report", repMoonL:"Moon", repRetroL:"Retrograde", repNone:"none", repStreakL:"Your streak", repDays:"{n} days",
     repDoneL:"Practices in 7 days", repWax:"The Moon is growing: a good week to begin and plant new intentions.",
     repWane:"The Moon is waning: a good week to finish things and let go of what's extra.",
@@ -1361,19 +1105,18 @@ const I18N = {
     nat_harmonious:"supportive", nat_challenging:"challenging", nat_blend:"intense", retroNow:"Retrograde:",
     personalHint:"Add your birth date, time and city, and your horoscope will be built on your own natal chart.",
     housesHint:"Add your birth time and city as well, and the reading will include the houses.", energyWhy:"Today's main transit", dayOf:"Planet of the day",
-    uiLabel:"Interface", uiClassic:"Classic", uiChamber:"Oracle chamber", tierLabel:"Graphics", tierAuto:"Auto", tierFull:"Full 3D",
-    tierLite:"Light", soundLabel:"Sound", soundOff:"Off", soundOn:"On", chFail:"The chamber could not load: the classic interface is open.",
+    soundLabel:"Sound", soundOff:"Off", soundOn:"On", 
     ab_sun:"Su", ab_moon:"Mo", ab_mars:"Ma", ab_mercury:"Me", ab_jupiter:"Ju", ab_venus:"Ve", ab_saturn:"Sa", ab_rahu:"Ra", ab_ketu:"Ke",
     birthData:"Birth details", birthTime:"Birth time (optional)", birthCity:"Birth city (optional)", birthCityPh:"e.g. Tbilisi",
-    birthHint:"Time and city are used for your kundli: they fix the lagna and the houses."
+    birthHint:"Time and city are used for your kundli: they fix the lagna and the houses.",
+    roomFail:"The room could not load. Check the connection and try again."
   },
   ru: {
     waking:"Небо просыпается…", wakeSlow:"Сервер просыпается. Это может занять до полуминуты.", wakeFail:"Не удалось связаться со звёздами.", retry:"Повторить",
-    demo:"Демо-режим", tHome:"Небо", tHoro:"Гороскоп", tTarot:"Таро", tDream:"Сны", tProfile:"Профиль",
     energy:"Энергия дня", lucky:"Числа дня", giftTitle:"Подарок дня", focusLbl:"Тема дня",
     giftBtn:"Получить +{n} $AST", giftDone:"Сегодняшний подарок получен. Заходи завтра.", streak:"Серия: {n} дн.",
-    cardOfDay:"Карта дня", cardOfDaySub:"Одна карта и одно послание на сегодня.", open:"Открыть",
-    morning:"Доброе утро", day:"Здравствуй", evening:"Добрый вечер", night:"Доброй ночи", illum:"освещена на {n}%",
+    cardOfDay:"Карта дня", open:"Открыть",
+    day:"Здравствуй", evening:"Добрый вечер", night:"Доброй ночи", illum:"освещена на {n}%",
     horoTitle:"Гороскоп", horoSub:"Выбери знак и период.", pDay:"День", pWeek:"Неделя", pMonth:"Месяц", yours:"твой",
     love:"Любовь", career:"Карьера", health:"Здоровье", finance:"Финансы", luckyColor:"Цвет удачи", mood:"Настроение",
     reading:"Читаю звёзды…", needDate:"Укажи дату рождения в профиле, чтобы увидеть гороскоп.",
@@ -1394,26 +1137,23 @@ const I18N = {
     e_auth:"Сессия истекла. Закрой и снова открой приложение.", e_net:"Нет соединения. Проверь интернет.", e_generic:"Что-то пошло не так. Попробуй снова.",
     a_horoscope_day:"Гороскоп на день", a_horoscope_week:"Гороскоп на неделю", a_horoscope_month:"Гороскоп на месяц", a_tarot:"Таро", a_dream:"Толкование сна",
     a_daily:"Подарок дня", a_ref:"Пригласить друга",
-    practices:"Практики", soon:"Скоро", soonToast:"Эта практика скоро появится.",
-    pr_day:"Гороскоп на день", pr_week:"Гороскоп на неделю", pr_month:"Гороскоп на месяц", pr_tarot:"Таро", pr_dream:"Сны",
-    pr_compat:"Совместимость", pr_numerology:"Нумерология", pr_moon:"Ритуал Луны", pr_sphere:"Магический шар",
-    pr_advisor:"AI астролог", pr_aura:"Аура", pr_coffee:"Гадание на кофе",
+    
+    
     back:"Небо", numTitle:"Нумерология", numSub:"Твоё число судьбы и что оно значит.", master:"Мастер-число",
     strengths:"Сильные стороны", challenges:"Испытания", purpose:"Предназначение", personalYear:"Личный год · {y}",
     needDateNum:"Укажи дату рождения в профиле, чтобы увидеть нумерологию.",
     sphereTitle:"Магический шар", sphereSub:"Задумай вопрос, на который можно ответить да или нет, и коснись шара.",
     spherePh:"Твой вопрос (необязательно)", sphereBtn:"Спросить шар", tone_yes:"Да", tone_wait:"Подожди", tone_no:"Нет",
     sphereLeft:"Награды сегодня: {u} / {l}", a_numerology:"Нумерология", a_sphere:"Магический шар",
-    pr_kundli:"Кундли", heroHoro:"Гороскоп на сегодня", secToday:"Сегодня для тебя", secDivination:"Гадания", secChart:"Твоя карта",
-    season:"Сезон: {s}", tapToChange:"Коснись картинки, чтобы сменить её", collection:"Твоя коллекция", collHint:"Карты, которые тебе уже выпадали. Собери всю колоду.",
+    collection:"Твоя коллекция", collHint:"Карты, которые тебе уже выпадали. Собери всю колоду.",
     pickOne:"Выбери одну карту", pickThree:"Выбери три карты · {n}/3", locked:"Ещё не выпадала", a_compatibility:"Совместимость", a_moon:"Ритуал Луны", a_advisor:"AI астролог", a_aura:"Аура", a_coffee:"Гадание на кофе", a_kundli:"Кундли",
     moonTitle:"Ритуал Луны", moonSub:"Сегодняшняя фаза и ритуал для неё.", moonAge:"Возраст Луны: {n} дн.",
     ritual:"Ритуал", affirmation:"Аффирмация", avoid:"Избегай",
     compatTitle:"Совместимость", compatSub:"Сравни свой знак со знаком партнёра.", partnerName:"Имя партнёра (необязательно)",
     partnerDate:"Дата рождения партнёра", compatBtn:"Узнать совместимость", you:"Ты", partner:"Партнёр",
-    communication:"Общение", trust:"Доверие", growth:"Рост", needDateCompat:"Укажи свою дату рождения в профиле, чтобы узнать совместимость.",
+    communication:"Общение", trust:"Доверие", growth:"Рост", 
     advTitle:"AI астролог", advSub:"Спроси что угодно. Ответ учитывает твой знак и сегодняшнее небо.",
-    advBanner:"Спроси звёзды лично", advPh:"Напиши вопрос…", send:"Отправить", advLeft:"Осталось вопросов сегодня: {n}",
+    advPh:"Напиши вопрос…", send:"Отправить", advLeft:"Осталось вопросов сегодня: {n}",
     advHello:"Здравствуй, я твой астролог. О чём поговорим: о любви, о делах или о том, что волнует тебя сегодня?",
     q1:"Что меня ждёт в любви?", q2:"Как улучшить финансы?", q3:"Что говорит мне сегодняшняя Луна?", q4:"Какое направление в карьере выбрать?",
     auraTitle:"Аура", auraSub:"Сделай селфи или фото ладони и узнай цвета своей энергии.", auraHint:"Селфи или ладонь при хорошем освещении.",
@@ -1447,7 +1187,7 @@ const I18N = {
     rx_saturn:"Время пересмотреть старые обязательства и выстроить границы.",
     frzReady:"Заморозка серии готова: один пропущенный день на этой неделе не обнулит серию.",
     frzSaving:"Вчера ты пропустил день, но заморозка сохранит серию. Забери сегодняшний подарок.",
-    frzUsed:"Заморозка на этой неделе использована. Новая появится в понедельник.", frzToast:"Серия спасена!", navMain:"Главное меню",
+    frzUsed:"Заморозка на этой неделе использована. Новая появится в понедельник.", frzToast:"Серия спасена!", 
     repTitle:"Небесный отчёт недели", repMoonL:"Луна", repRetroL:"Ретроградные", repNone:"нет", repStreakL:"Твоя серия", repDays:"{n} дн.",
     repDoneL:"Практик за 7 дней", repWax:"Луна растёт: хорошая неделя, чтобы начинать и загадывать новое.",
     repWane:"Луна убывает: хорошая неделя, чтобы завершать дела и отпускать лишнее.",
@@ -1456,15 +1196,15 @@ const I18N = {
     nat_harmonious:"благоприятный", nat_challenging:"напряжённый", nat_blend:"сильный", retroNow:"Ретроградные:",
     personalHint:"Укажи дату, время и город рождения, и гороскоп будет построен по твоей натальной карте.",
     housesHint:"Укажи также время и город рождения, чтобы учесть дома.", energyWhy:"Главный транзит дня", dayOf:"Планета дня",
-    uiLabel:"Интерфейс", uiClassic:"Классический", uiChamber:"Комната оракула", tierLabel:"Графика", tierAuto:"Авто", tierFull:"Полное 3D",
-    tierLite:"Лёгкая", soundLabel:"Звук", soundOff:"Выкл.", soundOn:"Вкл.", chFail:"Комната не загрузилась: открыт классический интерфейс.",
+    soundLabel:"Звук", soundOff:"Выкл.", soundOn:"Вкл.", 
     ab_sun:"Су", ab_moon:"Лу", ab_mars:"Ма", ab_mercury:"Ме", ab_jupiter:"Юп", ab_venus:"Ве", ab_saturn:"Са", ab_rahu:"Ра", ab_ketu:"Ке",
     birthData:"Данные рождения", birthTime:"Время рождения (необязательно)", birthCity:"Город рождения (необязательно)", birthCityPh:"напр. Тбилиси",
-    birthHint:"Время и город нужны для кундли: они определяют лагну и дома."
+    birthHint:"Время и город нужны для кундли: они определяют лагну и дома.",
+    roomFail:"Комната не загрузилась. Проверь интернет и попробуй снова."
   }
 };
 
-const S = { lang: "ka", user: null, moon: null, economy: null, demo: false, view: "home", homeGen: 0, homeRendered: false, saving: false,
+const S = { lang: "ka", user: null, moon: null, economy: null, demo: false, view: "home", dailyGen: 0, dailyLoaded: false, saving: false,
             sign: null, period: "day", spread: "daily", loaded: {} };
 const t = (k, vars) => { let s = (I18N[S.lang] && I18N[S.lang][k]) ?? I18N.en[k] ?? k;
   if (vars) for (const v in vars) s = s.replace(`{${v}}`, vars[v]); return s; };
@@ -1474,10 +1214,11 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const tg = window.Telegram && window.Telegram.WebApp;
 
-/* Performance tier, chosen once at boot. "lite" (desktop clients, weak phones, reduced motion): no backdrop blur,
-   fewer stars, still fog and paintings, canvases at 24-30 fps. "full": everything, 60 fps. ?tier=lite|full overrides. */
+/* Effects tier of the panel's views, chosen once at boot (the room picks its own, static/chamber/main.js). "lite"
+   (desktop clients, weak phones, reduced motion): fewer particles, still pictures, canvases at 24-30 fps. "full":
+   everything, 60 fps. Measuring tools force one with ?tier=lite|full, in the browser demo only (never in Telegram). */
 const PERF = (() => {
-  let forced = null; try { forced = new URLSearchParams(location.search).get("tier") || localStorage.getItem("astro.tier"); } catch {}
+  let forced = null; try { if (!(tg && tg.initData)) forced = new URLSearchParams(location.search).get("tier"); } catch {}
   const plat = (tg && tg.platform) || "unknown";
   const desktop = ["tdesktop", "macos", "weba", "webk", "web", "unigram"].includes(plat) || (!(tg && tg.initData) && matchMedia("(pointer: fine)").matches);
   const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 3;
@@ -1485,17 +1226,8 @@ const PERF = (() => {
   document.documentElement.dataset.tier = tier;
   return { tier, lite: tier === "lite", plat, fps: tier === "lite" ? 30 : 60 };
 })();
-/* Interface: the classic UI is the default; the oracle chamber (static/chamber/) is opt-in and loads only when on */
-const UI = (() => {
-  let q = null; try { q = new URLSearchParams(location.search).get("ui"); } catch {}
-  const sp = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
-  if (sp === "ui_chamber") q = q || "chamber";
-  if (q === "chamber" || q === "classic") store.set("astro.ui", q);
-  const ui = store.get("astro.ui") === "chamber" ? "chamber" : "classic";
-  document.documentElement.dataset.ui = ui;
-  return ui;
-})();
-const CHAMBER_URL = "./static/chamber/main.js?v=__CHV__";   // the build stamps a content hash
+/* the room (static/chamber/) is the interface: its module is loaded at boot; the build stamps a content hash */
+const CHAMBER_URL = "./static/chamber/main.js?v=__CHV__";
 
 /* PICK_LANG: the interface language at boot. The server's user.lang (written by every explicit switch, on any device)
    wins over this device's stored choice, which can be stale (another device switched since): otherwise the app's own
@@ -1529,7 +1261,7 @@ const sname = (s) => SIGN_NAMES[S.lang][s] || s;
 const RANGES = { Aries:[3,21,4,19], Taurus:[4,20,5,20], Gemini:[5,21,6,20], Cancer:[6,21,7,22], Leo:[7,23,8,22], Virgo:[8,23,9,22], Libra:[9,23,10,22], Scorpio:[10,23,11,21], Sagittarius:[11,22,12,21], Capricorn:[12,22,1,19], Aquarius:[1,20,2,18], Pisces:[2,19,3,20] };
 const ELEMENT_COLOR = { fire: "#ff8f5e", earth: "#8fd3a0", air: "#a9c4ff", water: "#5fc4ea" };
 const ELEMENT = { Aries:"fire", Leo:"fire", Sagittarius:"fire", Taurus:"earth", Virgo:"earth", Capricorn:"earth", Gemini:"air", Libra:"air", Aquarius:"air", Cancer:"water", Scorpio:"water", Pisces:"water" };
-/* Zodiac and practice art is drawn in code (see ENGRAVED ART). The old painted files stay in static/img for rollback. */
+/* Zodiac and practice art is drawn in code (see ENGRAVED ART): no image files. */
 const LOCALE = { ka:"ka-GE", en:"en-GB", ru:"ru-RU" };
 /* Own Georgian names: many phones and Telegram Desktop ship without Georgian locale data and fall back to English. */
 const KA_MONTHS = ["იანვარი","თებერვალი","მარტი","აპრილი","მაისი","ივნისი","ივლისი","აგვისტო","სექტემბერი","ოქტომბერი","ნოემბერი","დეკემბერი"];
@@ -1678,42 +1410,6 @@ function glowSprite(rgb, core = "255,248,225") { const c = document.createElemen
   x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return c; }
 const GOLD_GLOW = glowSprite("240,210,142");
 
-/* starfield: painted once per size into three layers; CSS fades layers 2 and 3 in and out (twinkle) */
-(function sky() {
-  if (UI === "chamber") return;   // the chamber draws its own sky
-  const host = $("#sky"), neb = host.appendChild(el("canvas")); neb.id = "nebula";
-  const layers = Array.from({ length: PERF.lite ? 1 : 3 }, (_, i) => host.appendChild(el("canvas", `layer l${i}`)));
-  /* a faint nebula painted once at low resolution (cheap "noise": overlapping soft clouds); CSS makes it breathe */
-  const paintNebula = () => { const c = neb, w = Math.max(1, Math.round(innerWidth / 3)), h = Math.max(1, Math.round(innerHeight / 3)); c.width = w; c.height = h;
-    const x = c.getContext("2d"), r = rng(11); x.globalCompositeOperation = "lighter";
-    for (let i = 0; i < 26; i++) { const px = r() * w, py = h * (.1 + r() * .85), rad = (.12 + r() * .35) * Math.max(w, h),
-        col = i % 4 === 0 ? "226,189,106" : i % 4 === 1 ? "90,70,190" : "139,108,255", gr = x.createRadialGradient(px, py, 0, px, py, rad);
-      gr.addColorStop(0, `rgba(${col},${(.025 + r() * .05).toFixed(3)})`); gr.addColorStop(1, `rgba(${col},0)`); x.fillStyle = gr; x.fillRect(0, 0, w, h); } };
-  let lastW = 0, lastH = 0, timer;
-  const paint = () => {
-    const w = innerWidth, h = innerHeight;
-    if (Math.abs(w - lastW) < 2 && Math.abs(h - lastH) < 140 && lastW) return;   // ignore the mobile URL-bar jiggle
-    lastW = w; lastH = h;
-    const n = Math.round(w * h / (PERF.lite ? 5200 : 2600)), r = rng(7);
-    paintNebula();
-    layers.forEach((c, li) => { const { ctx, w: cw, h: ch } = fitCanvas(c); ctx.clearRect(0, 0, cw, ch);
-      const near = (li + 1) / layers.length;   // far layer: small and dim; near layer: fewer, larger, brighter
-      for (let i = li; i < n; i += layers.length) { const x = r() * cw, y = r() * ch * .94, big = r() < .05 + near * .06, gold = r() < .12;
-        ctx.globalAlpha = (.3 + r() * .4) * (.6 + near * .5); ctx.fillStyle = gold ? "#f0d28e" : "#e8e3ff";
-        ctx.beginPath(); ctx.arc(x, y, (big ? 1.2 : .35 + r() * .55) * (.8 + near * .5), 0, 6.283); ctx.fill();
-        if (big && gold) { ctx.globalAlpha = .5; ctx.drawImage(GOLD_GLOW, x - 7, y - 7, 14, 14); } } });
-  };
-  paint(); addEventListener("resize", () => { clearTimeout(timer); timer = setTimeout(paint, 200); });
-  /* a shooting star at most about once every 40-75 s, never while scrolling or hidden (full tier only) */
-  if (!PERF.lite && !reduced) {
-    const m = host.appendChild(el("i", "meteor"));
-    const fly = () => { if (!document.hidden && !Motion.scrolling) { m.style.left = `${10 + Math.random() * 60}%`; m.style.top = `${4 + Math.random() * 30}%`;
-        m.style.setProperty("--ang", `${18 + Math.random() * 22}deg`); m.classList.remove("go"); void m.offsetWidth; m.classList.add("go"); }
-      setTimeout(fly, 40000 + Math.random() * 35000); };
-    setTimeout(fly, 9000 + Math.random() * 12000);
-  }
-})();
-
 /* moon disc with the real lit fraction; p = phase 0..1 (0 new, .5 full) */
 function drawMoon(ctx, cx, cy, mr, p) {
   const shape = () => { const k = Math.cos(2 * Math.PI * p); ctx.beginPath();
@@ -1732,35 +1428,6 @@ function drawMoon(ctx, cx, cy, mr, p) {
     ctx.restore();
   }
 }
-
-/* astrolabe: the zodiac ring is drawn once (the glow of the user's sign included) and turned by a CSS animation */
-const Astro = (() => {
-  const c = $("#astrolabe"); let ctx, w, h, key = "";
-  function draw() {
-    if (S.view !== "home") return;
-    const r = c.getBoundingClientRect(), own = (S.user && S.user.sign && S.user.sign.id) || "", k = `${Math.round(r.width)}|${own}`;
-    if (r.width < 4 || k === key) return; key = k;
-    ({ ctx, w, h } = fitCanvas(c)); ctx.clearRect(0, 0, w, h);
-    const cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 - 8, rot = 0;
-    ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot);
-    ctx.strokeStyle = "rgba(226,189,106,.7)"; ctx.lineWidth = 1;
-    for (const rr of [R, R - 30, R * .56]) { ctx.beginPath(); ctx.arc(0, 0, rr, 0, 6.283); ctx.stroke(); }
-    ctx.strokeStyle = "rgba(226,189,106,.45)";
-    for (let i = 0; i < 72; i++) { const a = i * Math.PI / 36, long = i % 6 === 0, len = long ? 8 : 4;
-      ctx.lineWidth = long ? 1 : .6; ctx.beginPath(); ctx.moveTo(Math.cos(a) * R, Math.sin(a) * R); ctx.lineTo(Math.cos(a) * (R - len), Math.sin(a) * (R - len)); ctx.stroke(); }
-    ctx.strokeStyle = "rgba(226,189,106,.22)"; ctx.lineWidth = .6;
-    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; ctx.beginPath(); ctx.moveTo(Math.cos(a) * (R - 30), Math.sin(a) * (R - 30)); ctx.lineTo(Math.cos(a) * R * .56, Math.sin(a) * R * .56); ctx.stroke(); }
-    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = `${Math.round(R * .1)}px "Noto Sans Symbols", "Segoe UI Symbol", serif`;
-    SIGNS.forEach((s, i) => { const a = -Math.PI / 2 + (i + .5) * Math.PI / 6, gx = Math.cos(a) * (R - 15), gy = Math.sin(a) * (R - 15);
-      ctx.save(); ctx.translate(gx, gy); ctx.rotate(-rot);
-      if (s === own) { ctx.shadowColor = "rgba(240,210,142,.95)"; ctx.shadowBlur = 14; ctx.fillStyle = "#fbe7b3"; }
-      else { ctx.shadowBlur = 0; ctx.fillStyle = "rgba(226,189,106,.78)"; }
-      ctx.fillText(g(s), 0, 1); ctx.restore(); });
-    ctx.restore();
-  }
-  addEventListener("resize", () => { key = ""; draw(); });
-  return { start() { draw(); }, redraw() { draw(); } };
-})();
 
 /* gold dust: short-lived sparks thrown outward, falling slowly */
 class Dust {
@@ -1793,11 +1460,7 @@ const haptic = { tap() { try { tg.HapticFeedback.impactOccurred("light"); } catc
   flip() { try { tg.HapticFeedback.impactOccurred("medium"); } catch {} }, soft() { try { tg.HapticFeedback.impactOccurred("soft"); } catch {} },
   err() { try { tg.HapticFeedback.notificationOccurred("error"); } catch {} } };
 
-/* ═════════════ LIVING ART ═════════════
-   Every sign gets a "living" picture: either one of its paintings (slow camera drift, light sweep, gold motes)
-   or a drawn constellation in 3D (real star pattern, depth, nebula tinted by the sign's element).
-   The choice, the framing and the colors change each day; tapping the picture switches variants;
-   the whole card tilts with the phone (Telegram gyroscope) or the pointer. */
+/* ═════════════ seeds and the constellations ═════════════ */
 const hashStr = (str) => { let h = 2166136261; for (const c of String(str)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const todayKey = () => new Date().toISOString().slice(0, 10);
@@ -1817,151 +1480,6 @@ const CONST = {
   Aquarius: [[[.18,.22,2],[.34,.30,1],[.50,.24,1],[.56,.44,3],[.46,.60,2],[.62,.70,3],[.76,.86,2],[.30,.54,3],[.20,.76,3]], [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[1,7],[7,8]]],
   Pisces: [[[.60,.86,2],[.42,.66,3],[.26,.42,3],[.18,.24,3],[.10,.18,3],[.16,.08,3],[.26,.13,3],[.80,.66,3],[.90,.40,2],[.84,.22,3],[.94,.16,3]], [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,3],[0,7],[7,8],[8,9],[8,10]]]
 };
-const ELEMENT_TINT = { fire: [[255,96,140],[255,190,110]], water: [[60,170,220],[150,120,255]], air: [[150,120,255],[120,200,255]], earth: [[110,190,140],[226,189,106]] };
-
-/* device tilt shared by every living card: -1..1 on both axes */
-const Tilt = (() => {
-  const st = { x: 0, y: 0, tx: 0, ty: 0, src: "auto", last: 0 };
-  const set = (x, y, src) => { st.tx = Math.max(-1, Math.min(1, x)); st.ty = Math.max(-1, Math.min(1, y)); st.src = src; st.last = performance.now(); };
-  let base = null;
-  const fromAngles = (beta, gamma) => { if (beta == null) return; if (!base) base = { beta, gamma }; set((gamma - base.gamma) / 22, (beta - base.beta) / 22, "gyro"); };
-  /* Gyroscope only, full tier only (lite: no tilt at all). While a finger is on the screen the tilt freezes, so
-     nothing moves under it; there is no touch- or drag-driven tilt anywhere. Mouse hover tilt stays on desktops. */
-  let touching = false;
-  addEventListener("touchstart", () => { touching = true; }, { passive: true });
-  addEventListener("touchend", () => { touching = false; }, { passive: true });
-  addEventListener("touchcancel", () => { touching = false; }, { passive: true });
-  const gyro = (beta, gamma) => { if (!touching) fromAngles(beta, gamma); };
-  if (!PERF.lite && !reduced) {
-    try { if (tg && tg.DeviceOrientation && tg.isVersionAtLeast && tg.isVersionAtLeast("8.0")) {
-      tg.onEvent("deviceOrientationChanged", () => gyro(tg.DeviceOrientation.beta * 57.3, tg.DeviceOrientation.gamma * 57.3));
-      tg.DeviceOrientation.start({ refresh_rate: 30 }); } } catch {}
-    addEventListener("deviceorientation", (e) => { if (st.src !== "gyro" || performance.now() - st.last > 500) gyro(e.beta, e.gamma); });
-  }
-  addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") set(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1, "pointer"); }, { passive: true });
-  /* --tx/--ty are written on the few visible "tilt hosts" (hero card, rails, sign card), never on <html>:
-     a custom property on the root restyles the whole document, which was the main cause of jank and flicker. */
-  const hosts = new Set(), seen = new Set();
-  const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) seen.add(e.target); else seen.delete(e.target); })) : null;
-  let wx = 9, wy = 9;
-  return { st, watch(n) { hosts.add(n); if (io) io.observe(n); else seen.add(n); wx = 9; },
-    tick(ts) {
-      if (performance.now() - st.last > 2500) { st.tx = 0; st.ty = 0; }   // settle back; no idle sway (nothing moves on its own)
-      st.x += (st.tx - st.x) * .08; st.y += (st.ty - st.y) * .08;
-      if (Math.abs(st.x - wx) < .004 && Math.abs(st.y - wy) < .004) return;   // nothing visible would change
-      wx = st.x; wy = st.y; const x = st.x.toFixed(3), y = st.y.toFixed(3);
-      for (const n of seen) { if (!n.isConnected) { seen.delete(n); hosts.delete(n); continue; } n.style.setProperty("--tx", x); n.style.setProperty("--ty", y); } } };
-})();
-startLoop((ts) => Tilt.tick(ts), PERF.fps);
-
-function nebulaLayer(w, h, seed, tint) {
-  const c = document.createElement("canvas"), dpr = Math.min(devicePixelRatio || 1, 2); c.width = Math.round(w * dpr * 1.2); c.height = Math.round(h * dpr * 1.2);
-  const x = c.getContext("2d"), r = rng(seed); x.scale(dpr * 1.2, dpr * 1.2);
-  const g0 = x.createLinearGradient(0, 0, 0, h); g0.addColorStop(0, "#0b0820"); g0.addColorStop(1, "#140d36"); x.fillStyle = g0; x.fillRect(0, 0, w, h);
-  x.globalCompositeOperation = "screen";
-  for (let i = 0; i < 18; i++) { const [cr, cg, cb] = i % 3 === 0 ? tint[1] : i % 3 === 1 ? tint[0] : [110, 80, 220];
-    const px = r() * w, py = h * (.15 + r() * .8), rad = (.18 + r() * .45) * Math.max(w, h);
-    const gr = x.createRadialGradient(px, py, 0, px, py, rad); gr.addColorStop(0, `rgba(${cr},${cg},${cb},${.05 + r() * .12})`); gr.addColorStop(1, "rgba(0,0,0,0)");
-    x.fillStyle = gr; x.fillRect(0, 0, w, h); }
-  for (let i = 0; i < 260; i++) { x.globalAlpha = .15 + r() * .6; x.fillStyle = r() < .15 ? "#f6dfa6" : "#e8e3ff"; x.beginPath(); x.arc(r() * w, r() * h, r() < .06 ? 1.2 : .45, 0, 6.283); x.fill(); }
-  return c;
-}
-
-function constellationArt(canvas, sign, seed) {
-  const r = rng(seed), [pts, lines] = CONST[sign], tint = ELEMENT_TINT[ELEMENT[sign]];
-  const depth = pts.map(() => (r() - .5) * .7), baseAng = (r() - .5) * .5, born = performance.now(), sparks = [];
-  const twinkle = pts.map(() => r() * 6.28), sprite = glowSprite(tint[1].join(","));
-  let ctx, w, h, neb;
-  const resize = () => { ({ ctx, w, h } = fitCanvas(canvas)); neb = w > 2 ? nebulaLayer(w, h, seed, tint) : null; };
-  resize();
-  return { resize, draw(ts) {
-    if (!w || w < 3) { resize(); if (!w || w < 3) return; }
-    const tx = Tilt.st.x, ty = Tilt.st.y, el = (performance.now() - born) / 1000;
-    ctx.clearRect(0, 0, w, h);
-    if (neb) ctx.drawImage(neb, -w * .1 - tx * w * .04, -h * .1 - ty * h * .04, w * 1.2, h * 1.2);
-    // big faint glyph
-    ctx.save(); ctx.translate(w / 2 - tx * 10, h * .52 - ty * 8); ctx.rotate(baseAng * .3);
-    ctx.font = `${Math.round(Math.min(w, h) * .82)}px "Noto Sans Symbols", "Segoe UI Symbol", serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillStyle = `rgba(${tint[1].join(",")},.07)`; ctx.fillText(g(sign), 0, 0); ctx.restore();
-    // project stars in 3D
-    const ang = baseAng + tx * .45 + Math.sin(ts / 6000) * .06, pitch = ty * .25, ca = Math.cos(ang), sa = Math.sin(ang), cp = Math.cos(pitch), sp = Math.sin(pitch);
-    const box = Math.min(w * .82, h * .72), ox = w / 2, oy = h * .5, f = 2.4;
-    const P = pts.map(([px, py, mag], i) => { let X = px - .5, Y = py - .5, Z = depth[i];
-      const X1 = X * ca - Z * sa, Z1 = X * sa + Z * ca, Y1 = Y * cp - Z1 * sp, Z2 = Y * sp + Z1 * cp, k = f / (f + Z2);
-      return { x: ox + X1 * box * k, y: oy + Y1 * box * k, k, mag, i }; });
-    // lines, drawn in sequence the first time
-    const reveal = reduced ? lines.length : Math.min(lines.length, el / 1.6 * lines.length);
-    ctx.save(); ctx.lineCap = "round";
-    lines.forEach(([a, b], n) => { const part = Math.max(0, Math.min(1, reveal - n)); if (!part) return;
-      const A = P[a], B = P[b], ex = A.x + (B.x - A.x) * part, ey = A.y + (B.y - A.y) * part, k = (A.k + B.k) / 2;
-      ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(ex, ey);
-      ctx.strokeStyle = `rgba(${tint[1].join(",")},.22)`; ctx.lineWidth = 5 * k; ctx.stroke();   // halo instead of shadowBlur
-      const gr = ctx.createLinearGradient(A.x, A.y, B.x, B.y); gr.addColorStop(0, "rgba(246,223,166,.9)"); gr.addColorStop(1, `rgba(${tint[0].join(",")},.75)`);
-      ctx.strokeStyle = gr; ctx.lineWidth = 1.3 * k; ctx.stroke(); });
-    ctx.restore();
-    // stars with bloom
-    ctx.save(); ctx.globalCompositeOperation = "screen";
-    for (const p of P) { const tw = .75 + .25 * Math.sin(ts / 700 + twinkle[p.i]), size = (p.mag === 1 ? 5.5 : p.mag === 2 ? 4 : 2.8) * p.k * tw;
-      ctx.drawImage(sprite, p.x - size * 4.5, p.y - size * 4.5, size * 9, size * 9);
-      if (p.mag === 1) { ctx.strokeStyle = "rgba(255,240,200,.55)"; ctx.lineWidth = .8; ctx.beginPath();
-        ctx.moveTo(p.x - size * 5, p.y); ctx.lineTo(p.x + size * 5, p.y); ctx.moveTo(p.x, p.y - size * 5); ctx.lineTo(p.x, p.y + size * 5); ctx.stroke(); } }
-    // an occasional shooting star
-    if (!reduced && Math.random() < .004) sparks.push({ x: Math.random() * w, y: Math.random() * h * .4, vx: 5 + Math.random() * 4, vy: 2 + Math.random() * 2, life: 0 });
-    for (let i = sparks.length - 1; i >= 0; i--) { const q = sparks[i]; q.life++; q.x += q.vx; q.y += q.vy; if (q.life > 40) { sparks.splice(i, 1); continue; }
-      const gr = ctx.createLinearGradient(q.x, q.y, q.x - q.vx * 8, q.y - q.vy * 8); gr.addColorStop(0, `rgba(255,245,220,${1 - q.life / 40})`); gr.addColorStop(1, "rgba(255,245,220,0)");
-      ctx.strokeStyle = gr; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x - q.vx * 8, q.y - q.vy * 8); ctx.stroke(); }
-    ctx.restore();
-  } };
-}
-
-function motes(canvas, seed) {   // gold dust drifting up through a painting
-  const r = rng(seed); let ctx, w, h; const P = [];
-  const resize = () => ({ ctx, w, h } = fitCanvas(canvas)); resize();
-  return { resize, draw() { if (!w || w < 3) { resize(); if (!w || w < 3) return; }
-    if (P.length < (PERF.lite ? 14 : 34) && Math.random() < .3) P.push({ x: Math.random() * w, y: h + 5, z: .4 + Math.random() * .9, vy: .25 + Math.random() * .5, ph: Math.random() * 6, life: 0 });
-    ctx.clearRect(0, 0, w, h); ctx.save(); ctx.globalCompositeOperation = "screen";
-    for (let i = P.length - 1; i >= 0; i--) { const q = P[i]; q.life++; q.y -= q.vy * q.z; q.ph += .03; if (q.y < -5) { P.splice(i, 1); continue; }
-      const x = q.x + Math.sin(q.ph) * 6 * q.z + Tilt.st.x * 14 * q.z, y = q.y + Tilt.st.y * 10 * q.z, a = Math.min(1, q.life / 40) * (.35 + .5 * q.z), rad = 1.4 * q.z;
-      ctx.globalAlpha = a; ctx.drawImage(GOLD_GLOW, x - rad * 4, y - rad * 4, rad * 8, rad * 8); }
-    ctx.restore(); } };
-}
-
-/* Mounts a living picture for `sign` into `host`. Returns { next() } to switch variants. */
-const livingVisible = new Set();
-const livingIO = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((e) => {
-  if (e.isIntersecting) { livingVisible.add(e.target); if (reduced) requestAnimationFrame(() => e.target._living && e.target._living.draw(0)); } else livingVisible.delete(e.target); })) : null;
-startLoop((ts) => { for (const host of livingVisible) { if (!host.isConnected) { livingVisible.delete(host); continue; } if (host.offsetParent !== null && host._living) host._living.draw(ts); } }, PERF.lite ? 24 : 60);
-
-function livingArt(host, sign, opts = {}) {
-  const day = todayKey(), variants = [{ kind: "engrave" }, { kind: "stars" }];
-  let idx = opts.variant != null ? opts.variant : hashStr(sign + day) % variants.length;
-  host.classList.add("living"); host.style.setProperty("--focus-x", "50%");
-  const stage = el("div", "la-stage"); host.prepend(stage);
-  let painter = null;
-  const dots = el("div", "la-dots"); if (variants.length > 1) host.append(dots);
-  function mount() {
-    const v = variants[idx], seed = hashStr(sign + day + idx); stage.replaceChildren(); painter = null;
-    if (v.kind === "engrave") {
-      const box = el("div", "la-engrave"); box.style.setProperty("--aura", ELEMENT_COLOR[ELEMENT[sign]]); box.innerHTML = zodiacArt(sign, { live: true, label: sname(sign) });
-      const fx = el("canvas", "la-fx"); stage.append(box, fx); painter = motes(fx, seed);
-    } else if (v.kind === "paint") {
-      const r = rng(seed), img = imgNode(v.src); img.className = "la-img";
-      img.style.setProperty("--fx", `${30 + r() * 40}%`); img.style.setProperty("--fy", `${30 + r() * 40}%`);
-      img.style.setProperty("--hue", `${Math.round((r() - .5) * 24)}deg`); img.style.animationDelay = `-${Math.round(r() * 20)}s`;
-      const fx = el("canvas", "la-fx"), shine = el("div", "la-shine"); stage.append(img, fx, shine); painter = motes(fx, seed);
-    } else { const c = el("canvas", "la-canvas"); stage.append(c); painter = constellationArt(c, sign, seed); }
-    dots.replaceChildren(...variants.map((_, i) => el("i", i === idx ? "on" : "")));
-    if (reduced) requestAnimationFrame(() => painter && painter.draw(0));
-  }
-  host._living = { draw: (ts) => painter && painter.draw(ts), resize: () => painter && painter.resize() };
-  mount(); if (opts.tilt !== false) Tilt.watch(host); if (livingIO) livingIO.observe(host); else livingVisible.add(host);
-  if (reduced) requestAnimationFrame(() => host._living.draw(0));
-  if (variants.length > 1 && !opts.static) host.addEventListener("click", (e) => { if (e.target.closest("button, a")) return; idx = (idx + 1) % variants.length; haptic.tap(); mount(); });
-  addEventListener("resize", () => painter && painter.resize());
-  return { next() { idx = (idx + 1) % variants.length; mount(); } };
-}
-/* the zodiac season right now (for people who haven't told us their birth date yet) */
-const seasonSign = () => signOf(todayKey());
 
 
 class ApiError extends Error { constructor(status, code, msg) { super(msg || code); this.status = status; this.code = code; } }
@@ -1979,10 +1497,10 @@ async function realApi(method, path, body, timeout = 45000) {
 }
 
 async function api(method, path, body, timeout) {
-  if (UI === "chamber") document.dispatchEvent(new CustomEvent("astro:busy", { detail: { path, on: true } }));
+  document.dispatchEvent(new CustomEvent("astro:busy", { detail: { path, on: true } }));   // the room reacts while the oracle thinks
   let data;
   try { data = S.demo ? await Demo.handle(method, path, body) : await realApi(method, path, body, timeout); }
-  finally { if (UI === "chamber") document.dispatchEvent(new CustomEvent("astro:busy", { detail: { path, on: false } })); }
+  finally { document.dispatchEvent(new CustomEvent("astro:busy", { detail: { path, on: false } })); }
   if (data && data.user) S.user = data.user;
   const r = data && data.reward;
   if (r && typeof r.balance === "number") { setCoins(r.balance, r.coins_earned > 0); if (r.coins_earned > 0) rewardToast(r.coins_earned); }
@@ -2283,7 +1801,7 @@ let toastTimer;
 function toast(content, isErr, ms = 2600) { const n = $("#toast"); n.replaceChildren(); n.classList.toggle("err", !!isErr);
   if (typeof content === "string") n.textContent = content; else n.append(content);
   n.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => n.classList.remove("show"), ms); }
-function rewardToast(n) { haptic.ok(); const b = el("b", null, `+${n} $AST`); toast(b); const c = $("#coins"); c.classList.remove("bump"); void c.offsetWidth; c.classList.add("bump"); sparkle(c); }
+function rewardToast(n) { haptic.ok(); const b = el("b", null, `+${n} $AST`); toast(b); const c = $("#chCoins"); if (!c) return; c.classList.remove("bump"); void c.offsetWidth; c.classList.add("bump"); sparkle(c); }
 function starburst(host) { if (reduced) return; const b = el("span", "burst"); b.setAttribute("aria-hidden", "true");
   for (let i = 0; i < (PERF.lite ? 10 : 18); i++) { const ray = el("i"); ray.style.setProperty("--a", `${i * 360 / (PERF.lite ? 10 : 18)}deg`); ray.style.animationDelay = `${(i % 3) * 40}ms`; b.append(ray); }
   host.append(b); setTimeout(() => b.remove(), 1300); }
@@ -2292,12 +1810,13 @@ function sparkle(host) { if (reduced) return; const n = PERF.lite ? 5 : 9;
     host.append(s); setTimeout(() => s.remove(), 900); } }
 function showError(e) { haptic.err(); toast(errText(e), true); }
 let coinShown = null;
+/* the balance: the room's coin pill (#chCoinVal, made by the room) and the Profile's counter */
 function setCoins(n, animate) {
   if (S.user) S.user.coins = n; const fmt = (v) => Math.round(v).toLocaleString(LOCALE[S.lang]), st = $("#stCoins"); if (st) st.textContent = fmt(n);
-  const from = coinShown; coinShown = n;
-  if (!animate || reduced || from == null || from === n) { $("#coinVal").textContent = fmt(n); return; }
+  const from = coinShown; coinShown = n; const out = (v) => { const c = $("#chCoinVal"); if (c) c.textContent = fmt(v); };
+  if (!animate || reduced || from == null || from === n) { out(n); return; }
   const t0 = performance.now(), dur = 900;
-  const step = (now) => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3); $("#coinVal").textContent = fmt(from + (n - from) * e); if (k < 1) requestAnimationFrame(step); };
+  const step = (now) => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3); out(from + (n - from) * e); if (k < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step); }
 const RING_LOADER = '<svg class="ring-loader" viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="#e2bd6a"><g class="r1"><circle cx="32" cy="32" r="28" stroke-width="1" stroke-opacity=".8"/><path d="M60.0 32.0 L56.5 32.0" stroke-width=".8"/><path d="M56.2 46.0 L53.2 44.3" stroke-width=".8"/><path d="M46.0 56.2 L44.2 53.2" stroke-width=".8"/><path d="M32.0 60.0 L32.0 56.5" stroke-width=".8"/><path d="M18.0 56.2 L19.7 53.2" stroke-width=".8"/><path d="M7.8 46.0 L10.8 44.2" stroke-width=".8"/><path d="M4.0 32.0 L7.5 32.0" stroke-width=".8"/><path d="M7.8 18.0 L10.8 19.7" stroke-width=".8"/><path d="M18.0 7.8 L19.8 10.8" stroke-width=".8"/><path d="M32.0 4.0 L32.0 7.5" stroke-width=".8"/><path d="M46.0 7.8 L44.3 10.8" stroke-width=".8"/><path d="M56.2 18.0 L53.2 19.8" stroke-width=".8"/><circle cx="60" cy="32" r="2" fill="#e2bd6a" stroke="none"/></g><g class="r2"><circle cx="32" cy="32" r="18" stroke-width=".7" stroke-dasharray="2 3" stroke-opacity=".7"/><circle cx="32" cy="14" r="1.6" fill="#fbe7b3" stroke="none"/></g><path d="M32 26 33.6 30.4 38 32 33.6 33.6 32 38 30.4 33.6 26 32 30.4 30.4Z" fill="#e2bd6a" stroke="none"/></g></svg>';
 function ringLoader() { const s = el("span"); s.innerHTML = RING_LOADER; return s.firstElementChild; }
@@ -2324,58 +1843,32 @@ const scroller = $("#scroller");
 { let t0; scroller.addEventListener("scroll", () => {
     if (!Motion.scrolling) { Motion.scrolling = true; document.documentElement.classList.add("scrolling"); }
     clearTimeout(t0); t0 = setTimeout(() => { Motion.scrolling = false; document.documentElement.classList.remove("scrolling"); }, 160); }, { passive: true }); }
-/* CSS animations of elements that are off screen are paused (data-off) */
-const animIO = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) e.target.removeAttribute("data-off"); else e.target.setAttribute("data-off", ""); })) : null;
-const watchAnim = (n) => { if (animIO && n) animIO.observe(n); };
-const VIEWS = { home: "#v-home", horo: "#v-horo", tarot: "#v-tarot", dream: "#v-dream", profile: "#v-profile", num: "#v-num", sphere: "#v-sphere",
+/* the panel's views; "home" is the room itself (every view hidden, the panel closed) */
+const VIEWS = { horo: "#v-horo", tarot: "#v-tarot", dream: "#v-dream", profile: "#v-profile", num: "#v-num", sphere: "#v-sphere",
   moon: "#v-moon", compat: "#v-compat", advisor: "#v-advisor", aura: "#v-aura", coffee: "#v-coffee", kundli: "#v-kundli", chamber: "#v-chamber" };
-const SUB_VIEWS = ["num", "sphere", "moon", "compat", "advisor", "aura", "coffee", "kundli"];
-const TABS = ["home", "horo", "tarot", "dream", "profile"];
 function enterView(v) { if (reduced || !v) return; [...v.children].forEach((c, i) => c.style.setProperty("--i", Math.min(i, 8)));
   v.classList.remove("enter"); void v.offsetWidth; v.classList.add("enter"); clearTimeout(v._enter); v._enter = setTimeout(() => v.classList.remove("enter"), 1300); }
-/* a small constellation is drawn across the top of the sky on each move (full tier only) */
-const Veil = { draw() {
-  if (reduced || PERF.lite) return; const sv = $("#veil"), w = innerWidth, h = innerHeight, r = Math.random;
-  const pts = Array.from({ length: 5 }, (_, i) => [Math.round(w * (.1 + i * .2 + (r() - .5) * .08)), Math.round(h * (.07 + r() * .2))]);
-  sv.setAttribute("viewBox", `0 0 ${w} ${h}`);
-  sv.innerHTML = `<path pathLength="1" d="M${pts.map((p) => p.join(" ")).join(" L")}"/>` + pts.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i % 2 ? 1.4 : 2.2}"/>`).join("");
-  sv.classList.remove("on"); void sv.getBoundingClientRect(); sv.classList.add("on"); } };
 function go(name) {
-  if (!VIEWS[name]) return; S.view = name; haptic.tap();
+  if (name !== "home" && !VIEWS[name]) return; S.view = name; haptic.tap();
   for (const [k, sel] of Object.entries(VIEWS)) $(sel).hidden = k !== name;
-  const tab = SUB_VIEWS.includes(name) ? "home" : name;
-  document.querySelectorAll(".tab").forEach((b) => { if (b.dataset.tab === tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
-  $(".tabs-in").style.setProperty("--ti", TABS.indexOf(tab)); enterView($(VIEWS[name])); if (S.booted) Veil.draw(); S.booted = true;
-  try { if (SUB_VIEWS.includes(name)) tg.BackButton.show(); else tg.BackButton.hide(); } catch {}
-  scroller.scrollTop = 0;
-  if (name === "home") Astro.redraw();
-  if (!S.loaded[name]) { S.loaded[name] = true; ({ home: loadHome, horo: loadHoro, tarot: loadTarot, dream: loadDreams, profile: loadProfile, num: loadNum, sphere: loadSphere,
+  if (name !== "home") { enterView($(VIEWS[name])); scroller.scrollTop = 0; }
+  if (name !== "home" && !S.loaded[name]) { S.loaded[name] = true; ({ horo: loadHoro, tarot: loadTarot, dream: loadDreams, profile: loadProfile, num: loadNum, sphere: loadSphere,
     moon: loadMoon, compat: loadCompat, advisor: loadAdvisor, aura: () => setupPhoto("aura"), coffee: () => setupPhoto("coffee"), kundli: loadKundli,
     chamber: () => {} })[name](); }
   else if (name === "profile") loadProfile();
-  if (name !== "chamber") store.set("astro.view", name);
-  if (S.onGo) S.onGo(name);   // the chamber opens or closes its glass panel
+  if (S.onGo) S.onGo(name);   // the room opens or closes its glass panel
 }
-document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => go(b.dataset.tab)));
 document.addEventListener("click", (e) => { const a = e.target.closest("[data-go]"); if (a) go(a.dataset.go); });
 
-/* ═════════════ HOME ═════════════ */
-async function loadHome() {
-  const gen = ++S.homeGen; S.homeRendered = true; S.homeDay = todayKey(); S.loaded.home = true;
-  const now = new Date(), h = now.getHours(), name = (S.user && S.user.first_name) || "";
-  $("#greet").textContent = `${t(h < 5 ? "night" : h < 12 ? "morning" : h < 18 ? "day" : h < 23 ? "evening" : "night")}${name ? ", " + name : ""}`;
-  const own = S.user && S.user.sign && S.user.sign.id, sign = own || seasonSign();
-  $("#todayLine").textContent = fmtDate(now, { weekday: "long", day: "numeric", month: "long" });
-  S.moon = moonNow(); $("#moonLine").textContent = `${S.moon.name} · ${S.moon.illumination}%`;
-  { const c = $("#moonMini"), { ctx, w, h: hh } = fitCanvas(c); ctx.clearRect(0, 0, w, hh); drawMoon(ctx, w / 2, hh / 2, w * .42, (S.moon.age_days || 0) / 29.53); }
-  $("#heroSign").textContent = own ? `${sname(sign)}` : t("season", { s: sname(sign) });
-  $("#heroSub").textContent = `${g(sign)}  ${rangeText(sign)} · ${t(ELEMENT[sign])}`;
-  const card = $("#heroCard"); card.style.setProperty("--aura", ELEMENT_COLOR[ELEMENT[sign]]); if (card._sign !== sign) { card.querySelectorAll(".la-stage, .la-dots").forEach((n) => n.remove()); livingArt(card, sign); card._sign = sign; }
-  $("#heroHoro").onclick = (e) => { e.stopPropagation(); S.sign = own || sign; openHoro("day"); };
-  renderGift(); renderPractices();
-  api("GET", "/api/sky").then((r) => { if (gen === S.homeGen) { renderSky(r); renderReport(r); } }).catch(() => { if (gen === S.homeGen) $("#skySec").hidden = true; });
+/* ═════════════ THE DAY ═════════════
+   The day's energy and lucky numbers (the star dome's and the astrolabe's panels), the sky now and the weekly report
+   (the dome), the gift (the chest). Loaded at boot, after a profile change and when a new day begins. */
+async function loadDaily() {
+  const gen = ++S.dailyGen; S.dailyLoaded = true; S.dailyDay = todayKey(); S.moon = moonNow();
+  renderGift();
+  api("GET", "/api/sky").then((r) => { if (gen === S.dailyGen) { renderSky(r); renderReport(r); } }).catch(() => { if (gen === S.dailyGen) $("#skySec").hidden = true; });
   try { const e = await api("GET", "/api/daily/energy");
-    if (gen !== S.homeGen) return;   // a newer Home load (e.g. after a profile change) owns the screen now
+    if (gen !== S.dailyGen) return;   // a newer load (e.g. after a profile change) owns the texts now
     S.energy = e; document.dispatchEvent(new CustomEvent("astro:energy"));
     if (e.moon) { S.moon = { ...S.moon, ...e.moon, name: MOON_NAMES[e.moon.code] ? MOON_NAMES[e.moon.code][S.lang] : e.moon.name }; }
     $("#quote").textContent = e.quote; $("#affirm").textContent = e.affirmation;
@@ -2385,35 +1878,21 @@ async function loadHome() {
       ed.replaceChildren(dot, `${t("dayOf")}: `, el("b", null, dd.planet_name), ` · ${dd.color_name} · ${dd.stone} · ${dd.keyword}`); }
     const f = $("#focus"); f.replaceChildren(`${t("focusLbl")}: `, el("b", null, e.focus));
     $("#lucky").replaceChildren(...e.lucky_numbers.map((n) => el("span", null, n)));
-  } catch (err) { if (gen === S.homeGen) $("#quote").textContent = t("e_ai"); }
-}
-const MINI_COIN = '<svg class="mini-coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#e2bd6a"/><circle cx="12" cy="12" r="8.2" fill="none" stroke="#7d5c24" stroke-width="1.2"/><path d="M12 6.5l1.4 4.1 4.1 1.4-4.1 1.4L12 17.5l-1.4-4.1L6.5 12l4.1-1.4z" fill="#5b3f12"/></svg>';
-const RAILS = {
-  railToday: [["day", 20, "#e2bd6a", () => openHoro("day")], ["tarot", 50, "#c86bd6", () => go("tarot")], ["moon", 70, "#b9a7ff", () => go("moon")],
-    ["week", 20, "#b98cff", () => openHoro("week")], ["month", 20, "#8b6cff", () => openHoro("month")]],
-  railDiv: [["coffee", 50, "#c8915a", () => go("coffee")], ["aura", 60, "#3fb8a8", () => go("aura")], ["dream", 50, "#6aa7e8", () => go("dream")],
-    ["sphere", 25, "#9b6cff", () => go("sphere")]],
-  railChart: [["kundli", 100, "#e2bd6a", () => go("kundli")], ["numerology", 35, "#3fd0b0", () => go("num")], ["compat", 100, "#e06a9a", () => go("compat")]]
-};
-function renderPractices() {
-  for (const rail of Object.keys(RAILS)) watchAnim($("#" + rail));
-  for (const [rail, items] of Object.entries(RAILS)) $("#" + rail).replaceChildren(...items.map(([id, coins, color, open]) => {
-    const b = el("button", "pcard"); b.style.setProperty("--c", color);
-    const chip = el("small"); chip.innerHTML = MINI_COIN; chip.append(`+${coins} $AST`);
-    const art = el("span", "pcard-art"); art.innerHTML = practiceArt(id === "numerology" ? "numerology" : id, { glow: color });
-    b.append(art, el("b", null, t("pr_" + id)), chip);
-    b.addEventListener("click", () => { haptic.tap(); open(); }); return b; }));
+  } catch (err) { if (gen === S.dailyGen) $("#quote").textContent = t("e_ai"); }
 }
 function openHoro(period) {
   S.period = period; $("#periodSeg").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.period === period)));
   const wasLoaded = S.loaded.horo; go("horo"); if (wasLoaded) fetchHoro();
 }
+/* the gift block travels into the chest's panel (and out again when the panel shows something else): it is always
+   reached through its own element, never by a document-wide id lookup */
+const GIFT = $("#gift"), gq = (sel) => GIFT.querySelector(sel);
 function renderGift() {
-  const u = S.user || {}, streak = u.streak || 0, btn = $("#giftBtn"), avail = u.daily_reward_available !== false;
-  $("#streakText").textContent = t("streak", { n: streak });
-  $("#pips").replaceChildren(...Array.from({ length: 7 }, (_, i) => { const p = el("i"); if (i < streak % 7 || (streak && streak % 7 === 0)) p.className = "on"; return p; }));
+  const u = S.user || {}, streak = u.streak || 0, btn = gq("#giftBtn"), avail = u.daily_reward_available !== false;
+  gq("#streakText").textContent = t("streak", { n: streak });
+  gq("#pips").replaceChildren(...Array.from({ length: 7 }, (_, i) => { const p = el("i"); if (i < streak % 7 || (streak && streak % 7 === 0)) p.className = "on"; return p; }));
   btn.disabled = !avail; btn.textContent = avail ? t("giftBtn", { n: (S.economy && S.economy.daily_reward) || 50 }) : t("giftDone");
-  const f = u.streak_freeze, frz = $("#frz"); frz.hidden = !f;
+  const f = u.streak_freeze, frz = gq("#frz"); frz.hidden = !f;
   if (f) { frz.className = "frz" + (f.ready ? "" : " off"); frz.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 2.5L15 4M9 20l3-2.5 3 2.5"/></svg>'; frz.append(t(f.saving && avail ? "frzSaving" : f.ready ? "frzReady" : "frzUsed")); }
 }
 async function claimGift() {   // returns the reward, or null if it was already claimed or failed
@@ -2424,9 +1903,9 @@ async function claimGift() {   // returns the reward, or null if it was already 
   catch (e) { if (e.code === "already_claimed") S.user.daily_reward_available = false; else { showError(e); throw e; } }
   renderGift(); return out;
 }
-$("#giftBtn").addEventListener("click", async () => {
-  const b = $("#giftBtn"); b.disabled = true;
-  try { if (await claimGift()) starburst($("#gift")); } catch { b.disabled = false; }
+gq("#giftBtn").addEventListener("click", async () => {
+  const b = gq("#giftBtn"); b.disabled = true;
+  try { if (await claimGift()) starburst(GIFT); } catch { b.disabled = false; }
 });
 
 /* ═════════════ HOROSCOPE ═════════════ */
@@ -2455,7 +1934,7 @@ async function fetchHoro() {
 function renderHoro(out, r) {
   const h = r.horoscope, s = r.sign.id, root = el("div", "reading");
   const nameBlock = el("div", "sign-name"); nameBlock.append(el("h1", null, sname(s)), el("p", "sign-meta", `${rangeText(s)} · ${t("element")}: ${t(ELEMENT[s])}`));
-  const card = el("div", "sign-card"); card.style.setProperty("--aura", ELEMENT_COLOR[ELEMENT[s]]); root.append(card, nameBlock); livingArt(card, s, { tilt: false });
+  const card = el("div", "sign-card"); card.style.setProperty("--aura", ELEMENT_COLOR[ELEMENT[s]]); card.innerHTML = zodiacArt(s, { live: true, label: sname(s) }); root.append(card, nameBlock);
   if (r.personal) root.append(el("span", "pbadge", "✦ " + t("personalBadge")));
   root.append(el("h2", null, h.title), el("p", null, h.summary));
   const areas = el("div", "areas");
@@ -2795,7 +2274,7 @@ const Sheet = {
     sh.classList.add("on"); bk.classList.add("on"); sh.scrollTop = 0; S.sheetOpen = true; haptic.tap(); try { tg.BackButton.show(); } catch {}
     setTimeout(() => $("#bsClose").focus({ preventScroll: true }), 50); },
   close() { if (!S.sheetOpen) return; S.sheetOpen = false; const sh = $("#bsheet"), bk = $("#bsBack"); sh.classList.remove("on"); bk.classList.remove("on");
-    setTimeout(() => { if (!S.sheetOpen) { sh.hidden = true; bk.hidden = true; } }, 430); try { if (!SUB_VIEWS.includes(S.view)) tg.BackButton.hide(); } catch {} }
+    setTimeout(() => { if (!S.sheetOpen) { sh.hidden = true; bk.hidden = true; } }, 430); if (S.syncBack) S.syncBack(); }
 };
 $("#bsClose").addEventListener("click", () => Sheet.close());
 $("#bsBack").addEventListener("click", () => Sheet.close());
@@ -2855,25 +2334,25 @@ async function storyCard(kind, data) {
   y += 30; x.fillStyle = "#f4ecd8"; x.font = (S.lang === "ka" ? "500 44px " : "italic 500 50px ") + serif;
   for (const l of wrapLines(x, data.text, W - 240, Math.max(2, Math.floor((H - 260 - y) / 64)))) { x.fillText(l, W / 2, y); y += 64; }
   // footer
-  x.fillStyle = "#e2bd6a"; x.font = `italic 600 56px ${serif}`; x.fillText("Astro Oracle", W / 2, H - 150);
+  x.fillStyle = "#e2bd6a"; x.font = `italic 600 56px ${serif}`; x.fillText("Astro Room", W / 2, H - 150);
   x.fillStyle = "#8d84b8"; x.font = `500 32px ${sans}`; x.fillText("@astrogm2026bot", W / 2, H - 100);
   return new Promise((res) => c.toBlob(res, "image/jpeg", .9));
 }
 async function shareStory(btn, kind, data) {
   if (btn.disabled) return; btn.disabled = true; const label = btn.textContent; btn.textContent = t("shareMaking"); haptic.tap();
   try {
-    const blob = await storyCard(kind, data), caption = `${data.title} · Astro Oracle`;
+    const blob = await storyCard(kind, data), caption = `${data.title} · Astro Room`;
     const v = (ver) => tg && tg.isVersionAtLeast && tg.isVersionAtLeast(ver);
     if (!S.demo && tg && tg.shareToStory && v("7.8")) {
       const fd = new FormData(); fd.append("file", blob, "story.jpg"); const up = await api("POST", "/api/share/image", fd);
       const link = S.user && S.user.referral_link;
-      tg.shareToStory(up.url, { text: caption.slice(0, 200), ...(link ? { widget_link: { url: link, name: "Astro Oracle" } } : {}) });
+      tg.shareToStory(up.url, { text: caption.slice(0, 200), ...(link ? { widget_link: { url: link, name: "Astro Room" } } : {}) });
     } else {
-      const file = new File([blob], "astro-oracle.jpg", { type: "image/jpeg" });
+      const file = new File([blob], "astro-room.jpg", { type: "image/jpeg" });
       if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], text: caption }); return; } catch (e) { if (e.name === "AbortError") return; } }
       if (!S.demo && tg && tg.downloadFile && v("8.0")) { const fd = new FormData(); fd.append("file", blob, "story.jpg"); const up = await api("POST", "/api/share/image", fd);
-        tg.downloadFile({ url: up.url, file_name: "astro-oracle.jpg" }); return; }
-      const a = el("a"); a.href = URL.createObjectURL(blob); a.download = "astro-oracle.jpg"; document.body.append(a); a.click(); a.remove();
+        tg.downloadFile({ url: up.url, file_name: "astro-room.jpg" }); return; }
+      const a = el("a"); a.href = URL.createObjectURL(blob); a.download = "astro-room.jpg"; document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast(t("shareSaved"));
     }
   } catch (e) { showError(e); }
@@ -2932,7 +2411,7 @@ function loadCompat() { const me = S.user && S.user.sign && S.user.sign.id; duo(
 $("#compatForm").addEventListener("submit", async (e) => { e.preventDefault();
   const d = $("#partnerDate").value, out = $("#compatOut"); if (!d) return; loading(out);
   try { const r = await api("POST", "/api/compatibility", { partner_birth_date: d, partner_name: $("#partnerName").value.trim() || null }), a = r.reading;
-    if (UI === "chamber") document.dispatchEvent(new CustomEvent("astro:compat", { detail: r }));   // two constellations merge on the scroll
+    document.dispatchEvent(new CustomEvent("astro:compat", { detail: r }));   // two constellations merge on the scroll
     duo(r.you.id, r.partner, r.percent); haptic.ok();
     const root = el("div", "reading"), areas = el("div", "areas");
     a.areas.forEach((x) => { const w = el("div", "area"), h = el("div", "area-head"); h.append(el("b", null, t(x.area)), stars(x.score)); w.append(h, el("p", null, x.text)); areas.append(w); });
@@ -2979,7 +2458,7 @@ function setupPhoto(kind) {
   read.addEventListener("click", async () => { if (!file) return; read.disabled = true; loading(out);
     try { const fd = new FormData(); fd.append("file", await shrink(file), "photo.jpg");
       const r = await api("POST", `/api/vision/${kind}`, fd); out.replaceChildren(kind === "aura" ? auraView(r.reading) : coffeeView(r.reading)); haptic.ok();
-      if (UI === "chamber") document.dispatchEvent(new CustomEvent("astro:vision", { detail: { kind, reading: r.reading } }));   // the mirror blooms, symbols float round the cup
+      document.dispatchEvent(new CustomEvent("astro:vision", { detail: { kind, reading: r.reading } }));   // the mirror blooms, symbols float round the cup
     } catch (e) { out.replaceChildren(); showError(e); }
     read.disabled = false; });
 }
@@ -3054,20 +2533,17 @@ function loadProfile() {
   $("#birthTime").value = u.birth_time || ""; $("#birthCity").value = u.birth_city || "";
   $("#refLink").value = u.referral_link || "";
   $("#langSeg").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === S.lang)));
-  const press = (seg, key, val) => $(seg).querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[key] === val)));
-  press("#uiSeg", "ui", UI); $("#chOpts").hidden = UI !== "chamber";
-  press("#tierSeg", "tier", store.get("astro.chTier") || "auto"); press("#soundSeg", "sound", store.get("astro.sound") === "on" ? "on" : "off");
+  $("#soundSeg").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.sound === (store.get("astro.sound") === "on" ? "on" : "off"))));
   const e = S.economy || {}, rows = [["a_daily", e.daily_reward || 50, 1], ["a_ref", 250, null]];
   for (const k of ["horoscope_day", "horoscope_week", "horoscope_month", "tarot", "dream", "numerology", "sphere", "compatibility", "moon", "advisor", "aura", "coffee", "kundli"]) if (e.action_rewards && e.action_rewards[k]) rows.push(["a_" + k, e.action_rewards[k], e.action_limits[k]]);
   $("#ledger").replaceChildren(...rows.map(([k, n, lim]) => { const tr = el("tr"), td = el("td", null, t(k)); if (lim) { td.append(" "); td.append(el("small", null, t("perDay", { n: lim }))); }
     tr.append(td, el("td", null, `+${n}`)); return tr; }));
 }
-/* After any profile change the response is the truth: every per-view cache is dropped, the hero card is
-   re-mounted for the new sign, and Home is rebuilt in the background so it is fresh before the user returns. */
+/* After any profile change the response is the truth: every per-view cache is dropped and the day's texts are
+   loaded again in the background, so they are fresh before the user opens them. */
 function afterProfileChange() {
   S.sign = null; S.sky = null; S.loaded = { profile: true };
-  const card = $("#heroCard"); card._sign = null; card.querySelectorAll(".la-stage, .la-dots").forEach((n) => n.remove());
-  if (S.homeRendered) loadHome();
+  if (S.dailyLoaded) loadDaily();
 }
 const validDate = (v) => !!v && v >= "1900-01-01" && v <= new Date().toISOString().slice(0, 10);
 $("#dateForm").addEventListener("submit", async (e) => {
@@ -3088,12 +2564,6 @@ $("#langSeg").addEventListener("click", async (e) => { const b = e.target.closes
   S.lang = b.dataset.lang; store.set("astro.lang", S.lang); store.set("astro.langPending", S.lang); applyI18n(); paintBacks(); syncDrawBtn(); renderGift();
   try { await api("PATCH", "/api/user/profile", { lang: S.lang }); store.set("astro.langPending", ""); } catch (err) { showError(err); }
   finally { afterProfileChange(); loadProfile(); } });   // after the PATCH, so Home's texts come in the new language
-/* switching the interface or the chamber's graphics tier reloads the page (the chamber is a separate module) */
-const reloadClean = () => { try { const u = new URL(location.href); u.searchParams.delete("ui"); u.searchParams.delete("tier"); history.replaceState(null, "", u); } catch {} location.reload(); };
-$("#uiSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b || b.dataset.ui === UI) return;
-  haptic.tap(); store.set("astro.ui", b.dataset.ui); reloadClean(); });
-$("#tierSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
-  haptic.tap(); store.set("astro.chTier", b.dataset.tier); reloadClean(); });
 $("#soundSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; haptic.tap(); store.set("astro.sound", b.dataset.sound);
   $("#soundSeg").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
   document.dispatchEvent(new CustomEvent("astro:sound", { detail: b.dataset.sound === "on" })); });
@@ -3102,7 +2572,7 @@ $("#copyBtn").addEventListener("click", () => { const inp = $("#refLink");
   if (navigator.clipboard) navigator.clipboard.writeText(inp.value).then(done, () => { inp.select(); });
   else { inp.select(); } });
 $("#shareBtn").addEventListener("click", () => { const link = $("#refLink").value; if (!link) return;
-  const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent("Astro Oracle ✦")}`;
+  const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent("Astro Room ✦")}`;
   if (tg && tg.openTelegramLink && !S.demo) tg.openTelegramLink(url); else { const a = el("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; a.click(); } });
 
 /* ═════════════ onboarding ═════════════ */
@@ -3110,12 +2580,12 @@ function showOnboarding() { const s = $("#onboard"); s.hidden = false; $("#obDat
 $("#obForm").addEventListener("submit", async (e) => { e.preventDefault(); const v = $("#obDate").value, btn = $("#obForm button");
   if (!validDate(v)) { $("#obErr").textContent = t("badDate"); haptic.err(); return; }
   if (S.saving) return; S.saving = true; btn.classList.add("busy"); btn.disabled = true; $("#obErr").textContent = "";
-  try { await api("PATCH", "/api/user/profile", { birth_date: v }); $("#onboard").hidden = true; haptic.ok(); afterProfileChange(); go("home"); }
+  try { await api("PATCH", "/api/user/profile", { birth_date: v }); $("#onboard").hidden = true; haptic.ok(); afterProfileChange(); }
   catch (err) { haptic.err(); $("#obErr").textContent = errText(err); }
   finally { S.saving = false; btn.classList.remove("busy"); btn.disabled = false; } });
 
 /* Back from the background after more than a minute: re-read the profile (it may have changed on another
-   device or in the bot) and rebuild Home if the sign, birth date, language or balance changed, or a new day began. */
+   device or in the bot) and reload the day's texts if the sign, birth date or language changed, or a new day began. */
 const Resume = (() => {
   let hiddenAt = null;
   const away = () => { if (hiddenAt == null) hiddenAt = Date.now(); };
@@ -3127,8 +2597,8 @@ const Resume = (() => {
       const r = await api("GET", "/api/user/profile"), u = r.user || {};
       const changed = (before.sign && before.sign.id) !== (u.sign && u.sign.id) || before.birth_date !== u.birth_date || before.lang !== u.lang;
       if (u.coins !== before.coins) setCoins(u.coins);
-      if (changed) afterProfileChange();                              // rebuilds Home if it was ever shown
-      else if (S.homeRendered && S.homeDay !== todayKey()) loadHome(); // a new day: new energy, new planet of the day
+      if (changed) afterProfileChange();
+      else if (S.dailyLoaded && S.dailyDay !== todayKey()) loadDaily(); // a new day: new energy, new planet of the day
       if (S.view === "profile") loadProfile(); else renderGift();
     } catch { /* offline: keep what we have, the next action shows its own error */ }
   }
@@ -3143,12 +2613,11 @@ async function boot() {
   if (tg) { try { tg.ready(); tg.expand(); tg.setHeaderColor("#0d0a24"); tg.setBackgroundColor("#0d0a24"); tg.setBottomBarColor && tg.setBottomBarColor("#0d0a24"); tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch {} }
   const tgLang = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code;
   S.lang = pickLang(store.get("astro.lang"), store.get("astro.langPending"), null, tgLang).lang;
-  applyI18n(); paintBacks(); $("#demoPill").hidden = !S.demo;
-  try { tg.BackButton.onClick(() => { if (S.sheetOpen) Sheet.close(); else if (S.onBack && S.onBack()) return; else go("home"); }); } catch {}
-  let chamberErr = "";
-  const chamberP = UI === "chamber" ? import(CHAMBER_URL).catch((e) => { chamberErr = "import: " + (e && e.message || e); console.warn("chamber module", e); return null; }) : null;
-  watchAnim($("#heroCard")); watchAnim($(".num-hero")); watchAnim($(".oracle"));
-  $("#oracleArt").innerHTML = practiceArt("advisor", { glow: "#3fb8a8" }); $("#ball").innerHTML = practiceArt("sphere", { live: true }) + '<canvas class="mist" aria-hidden="true"></canvas>';
+  applyI18n(); paintBacks();
+  try { if (!S.booted) tg.BackButton.onClick(() => { if (S.sheetOpen) Sheet.close(); else if (S.onBack && S.onBack()) return; else go("home"); }); } catch {}
+  S.booted = true;
+  const room = import(CHAMBER_URL).catch((e) => { console.warn("room module", e); return null; });
+  $("#ball").innerHTML = practiceArt("sphere", { live: true }) + '<canvas class="mist" aria-hidden="true"></canvas>';
   Mist.attach($("#ball .mist"));
   try { const r = await wakeAndVerify(); S.economy = r.economy;
     const pl = pickLang(store.get("astro.lang"), store.get("astro.langPending"), r.user && r.user.lang, tgLang);
@@ -3157,23 +2626,18 @@ async function boot() {
     if (pl.push) api("PATCH", "/api/user/profile", { lang: S.lang }).then(() => store.set("astro.langPending", "")).catch(() => {});
     else store.set("astro.langPending", ""); }   // the server already has it (or nothing was pending): a newer switch elsewhere must win next time
   catch (e) { return splashFail(e); }
+  /* the room: its FULL tier falls back to LITE by itself (no WebGL, too slow, an error); only a module that cannot
+     load or start at all stops here, and the splash says so with a button that reloads: never an empty screen */
+  try { const mod = await room; if (!mod) throw new Error("the module did not load"); await mod.start(bridge()); }
+  catch (e) { console.warn("room", e); return splashFail({ code: "room" }); }
   setCoins((S.user && S.user.coins) || 0);
-  let chamberOn = false;
-  if (chamberP) {
-    const mod = await chamberP;
-    try { if (mod) { await mod.start(bridge()); chamberOn = true; } } catch (e) { chamberErr = "start: " + (e && e.message || e); console.warn("chamber start", e); }
-    if (!chamberOn) { document.documentElement.dataset.ui = "classic"; S.onGo = S.onBack = null; store.set("astro.chErr", chamberErr.slice(0, 200));
-      setTimeout(() => toast(`${t("chFail")} (${chamberErr.slice(0, 80)})`, true, 8000), 800); }   // the reason, readable for 8 s
-  }
-  if (!chamberOn) Astro.start();
-  const first = chamberOn ? "home" : location.hash.slice(1) || store.get("astro.view") || "home";
-  go(VIEWS[first] && first !== "chamber" ? first : "home");
+  loadDaily(); go("home");
   if (S.user && S.user.needs_onboarding) showOnboarding();
   requestAnimationFrame(() => { const sp = $("#splash"); sp.classList.add("gone"); setTimeout(() => { sp.hidden = true; }, 650); });   // display:none stops its SVG animations
 }
-/* Everything the chamber module may use: it renders the room and reuses these views, readings and API calls */
+/* Everything the room's module may use: it renders the room and reuses these views, readings and API calls */
 function bridge() {
-  return { S, t, api, go, el, $, store, haptic, toast, rewardToast, setCoins, showError, errText, reduced, tg, PERF, UI, applyI18n,
+  return { S, t, api, go, el, $, store, haptic, toast, rewardToast, setCoins, showError, errText, reduced, tg, PERF, applyI18n, GIFT,
     ARCANA, ARC, cardName, cardTitle, TAROT_IMG, BACK_IMG, preload, practiceArt, planetArt, planetSvg, zodiacArt, drawMoon, moonNow,
     MOON_NAMES, sname, g, SIGNS, CONST, ELEMENT, ELEMENT_COLOR, DAY_RULER, PLANET_TINT, PLANET_IDS, pname, fmtDate, signOf, lifePath, loading, wait,
     renderTarotText, renderGift, claimGift, openPlanet, starburst, sparkle, Sheet, ink, shareButton, fetchHoro, openHoro, todayKey };
@@ -3194,9 +2658,9 @@ async function wakeAndVerify() {
   } finally { clearTimeout(slow); }
 }
 function splashFail(e) {
-  haptic.err(); $("#splashText").textContent = e.status === 401 ? t("e_auth") : t("wakeFail");
+  haptic.err(); $("#splashText").textContent = e.status === 401 ? t("e_auth") : e.code === "room" ? t("roomFail") : t("wakeFail");
   const b = $("#splashRetry"); b.textContent = t("retry"); b.hidden = false;
-  b.onclick = () => { b.hidden = true; boot(); };
+  b.onclick = () => { b.hidden = true; if (e.code === "room") location.reload(); else boot(); };   // a half-started room is never started twice
 }
 boot();
 if (!(tg && tg.initData)) window.__astro = { go, back: () => { if (S.sheetOpen) Sheet.close(); else if (S.onBack && S.onBack()) return; else go("home"); } };   // demo only: lets scripts/screenshots.py navigate
