@@ -26,6 +26,8 @@ export const CONF = {
   advisor: { el: 0, az: 0, fov: 40, k: 1, keep: () => [], panelZoom: 1, panelOff: .14 },
   dream: { el: 0, az: 0, fov: 40, k: 1, keep: () => [], panelZoom: 1.04, panelOff: .2 },
   chart: { el: 0, az: 0, fov: 40, k: 1, keep: () => [], panelZoom: 1.04, panelOff: .22 },
+  /* the aura mirror: the painted frame; in its glass (the plate's "glass") the aura flows and the candles glint */
+  aura: { el: 0, az: 0, fov: 40, k: 1, keep: () => [], panelZoom: 1.02, panelOff: .26 },
 };
 
 const VS = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }";
@@ -38,10 +40,21 @@ uniform vec2 uPar;      // parallax of the atmosphere, -1..1
 uniform float uBlur, uReady, uTime, uFade, uLife;
 uniform vec4 uMoon;     // a painted moon: centre (plate UV), radius (of the plate's height), on (1)
 uniform vec3 uSun;      // tonight's sun round the moon (x: right, z: towards us)
+uniform vec4 uGa, uGb;  // a painted glass: corners TL, TR (uGa) and BR, BL (uGb), plate UV; uGlass = on
+uniform float uGlass;
 varying vec2 vUv;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+/* where a point lies in a four-cornered glass: (s, t) 0..1 across and down (inverse bilinear, after I. Quilez) */
+vec2 inQuad(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d) {
+  vec2 e = b - a, f = d - a, g = a - b + c - d, h = p - a;
+  float k2 = g.x * f.y - g.y * f.x, k1 = e.x * f.y - e.y * f.x + h.x * g.y - h.y * g.x, k0 = h.x * e.y - h.y * e.x;
+  float t = abs(k2) < 1e-5 ? -k0 / k1 : (-k1 - sqrt(max(k1 * k1 - 4.0 * k0 * k2, 0.0))) / (2.0 * k2);
+  if (abs(k2) >= 1e-5 && (t < 0.0 || t > 1.0)) t = (-k1 + sqrt(max(k1 * k1 - 4.0 * k0 * k2, 0.0))) / (2.0 * k2);
+  float s = abs(e.x + g.x * t) > abs(e.y + g.y * t) ? (h.x - f.x * t) / (e.x + g.x * t) : (h.y - f.y * t) / (e.y + g.y * t);
+  return vec2(s, t);
+}
 vec3 plate(vec2 uv) {
   if (uBlur < 0.05) return texture2D(tMap, uv).rgb;
   vec2 o = exp2(uBlur) * 0.85 / uTex;   // five taps a mip level apart: a soft round blur
@@ -75,6 +88,20 @@ void main() {
       float lum = dot(col, vec3(0.3, 0.59, 0.11)), sat = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
       float mo = smoothstep(0.18, 0.42, lum) * (1.0 - smoothstep(0.16, 0.34, sat)) * (1.0 - smoothstep(0.9, 1.0, r2));
       col = mix(col, col * vec3(0.06, 0.065, 0.09), (1.0 - lit) * mo); }
+  }
+  if (uGlass > 0.5) {   // the mirror: an aura flowing in the glass, the room's candles glinting in it as you move
+    vec2 q = inQuad(cu, uGa.xy, uGa.zw, uGb.xy, uGb.zw);
+    float edge = min(min(q.x, 1.0 - q.x), min(q.y, 1.0 - q.y)), gm = smoothstep(0.0, 0.06, edge);
+    if (gm > 0.0) {
+      vec2 w = vec2(q.x * 2.2, q.y * 3.4 - uTime * 0.045);
+      float n1 = vnoise(w + vec2(vnoise(w * 1.7 + uTime * 0.06), vnoise(w * 1.3 - uTime * 0.05)) * 1.6);
+      float band = smoothstep(0.35, 0.75, n1) * (0.55 + 0.45 * sin(q.y * 9.0 - uTime * 0.6 + n1 * 4.0));
+      vec3 aura = mix(vec3(0.45, 0.25, 0.95), vec3(0.2, 0.85, 0.8), smoothstep(0.3, 0.8, vnoise(w * 0.8 + 3.0))) + vec3(0.9, 0.6, 0.3) * smoothstep(0.75, 0.95, n1) * 0.6;
+      col = 1.0 - (1.0 - col) * (1.0 - aura * band * 0.42 * gm * uLife);   // screen: light added, never flattened
+      vec2 rp = vec2(q.x - uPar.x * 0.04, q.y - uPar.y * 0.03);           // the reflections move against the glass
+      vec3 g = motes(rp * vec2(300.0, 600.0), 1.0, 46.0, 0.02, 0.22, 0.16, 0.0, 41.0);
+      col += g * 0.55 * gm * uLife * smoothstep(0.35, 1.0, q.y);
+    }
   }
   float L = texture2D(tLight, cu).r;
   float inside = smoothstep(0.0, 0.02, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)) + 0.01);
@@ -112,6 +139,7 @@ export async function createScenes({ THREE, renderer, room, B, V, level, STATION
     tMap: { value: blank }, tLight: { value: blank }, uRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uView: { value: new THREE.Vector2(1, 1) },
     uTex: { value: new THREE.Vector2(1, 1) }, uPar: { value: new THREE.Vector2() }, uBlur: { value: 0 }, uReady: { value: 0 }, uTime: { value: 0 },
     uFade: { value: 1 }, uLife: { value: B.reduced ? 0 : 1 }, uMoon: { value: new THREE.Vector4() }, uSun: { value: new THREE.Vector3() },
+    uGa: { value: new THREE.Vector4() }, uGb: { value: new THREE.Vector4() }, uGlass: { value: 0 },
   };
   try { const m = B.moonNow(), a = (m.age_days || 0) / 29.53 * Math.PI * 2; U.uSun.value.set(Math.sin(a), 0, -Math.cos(a)); } catch {}
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: FS, depthTest: false, depthWrite: false });
@@ -219,6 +247,7 @@ export async function createScenes({ THREE, renderer, room, B, V, level, STATION
     else { U.tMap.value = blank; U.tLight.value = blank; U.uTex.value.set(1, 1); }
     U.uReady.value = c && c.ready ? c.shown * c.shown * (3 - 2 * c.shown) : 0;
     if (P.moon) U.uMoon.value.set(P.moon[0], P.moon[1], P.moon[2], 1); else U.uMoon.value.set(0, 0, 1, 0);
+    if (P.glass) { const g = P.glass; U.uGa.value.set(g[0][0], g[0][1], g[1][0], g[1][1]); U.uGb.value.set(g[2][0], g[2][1], g[3][0], g[3][1]); U.uGlass.value = 1; } else U.uGlass.value = 0;
     U.uTime.value = opts.time; U.uPar.value.copy(opts.par || _zero); U.uFade.value = 1 - soft * .3;
     renderer.render(bg, bgCam);
     const bgc = scene.background; scene.background = null;

@@ -47,6 +47,9 @@ PLATES = {
     "advisor": {"src": "03_57_39 PM.png", "crop": [0.1, 0, 1.0, 1], "anchor": (0.6, 0.42), "size": 0.5},
     "dream": {"src": "03_52_57 PM.png", "crop": [0.05, 0, 0.95, 1], "anchor": (0.5, 0.45), "size": 0.3},
     "chart": {"src": "03_56_13 PM.png", "crop": [0.05, 0, 0.95, 1], "anchor": (0.48, 0.52), "size": 0.3},
+    # the aura mirror: its glass (corners TL, TR, BR, BL) gets the living aura and the candles' reflections in the shader
+    "aura": {"src": "03_52_05 PM.png", "crop": [0.15, 0, 1.0, 1], "q": 74, "anchor": (0.59, 0.47), "size": 0.7,
+             "glass": [(0.468, 0.152), (0.788, 0.132), (0.738, 0.818), (0.388, 0.808)]},
 }
 
 
@@ -181,6 +184,8 @@ def build(name: str, cfg: dict, art: Path) -> dict:
     if cfg.get("moon"):   # the painted moon's disc on the plate: centre (UV) and radius (a fraction of the plate's height)
         mx, my, md = cfg["moon"]
         extra["moon"] = [round((mx * W0 - px0) / pw, 4), round((my * H0 - py0 + top) / ph, 4), round(md * H0 / 2 / ph, 4)]
+    if cfg.get("glass"):   # a painted glass: its corners on the plate (UV)
+        extra["glass"] = [[round((x * W0 - px0) / pw, 4), round((y * H0 - py0 + top) / ph, 4)] for x, y in cfg["glass"]]
     return {**extra, "files": files, "anchor": [round(ax, 4), round(ay, 4)], "size": round(size, 4), "src_px": [pw, ph],
             "light": "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()}
 
