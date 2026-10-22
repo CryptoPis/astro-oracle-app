@@ -661,9 +661,9 @@ function windowMaterial(THREE, p, illum, [w, h]) {
 export function sphereMaterial(THREE, clock) {
   return new THREE.ShaderMaterial({
     uniforms: { uTime: clock, uTint: { value: new THREE.Color(0x8b6cff) }, uFill: { value: 0 }, uMist: { value: 1 }, uFog: { value: 0 }, uMask: { value: null }, uUseMask: { value: 0 },
-      uCam: { value: new THREE.Vector3(0, 0, 3) }, uR: { value: .21 } },
+      uCam: { value: new THREE.Vector3(0, 0, 3) }, uR: { value: .21 }, uOver: { value: 0 } },
     vertexShader: `varying vec3 vP; varying vec2 vUv; void main() { vUv = uv; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `uniform float uTime, uFill, uMist, uFog, uUseMask, uR; uniform vec3 uTint, uCam; uniform sampler2D uMask; varying vec3 vP; varying vec2 vUv;
+    fragmentShader: `uniform float uTime, uFill, uMist, uFog, uUseMask, uR, uOver; uniform vec3 uTint, uCam; uniform sampler2D uMask; varying vec3 vP; varying vec2 vUv;
       float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
       float fbm(vec2 p) { return n(p) * 0.55 + n(p * 2.07 + 5.3) * 0.28 + n(p * 4.3 + 1.7) * 0.17; }
@@ -680,19 +680,25 @@ export function sphereMaterial(THREE, clock) {
         vec3 R = refract(V, N, 0.68); float chord = max(-2.0 * dot(vP, R), 0.0);
         vec3 deep = mix(vec3(0.028, 0.018, 0.075), vec3(0.075, 0.045, 0.16), ndv);   // darker towards the rim: a thick glass
         vec3 tint = mix(vec3(0.5, 0.34, 1.0), uTint, uFill), rose = mix(vec3(0.92, 0.42, 0.86), uTint, uFill * 0.6), warm = vec3(1.0, 0.74, 0.42);
-        vec3 col = deep; float m = 0.0;
-        for (int i = 0; i < 3; i++) { vec3 q = (vP + R * chord * (0.2 + 0.3 * float(i))) / uR; vec2 s = nebula(q); m += s.y;
+        vec3 col = deep; float m = 0.0, cov = 0.0;
+        for (int i = 0; i < 3; i++) { vec3 q = (vP + R * chord * (0.2 + 0.3 * float(i))) / uR; vec2 s = nebula(q); m += s.y; cov = max(cov, s.x);
           vec3 c = mix(mix(tint, rose, smoothstep(0.45, 0.7, s.y)) * 0.8, warm * 1.05, smoothstep(0.55, 1.0, s.x));   // violet, rose, a gold heart
           col = mix(col, c, s.x * (0.78 - 0.14 * float(i))); }
         m /= 3.0;
         float mask = mix(1.0, texture2D(uMask, vUv).a, clamp(uUseMask, 0.0, 1.0));   // alpha: wiped = clear
         vec3 milk = mix(vec3(0.42, 0.36, 0.62), vec3(0.74, 0.7, 0.88), smoothstep(0.3, 0.75, m));   // the mist keeps the swirl's shape
-        col = mix(col, milk, clamp(uFog * mask * (0.42 + 0.3 * smoothstep(0.35, 0.7, m)) + uMist * mask * 0.08 * smoothstep(0.4, 0.8, m), 0.0, 0.75));   // the veil, mixed in
+        float veil = clamp(uFog * mask * (0.42 + 0.3 * smoothstep(0.35, 0.7, m)) + uMist * mask * 0.08 * smoothstep(0.4, 0.8, m), 0.0, 0.75);
+        col = mix(col, milk, veil);   // the veil, mixed in
         col = mix(col, vec3(0.62, 0.5, 1.0) * 0.5 + warm * 0.3, fr * 0.55);   // the rim: violet-gold, soft
         col = col / (1.0 + col * 0.55);   // a soft shoulder: the ball never flattens to white
         vec3 L1 = normalize(vec3(-0.45, 0.62, 0.64)), L2 = normalize(vec3(0.5, 0.3, 0.8)), Rf = reflect(V, N);
-        col += warm * pow(max(dot(Rf, L1), 0.0), 90.0) * 0.9 + vec3(0.8, 0.85, 1.0) * pow(max(dot(Rf, L2), 0.0), 220.0) * 0.45;
-        gl_FragColor = vec4(col, 0.96); }`,
+        vec3 spec = warm * pow(max(dot(Rf, L1), 0.0), 90.0) * 0.9 + vec3(0.8, 0.85, 1.0) * pow(max(dot(Rf, L2), 0.0), 220.0) * 0.45;
+        col += spec;
+        /* over a painted ball (uOver 1): only the living parts cover the painting, the moving nebula, the veil, the rim,
+           the highlights; the painted glass shows through the rest */
+        float over = clamp(cov * 0.42 + fr * 0.5 + veil * 1.25 + uFill * 0.45 + dot(spec, vec3(0.6)), 0.0, 0.94);
+        over *= 1.0 - smoothstep(0.64, 0.8, -vP.y / uR);   // the painted stand's cup hides the ball's foot
+        gl_FragColor = vec4(col, mix(0.96, over, uOver)); }`,
     transparent: true,
   });
 }

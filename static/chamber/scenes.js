@@ -13,9 +13,13 @@ const S0 = 1.06;   // the plate's height over the screen's at rest: a little roo
 /* per station: el = the painter's angle down (degrees), az = round the object from its front (degrees, + = from its
    right), fov = vertical field of view, k = size trim, keep = the 3D parts shown over the painting (the rest of the
    station, its table or stand, is the painting's), fit = the parts whose box sets the size and the anchor (default keep),
+   span = "max": the size is the box's longest side (a ball), not its diagonal; setup(st) = once, when painted;
    stage = the camera of the station's interactive stage: { el, zoom, off }, or "room": the room's own stage camera */
 export const CONF = {
   tarot: { el: 38, az: -40, fov: 38, k: 1, keep: (st) => [st.deck], stage: "room" },   // the spread is laid out for the room's top-down camera
+  /* the painted ball stays: the 3D glass over it is a living layer (its nebula turning, the mist, the rim, the glints) */
+  sphere: { el: 6, az: 0, fov: 34, k: 1, span: "max", keep: (st) => [st.ball], stage: { zoom: 1.12, off: .03 },
+    setup: (st) => { st.ball.material.uniforms.uOver.value = 1; } },
 };
 
 const VS = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }";
@@ -80,6 +84,7 @@ export async function createScenes({ THREE, renderer, room, B, V, level, STATION
   const plates = manifest.plates || {};
   const ids = Object.keys(CONF).filter((id) => plates[id] && room.stations.get(id));
   if (!ids.length) return null;
+  for (const id of ids) if (CONF[id].setup) CONF[id].setup(room.stations.get(id));
 
   /* ── the plate pass: its own scene and camera, drawn before the room's ── */
   const blank = new THREE.DataTexture(new Uint8Array([18, 12, 28, 255]), 1, 1); blank.needsUpdate = true;
@@ -144,7 +149,8 @@ export async function createScenes({ THREE, renderer, room, B, V, level, STATION
     const el = cf.el * Math.PI / 180, az = cf.az * Math.PI / 180;
     st.grp.getWorldQuaternion(_q);
     const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).applyQuaternion(_q).normalize();
-    f = { key, T: st.grp.localToWorld(box.getCenter(new THREE.Vector3())), s: box.getSize(_v).length(), dir, q: _q.clone() };
+    const sz = box.getSize(_v);
+    f = { key, T: st.grp.localToWorld(box.getCenter(new THREE.Vector3())), s: cf.span === "max" ? Math.max(sz.x, sz.y, sz.z) : sz.length(), dir, q: _q.clone() };
     fits.set(id, f); return f;
   }
   /* the painted placement on a W x H screen: the plate's rect and where the object's point lands */

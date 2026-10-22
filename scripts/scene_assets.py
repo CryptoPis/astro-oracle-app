@@ -38,6 +38,8 @@ PLATES = {
     "tarot": {"src": "03_34_26 PM.png", "crop": [0.08, 0, 0.80, 1], "top": 0.42,
               "erase": [[(0.262, 0.458), (0.458, 0.427), (0.628, 0.625), (0.628, 0.70), (0.446, 0.785), (0.262, 0.568)]],
               "anchor": (0.445, 0.61), "size": 0.52},
+    # the painted ball stays (the 3D glass is a living layer over it); size = its diameter
+    "sphere": {"src": "03_38_02 PM.png", "crop": [0.12, 0, 0.88, 1], "top": 0.45, "anchor": (0.498, 0.405), "size": 0.63},
 }
 
 
@@ -110,8 +112,8 @@ def extend(a: np.ndarray, top: int, bottom: int) -> np.ndarray:
             r0, r1 = b * n // bands, (b + 1) * n // bands
             rows[r0:r1] = blur(src, 2 + b * w * 0.006)[r0:r1]
         t = (np.arange(n, dtype=np.float32) + 0.5) / n
-        fade = (t ** 0.75)[:, None, None]
-        ext = rows * (1 - fade) * 0.85 + NIGHT * fade
+        fade = (t ** 0.5)[:, None, None]
+        ext = rows * (1 - fade) * 0.7 + NIGHT * fade
         if edge == "top":
             ext = ext[::-1]
         parts.append(ext)

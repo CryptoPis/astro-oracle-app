@@ -1,19 +1,45 @@
 {
  "note": "Built by scripts/scene_assets.py from the project's own art references (runtime copies only). No text in any image.",
  "plates": {
+  "sphere": {
+   "files": {
+    "high": {
+     "path": "sphere-1536.webp",
+     "w": 922,
+     "h": 1536,
+     "bytes": 102424
+    },
+    "medium": {
+     "path": "sphere-1024.webp",
+     "w": 614,
+     "h": 1024,
+     "bytes": 56142
+    }
+   },
+   "anchor": [
+    0.4978,
+    0.4261
+   ],
+   "size": 0.3317,
+   "src_px": [
+    1167,
+    1945
+   ],
+   "light": "data:image/png;base64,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"
+  },
   "tarot": {
    "files": {
     "high": {
      "path": "tarot-1536.webp",
      "w": 922,
      "h": 1536,
-     "bytes": 74070
+     "bytes": 72174
     },
     "medium": {
      "path": "tarot-1024.webp",
      "w": 614,
      "h": 1024,
-     "bytes": 42024
+     "bytes": 40700
     }
    },
    "anchor": [
