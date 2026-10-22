@@ -33,7 +33,14 @@ export function createStage({ THREE, engine, station, B, ui, F }) {
   const backTex = loader.load(B.BACK_IMG, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; }); textures.push(backTex);
   const backMat = new THREE.MeshLambertMaterial({ map: backTex, emissive: 0x000000 });
   const edgeMat = new THREE.MeshStandardMaterial({ color: 0xd9ad55, metalness: .85, roughness: .32, envMap: engine.room.shell.env.texture, envMapIntensity: 1.4 });
-  const planeGeo = new THREE.PlaneGeometry(W - .002, H - .002), edgeGeo = new THREE.BoxGeometry(W, TH, H);
+  /* a card as a real object: a rounded rectangle (r 8 mm) with thickness, its edge gilded (a bevelled extrusion), the
+     back and the face as shapes of the same outline, uv 0..1 over the card */
+  const card = (w, h, r) => { const sh = new THREE.Shape(), x = w / 2 - r, y = h / 2 - r;
+    sh.absarc(x, y, r, 0, Math.PI / 2); sh.absarc(-x, y, r, Math.PI / 2, Math.PI); sh.absarc(-x, -y, r, Math.PI, Math.PI * 1.5); sh.absarc(x, -y, r, Math.PI * 1.5, Math.PI * 2); return sh; };
+  const planeGeo = new THREE.ShapeGeometry(card(W - .002, H - .002, .007), 6);
+  { const uv = planeGeo.attributes.uv, p = planeGeo.attributes.position; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / (W - .002) + .5, p.getY(i) / (H - .002) + .5); }
+  const edgeGeo = new THREE.ExtrudeGeometry(card(W - .0016, H - .0016, .0075), { depth: TH - .0012, bevelEnabled: true, bevelThickness: .0006, bevelSize: .0008, bevelSegments: 2, curveSegments: 6 })
+    .rotateX(-Math.PI / 2).translate(0, -(TH - .0012) / 2, 0);
   /* soft contact shadows on the cloth: one instanced quad per card, darker and tighter the closer the card lies */
   const shadowMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
     vertexShader: "attribute float aOp; varying vec2 vUv; varying float vOp; void main() { vUv = uv; vOp = aOp; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }",
@@ -173,9 +180,10 @@ export function createStage({ THREE, engine, station, B, ui, F }) {
     if (c.userData.flipped) return; c.userData.flipped = true; B.haptic.flip(); ui.sound("flip");
     // lift, turn over the long edge with a slight roll, settle back onto the cloth
     const from = c.rotation.x;
-    await tween(c, { rx: from + (Math.PI - from) * .5, py: BASE + .085, rz: .1 }, 300);
-    await tween(c, { rx: Math.PI, py: BASE + .012, rz: 0 }, 320);
-    await tween(c, { py: BASE + .001 }, 200);
+    await tween(c, { rx: from + .18, py: BASE + .012, rz: -.04 }, 140);                          // anticipation: the edge lifts
+    await tween(c, { rx: from + (Math.PI - from) * .55, py: BASE + .1, pz: c.position.z - .02, rz: .12 }, 300);   // the arc over the long edge, a slight roll
+    await tween(c, { rx: Math.PI + .05, py: BASE + .014, pz: c.position.z + .02, rz: -.02 }, 300);
+    await tween(c, { rx: Math.PI, py: BASE + .001, rz: 0 }, 220);                                // settles flat
     const sweep = new THREE.Mesh(planeGeo, sweepMat.clone()); sweep.rotation.x = Math.PI / 2; sweep.position.y = -TH / 2 - .0012; c.userData.body.add(sweep);   // on the face (turned up now)
     const wp = c.getWorldPosition(new THREE.Vector3()); fx.add(F.burst(engine.scene, wp, { count: 40, speed: .45 }));
     const t0 = performance.now(); fx.add({ update() { const k = (performance.now() - t0) / 900; sweep.material.uniforms.uT.value = k * 1.3 - .3; if (k >= 1) { c.userData.body.remove(sweep); sweep.material.dispose(); return false; } return true; } });
@@ -231,7 +239,7 @@ export function createStage({ THREE, engine, station, B, ui, F }) {
         u.body.position.y = u.f * (.008 + .004 * Math.sin(t * 1.1 + u.seed)); u.body.rotation.z = u.f * .022 * Math.sin(t * .7 + u.seed); u.body.rotation.x = u.f * .018 * Math.cos(t * .8 + u.seed);
         const lift = Math.max(0, c.position.y + u.body.position.y - BASE), k = Math.min(1, lift / .12);
         _m.compose(_p.set(c.position.x + lift * .18, TOP + .0006, c.position.z + lift * .25), _q.setFromAxisAngle(_up, c.rotation.y), _s.set(1 + k * .5, 1, 1 + k * .5));
-        shadows.setMatrixAt(i, _m); shadowOp[i] = onDeck && i !== 0 ? 0 : (i === 0 && onDeck ? .55 : .42 * (1 - k * .7)); }
+        shadows.setMatrixAt(i, _m); shadowOp[i] = onDeck && i !== 0 ? 0 : (i === 0 && onDeck ? .3 : .38 * (1 - k * .7)); }   // the deck's own shadow lighter: the model and the bake carry it
       shadows.instanceMatrix.needsUpdate = true; shadowGeo.attributes.aOp.needsUpdate = true;
       if (mode === "wait") backMat.emissive.setRGB(.18 + .14 * Math.sin(t * 5), .13 + .1 * Math.sin(t * 5), .05);
       else backMat.emissive.setRGB(0, 0, 0);
