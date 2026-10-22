@@ -119,13 +119,13 @@
    "contact": false,
    "high": {
     "path": "num.glb",
-    "bytes": 227332,
-    "gzip": 106913
+    "bytes": 329640,
+    "gzip": 151947
    },
    "medium": {
     "path": "num-m.glb",
-    "bytes": 157908,
-    "gzip": 84271
+    "bytes": 210944,
+    "gzip": 112481
    }
   },
   {
@@ -178,13 +178,13 @@
    "contact": true,
    "high": {
     "path": "coffee.glb",
-    "bytes": 143736,
-    "gzip": 74698
+    "bytes": 195256,
+    "gzip": 95803
    },
    "medium": {
     "path": "coffee-m.glb",
-    "bytes": 66936,
-    "gzip": 44465
+    "bytes": 86648,
+    "gzip": 58450
    }
   },
   {

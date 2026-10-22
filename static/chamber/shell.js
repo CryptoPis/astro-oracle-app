@@ -95,7 +95,11 @@ export function surface(THREE, SC, { macro = "none", rough = [.6, .9], vary = fa
       vec4 chPillar(float k) { float kk = mod(k, 10.0), a = (kk + 0.5) * ${(TAU / 10).toFixed(6)}; return vec4(sin(a) * 5.34, 1.75, -cos(a) * 5.34, 4.2 * chFlick(kk * 1.7) * uPill); }
       vec3 chPool(vec4 P, vec3 nW) { vec3 L = P.xyz - vWPos; float d = max(length(L), 0.05);
         float fall = pow(clamp(1.0 - pow(d / 3.8, 4.0), 0.0, 1.0), 2.0) / (d * d);   // inverse square, gone by 3.8 m
-        return vec3(P.w * fall * max(dot(nW, L / d), 0.0)); }
+        return vec3(P.w * fall * max(dot(nW, L / d), 0.0)); }${H ? `
+      vec3 chGlint(vec4 P, vec3 nW, vec3 V, float a2) { vec3 L = P.xyz - vWPos; float d = max(length(L), 0.05); L /= d;
+        float nl = max(dot(nW, L), 0.0); vec3 Hh = normalize(L + V); float nh = max(dot(nW, Hh), 0.0), q = nh * nh * (a2 - 1.0) + 1.0;
+        float fall = pow(clamp(1.0 - pow(d / 3.8, 4.0), 0.0, 1.0), 2.0) / (d * d);
+        return vec3(P.w * fall * nl * a2 / (3.14159 * q * q) * 0.25); }` : ""}
       ${streaks ? STREAK : ""}
       ${MACRO[macro]}`)
       .replace("#include <map_fragment>", `#include <map_fragment>
@@ -125,7 +129,14 @@ export function surface(THREE, SC, { macro = "none", rough = [.6, .9], vary = fa
           reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao; reflectedLight.directDiffuse *= mix(1.0, ao, 0.65); reflectedLight.directSpecular *= mix(1.0, ao, 0.8);
           reflectedLight.indirectDiffuse += uScCol * vBake.g * uBake.y * BRDF_Lambert(material.diffuseColor) * 3.14159;
           reflectedLight.indirectSpecular += uScCol * vBake.g * uBake.y * 0.35 * metalnessFactor * material.specularColor;
-          totalEmissiveRadiance += vec3(1.0, 0.68, 0.32) * uGlow * (0.25 + 0.75 * vBake.r) * 0.55; }` : ""}
+          totalEmissiveRadiance += vec3(1.0, 0.68, 0.32) * uGlow * (0.25 + 0.75 * vBake.r) * 0.55;
+          /* candle glints: the pools above are diffuse only, so polished gold, brass and glaze had no highlight at all and
+             read as matte paint. Each nearby flame is also a small hot light in the specular (GGX), scaled by the
+             material's own reflectance (gold tints its glints, glaze keeps them white) */
+          { vec3 V = normalize(cameraPosition - vWPos); float a = max(material.roughness * material.roughness, 0.003), a2 = a * a; vec3 gl = vec3(0.0);
+            for (int j = -1; j <= 1; j++) gl += chGlint(chPillar(chK + float(j)), nW, V, a2);
+            for (int i = 10; i < ${N}; i++) gl += chGlint(uSc[i], nW, V, a2);
+            reflectedLight.directSpecular += min(gl, vec3(8.0)) * uScCol * material.specularColor * ao; } }` : ""}
         ${streaks ? `{ // the glossy floor: each light point leaves a long streak towards the eye (narrow across, long along the view)
           vec3 nG = normalize(mix(inverseTransformDirection(nonPerturbedNormal, viewMatrix), nW, 0.04));   // the boards' plane, a trace of their relief (more breaks the streak into hard bits)
           vec3 V = normalize(cameraPosition - vWPos), Rv = reflect(-V, nG), S = normalize(cross(vec3(0.0, 1.0, 0.0), V)), U = normalize(cross(S, Rv));

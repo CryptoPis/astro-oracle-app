@@ -27,7 +27,7 @@ export async function startHeroes({ THREE, engine, room, SH, X, B, budget, level
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
   /* ── the material library ── */
-  const S = plan.maps, maps = new Map(), env = room.env.texture, SC = room.SC, renderer = engine.renderer;
+  const S = plan.maps, maps = new Map(), SC = room.SC, renderer = engine.renderer;
   function map(name, k) {   // a detail map, decoded off the main thread where the browser can; shared by every asset
     const key = `${name}_${k}_${S}`; if (maps.has(key)) return maps.get(key);
     const p = new Promise((res) => { const img = new Image(); img.decoding = "async"; img.src = url(`tex/${key}.webp`);
@@ -39,21 +39,22 @@ export async function startHeroes({ THREE, engine, room, SH, X, B, budget, level
   const cardBack = () => backTex || (backTex = new Promise((res) => new THREE.TextureLoader().load(B.BACK_IMG, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; X.track(t); res(t); }, undefined, () => res(null))));
   const LIB = {
     oak: { maps: "cnr", o: { color: 0xffffff, metalness: 0, roughness: 1, envMapIntensity: .35, hero: { roughMap: true, ao: .9, key: .4, edge: .6 } } },
+    tabletop: { maps: "", floorPhoto: true, o: { color: 0xa07a62, metalness: 0, roughness: .5, envMapIntensity: .7, hero: { ao: .9, key: .4, edge: .4 } } },   // the room's photographed oak boards, waxed
     ebony: { maps: "cnr", src: "oak", o: { color: 0x7a5a48, metalness: 0, roughness: .9, envMapIntensity: .4, hero: { roughMap: true, ao: .9, key: .35, edge: .6 } } },
-    brass: { maps: "nr", src: "gold", o: { color: 0xc49a55, metalness: .9, roughness: 1.4, envMapIntensity: 1.3, normalScale: .4, hero: { roughMap: true, ao: .85, key: .5, edge: 1 } } },
+    brass: { maps: "nr", src: "gold", o: { color: 0x9a7642, metalness: .85, roughness: 2.1, envMapIntensity: 1.2, normalScale: .5, hero: { roughMap: true, ao: 1, key: .5, edge: 1 } } },   // old brass with a patina
     silver: { maps: "nr", src: "gold", o: { color: 0xd9dde6, metalness: 1, roughness: 1.0, envMapIntensity: 1.8, normalScale: .3, hero: { roughMap: true, ao: .85, key: .4, edge: .8 } } },
     copper: { maps: "nr", src: "gold", o: { color: 0xc4774c, metalness: .9, roughness: 1.4, envMapIntensity: 1.3, normalScale: .5, hero: { roughMap: true, ao: .85, key: .5, edge: 1 } } },
-    pages: { maps: "cnr", src: "parchment", o: { color: 0xffffff, metalness: 0, roughness: 1, envMapIntensity: .1, normalScale: .3, hero: { roughMap: true, ao: .75, key: .5, edge: .1 } } },
+    pages: { maps: "", page: true, o: { color: 0xd9cdb6, metalness: 0, roughness: .86, envMapIntensity: .1, hero: { ao: .8, key: .3, edge: .1 } } },   // a page made for the page (tex.js page())
     glass: { maps: "", o: { color: 0x1c2a3c, metalness: .15, roughness: .05, envMapIntensity: 2.2, hero: { ao: .7, key: .2, edge: 0 } } },
     feather: { maps: "", o: { color: 0xf0e8da, metalness: 0, roughness: .8, emissive: 0x18120a, hero: { ao: .6, key: .45, edge: 0 } } },
     coffee: { maps: "", o: { color: 0x22100a, metalness: 0, roughness: .12, envMapIntensity: 1.1, hero: { ao: .4, key: .3, edge: 0 } } },
     water: { maps: "", o: { color: 0x0c1424, metalness: .25, roughness: .03, envMapIntensity: 2.6, hero: { ao: .4, key: .2, edge: 0 } } },
     chart: { maps: "", chart: true, o: { color: 0xffffff, metalness: 0, roughness: .85, envMapIntensity: .1, hero: { ao: .7, key: .45, edge: 0 } } },
-    gold: { maps: "nr", o: { color: 0xd9ad55, metalness: .95, roughness: 1.35, envMapIntensity: 1.5, normalScale: .35, hero: { roughMap: true, ao: .85, key: .5, edge: 1 } } },
+    gold: { maps: "nr", o: { color: 0xe0b45c, metalness: .95, roughness: .95, envMapIntensity: 2.3, normalScale: .3, hero: { roughMap: true, ao: .9, key: .28, edge: 1 } } },   // burnished: the room and its flames in it, not a flat baked glow
     coin: { maps: "nr", src: "gold", o: { color: 0xe8c46c, metalness: .95, roughness: 1.1, envMapIntensity: 1.7, normalScale: .25, hero: { roughMap: true, ao: .9, key: .6, edge: 1 } } },
     iron: { maps: "nr", o: { color: 0x8e6a34, metalness: .85, roughness: 1.5, envMapIntensity: 1.0, normalScale: .6, hero: { roughMap: true, ao: .85, key: .4, edge: .8 } } },
     wax: { maps: "cnr", o: { color: 0xfff4e2, emissive: 0x2a1406, metalness: 0, roughness: 1, envMapIntensity: .3, normalScale: .5, hero: { roughMap: true, ao: .7, key: .5, edge: .3 } } },
-    porcelain: { maps: "nr", o: { color: 0xf3eee6, metalness: 0, roughness: 1, envMapIntensity: .9, normalScale: .2, hero: { roughMap: true, ao: .85, key: .45, edge: .3 } } },
+    porcelain: { maps: "nr", o: { color: 0xeee5d6, metalness: 0, roughness: .9, envMapIntensity: 1.2, normalScale: .2, hero: { roughMap: true, ao: 1, key: .6, edge: .25 } } },   // warm ivory glaze: the room in its gloss, the cup's shadow in the well
     leather: { maps: "cnr", o: { color: 0xffffff, metalness: 0, roughness: 1, envMapIntensity: .4, hero: { roughMap: true, ao: .9, key: .4, edge: .7 } } },
     parchment: { maps: "cnr", o: { color: 0xffffff, metalness: 0, roughness: 1, envMapIntensity: .1, normalScale: .4, hero: { roughMap: true, ao: .8, key: .45, edge: .2 } } },
     gem: { maps: "", o: { color: 0x6a3cff, emissive: 0x1a0838, metalness: .2, roughness: .06, envMapIntensity: 2.2, hero: { ao: .6, key: .4, edge: 0 } } },
@@ -73,16 +74,21 @@ export async function startHeroes({ THREE, engine, room, SH, X, B, budget, level
       if (L.velvet) { const vm = room.shell.mats.velvet.map; if (vm) { const c = vm.clone(); c.repeat.set(uv.repeat[0], uv.repeat[1]); c.offset.set(uv.offset[0], uv.offset[1]); o.map = c; o.bumpMap = c; o.bumpScale = 1.5; } }
       if (L.back) { const t = await cardBack(); if (t) o.map = t; }   // these keep the uv as authored (rawUV below)
       if (L.chart) o.map = X.T.chart;
-      if (o.metalness > .1 || o.envMapIntensity) o.envMap = env;
+      if (L.page) { o.map = X.page(level === "high" ? 1024 : 512); o.map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); }
+      if (L.floorPhoto) { const f = room.shell.mats.floor;   // these keep the uv as authored (rawUV below): metres over a tile
+        if (f.map) { o.map = f.map.clone(); o.map.repeat.set(1, 1); o.map.offset.set(0, 0); o.map.anisotropy = 8; }
+        if (f.normalMap) { o.normalMap = f.normalMap.clone(); o.normalMap.repeat.set(1, 1); o.normalMap.offset.set(0, 0); o.normalScale = new THREE.Vector2(.6, .6); } }
+      if (o.metalness > .1 || o.envMapIntensity) o.envMap = room.envFor();
       const rough = o.rough || [.5, .9]; delete o.rough;
       out[name] = SH.surface(THREE, SC, { ...o, macro: "none", rough, hero });
+      if (out[name].envMap) room.reflective.add(out[name]);   // a later capture updates it too
     }
     return out;
   }
 
   /* materials whose image is not a tiling detail map keep the uv as authored (0..1): the card's back, the chart, the
      coffee (the stage paints its swirl over it). The GLB stores uv over the asset's range: undo it on those meshes */
-  const RAW = new Set(["cardBack", "chart", "coffee"]);
+  const RAW = new Set(["cardBack", "chart", "coffee", "tabletop", "pages"]);
   function rawUV(mesh, uv) { const a = mesh.geometry.attributes.uv; if (!a) return; const out = new Float32Array(a.count * 2);
     for (let i = 0; i < a.count; i++) { out[i * 2] = a.getX(i) * uv.repeat[0] + uv.offset[0]; out[i * 2 + 1] = a.getY(i) * uv.repeat[1] + uv.offset[1]; }
     mesh.geometry.setAttribute("uv", new THREE.BufferAttribute(out, 2)); }
@@ -112,7 +118,8 @@ export async function startHeroes({ THREE, engine, room, SH, X, B, budget, level
     vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: "uniform float uOp; varying vec2 vUv; void main() { float d = length(vUv - 0.5) * 2.0; gl_FragColor = vec4(0.015, 0.008, 0.02, (1.0 - smoothstep(0.2, 1.0, d)) * uOp); }" });
   for (const it of plan.items) { const m = it.kind === "map" && it.path.match(/^tex\/(\w+?)_([cnr])_\d+\.webp$/); if (m) map(m[1], m[2]); }   // the planned maps start downloading together
-  const done = () => { engine.setLoading && engine.setLoading(false); if (report.loaded.length) engine.rewarm && engine.rewarm(); };
+  const done = async () => { engine.setLoading && engine.setLoading(false);
+    if (report.loaded.length) { if (engine.recapture) await engine.recapture(); engine.rewarm && engine.rewarm(); } };   // the reflections now show the models too
   for (const it of plan.items) {
     if (it.kind !== "asset") continue;
     engine.setLoading && engine.setLoading(true);
@@ -151,6 +158,6 @@ export async function startHeroes({ THREE, engine, room, SH, X, B, budget, level
       await frames(2);
     } catch (e) { console.warn("hero", it.name, e); report.failed.push(it.name); }
   }
-  done();
+  await done();
   return report;
 }

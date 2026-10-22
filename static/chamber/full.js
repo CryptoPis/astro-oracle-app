@@ -82,6 +82,7 @@ export async function createFull(THREE, B, ctx, mods) {
     // each image goes to the GPU the frame it is swapped in (initTexture), not the first time its object is in view
     room.upgrade(gfx, (t) => renderer.initTexture(t)).then(async (failed) => { if (failed.length) console.warn("chamber textures", failed);
       try { await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 2500))]); } catch {}
+      await captureReflections();   // before the warm-up, so the materials that switch to them compile out of sight
       warm = 11; await new Promise((r) => { warmDone = r; kick(); });
       texDone({ level: gfx, size: texSize, failed }); kick();
       if (room.late && room.late.length) await api.showLate(room.late);   // the extra effects, compiled in the background
@@ -89,6 +90,19 @@ export async function createFull(THREE, B, ctx, mods) {
       if (mods.load) api.heroes = Promise.all([mods.load("hero"), mods.load("budget")]).then(([H, BG]) =>
         H.startHeroes({ THREE, engine: api, room, SH: mods.shell, X, B, budget: BG, level: gfx, V: mods.V || "dev", STATIONS }))
         .catch((e) => { console.warn("chamber heroes", e); return { failed: [String(e)] }; }); });
+  }
+  /* the room's own reflections (reflect.js): from the middle of the room for the metals and the glaze, and from the
+     aura mirror's place for its glass; made once the photographic set is in and again when the hero models are */
+  let refl = null, mirrorRT = null;
+  async function captureReflections() {
+    try {
+      if (!refl) refl = (await mods.load("reflect")).createReflections(THREE, renderer);
+      const env = refl.room(scene, new THREE.Vector3(0, 1.5, 0), gfx === "high" ? 256 : 128);
+      const st = room.stations.get("aura"), glass = st && st.glass;
+      if (glass) { const at = glass.getWorldPosition(new THREE.Vector3()), nrm = new THREE.Vector3(0, 0, 1).transformDirection(glass.matrixWorld);
+        mirrorRT = refl.mirror(scene, at.addScaledVector(nrm, .03), [st.grp], gfx === "high" ? 512 : 256, mirrorRT); }
+      room.setReflections(env, mirrorRT && mirrorRT.texture); kick();
+    } catch (e) { console.warn("chamber reflections", e); }
   }
   async function setGfx(level) {
     if (level === gfx || !GFX[level]) return; gfx = level;
@@ -271,6 +285,7 @@ export async function createFull(THREE, B, ctx, mods) {
     /* draw the room once towards each object into a small hidden target (after new models arrived: their buffers and
        textures go to the GPU now, not at the first turn) */
     rewarm() { if (!warm) { warm = 11; kick(); } },
+    recapture: () => captureReflections(),
     /* compile the programs of objects not yet shown (late effects), on proxies in a scratch group, without a stall;
        then show them */
     async showLate(objs) {

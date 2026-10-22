@@ -32,7 +32,7 @@ export function createStage({ THREE, engine, station, B, ui, F }) {
   const loader = new THREE.TextureLoader(), textures = [];
   const backTex = loader.load(B.BACK_IMG, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; }); textures.push(backTex);
   const backMat = new THREE.MeshLambertMaterial({ map: backTex, emissive: 0x000000 });
-  const edgeMat = new THREE.MeshStandardMaterial({ color: 0xd9ad55, metalness: .85, roughness: .32, envMap: engine.room.shell.env.texture, envMapIntensity: 1.4 });
+  const edgeMat = new THREE.MeshStandardMaterial({ color: 0xd9ad55, metalness: .85, roughness: .32, envMap: engine.room.envFor(), envMapIntensity: 1.4 });
   /* a card as a real object: a rounded rectangle (r 8 mm) with thickness, its edge gilded (a bevelled extrusion), the
      back and the face as shapes of the same outline, uv 0..1 over the card */
   const card = (w, h, r) => { const sh = new THREE.Shape(), x = w / 2 - r, y = h / 2 - r;

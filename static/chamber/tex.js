@@ -140,7 +140,44 @@ export function makeTextures(THREE, B) {
     return img.decode().then(() => { const t = new THREE.Texture(img); if (srgb) t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 4; t.needsUpdate = true; made.push(t); return t; });
   }
+  /* a page of the book of dreams, made for the page itself (not a tiling detail map): warm parchment with fibres and
+     clouding, foxing towards the edges, faint ruling in sepia ink for the dreams to come, a double ink frame and a
+     small crescent with a star at the head, in faded gold. Never any letters or digits. Bug 3d (2026-10-22): the pages
+     tiled the 512 / 256 px parchment detail map over 27 cm and looked blurry and low-resolution close up. */
+  function page(size = 1024, seed = 23) {
+    const W = size, H = Math.round(size * 1.37), [c, x] = canvas(W, H), r = rng(seed), u = W / 1024;
+    const base = x.createRadialGradient(W * .5, H * .46, W * .1, W * .5, H * .5, W * .85);
+    base.addColorStop(0, "#efe2c4"); base.addColorStop(.7, "#e3d1aa"); base.addColorStop(1, "#cdb383");
+    x.fillStyle = base; x.fillRect(0, 0, W, H);
+    for (let i = 0; i < 46; i++) { const px = r() * W, py = r() * H, rad = (60 + r() * 220) * u, g = x.createRadialGradient(px, py, 0, px, py, rad);   // clouding
+      const dark = r() < .55; g.addColorStop(0, dark ? "rgba(150,112,62,.07)" : "rgba(255,248,226,.08)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(px - rad, py - rad, rad * 2, rad * 2); }
+    x.lineCap = "round";
+    for (let i = 0; i < 2600; i++) { const px = r() * W, py = r() * H, a = r() * Math.PI, l = (4 + r() * 18) * u;   // fibres
+      x.strokeStyle = r() < .5 ? `rgba(120,88,48,${(.03 + r() * .05).toFixed(3)})` : `rgba(255,250,232,${(.04 + r() * .06).toFixed(3)})`;
+      x.lineWidth = (.6 + r() * .9) * u; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke(); }
+    for (let i = 0; i < 26; i++) { const edge = r(), px = edge < .5 ? (r() < .5 ? r() * W * .12 : W - r() * W * .12) : r() * W, py = edge >= .5 ? (r() < .5 ? r() * H * .1 : H - r() * H * .1) : r() * H;   // foxing
+      const rad = (3 + r() * 14) * u, g = x.createRadialGradient(px, py, 0, px, py, rad); g.addColorStop(0, "rgba(128,78,32,.28)"); g.addColorStop(.6, "rgba(140,92,40,.12)"); g.addColorStop(1, "rgba(0,0,0,0)");
+      x.fillStyle = g; x.fillRect(px - rad, py - rad, rad * 2, rad * 2); }
+    const ink = "rgba(92,58,30,", m = W * .085;
+    x.strokeStyle = ink + ".32)"; x.lineWidth = 1.6 * u; x.strokeRect(m, m, W - 2 * m, H - 2 * m);   // the double frame
+    x.strokeStyle = ink + ".2)"; x.lineWidth = 1 * u; x.strokeRect(m + 9 * u, m + 9 * u, W - 2 * m - 18 * u, H - 2 * m - 18 * u);
+    x.strokeStyle = ink + ".13)"; x.lineWidth = 1.1 * u;   // the ruling, waiting for the dreams
+    for (let y = H * .26; y < H - m - 30 * u; y += 46 * u) { x.beginPath(); x.moveTo(m + 34 * u, y + (r() - .5) * u); x.lineTo(W - m - 34 * u, y + (r() - .5) * u); x.stroke(); }
+    { const cx = W / 2, cy = H * .155, R = 52 * u;   // the crescent and a star in faded gold
+      { const [mc, mx] = canvas(Math.ceil(R * 2 + 4)), o = R + 2;   // a thin crescent: the moon, its shadow cut away (never a ring that could read as a letter)
+        mx.fillStyle = "rgba(176,128,52,.55)"; mx.beginPath(); mx.arc(o, o, R, 0, Math.PI * 2); mx.fill();
+        mx.globalCompositeOperation = "destination-out"; mx.beginPath(); mx.arc(o + R * .42, o - R * .22, R * .86, 0, Math.PI * 2); mx.fill();
+        x.drawImage(mc, cx - 10 * u - o, cy - o); }
+      x.fillStyle = "rgba(176,128,52,.55)";
+      const st = (sx, sy, s) => { x.beginPath(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 - Math.PI / 2, rr = k % 2 ? s * .32 : s; x.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr); } x.closePath(); x.fill(); };
+      st(cx + 44 * u, cy - 22 * u, 15 * u); st(cx - 66 * u, cy + 26 * u, 8 * u); st(cx + 60 * u, cy + 34 * u, 6 * u);
+      x.strokeStyle = "rgba(176,128,52,.4)"; x.lineWidth = 1.2 * u; x.beginPath(); x.moveTo(cx - 170 * u, cy + 78 * u); x.lineTo(cx + 170 * u, cy + 78 * u); x.stroke();
+      x.fillStyle = "rgba(176,128,52,.5)"; x.beginPath(); x.arc(cx, cy + 78 * u, 3.2 * u, 0, Math.PI * 2); x.fill(); }
+    for (const [x0, y0, x1, y1] of [[0, 0, W * .07, 0], [W, 0, W * .93, 0], [0, 0, 0, H * .05], [0, H, 0, H * .95]]) {   // the edges darken and brown
+      const g = x.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, "rgba(120,82,40,.28)"); g.addColorStop(1, "rgba(120,82,40,0)"); x.fillStyle = g; x.fillRect(0, 0, W, H); }
+    const t = tex(c); t.anisotropy = 8; return t;
+  }
   const track = (t) => { made.push(t); return t; };
   const release = (t) => { if (!t) return; const i = made.indexOf(t); if (i >= 0) made.splice(i, 1); t.dispose(); };
-  return { T, tex, engraving, load, track, release, canvas, rng, dispose() { made.forEach((t) => t.dispose()); made.length = 0; } };
+  return { T, tex, engraving, page, load, track, release, canvas, rng, dispose() { made.forEach((t) => t.dispose()); made.length = 0; } };
 }

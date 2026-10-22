@@ -526,7 +526,18 @@ export function buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH }) {
       if (p.retro) { const r = F.glow(T.glow, 0xff5a6a, big * 1.9, .35); r.position.copy(g.position); skyGroup.add(r); } }
   }
 
+  /* the room's own reflections (reflect.js): the objects' metals, the glaze and the gilt frames take them over from the
+     painted gradient once they exist (materials made later ask envFor()); the mirror's glass gets its own sharp capture */
+  const reflective = new Set([...extraGold, mat.brass, mat.gold, mat.ceramic]);
+  let reflEnv = null;
+  function setReflections(envTex, mirrorTex) {
+    if (envTex) { reflEnv = envTex; for (const m of reflective) if (m.envMap !== envTex) { m.envMap = envTex; m.needsUpdate = true; } }
+    if (mirrorTex) { const u = stations.get("aura").glass.material.uniforms; u.uEnv.value = mirrorTex; u.uHasEnv.value = 1; }
+  }
+  const envFor = () => reflEnv || shell.env.texture;
+
   return { scene, stations, update, central, flameLight, moonLight, ambient, birthday, night, engr, setSky, skyAt, setShadows, upgrade, shell, SC, glints, env: shell.env, heroGold, zodiacAt, late,
+    reflective, setReflections, envFor,
     focus(id) { focusId = id; },
     setBusy(on, path) { busy = on ? 1 : 0; busyBook = !!(on && path && path.startsWith("/api/dreams")); }, react, mat };
 }
@@ -685,38 +696,51 @@ export function sphereMaterial(THREE, clock) {
     transparent: true,
   });
 }
-/* the aura mirror: dark violet silvered glass. It "reflects" the room: the candles as soft warm points and a dim
-   violet depth that slide with the eye (parallax from uCam, the camera in the glass's space), a faint fresnel lift;
-   over it a slow aura shimmer, flowing bands in the three colours (quiet at rest, blooming with a reading: uBloom),
-   and a few slow sparkles. No moving sheen line. */
+/* the aura mirror: aged silvered glass. Once the room has been captured from the mirror's own place (reflect.js), the
+   glass reflects it for real: the candelabras, the pillars, the window, the flames flickering in it, a little darker and
+   warmer than the room, the silver worn and foxed towards the rim. Before that (the first seconds) it shows the old
+   stand-in: a dim violet depth with soft candle points. Over either, the aura: slow bands in the three colours (quiet at
+   rest, blooming with a reading: uBloom) and a few sparkles. Bug 3e (2026-10-22): the glass used to be only the stand-in,
+   an empty dark hole. */
 export function mirrorMaterial(THREE, clock) {
   return new THREE.ShaderMaterial({
     uniforms: { uTime: clock, uBloom: { value: 0 }, uA: { value: new THREE.Color(0xe2bd6a) }, uB: { value: new THREE.Color(0x8b6cff) }, uC: { value: new THREE.Color(0x3fb8a8) },
-      uCam: { value: new THREE.Vector3(0, 0, 2) } },
-    vertexShader: `varying vec2 vUv; varying vec3 vP; void main() { vUv = uv; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `uniform float uTime, uBloom; uniform vec3 uA, uB, uC, uCam; varying vec2 vUv; varying vec3 vP;
+      uCam: { value: new THREE.Vector3(0, 0, 2) }, uEnv: { value: null }, uHasEnv: { value: 0 } },
+    vertexShader: `varying vec2 vUv; varying vec3 vP, vW, vN; void main() { vUv = uv; vP = position; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz;
+      vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform float uTime, uBloom, uHasEnv; uniform vec3 uA, uB, uC, uCam; uniform samplerCube uEnv; varying vec2 vUv; varying vec3 vP, vW, vN;
       float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
       float fbm(vec2 p) { return n(p) * 0.55 + n(p * 2.1 + 3.1) * 0.3 + n(p * 4.3 + 7.7) * 0.15; }
-      void main() { vec2 p = vUv - 0.5; float e = length(p * vec2(1.0, 1.0)) * 2.0;   // 0 centre .. 1 rim
-        vec3 V = normalize(vP - uCam); float fr = pow(1.0 - abs(V.z), 3.0);
-        vec2 rf = V.xy / max(0.25, abs(V.z)) * 3.0 + p * 0.6;   // the reflected room, magnified by its distance; it also shifts across the glass   // where the reflected ray goes: the room behind the viewer, sliding with the eye
-        vec3 col = mix(vec3(0.07, 0.045, 0.13), vec3(0.025, 0.016, 0.05), smoothstep(0.2, 1.0, e));   // deep violet, darker at the rim
-        col += vec3(0.16, 0.1, 0.24) * exp(-dot(rf - vec2(0.0, 0.25), rf - vec2(0.0, 0.25)) * 1.8) * 0.5;   // the room's violet depth
-        for (int i = 0; i < 5; i++) { float fi = float(i); vec2 c = vec2(-0.9 + fi * 0.45, 0.05 + 0.22 * sin(fi * 2.1));   // the candles behind the viewer
-          vec2 d = rf * 0.9 - c; col += vec3(1.0, 0.66, 0.32) * exp(-dot(d, d) * 140.0) * 0.45 + vec3(1.0, 0.6, 0.3) * exp(-dot(d, d) * 7.0) * 0.05; }
-        col += vec3(0.5, 0.42, 0.7) * fr * 0.18;
+      void main() { vec2 p = vUv - 0.5; float e = length(p) * 2.0;   // 0 centre .. 1 rim
         // the aura: bands flowing up and round, in the three colours
         vec2 q = vec2(p.x * 1.6, p.y * 1.1); float t = uTime * 0.06;
         float f1 = fbm(q * 2.4 + vec2(fbm(q * 1.7 + t) * 1.4, -t * 1.8)), f2 = fbm(q * 3.1 - vec2(t * 1.3, t));
         float band = smoothstep(0.45, 0.8, f1) * (1.0 - smoothstep(0.55, 1.0, e)), soft = smoothstep(0.35, 0.9, f2) * (1.0 - smoothstep(0.4, 1.0, e));
         vec3 aura = mix(uB, uC, smoothstep(0.3, 0.7, f2)) * band + mix(uA, uB, f1) * soft * 0.6;
-        col += aura * (0.15 + 0.5 * uBloom);
-        // slow sparkles in the depth
-        vec2 sc = vUv * vec2(26.0, 38.0), id = floor(sc); float r = h(id);
-        if (r > 0.92) { vec2 o = fract(sc) - 0.5 - (vec2(h(id + 3.1), h(id + 7.3)) - 0.5) * 0.5; float s = exp(-dot(o, o) * 90.0) * (0.5 + 0.5 * sin(uTime * (0.8 + r * 2.0) + r * 40.0));
-          col += vec3(0.85, 0.8, 1.0) * s * 0.35 * (1.0 - e * 0.6); }
-        col = col / (1.0 + col * 0.4);
+        vec2 sc = vUv * vec2(26.0, 38.0), id = floor(sc); float r = h(id), spark = 0.0;
+        if (r > 0.92) { vec2 o = fract(sc) - 0.5 - (vec2(h(id + 3.1), h(id + 7.3)) - 0.5) * 0.5; spark = exp(-dot(o, o) * 90.0) * (0.5 + 0.5 * sin(uTime * (0.8 + r * 2.0) + r * 40.0)); }
+        vec3 col;
+        if (uHasEnv > 0.5) {
+          vec3 I = normalize(vW - cameraPosition), R = reflect(I, normalize(vN));
+          vec3 refl = textureCube(uEnv, R).rgb;   // display values, as the room shows them
+          float lum = dot(refl, vec3(0.2126, 0.7152, 0.0722));
+          refl *= 1.0 + (0.07 * sin(uTime * 7.1) + 0.05 * sin(uTime * 13.3 + 1.7)) * smoothstep(0.45, 0.9, lum);   // the reflected flames flicker
+          float fox = smoothstep(0.6, 0.95, fbm(vUv * vec2(9.0, 13.0) + 4.0)) * smoothstep(0.5, 1.0, e);       // worn silver towards the rim
+          float cloud = fbm(vUv * vec2(3.0, 4.5) + 11.0);
+          col = refl * vec3(0.86, 0.8, 0.84) * (0.9 + 0.1 * cloud) + vec3(0.03, 0.02, 0.05);
+          col *= 1.0 - fox * 0.7 - smoothstep(0.86, 1.02, e) * 0.35;
+          col += aura * (0.1 + 0.5 * uBloom) + vec3(0.85, 0.8, 1.0) * spark * 0.18 * (1.0 - e * 0.6);
+        } else {
+          vec3 V = normalize(vP - uCam); float fr = pow(1.0 - abs(V.z), 3.0);
+          vec2 rf = V.xy / max(0.25, abs(V.z)) * 3.0 + p * 0.6;   // where the reflected ray goes: the room behind the viewer, sliding with the eye
+          col = mix(vec3(0.07, 0.045, 0.13), vec3(0.025, 0.016, 0.05), smoothstep(0.2, 1.0, e));
+          col += vec3(0.16, 0.1, 0.24) * exp(-dot(rf - vec2(0.0, 0.25), rf - vec2(0.0, 0.25)) * 1.8) * 0.5;
+          for (int i = 0; i < 5; i++) { float fi = float(i); vec2 c = vec2(-0.9 + fi * 0.45, 0.05 + 0.22 * sin(fi * 2.1));
+            vec2 d = rf * 0.9 - c; col += vec3(1.0, 0.66, 0.32) * exp(-dot(d, d) * 140.0) * 0.45 + vec3(1.0, 0.6, 0.3) * exp(-dot(d, d) * 7.0) * 0.05; }
+          col += vec3(0.5, 0.42, 0.7) * fr * 0.18 + aura * (0.15 + 0.5 * uBloom) + vec3(0.85, 0.8, 1.0) * spark * 0.35 * (1.0 - e * 0.6);
+          col = col / (1.0 + col * 0.4);
+        }
         gl_FragColor = vec4(col, 1.0); }`,
   });
 }
