@@ -19,6 +19,8 @@ export async function startHeroes({ THREE, engine, room, SH, X, B, budget, level
   let spent = 0; try { for (const e of [...performance.getEntriesByType("navigation"), ...performance.getEntriesByType("resource")]) spent += budget.sentBytes(e); } catch {}
   const conn = budget.connection(navigator.connection), facing = engine.index();
   const order = budget.stationOrder(STATIONS.map((s) => ({ id: s.id, slot: s.slot })), facing);
+  /* a painted station that never shows its generated model (the painting has it, or a CC0 model stands in) skips it */
+  if (engine.scenes) manifest.assets = manifest.assets.filter((a) => !engine.scenes.skipsHero(a.station));
   const plan = budget.plan(manifest, level, { conn, spent, order }); report.plan = { variant: plan.variant, total: plan.total, spent, conn, skipped: plan.skipped, items: plan.items.length };
   if (!plan.items.some((x) => x.kind === "asset")) return report;
 

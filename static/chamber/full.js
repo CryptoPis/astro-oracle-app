@@ -154,7 +154,7 @@ export async function createFull(THREE, B, ctx, mods) {
      stage's own angle and closeness) */
   function paintedPose(id, mode) {
     const cf = scenes.conf(id), W = innerWidth, H = innerHeight;
-    if (mode === "stage") { const sg = cf.stage || {}, p = scenes.pose(id, W, H, sg.zoom || 1.3, sg.el != null ? sg.el : null); return { pos: p.pos, look: p.look, off: sg.off || 0, ox: p.ox, oy: p.oy }; }
+    if (mode === "stage") { const sg = cf.stage || {}, p = scenes.pose(id, W, H, sg.zoom || 1.3, sg.el != null ? sg.el : null); return { pos: p.pos, look: p.look, off: sg.off || 0, ox: p.ox, oy: p.oy, soft: sg.soft || 0 }; }
     if (mode === "panel") { const p = scenes.pose(id, W, H, cf.panelZoom || 1.12); return { pos: p.pos, look: p.look, off: cf.panelOff != null ? cf.panelOff : .3, ox: p.ox, oy: p.oy }; }
     const p = scenes.pose(id, W, H); return { pos: p.pos, look: p.look, off: 0, ox: p.ox, oy: p.oy };
   }

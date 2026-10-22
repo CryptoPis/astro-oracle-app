@@ -54,6 +54,8 @@ PLATES = {
     "num": {"src": "03_54_54 PM.png", "crop": [0.05, 0, 0.95, 1], "anchor": (0.505, 0.32), "size": 0.47},
     # the coffee cup turned over on its saucer stays painted; the stage brings the real cup
     "coffee": {"src": "03_51_16 PM.png", "crop": [0.04, 0, 0.94, 1], "anchor": (0.53, 0.55), "size": 0.4},
+    # the painted chest, open and glowing, stays; the stage brings a real CC0 chest to open
+    "gift": {"src": "03_39_05 PM.png", "crop": [0.04, 0, 0.88, 1], "top": 0.5, "anchor": (0.46, 0.5), "size": 0.66},
 }
 
 

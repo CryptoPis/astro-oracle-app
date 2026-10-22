@@ -14,10 +14,10 @@ const S0 = 1.06;   // the plate's height over the screen's at rest: a little roo
    right), fov = vertical field of view, k = size trim, keep = the 3D parts shown over the painting (the rest of the
    station, its table or stand, is the painting's), fit = the parts whose box sets the size and the anchor (default keep),
    span = "max": the size is the box's longest side (a ball), not its diagonal; setup(st) = once, when painted;
-   tick(st, t) = before each draw of the station;
-   stage = the camera of the station's interactive stage: { el, zoom, off }, or "room": the room's own stage camera */
+   tick(st, t) = before each draw of the station; hero: true = its generated model is shown (the others skip it);
+   stage = the camera of the station's interactive stage: { el, zoom, off, soft (1: the painting out of focus) }, or "room": the room's own stage camera */
 export const CONF = {
-  tarot: { el: 38, az: -40, fov: 38, k: 1, keep: (st) => [st.deck], stage: "room" },   // the spread is laid out for the room's top-down camera
+  tarot: { el: 38, az: -40, fov: 38, k: 1, hero: true, keep: (st) => [st.deck], stage: "room" },   // the spread is laid out for the room's top-down camera
   /* the painted ball stays: the 3D glass over it is a living layer (its nebula turning, the mist, the rim, the glints) */
   sphere: { el: 6, az: 0, fov: 34, k: 1, span: "max", keep: (st) => [st.ball], stage: { zoom: 1.12, off: .03 },
     setup: (st) => { st.ball.material.uniforms.uOver.value = 1; } },
@@ -46,7 +46,41 @@ export const CONF = {
     tick: (st, t) => st.orreryTick(t) },
   /* the coffee cup: the painting shows the cup turned over on its saucer (the reading's moment); the real cup, porcelain
      with its gold rim and the grounds swirling, comes in the stage, over the painting out of focus */
-  coffee: { el: 0, az: 0, fov: 40, k: 1, keep: (st, soft) => soft > .5 ? [st.cup] : [], stage: "room", panelZoom: 1.02, panelOff: .22 },
+  coffee: { el: 0, az: 0, fov: 40, k: 1, hero: true, keep: (st, soft) => soft > .5 ? [st.cup] : [], stage: "room", panelZoom: 1.02, panelOff: .22 },
+  /* the gift chest: the painting shows it open, the gold glowing (the gift waiting); in the stage a real chest stands
+     closed over the painting out of focus and opens under the finger (Poly Haven "treasure_chest", CC0, see
+     docs/ASSETS.md), its lid on a hinge at the back, scaled to the room's chest so the stage, the glow inside and the
+     coin flight work as before; until it arrives, the room's own chest stands in */
+  gift: { el: 14, az: -18, fov: 36, k: 1.05, span: "max", hero: "cc0",
+    keep: (st, soft) => soft > .5 ? (st.cc0 ? [st.cc0, st.inner] : [st.body, st.lid, st.inner]) : [], fit: (st) => [st.cc0 || st.body],
+    stage: { el: 22, zoom: 1.1, off: .02, soft: 1 }, panelZoom: 1.03, panelOff: .3,
+    setup(st, { THREE, room, level, V }) {
+      const file = new URL(`./hero/chest-cc0${level === "high" ? "" : "-m"}.glb?v=${V}`, import.meta.url).href;
+      (async () => {
+        const { GLTFLoader, MeshoptDecoder } = await import(new URL("../vendor/three-gltf-0.160.0.module.min.js", import.meta.url).href);
+        await MeshoptDecoder.ready;
+        const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(file), root = gltf.scene;
+        const env = room.envFor ? room.envFor() : null;
+        root.traverse((o) => { if (o.isMesh) { o.material.envMap = env; o.material.envMapIntensity = 1.2; o.castShadow = true; } });
+        const box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3()), k = .52 / size.x;   // the room's chest is 52 cm wide
+        const chest = new THREE.Group(); chest.scale.setScalar(k);
+        root.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2); chest.add(root);
+        const lidMesh = root.getObjectByName("treasure_chest_lid"), body = root.getObjectByName("treasure_chest_bottom");
+        if (lidMesh) {   // the hinge: the lid's lowest back edge; the pivot turns the lid open (the stage turns rotation.x)
+          root.updateMatrixWorld(true); const lb = new THREE.Box3().setFromObject(lidMesh);
+          const pivot = new THREE.Group(); pivot.position.set((lb.min.x + lb.max.x) / 2, lb.min.y, lb.min.z); chest.add(pivot);
+          pivot.attach(lidMesh);
+          for (const n of ["treasure_chest_lock"]) { const o = root.getObjectByName(n); if (o) pivot.attach(o); }
+          st.lid = pivot; }
+        if (body) st.body = body;
+        /* a soft contact shadow under it: the painting's floor is out of focus behind, the chest must still stand */
+        const cv = document.createElement("canvas"); cv.width = cv.height = 64; const cx = cv.getContext("2d"), gr = cx.createRadialGradient(32, 32, 4, 32, 32, 32);
+        gr.addColorStop(0, "rgba(6,3,10,.85)"); gr.addColorStop(1, "rgba(6,3,10,0)"); cx.fillStyle = gr; cx.fillRect(0, 0, 64, 64);
+        const shadow = new THREE.Mesh(new THREE.PlaneGeometry(.78, .5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, fog: false }));
+        shadow.position.y = .003; shadow.renderOrder = 1; chest.add(shadow); shadow.scale.setScalar(1 / k);
+        st.grp.add(chest); st.cc0 = chest;
+      })().catch((e) => console.warn("cc0 chest", e));
+    } },
 };
 
 const VS = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }";
@@ -159,7 +193,7 @@ export async function createScenes({ THREE, renderer, room, B, V, level, STATION
   const plates = manifest.plates || {};
   const ids = Object.keys(CONF).filter((id) => plates[id] && room.stations.get(id));
   if (!ids.length) return null;
-  for (const id of ids) if (CONF[id].setup) CONF[id].setup(room.stations.get(id), { THREE, room });
+  for (const id of ids) if (CONF[id].setup) CONF[id].setup(room.stations.get(id), { THREE, room, level, V });
 
   /* ── the plate pass: its own scene and camera, drawn before the room's ── */
   const blank = new THREE.DataTexture(new Uint8Array([18, 12, 28, 255]), 1, 1); blank.needsUpdate = true;
@@ -286,7 +320,9 @@ export async function createScenes({ THREE, renderer, room, B, V, level, STATION
   const _zero = new THREE.Vector2();
 
   return {
-    ids, has: (id) => ids.includes(id), conf: (id) => CONF[id], plates, facing, want, pose, fitOf, draw,
+    ids, has: (id) => ids.includes(id),
+    skipsHero: (id) => ids.includes(id) && CONF[id].hero !== true,   // a painted station that never shows its generated model
+    conf: (id) => CONF[id], plates, facing, want, pose, fitOf, draw,
     ready: (id) => { const c = cache.get(id); return !!(c && (c.ready || c.failed)); },
     loaded: (id) => { const c = want(id); return c && c.loading ? c.loading.then(() => true, () => false) : Promise.resolve(false); },
     bytes: (id) => plates[id] && plates[id].files[size].bytes,
