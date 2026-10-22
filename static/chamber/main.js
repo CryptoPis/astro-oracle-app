@@ -127,7 +127,8 @@ export async function start(B) {
   zodiacLabels().catch((e) => console.warn("zodiac labels", e));
   /* the magic layer (magic.js): the arch with the zodiac ring and the station's motto, the sigil on the plaque */
   let magic = null;
-  load("magic").then((m) => { magic = m.createMagic({ root, B, T, engine }); plaque(); }).catch((e) => console.warn("magic layer", e));
+  load("magic").then((m) => { magic = m.createMagic({ root, B, T, engine }); plaque();
+    document.querySelectorAll("#chList [data-seal]").forEach((p) => p.setAttribute("d", magic.seal(p.dataset.seal))); }).catch((e) => console.warn("magic layer", e));
   async function swapToLite(why) {
     if (engine.tier !== "full") return; console.warn("chamber: switching to the light version", why);
     if (why === "slow") B.store.set("astro.chSlow", V);   // High and Medium were both too slow: remembered for this build only
@@ -150,11 +151,17 @@ export async function start(B) {
     $("#chMe").setAttribute("aria-label", T("profile")); $("#chPrev").setAttribute("aria-label", "‹"); $("#chNext").setAttribute("aria-label", "›");
     $("#chCatch").setAttribute("aria-label", T("toRoom"));
     $("#chList").replaceChildren(...[...STATIONS, ...EXTRA].map((s) => {
+      /* a gilded card: the practice in a medallion, its name, its motto (the mystical line) and what it does, a price badge
+         (a placeholder: the prices come with the coin economy) and the station's seal faint in the corner */
       const b = el("button", "ch-item"); b.type = "button"; b.dataset.id = s.id;
-      const art = el("span", "ch-item-art"); art.innerHTML = B.practiceArt(s.art, { draw: false, glow: "#e2bd6a" });
-      const txt = el("span", "ch-item-txt"); txt.append(el("b", null, stationName(s)), el("small", null, T("sub_" + s.id)));
+      const art = el("span", "ch-item-art ch-medal"); art.innerHTML = B.practiceArt(s.art, { draw: false, glow: "#e2bd6a" });
+      const motto = T("motto_" + s.id), txt = el("span", "ch-item-txt");
+      txt.append(el("b", null, stationName(s)), ...(motto && motto !== "motto_" + s.id ? [el("i", null, motto)] : []), el("small", null, T("sub_" + s.id)));
+      const price = el("span", "ch-price"); price.dataset.price = ""; price.innerHTML = `${ICON.coin}<b>—</b>`; price.setAttribute("aria-hidden", "true");
+      const seal = document.createElementNS("http://www.w3.org/2000/svg", "svg"); seal.setAttribute("class", "ch-seal"); seal.setAttribute("viewBox", "0 0 100 100"); seal.setAttribute("aria-hidden", "true");
+      seal.innerHTML = `<circle cx="50" cy="50" r="44"/><path data-seal="${s.id}" d="${magic ? magic.seal(s.id) : ""}"/>`;
       const dot = el("i", "ch-item-new"); dot.setAttribute("aria-label", T("newToday"));
-      b.append(art, txt, dot); b.addEventListener("click", () => { closeCompass(); open(s.id); }); return b; }));
+      b.append(seal, art, txt, price, dot); b.addEventListener("click", () => { closeCompass(); open(s.id); }); return b; }));
     plaque(); refreshNew();
     if (zodiac) zodiac.setTexts(B.SIGNS.map((s) => `${B.g(s)} ${B.sname(s)}`));
   }

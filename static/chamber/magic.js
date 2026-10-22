@@ -71,5 +71,5 @@ export function createMagic({ root, B, T, engine }) {
     off = engine.onFrame(() => { const p = engine.parallax; if (!p) return; if (Math.abs(p.x - lx) + Math.abs(p.y - ly) < .002) return; lx = p.x; ly = p.y;
       root.style.setProperty("--px", lx.toFixed(3)); root.style.setProperty("--py", ly.toFixed(3)); });
   }
-  return { show, dispose() { off && off(); arch.remove(); sig.remove(); } };
+  return { show, seal: (id) => sealPath(...(SEALS[id] || SEALS.tarot)), dispose() { off && off(); arch.remove(); sig.remove(); } };
 }
