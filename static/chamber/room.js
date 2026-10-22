@@ -32,7 +32,7 @@ export function buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH }) {
   const at = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 
   /* ── the shell (shell.js): stone faces, oak, moldings, pillars, sconces, drapes, the moon window ── */
-  const SC = SH.makeSconceUniforms(THREE);
+  const SC = SH.makeSconceUniforms(THREE); SC.uTime = F.clock;   // the shell shader flickers the candelabras itself
   SC.uScCol.value.set(night.candle);
   const moonSlot = STATIONS.find((s) => s.id === "moon").slot;
   const shell = SH.buildShell(THREE, { scene, X, F, SC, renderer, STEP, WALL, moonSlot });
@@ -49,6 +49,9 @@ export function buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH }) {
     hidden: new THREE.MeshBasicMaterial({ visible: false }),
   };
   const extraGold = [];   // the objects' own gilded materials (the mirror's frame, the chest's bands): glints sample them too
+  /* effects shown only after the first frames and the photographic set (their shaders compile in the background then,
+     full.js showLate), so they never delay the room's first paint */
+  const late = [];
   const receivers = [...shell.receivers], casters = [...shell.casters];
   // the star dome: the night-sky plate seen from below under live stars (planets and the ecliptic are meshes, setSky)
   const domeMat = domeMaterial(THREE, F.clock);
@@ -353,7 +356,7 @@ export function buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH }) {
     chart: [0xffc890, .1, .9, 1.0], aura: [0xe2bd6a, .18, 1.1, 1.2], coffee: [0xffc890, .1, .7, 1.0], gift: [0xffb860, .08, .7, 1.1] };
   for (const [id, [color, s, w, len]] of Object.entries(REFL)) { const st = stations.get(id); if (!st) continue;
     const g = new THREE.PlaneGeometry(w, len).rotateX(-Math.PI / 2).translate(0, .006, len / 2 + .05), m = new THREE.Mesh(g, reflMat(color, s, id === "gift" ? st.open : null));
-    m.renderOrder = 2; m.userData.keep = true; m.position.y = -st.grp.position.y; st.grp.add(m); st.refl = m; }
+    m.renderOrder = 2; m.userData.keep = true; m.position.y = -st.grp.position.y; m.visible = false; late.push(m); st.grp.add(m); st.refl = m; }
 
   /* the objects cast and receive the shadows (not the moon window: the moonlight comes through it) */
   for (const s of stations.values()) if (s.id !== "moon") s.grp.traverse((o) => {
@@ -377,11 +380,11 @@ export function buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH }) {
     em.push(flameAt(stations.get("tarot").candle)); const adv = flameAt(stations.get("advisor").candle); em.push(adv, adv);
     for (const c of shell.ritual) em.push(c.localToWorld(new THREE.Vector3(0, c.userData.flame.position.y + .03, 0)));
     for (const p of shell.flamePoints) em.push(p);
-    scene.add(F.sparks(em, 140)); }
+    const sp = F.sparks(em, 140); sp.visible = false; late.push(sp); scene.add(sp); }
   /* glints on the gold of the objects: points sampled over their gold surfaces (one instanced draw) */
   const goldMats = [shell.mats.gold, mat.brass, mat.gold, ...extraGold], ringGroups = () => [...stations.values()].filter((s) => s.id !== "horo").map((s) => s.grp);
   const glints = F.glints(...sampleGold(THREE, ringGroups(), goldMats, 90, X.rng(53)));
-  scene.add(glints);
+  glints.visible = false; late.push(glints); scene.add(glints);
   /* a hero asset brought its own gold: the glints are spread again over all the gold there is now */
   function heroGold(ms) { goldMats.push(...ms); glints.userData.set(...sampleGold(THREE, ringGroups(), goldMats, 90, X.rng(53))); }
 
@@ -512,7 +515,7 @@ export function buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH }) {
     const stars = new THREE.Points(sg, new THREE.ShaderMaterial({ uniforms: { uTime: F.clock }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: "attribute float aS; uniform float uTime; varying float vA; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(aS * 260.0 / -mv.z, 2.0, 14.0); vA = 0.75 + 0.25 * sin(uTime * 1.3 + position.x * 7.0); }",
       fragmentShader: "varying float vA; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; float a = (exp(-d * d * 9.0) + exp(-d * d * 60.0)) * 0.6 * vA; if (a < 0.01) discard; gl_FragColor = vec4(vec3(1.0, 0.9, 0.7) * a, a); }" }));
-    lines.renderOrder = stars.renderOrder = 3; scene.add(lines, stars); }
+    lines.renderOrder = stars.renderOrder = 3; lines.visible = stars.visible = false; late.push(lines, stars); scene.add(lines, stars); }
   const TINT = { sun: 0xffe7a0, moon: 0xe6e2ff, mercury: 0xc8d2ea, venus: 0xf6d6a8, mars: 0xff8a6a, jupiter: 0xf0c890, saturn: 0xe8d29a, uranus: 0x9fe6e0, neptune: 0x8fb0ff, pluto: 0xc9a6d8 };
   const skyAt = (lon, lift = 0) => { const a = Math.PI + lon * Math.PI / 180; return new THREE.Vector3(Math.cos(a) * (ER - lift), EY + lift * .3, -Math.sin(a) * (ER - lift)); };
   function setSky(sky) {
@@ -523,7 +526,7 @@ export function buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH }) {
       if (p.retro) { const r = F.glow(T.glow, 0xff5a6a, big * 1.9, .35); r.position.copy(g.position); skyGroup.add(r); } }
   }
 
-  return { scene, stations, update, central, flameLight, moonLight, ambient, birthday, night, engr, setSky, skyAt, setShadows, upgrade, shell, SC, glints, env: shell.env, heroGold, zodiacAt,
+  return { scene, stations, update, central, flameLight, moonLight, ambient, birthday, night, engr, setSky, skyAt, setShadows, upgrade, shell, SC, glints, env: shell.env, heroGold, zodiacAt, late,
     focus(id) { focusId = id; },
     setBusy(on, path) { busy = on ? 1 : 0; busyBook = !!(on && path && path.startsWith("/api/dreams")); }, react, mat };
 }

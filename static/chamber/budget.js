@@ -20,12 +20,14 @@ export function connection(c) {
 /* what one downloaded resource cost, as the real server sends it (PerformanceResourceTiming-like { name, transferSize,
    encodedBodySize, decodedBodySize, initiatorType }): a cached file costs 0; a text file that came uncompressed (a
    dev server without gzip) counts as the server's gzip would send it (about 28 %), so the plan is the same in both */
-export const GZIP_RATIO = .28;
+export const GZIP_RATIO = .28, PAGE_MAX = 160000;
 export function sentBytes(e) {
   const t = e.transferSize || 0; if (!t) return 0;
   const text = e.initiatorType === "navigation" || /\.(m?js|css|json|html?)(\?|#|$)/.test(e.name || "");
-  const raw = e.encodedBodySize > 0 && e.encodedBodySize >= (e.decodedBodySize || 0);
-  return text && raw ? Math.round(t * GZIP_RATIO) : t;
+  const raw = e.encodedBodySize > 0 && e.encodedBodySize >= (e.decodedBodySize || 0), b = text && raw ? Math.round(t * GZIP_RATIO) : t;
+  // the page itself is about 100 KB as the server sends it; the demo build inlines its images into the page (2.3 MB),
+  // which would starve the plan there: the page counts at most PAGE_MAX
+  return e.initiatorType === "navigation" ? Math.min(b, PAGE_MAX) : b;
 }
 
 /* the stations in loading order: the one in view, then alternately its right and left neighbours on the ring of ten */

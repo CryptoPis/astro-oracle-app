@@ -16,8 +16,11 @@ const N = 14;                                          // light points: ten cand
 /* uniforms shared by every shell material: the light points (xyz world, w intensity), their colour, the window */
 export function makeSconceUniforms(THREE) {
   return { uSc: { value: Array.from({ length: N }, () => new THREE.Vector4()) }, uScCol: { value: new THREE.Color(0xf2a958) },
-    uWin: { value: new THREE.Vector4() }, uStreak: { value: 1 }, uWax: { value: 1 } };
+    uWin: { value: new THREE.Vector4() }, uStreak: { value: 1 }, uWax: { value: 1 }, uTime: { value: 0 }, uPill: { value: 1 } };
 }
+/* the streak of one light point on the glossy floor (narrow across the view, long along it, fading with distance) */
+const STREAK = `vec3 chStreak(vec4 P, vec3 S, vec3 U, vec3 Rv, float along) { vec3 L = P.xyz - vWPos; float d = length(L); vec3 D = L / d - Rv;
+  float a = dot(D, S), b = dot(D, U); return vec3(P.w * exp(-a * a / 0.011 - b * b / along) / (1.0 + d * d * 0.05)); }`;
 
 const MACRO = {
   none: "vec3 chMacro(vec3 p, inout float r) { return vec3(1.0); }",
@@ -80,13 +83,20 @@ export function surface(THREE, SC, { macro = "none", rough = [.6, .9], vary = fa
         #endif
       }`);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
-      varying vec3 vWPos; varying vec2 vRawUv; uniform vec4 uSc[${N}]; uniform vec3 uScCol; uniform vec2 uRough; uniform vec4 uWin; uniform float uStreak, uWax;${H ? `
+      varying vec3 vWPos; varying vec2 vRawUv; uniform vec4 uSc[${N}]; uniform vec3 uScCol; uniform vec2 uRough; uniform vec4 uWin; uniform float uStreak, uWax, uTime, uPill;${H ? `
       varying vec4 vBake; uniform vec3 uBake; uniform float uGlow;` : ""}
       float chGold = 0.0;
       float chH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float chN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(chH(i), chH(i + vec2(1.0, 0.0)), f.x), mix(chH(i + vec2(0.0, 1.0)), chH(i + vec2(1.0, 1.0)), f.x), f.y); }
       float chF(vec2 p) { return chN(p) * 0.5 + chN(p * 2.07 + 13.1) * 0.3 + chN(p * 4.3 + 7.7) * 0.2; }
+      /* candelabra k (any integer, wraps round the ten): its light point and intensity, flickering as shell.update's flick() */
+      float chFlick(float s) { return 0.84 + sin(uTime * 7.1 + s) * 0.05 + sin(uTime * 13.3 + s * 3.0) * 0.04 + sin(uTime * 2.3 + s * 5.0) * 0.07; }
+      vec4 chPillar(float k) { float kk = mod(k, 10.0), a = (kk + 0.5) * ${(TAU / 10).toFixed(6)}; return vec4(sin(a) * 5.34, 1.75, -cos(a) * 5.34, 4.2 * chFlick(kk * 1.7) * uPill); }
+      vec3 chPool(vec4 P, vec3 nW) { vec3 L = P.xyz - vWPos; float d = max(length(L), 0.05);
+        float fall = pow(clamp(1.0 - pow(d / 3.8, 4.0), 0.0, 1.0), 2.0) / (d * d);   // inverse square, gone by 3.8 m
+        return vec3(P.w * fall * max(dot(nW, L / d), 0.0)); }
+      ${streaks ? STREAK : ""}
       ${MACRO[macro]}`)
       .replace("#include <map_fragment>", `#include <map_fragment>
       float chRough = 1.0; diffuseColor.rgb *= chMacro(vWPos, chRough);
@@ -102,9 +112,12 @@ export function surface(THREE, SC, { macro = "none", rough = [.6, .9], vary = fa
       .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\n      metalnessFactor = max(metalnessFactor, chGold * 0.75);")
       .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
       { vec3 nW = inverseTransformDirection(geometryNormal, viewMatrix), acc = vec3(0.0);
-        for (int i = 0; i < ${N}; i++) { vec3 L = uSc[i].xyz - vWPos; float d = max(length(L), 0.05);
-          float fall = pow(clamp(1.0 - pow(d / 3.8, 4.0), 0.0, 1.0), 2.0) / (d * d);   // inverse square, gone by 3.8 m
-          acc += uSc[i].w * fall * max(dot(nW, L / d), 0.0); }
+        /* the pools: of the ten candelabras only the three nearest this pixel's direction can reach it (gone by 3.8 m,
+           the pillars stand 3.6 m apart), computed where they are (chPillar) with the same flicker as the JS; then the
+           four single lights (the sill, the table candle, the oracle's flame, the open chest). 7 iterations, not 14 */
+        float chU = atan(vWPos.x, -vWPos.z) / ${(TAU / 10).toFixed(6)} - 0.5, chK = floor(chU + 0.5);
+        for (int j = -1; j <= 1; j++) { vec4 P = chPillar(chK + float(j)); acc += chPool(P, nW); }
+        for (int i = 10; i < ${N}; i++) acc += chPool(uSc[i], nW);
         reflectedLight.directDiffuse += acc * uScCol * BRDF_Lambert(material.diffuseColor);
         ${macro === "cloth" || (H && hero.rim) ? "reflectedLight.directDiffuse += uScCol * pow(1.0 - max(dot(geometryNormal, geometryViewDir), 0.0), 3.0) * 0.07;   // candle rim on the folds" : ""}
         ${H ? `{ // the bake: occlusion on the light that comes from everywhere (less on the direct), the baked key light (warm, shadowed), a glow from within
@@ -120,9 +133,10 @@ export function surface(THREE, SC, { macro = "none", rough = [.6, .9], vary = fa
              above (Fresnel): seen from above (the chest, the mirror) the long streaks used to spread over every board and
              wash the oak out to a pale grey. Now they shorten and fade as the look steepens */
           float graze = pow(1.0 - clamp(dot(V, nG), 0.0, 1.0), 2.5), along = 0.06 + 0.84 * graze;
-          vec3 sp = vec3(0.0);
-          for (int i = 0; i < ${N}; i++) { vec3 L = uSc[i].xyz - vWPos; float d = length(L); vec3 D = L / d - Rv; float a = dot(D, S), b = dot(D, U);
-            sp += uScCol * (uSc[i].w * exp(-a * a / 0.011 - b * b / along) / (1.0 + d * d * 0.05)); }   // soft across, long along the view, fading with distance
+          vec3 sp = vec3(0.0);   // (in the light's colour, applied once below)
+          for (int j = -2; j <= 2; j++) sp += chStreak(chPillar(chK + float(j)), S, U, Rv, along);   // the five candelabras round this direction
+          for (int i = 10; i < ${N}; i++) sp += chStreak(uSc[i], S, U, Rv, along);
+          sp *= uScCol;   // the candles' colour, once; the window's own streak (below) stays moonlight-blue
           { vec3 L = uWin.xyz - vWPos; float d = length(L); vec3 D = L / d - Rv; float a = dot(D, S), b = dot(D, U);
             sp += vec3(0.55, 0.62, 0.9) * (uWin.w * exp(-a * a / 0.014 - b * b / (0.04 + 0.36 * graze)) / (1.0 + d * d * 0.08)); }
           reflectedLight.directSpecular += sp * uStreak * 0.3 * (1.0 - roughnessFactor * 0.7) * (0.12 + 0.88 * graze); }   // wider streaks carry more light: a lower gain keeps the total` : ""}

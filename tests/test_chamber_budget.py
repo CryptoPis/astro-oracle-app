@@ -57,8 +57,9 @@ def test_sent_bytes_counts_uncompressed_text_as_gzip_and_cached_as_nothing():
     r = run("""console.log(JSON.stringify([G.sentBytes({ name: "a.js", transferSize: 1000, encodedBodySize: 990, decodedBodySize: 990, initiatorType: "script" }),
       G.sentBytes({ name: "a.js", transferSize: 300, encodedBodySize: 290, decodedBodySize: 990, initiatorType: "script" }),
       G.sentBytes({ name: "b.webp", transferSize: 5000, encodedBodySize: 4990, decodedBodySize: 4990, initiatorType: "img" }),
-      G.sentBytes({ name: "c.glb", transferSize: 0, encodedBodySize: 4990, decodedBodySize: 4990 })]));""")
-    assert r == [280, 300, 5000, 0]
+      G.sentBytes({ name: "c.glb", transferSize: 0, encodedBodySize: 4990, decodedBodySize: 4990 }),
+      G.sentBytes({ name: "http://x/preview.html", transferSize: 2300000, encodedBodySize: 2299000, decodedBodySize: 2299000, initiatorType: "navigation" })]));""")
+    assert r == [280, 300, 5000, 0, 160000]
 
 
 def test_save_data_fetches_nothing_and_3g_plans_medium():

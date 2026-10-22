@@ -115,10 +115,59 @@ def deep_tarot(page, cdp):
 
 
 def fps(page, seconds=5, turning=True):
-    return page.evaluate("""async ([ms, turning]) => { let n = 0, worst = 0, last = performance.now(); const t0 = last;
+    """FPS, the worst frame and the long frames (over 33 ms: a dropped frame at 60 Hz twice over; over 50 ms: a visible hitch)"""
+    return page.evaluate("""async ([ms, turning]) => { let n = 0, worst = 0, l33 = 0, l50 = 0, last = performance.now(); const t0 = last;
       let i = 0; const turn = turning ? setInterval(() => window.__chamber.turn(++i % 10), 900) : 0;
-      await new Promise((res) => { const f = (now) => { n++; worst = Math.max(worst, now - last); last = now; if (now - t0 < ms) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
-      clearInterval(turn); window.__chamber.turn(0); return { fps: Math.round(n / (ms / 1000) * 10) / 10, worst_ms: Math.round(worst) }; }""", [seconds * 1000, turning])
+      await new Promise((res) => { const f = (now) => { n++; const d = now - last; worst = Math.max(worst, d); if (d > 33) l33++; if (d > 50) l50++; last = now; if (now - t0 < ms) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
+      clearInterval(turn); window.__chamber.turn(0); return { fps: Math.round(n / (ms / 1000) * 10) / 10, worst_ms: Math.round(worst), over33: l33, over50: l50 }; }""", [seconds * 1000, turning])
+
+
+def scroll_fps(page, station="num", seconds=4):
+    """A station's glass sheet scrolled up and down by a finger's pace (40 px per frame) while the room is behind it"""
+    page.evaluate(f"window.__chamber.open('{station}')")
+    page.wait_for_timeout(2500)
+    r = page.evaluate("""async (ms) => { const sc = document.getElementById('scroller'); let n = 0, worst = 0, l33 = 0, l50 = 0, dir = 1, last = performance.now(); const t0 = last;
+      await new Promise((res) => { const f = (now) => { n++; const d = now - last; worst = Math.max(worst, d); if (d > 33) l33++; if (d > 50) l50++; last = now;
+        sc.scrollTop += dir * 40; if (sc.scrollTop <= 0 || sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2) dir = -dir;
+        if (now - t0 < ms) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
+      return { fps: Math.round(n / (ms / 1000) * 10) / 10, worst_ms: Math.round(worst), over33: l33, over50: l50, height: sc.scrollHeight }; }""", seconds * 1000)
+    page.evaluate("window.__astro.back()")
+    page.wait_for_timeout(1300)
+    return r
+
+
+def heroes(page, timeout_ms=90000):
+    """wait for the hero assets (FULL); their report and when they were all in (ms since the page started)"""
+    return page.evaluate("""async (ms) => { const e = window.__chamber.engine; if (!e.heroes) return null;
+      const r = await Promise.race([e.heroes, new Promise((res) => setTimeout(() => res({ timeout: true }), ms))]);
+      return { ...r, done_ms: Math.round(performance.now()) }; }""", timeout_ms)
+
+
+def budget():
+    """the download budget from the files: first paint (gzip), the photographic sets, the hero plans (budget.js in Node)"""
+    import gzip
+    import shutil
+    import subprocess
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    ch = root / "static" / "chamber"
+    boot = ["main", "stations", "tier", "adapt", "tex", "fx", "room", "full", "post", "shell"]
+    files = [root / "static" / "index.html", root / "static" / "vendor" / "three-0.160.0.module.min.js", ch / "chamber.css"] + [ch / f"{m}.js" for m in boot]
+    fp = sum(len(gzip.compress(f.read_bytes(), 9)) for f in files)
+    photo = {"high": sum((ch / "img" / f).stat().st_size for f in ["stone_1024.webp", "floor_1024.webp", "rug_768.webp", "velvet_768.webp", "stone_n_512.webp", "floor_n_512.webp", "window_1024.webp", "moon_512.webp", "dome_512.webp"]),
+             "medium": sum((ch / "img" / f).stat().st_size for f in ["stone_512.webp", "floor_512.webp", "rug_512.webp", "velvet_512.webp", "stone_n_512.webp", "floor_n_512.webp", "window_512.webp", "moon_512.webp", "dome_512.webp"])}
+    out = {"first_paint_gzip": fp, "photo_set": photo}
+    node = shutil.which("node")
+    if node:
+        for lv in ("high", "medium"):
+            js = (f"import * as G from {json.dumps((ch / 'budget.js').as_uri())}; import {{ readFileSync }} from 'node:fs';"
+                  f"const m = JSON.parse(readFileSync(new URL({json.dumps((ch / 'hero' / 'manifest.json').as_uri())}), 'utf8'));"
+                  f"const order = ['tarot', 'sphere', 'gift', 'moon', 'coffee', 'advisor', 'aura', 'dream', 'chart', 'num'];"
+                  f"const p = G.plan(m, '{lv}', {{ spent: {fp + photo[lv]}, order }});"
+                  f"console.log(JSON.stringify({{ total: p.total, hero: p.total - {fp + photo[lv]}, assets: p.items.filter((x) => x.kind === 'asset').map((x) => x.name), skipped: p.skipped }}));")
+            r = subprocess.run([node, "--input-type=module", "-e", js], capture_output=True, text=True, timeout=30)
+            out[lv] = json.loads(r.stdout) if r.returncode == 0 else r.stderr
+    return out
 
 
 def main():
@@ -136,6 +185,11 @@ def main():
                 all_fails.append(f"asked for {tier}, got {got}")
             if tier == "full":   # the level chosen from frames 10-50, and the lazy texture set
                 tex = page.evaluate("Promise.race([window.__chamber.engine.texReady, new Promise((r) => setTimeout(() => r(null), 30000))])")
+                h = heroes(page)
+                if h:
+                    print(f"full: hero models {h.get('loaded')} failed {h.get('failed')} in at {h.get('done_ms')} ms")
+                    if h.get("failed") or h.get("timeout"):
+                        all_fails.append(f"full: hero models failed: {h}")
                 lvl = page.evaluate("({ gfx: window.__chamber.engine.gfx, ms: window.__chamber.engine.gfxMeasuredMs, windows: window.__chamber.engine.gfxMeasures })")
                 print(f"full: auto level {lvl['gfx']} (measured windows {lvl['windows']}) · textures {tex}")
                 if not tex or tex["failed"]:
@@ -157,18 +211,25 @@ def main():
             for gfx in (("high", "medium") if tier == "full" else (None,)) if perf else ():
                 name = f"{tier}-{gfx}" if gfx else tier
                 ctx, page, cdp, errors, first = open_page(browser, base, tier, throttle=4, gfx=gfx)
-                if gfx:   # measure the finished room: the textures are on the GPU
+                hero = None
+                if gfx:   # measure the finished room: the textures and the hero models are on the GPU
                     page.evaluate("Promise.race([window.__chamber.engine.texReady, new Promise((r) => setTimeout(r, 30000))])")
+                    hero = heroes(page)
                 page.wait_for_timeout(1500)
                 idle = fps(page, 4, turning=False)
                 moving = fps(page, 6, turning=True)
+                scrolling = scroll_fps(page)
                 gpu = page.evaluate("(() => { const r = window.__chamber.engine.renderer; return r ? { dpr: r.getPixelRatio(), calls: r.info.render.calls, triangles: r.info.render.triangles, textures: r.info.memory.textures } : null; })()")
-                report[name] = {**report.get(name, {}), "perf_4x_cpu": {"first_interactive_ms": first, "idle": idle, "turning": moving, "gpu": gpu}}
+                report[name] = {**report.get(name, {}), "perf_4x_cpu": {"first_interactive_ms": first, "idle": idle, "turning": moving, "scrolling": scrolling, "gpu": gpu,
+                                                                       "heroes": hero and {k: hero.get(k) for k in ("loaded", "failed", "done_ms", "bytes", "plan")}}}
                 print(f"{name} @4x CPU: interactive at {first['total']} ms (page parsed {first['dom']} ms, chamber boot {first['chamber']} ms)"
-                      f" · idle {idle} · turning {moving} · {gpu}")
+                      f" · idle {idle} · turning {moving} · scrolling {scrolling} · {gpu}"
+                      + (f" · heroes {len(hero.get('loaded') or [])} in at {hero.get('done_ms')} ms" if hero else ""))
                 ctx.close()
         browser.close()
     httpd.shutdown()
+    if perf:
+        report["budget"] = budget()
     print(json.dumps(report, ensure_ascii=False, indent=1) if perf else "")
     if all_fails:
         print("FAILED:\n- " + "\n- ".join(all_fails))

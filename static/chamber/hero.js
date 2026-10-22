@@ -112,8 +112,10 @@ export async function startHeroes({ THREE, engine, room, SH, X, B, budget, level
     vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: "uniform float uOp; varying vec2 vUv; void main() { float d = length(vUv - 0.5) * 2.0; gl_FragColor = vec4(0.015, 0.008, 0.02, (1.0 - smoothstep(0.2, 1.0, d)) * uOp); }" });
   for (const it of plan.items) { const m = it.kind === "map" && it.path.match(/^tex\/(\w+?)_([cnr])_\d+\.webp$/); if (m) map(m[1], m[2]); }   // the planned maps start downloading together
+  const done = () => { engine.setLoading && engine.setLoading(false); if (report.loaded.length) engine.rewarm && engine.rewarm(); };
   for (const it of plan.items) {
     if (it.kind !== "asset") continue;
+    engine.setLoading && engine.setLoading(true);
     const st = room.stations.get(it.station), adapt = ADAPT[it.station];
     if (!st || !adapt) continue;
     try {
@@ -122,7 +124,7 @@ export async function startHeroes({ THREE, engine, room, SH, X, B, budget, level
       const names = new Set(); root.traverse((o) => { if (o.isMesh) names.add(o.material.name); });
       const lib = await materials([...names], uv, { glow: st.open });
       const nodes = {}; root.traverse((o) => { if (o.name) { const k = o.name.replace(/_\d+$/, ""); if (!nodes[k]) nodes[k] = o; }   // the loader makes repeated names unique ("coffee_1")
-        if (o.isMesh) { const n = o.material.name; if (RAW.has(n)) rawUV(o, uv); o.material = lib[n] || lib.oak; o.castShadow = o.receiveShadow = true; } });
+        if (o.isMesh) { const n = o.material.name; if (RAW.has(n)) rawUV(o, uv); o.material = lib[n] || lib.oak; o.castShadow = true; o.receiveShadow = false; } });   // the bake carries their own shadows: no shadow-map lookups on them (they still cast onto the floor)
       const mats = Object.values(lib);
       // compile while hidden: the fading (transparent) and the final (opaque) programs, so the swap never stalls
       root.visible = false; st.grp.add(root);
@@ -149,5 +151,6 @@ export async function startHeroes({ THREE, engine, room, SH, X, B, budget, level
       await frames(2);
     } catch (e) { console.warn("hero", it.name, e); report.failed.push(it.name); }
   }
+  done();
   return report;
 }

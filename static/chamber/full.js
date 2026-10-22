@@ -84,6 +84,7 @@ export async function createFull(THREE, B, ctx, mods) {
       try { await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 2500))]); } catch {}
       warm = 11; await new Promise((r) => { warmDone = r; kick(); });
       texDone({ level: gfx, size: texSize, failed }); kick();
+      if (room.late && room.late.length) await api.showLate(room.late);   // the extra effects, compiled in the background
       /* then the hero assets, one station at a time, within the budget (?hero=0 keeps the simple objects, for comparisons) */
       let noHero = false; try { noHero = new URLSearchParams(location.search).get("hero") === "0"; } catch {}
       if (!noHero && mods.load) api.heroes = Promise.all([mods.load("hero"), mods.load("budget")]).then(([H, BG]) =>
@@ -102,12 +103,13 @@ export async function createFull(THREE, B, ctx, mods) {
     compiling = false; kick();
   }
   /* adaptive quality: once the level is settled, every WINDOW frames the render scale may step (adapt.js) */
-  let qSamples = [], settledLevel = !!forcedGfx;
+  let qSamples = [], settledLevel = !!forcedGfx, loading = false, noAdapt = false;
+  try { noAdapt = new URLSearchParams(location.search).get("adapt") === "0"; } catch {}   // tools: measure a level as it is
   function adaptStep(rawMs, now) {
-    if (!settledLevel || compiling || warm) return;
+    if (noAdapt || !settledLevel || compiling || warm || loading) { qSamples = []; return; }   // a model arriving is not the device's pace
     qSamples.push(rawMs); if (qSamples.length < AD.WINDOW) return;
-    const avg = TR.windowAverage(qSamples); qSamples = [];
-    const next = AD.adapt(quality, avg, now, gfx), changed = next.scale !== quality.scale; quality = next;
+    const q = AD.quantile(qSamples); qSamples = [];
+    const next = AD.adapt(quality, q, now, gfx), changed = next.scale !== quality.scale; quality = next;
     if (changed) { renderer.setPixelRatio(dprOf(gfx)); renderer.setSize(innerWidth, innerHeight);
       if (post) post.setSize(...renderer.getDrawingBufferSize(new THREE.Vector2()).toArray()); particles(); }
   }
@@ -267,6 +269,18 @@ export async function createFull(THREE, B, ctx, mods) {
     get quality() { return { ...quality }; },
     hold(ms) { holdUntil = Math.max(holdUntil, performance.now() + ms); },
     onFrame(fn) { hooks.add(fn); return () => hooks.delete(fn); },
+    setLoading(on) { loading = !!on; },
+    /* draw the room once towards each object into a small hidden target (after new models arrived: their buffers and
+       textures go to the GPU now, not at the first turn) */
+    rewarm() { if (!warm) { warm = 11; kick(); } },
+    /* compile the programs of objects not yet shown (late effects), on proxies in a scratch group, without a stall;
+       then show them */
+    async showLate(objs) {
+      const tmp = new THREE.Group();
+      for (const o of objs) { const p = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, o.material, 1) : o.isPoints ? new THREE.Points(o.geometry, o.material) : o.isLineSegments ? new THREE.LineSegments(o.geometry, o.material) : new THREE.Mesh(o.geometry, o.material);
+        p.matrixAutoUpdate = false; p.matrix.copy(o.matrixWorld); p.frustumCulled = false; tmp.add(p); }
+      try { await Promise.race([renderer.compileAsync(tmp, camera, scene), new Promise((r) => setTimeout(r, 4000))]); } catch {}
+      tmp.clear(); objs.forEach((o) => { o.visible = true; }); kick(); },
     index, get up() { return nav.up; },
     turnTo(i) { if (focused) return; nav.up = false; nav.pitchT = -.1; const cur = nav.yawT; let target = i * STEP; while (target - cur > Math.PI) target -= TAU; while (cur - target > Math.PI) target += TAU; nav.yawT = target; kick(); ctx.onTurned(((i % 10) + 10) % 10); },
     step(d) { api.turnTo(index() + d); },

@@ -1,8 +1,10 @@
 """Oracle chamber: adaptive quality inside a graphics level (static/chamber/adapt.js) and the colour finish's roll-off
 (static/chamber/full.js), run in Node.
 
-- a slow window lowers the render scale one step, never below the level's floor, and not twice inside the cooldown
-- only several calm windows in a row raise it again, never above 1
+- a slow window (by its upper quartile) lowers the render scale one step, never below the level's floor, not twice inside the
+  cooldown; a few hitches in a window do not move its median
+- only several windows in a row at the display's pace (60 Hz: 16.7 ms) raise it again, never above 1, and not soon
+  after a step down (no seesaw)
 - the particle share: Medium draws half of High, less again when the scale has dropped
 - the highlight roll-off leaves colours below the knee untouched and never reaches flat white
 """
@@ -42,12 +44,27 @@ def test_a_slow_window_steps_the_scale_down_to_the_floor_with_a_cooldown():
 
 def test_only_calm_windows_in_a_row_raise_the_scale_and_never_above_one():
     r = run("""let s = { scale: .8, calm: 0, last: -1e9 }; const out = [];
-      s = A.adapt(s, 10, 0, "high"); s = A.adapt(s, 10, 100, "high"); out.push(s.scale);   // two calm windows: not yet
-      s = A.adapt(s, 16, 200, "high"); out.push([s.scale, s.calm]);                        // an ordinary window resets the run
-      for (let i = 0; i < 3; i++) s = A.adapt(s, 10, 300 + i * 100, "high"); out.push(s.scale);   // three calm in a row: +0.05
-      let u = { scale: .98, calm: 0, last: -1e9 }; for (let i = 0; i < 3; i++) u = A.adapt(u, 10, i * 3000, "high"); out.push(u.scale);
+      s = A.adapt(s, 16.7, 0, "high"); s = A.adapt(s, 16.7, 100, "high"); out.push(s.scale);   // two windows at 60 Hz: not yet
+      s = A.adapt(s, 18, 200, "high"); out.push([s.scale, s.calm]);                            // a window between the marks resets the run
+      for (let i = 0; i < 4; i++) s = A.adapt(s, 16.7, 300 + i * 100, "high"); out.push(s.scale);   // four at the display's pace: +0.05
+      let u = { scale: .98, calm: 0, last: -1e9 }; for (let i = 0; i < 4; i++) u = A.adapt(u, 8.3, i * 3000, "high"); out.push(u.scale);   // 120 Hz too
       console.log(JSON.stringify(out));""")
     assert r == [0.8, [0.8, 0], 0.85, 1]
+
+
+def test_no_step_up_soon_after_a_step_down():
+    r = run("""let s = { scale: 1, calm: 0, last: -1e9 }; s = A.adapt(s, 25, 0, "high"); const out = [s.scale];
+      for (let t = 2500; t <= 10000; t += 500) s = A.adapt(s, 16.7, t, "high"); out.push(s.scale);    // calm, but inside the backoff
+      for (let t = 12500; t <= 14000; t += 500) s = A.adapt(s, 16.7, t, "high"); out.push(s.scale);   // after it: one step back up
+      console.log(JSON.stringify(out));""")
+    assert r == [0.9, 0.9, 0.95]
+
+
+def test_upper_quartile_ignores_a_few_hitches_but_not_every_other_frame_missed():
+    r = run("""const w = Array(30).fill(16.7); w[3] = 80; w[11] = 64; w[20] = 45;   // three hitches in thirty frames
+      const half = Array.from({ length: 30 }, (_, i) => (i % 2 ? 33.4 : 16.7));          // every other frame late: about 45 fps
+      console.log(JSON.stringify([A.quantile(w), A.quantile(half), A.quantile([]), A.quantile([10, 20, 30, 40])]));""")
+    assert r == [16.7, 33.4, 0, 30]
 
 
 def test_particle_share_follows_level_and_scale():
