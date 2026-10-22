@@ -1,0 +1,17 @@
+{
+  "name": "astro-oracle-hero-assets",
+  "private": true,
+  "type": "module",
+  "description": "Generator of the oracle chamber's hero assets (GLB + WebP detail maps) and the vendored glTF loader. Dev tool, not deployed.",
+  "scripts": { "build": "node build.mjs" },
+  "devDependencies": {
+    "three": "0.160.0",
+    "three-mesh-bvh": "0.9.1",
+    "@gltf-transform/core": "4.1.0",
+    "@gltf-transform/extensions": "4.1.0",
+    "@gltf-transform/functions": "4.1.0",
+    "meshoptimizer": "0.22.0",
+    "sharp": "0.33.5",
+    "esbuild": "0.24.0"
+  }
+}

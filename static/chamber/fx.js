@@ -124,7 +124,12 @@ export function makeFx(THREE, X) {
     const nrm = new Float32Array(n * 3), sd = new Float32Array(n), r = X.rng(41), m4 = new THREE.Matrix4();
     for (let i = 0; i < points.length; i++) { m4.makeTranslation(points[i].x, points[i].y, points[i].z); im.setMatrixAt(i, m4); nrm.set([normals[i].x, normals[i].y, normals[i].z], i * 3); sd[i] = r(); }
     g.setAttribute("aN", new THREE.InstancedBufferAttribute(nrm, 3)); g.setAttribute("aSeed", new THREE.InstancedBufferAttribute(sd, 1));
-    im.count = points.length; im.frustumCulled = false; im.renderOrder = 8; im.userData.full = points.length; layers.push(im); return im;
+    im.count = points.length; im.frustumCulled = false; im.renderOrder = 8; im.userData.full = points.length; layers.push(im);
+    /* new points (the hero assets brought new gold): at most the first count, the rest of the budget unchanged */
+    im.userData.set = (pts, nrms) => { const k = Math.min(n, pts.length);
+      for (let i = 0; i < k; i++) { m4.makeTranslation(pts[i].x, pts[i].y, pts[i].z); im.setMatrixAt(i, m4); nrm.set([nrms[i].x, nrms[i].y, nrms[i].z], i * 3); }
+      im.instanceMatrix.needsUpdate = true; g.attributes.aN.needsUpdate = true; im.userData.full = k; im.count = Math.min(im.count || k, k); };
+    return im;
   }
   /* the particle budget: a share (0..1) of every dust, spark and glint layer is drawn (the level and the adaptive
      quality set it); nothing is rebuilt, only the draw range */

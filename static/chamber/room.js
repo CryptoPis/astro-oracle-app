@@ -359,9 +359,11 @@ export function buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH }) {
     for (const p of shell.flamePoints) em.push(p);
     scene.add(F.sparks(em, 140)); }
   /* glints on the gold of the objects: points sampled over their gold surfaces (one instanced draw) */
-  const glints = F.glints(...sampleGold(THREE, [...stations.values()].filter((s) => s.id !== "horo").map((s) => s.grp),
-    [shell.mats.gold, mat.brass, mat.gold, ...extraGold], 90, X.rng(53)));
+  const goldMats = [shell.mats.gold, mat.brass, mat.gold, ...extraGold], ringGroups = () => [...stations.values()].filter((s) => s.id !== "horo").map((s) => s.grp);
+  const glints = F.glints(...sampleGold(THREE, ringGroups(), goldMats, 90, X.rng(53)));
   scene.add(glints);
+  /* a hero asset brought its own gold: the glints are spread again over all the gold there is now */
+  function heroGold(ms) { goldMats.push(...ms); glints.userData.set(...sampleGold(THREE, ringGroups(), goldMats, 90, X.rng(53))); }
 
   /* ── birthday: a golden glow all evening ── */
   const u = B.S.user || {}, today = new Date();
@@ -462,7 +464,7 @@ export function buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH }) {
       if (p.retro) { const r = F.glow(T.glow, 0xff5a6a, big * 1.9, .35); r.position.copy(g.position); skyGroup.add(r); } }
   }
 
-  return { scene, stations, update, central, flameLight, moonLight, ambient, birthday, night, engr, setSky, skyAt, setShadows, upgrade, shell, SC, glints, env,
+  return { scene, stations, update, central, flameLight, moonLight, ambient, birthday, night, engr, setSky, skyAt, setShadows, upgrade, shell, SC, glints, env: shell.env, heroGold,
     focus(id) { focusId = id; },
     setBusy(on, path) { busy = on ? 1 : 0; busyBook = !!(on && path && path.startsWith("/api/dreams")); }, react, mat };
 }

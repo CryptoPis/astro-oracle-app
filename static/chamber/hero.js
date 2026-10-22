@@ -1,0 +1,121 @@
+/* Oracle chamber (FULL tier): the hero assets. After the room is up and its photographic set is in, the generated
+   models (scripts/hero/build.mjs: GLB, geometry only, meshopt-compressed, baked occlusion / key light / edge wear per
+   vertex) replace the simple procedural objects one station at a time: the one in view first, then its neighbours,
+   within the download budget (budget.js). Each arrives hidden, its shaders compile in the background (both the
+   fading and the final variant, so nothing stalls), then it fades in over the old object, which is then removed.
+   A station whose interactive stage is running waits until the stage ends (the stage holds the old handles).
+   The look comes from a small material library by material name (shell.js surface(): the candles' flickering pools
+   light these objects too), with shared tiling detail maps (hero/tex: 512 px on High, 256 px on Medium). */
+
+const LOADER = new URL("../vendor/three-gltf-0.160.0.module.min.js", import.meta.url).href;
+
+export async function startHeroes({ THREE, engine, room, SH, X, B, budget, level, V, STATIONS }) {
+  const report = { level, plan: null, loaded: [], failed: [], deferred: [], bytes: 0 };
+  const base = new URL("./hero/", import.meta.url), url = (p) => new URL(`${p}?v=${V}`, base).href;
+  let manifest;
+  try { manifest = await (await fetch(url("manifest.json"))).json(); } catch (e) { report.failed.push("manifest"); return report; }
+
+  /* what the room has already cost (gzip bytes as transferred; cached files count 0) */
+  let spent = 0; try { for (const e of [...performance.getEntriesByType("navigation"), ...performance.getEntriesByType("resource")]) spent += budget.sentBytes(e); } catch {}
+  const conn = budget.connection(navigator.connection), facing = engine.index();
+  const order = budget.stationOrder(STATIONS.map((s) => ({ id: s.id, slot: s.slot })), facing);
+  const plan = budget.plan(manifest, level, { conn, spent, order }); report.plan = { variant: plan.variant, total: plan.total, spent, conn, skipped: plan.skipped, items: plan.items.length };
+  if (!plan.items.some((x) => x.kind === "asset")) return report;
+
+  const { GLTFLoader, MeshoptDecoder } = await import(LOADER);
+  await MeshoptDecoder.ready; try { MeshoptDecoder.useWorkers(1); } catch {}
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+
+  /* ── the material library ── */
+  const S = plan.maps, maps = new Map(), env = room.env.texture, SC = room.SC, renderer = engine.renderer;
+  function map(name, k) {   // a detail map, decoded off the main thread where the browser can; shared by every asset
+    const key = `${name}_${k}_${S}`; if (maps.has(key)) return maps.get(key);
+    const p = new Promise((res) => { const img = new Image(); img.decoding = "async"; img.src = url(`tex/${key}.webp`);
+      img.decode().then(() => { const t = new THREE.Texture(img); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (k === "c") t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
+        X.track(t); renderer.initTexture(t); res(t); }).catch(() => res(null)); });
+    maps.set(key, p); return p;
+  }
+  let backTex = null;
+  const cardBack = () => backTex || (backTex = new Promise((res) => new THREE.TextureLoader().load(B.BACK_IMG, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; X.track(t); res(t); }, undefined, () => res(null))));
+  const LIB = {
+    oak: { maps: "cnr", o: { color: 0xffffff, metalness: 0, roughness: 1, envMapIntensity: .35, hero: { roughMap: true, ao: .9, key: .4, edge: .6 } } },
+    gold: { maps: "nr", o: { color: 0xd9ad55, metalness: .95, roughness: 1.35, envMapIntensity: 1.5, normalScale: .35, hero: { roughMap: true, ao: .85, key: .5, edge: 1 } } },
+    coin: { maps: "nr", o: { color: 0xe8c46c, metalness: .95, roughness: 1.1, envMapIntensity: 1.7, normalScale: .25, hero: { roughMap: true, ao: .9, key: .6, edge: 1 } } },
+    iron: { maps: "nr", o: { color: 0x8e6a34, metalness: .85, roughness: 1.5, envMapIntensity: 1.0, normalScale: .6, hero: { roughMap: true, ao: .85, key: .4, edge: .8 } } },
+    wax: { maps: "cnr", o: { color: 0xfff4e2, emissive: 0x2a1406, metalness: 0, roughness: 1, envMapIntensity: .3, normalScale: .5, hero: { roughMap: true, ao: .7, key: .5, edge: .3 } } },
+    porcelain: { maps: "nr", o: { color: 0xf3eee6, metalness: 0, roughness: 1, envMapIntensity: .9, normalScale: .2, hero: { roughMap: true, ao: .85, key: .45, edge: .3 } } },
+    leather: { maps: "cnr", o: { color: 0xffffff, metalness: 0, roughness: 1, envMapIntensity: .4, hero: { roughMap: true, ao: .9, key: .4, edge: .7 } } },
+    parchment: { maps: "cnr", o: { color: 0xffffff, metalness: 0, roughness: 1, envMapIntensity: .1, normalScale: .4, hero: { roughMap: true, ao: .8, key: .45, edge: .2 } } },
+    gem: { maps: "", o: { color: 0x6a3cff, emissive: 0x1a0838, metalness: .2, roughness: .06, envMapIntensity: 2.2, hero: { ao: .6, key: .4, edge: 0 } } },
+    velvet: { maps: "", velvet: true, o: { color: 0xd8d0ff, metalness: 0, rough: [.55, .95], hero: { rim: true, ao: .95, key: .3, edge: .2 } } },
+    cardBack: { maps: "", back: true, o: { color: 0xffffff, metalness: 0, roughness: .55, envMapIntensity: .3, hero: { ao: .6, key: .3, edge: 0 } } },
+  };
+  /* one asset's materials: library settings, its own texture transform (the GLB stores uv in 0..1 over its range) */
+  async function materials(names, uv, extra) {
+    const out = {};
+    for (const name of names) { const L = LIB[name] || LIB.oak, o = { ...L.o }, hero = { ...o.hero, glow: name === "coin" ? extra.glow : undefined };
+      delete o.hero; const ns = o.normalScale; delete o.normalScale;
+      const tx = async (k) => { const t = await map(name, k); if (!t) return null; const c = t.clone(); c.repeat.set(uv.repeat[0], uv.repeat[1]); c.offset.set(uv.offset[0], uv.offset[1]); c.needsUpdate = false; return c; };
+      if (L.maps.includes("c")) o.map = await tx("c");
+      if (L.maps.includes("n")) { o.normalMap = await tx("n"); if (o.normalMap) o.normalScale = new THREE.Vector2(ns || 1, ns || 1); }
+      if (L.maps.includes("r")) o.roughnessMap = await tx("r");
+      if (!o.roughnessMap) hero.roughMap = false;
+      if (L.velvet) { const vm = room.shell.mats.velvet.map; if (vm) { const c = vm.clone(); c.repeat.set(uv.repeat[0], uv.repeat[1]); c.offset.set(uv.offset[0], uv.offset[1]); o.map = c; o.bumpMap = c; o.bumpScale = 1.5; } }
+      if (L.back) { const t = await cardBack(); if (t) { const c = t.clone(); c.repeat.set(uv.repeat[0], uv.repeat[1]); c.offset.set(uv.offset[0], uv.offset[1]); c.wrapS = c.wrapT = THREE.RepeatWrapping; o.map = c; } }
+      if (o.metalness > .1 || o.envMapIntensity) o.envMap = env;
+      const rough = o.rough || [.5, .9]; delete o.rough;
+      out[name] = SH.surface(THREE, SC, { ...o, macro: "none", rough, hero });
+    }
+    return out;
+  }
+
+  /* ── per station: which old objects stay, and the handles the stages use ── */
+  const ADAPT = {
+    gift(st, h) { st.lid = h.lid; st.body = h.body; return [st.hit, st.newGlow, st.rays, st.inner]; },
+    tarot(st, h) { st.deck = h.deck; st.box = h.box; st.lid = h.lid; if (st.candle && st.candle.children[0]) st.candle.children[0].visible = false; return [st.hit, st.newGlow, st.candle]; },
+  };
+
+  /* ── loading, one asset at a time ── */
+  const frames = (n) => new Promise((r) => { const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
+  const busyStation = (id) => engine.focused === id && engine.stageActive;
+  const shadowMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uOp: { value: 0 } },
+    vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: "uniform float uOp; varying vec2 vUv; void main() { float d = length(vUv - 0.5) * 2.0; gl_FragColor = vec4(0.015, 0.008, 0.02, (1.0 - smoothstep(0.2, 1.0, d)) * uOp); }" });
+  for (const it of plan.items) { const m = it.kind === "map" && it.path.match(/^tex\/(\w+?)_([cnr])_\d+\.webp$/); if (m) map(m[1], m[2]); }   // the planned maps start downloading together
+  for (const it of plan.items) {
+    if (it.kind !== "asset") continue;
+    const st = room.stations.get(it.station), adapt = ADAPT[it.station];
+    if (!st || !adapt) continue;
+    try {
+      const gltf = await loader.loadAsync(url(it.path)), root = gltf.scene.children[0] || gltf.scene;
+      const uv = (root.userData && root.userData.uv) || { offset: [0, 0], repeat: [1, 1] };
+      const names = new Set(); root.traverse((o) => { if (o.isMesh) names.add(o.material.name); });
+      const lib = await materials([...names], uv, { glow: st.open });
+      const nodes = {}; root.traverse((o) => { if (o.name) nodes[o.name] = o;
+        if (o.isMesh) { o.material = lib[o.material.name] || lib.oak; o.castShadow = o.receiveShadow = true; } });
+      const mats = Object.values(lib);
+      // compile while hidden: the fading (transparent) and the final (opaque) programs, so the swap never stalls
+      root.visible = false; st.grp.add(root);
+      const compile = async () => { try { await Promise.race([renderer.compileAsync(root, engine.camera, engine.scene), new Promise((r) => setTimeout(r, 4000))]); } catch {} };
+      mats.forEach((m) => { m.transparent = true; m.opacity = 0; m.depthWrite = false; }); root.visible = true; await compile();   // drawn invisibly meanwhile
+      mats.forEach((m) => { m.transparent = false; }); await compile();
+      mats.forEach((m) => { m.transparent = true; });
+      while (busyStation(it.station)) { if (!report.deferred.includes(it.name)) report.deferred.push(it.name); await new Promise((r) => setTimeout(r, 500)); }
+      // a soft contact shadow on the floor under the new object
+      const box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3()); st.grp.worldToLocal(c);
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry(size.x * 1.25, size.z * 1.25).rotateX(-Math.PI / 2), shadowMat.clone()); sh.position.set(c.x, .004, c.z); sh.renderOrder = 1; st.grp.add(sh);
+      // the fade: the new object over the old, then the old one goes
+      const t0 = performance.now(), DUR = B.reduced ? 1 : 700;
+      await new Promise((done) => { const tick = () => { const k = Math.min(1, (performance.now() - t0) / DUR), e = k * k * (3 - 2 * k);
+        mats.forEach((m) => { m.opacity = e; m.depthWrite = e > .5; }); sh.material.uniforms.uOp.value = .55 * e; engine.kick(); if (k < 1) requestAnimationFrame(tick); else done(); }; tick(); });
+      mats.forEach((m) => { m.transparent = false; m.opacity = 1; m.depthWrite = true; });
+      const keep = new Set([root, sh, ...adapt(st, nodes)].filter(Boolean));
+      for (const o of [...st.grp.children]) if (!keep.has(o) && !o.userData.stageOwned) { st.grp.remove(o); o.traverse((x) => { if (x.geometry) x.geometry.dispose(); }); }
+      room.heroGold(mats.filter((m) => m.metalness > .5));
+      renderer.shadowMap.needsUpdate = true; engine.kick();
+      report.loaded.push(it.name); report.bytes += it.gzip;
+      await frames(2);
+    } catch (e) { console.warn("hero", it.name, e); report.failed.push(it.name); }
+  }
+  return report;
+}

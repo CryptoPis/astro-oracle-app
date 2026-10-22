@@ -53,19 +53,23 @@ const MACRO = {
 
 /* a MeshStandardMaterial for the shell: roughness from the albedo (lo..hi), the macro variation, the light points'
    pools, (vary) a per-instance texture offset and rotation from the attribute aVar, (streaks) the floor's reflections */
-export function surface(THREE, SC, { macro = "none", rough = [.6, .9], vary = false, streaks = false, wax = false, ...opts }) {
+/* hero (the generated assets, static/chamber/hero.js): the vertex attribute _bake (R occlusion, G the baked key light,
+   B edge wear) shades the surface; roughness comes from the roughness map instead of the albedo; rim: the candle rim on
+   cloth; glow: a uniform { value 0..1 } lighting the surface warmly from within where it is open (the chest's coins) */
+export function surface(THREE, SC, { macro = "none", rough = [.6, .9], vary = false, streaks = false, wax = false, hero = null, ...opts }) {
   const m = new THREE.MeshStandardMaterial({ metalness: 0, roughness: rough[1], ...opts });
   const uRough = { value: new THREE.Vector2(rough[0], rough[1]) };
+  const H = hero ? { uBake: { value: new THREE.Vector3(hero.ao ?? .9, hero.key ?? .35, hero.edge ?? .5) }, uGlow: hero.glow || { value: 0 } } : null;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, SC, { uRough });
+    Object.assign(sh.uniforms, SC, { uRough }, H || {});
     sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>
-      varying vec3 vWPos; varying vec2 vRawUv;${vary ? "\n      attribute vec3 aVar;" : ""}`)
+      varying vec3 vWPos; varying vec2 vRawUv;${vary ? "\n      attribute vec3 aVar;" : ""}${H ? "\n      attribute vec4 _bake; varying vec4 vBake;" : ""}`)
       .replace("#include <project_vertex>", `#include <project_vertex>
       { vec4 w = vec4(transformed, 1.0);
         #ifdef USE_INSTANCING
         w = instanceMatrix * w;
         #endif
-        vWPos = (modelMatrix * w).xyz; vRawUv = uv; }`);
+        vWPos = (modelMatrix * w).xyz; vRawUv = uv;${H ? " vBake = _bake;" : ""} }`);
     if (vary) sh.vertexShader = sh.vertexShader.replace("#include <uv_vertex>", `#include <uv_vertex>
       { mat2 rot = mat2(cos(aVar.z), sin(aVar.z), -sin(aVar.z), cos(aVar.z));
         #ifdef USE_MAP
@@ -76,7 +80,8 @@ export function surface(THREE, SC, { macro = "none", rough = [.6, .9], vary = fa
         #endif
       }`);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
-      varying vec3 vWPos; varying vec2 vRawUv; uniform vec4 uSc[${N}]; uniform vec3 uScCol; uniform vec2 uRough; uniform vec4 uWin; uniform float uStreak, uWax;
+      varying vec3 vWPos; varying vec2 vRawUv; uniform vec4 uSc[${N}]; uniform vec3 uScCol; uniform vec2 uRough; uniform vec4 uWin; uniform float uStreak, uWax;${H ? `
+      varying vec4 vBake; uniform vec3 uBake; uniform float uGlow;` : ""}
       float chGold = 0.0;
       float chH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float chN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -85,12 +90,15 @@ export function surface(THREE, SC, { macro = "none", rough = [.6, .9], vary = fa
       ${MACRO[macro]}`)
       .replace("#include <map_fragment>", `#include <map_fragment>
       float chRough = 1.0; diffuseColor.rgb *= chMacro(vWPos, chRough);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.83, 0.62, 0.28), chGold);`)
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.83, 0.62, 0.28), chGold);${H ? `
+      // edge wear: convex edges a little lighter (handled, polished), crevices darker (dust)
+      float chEdge = vBake.b; diffuseColor.rgb *= 1.0 + uBake.z * (smoothstep(0.55, 0.85, chEdge) * 0.35 - (1.0 - smoothstep(0.2, 0.45, chEdge)) * 0.3);` : ""}`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>${wax ? `
       // wax glow: the flame lights the soft top of the candle from inside (the lathe's v runs up the side to the top)
       totalEmissiveRadiance += vec3(1.0, 0.56, 0.22) * smoothstep(0.62, 0.97, vRawUv.y) * 0.55 * uWax;` : ""}`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
-      roughnessFactor = clamp(mix(uRough.y, uRough.x, smoothstep(0.015, 0.25, dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)))) * chRough, 0.05, 1.0);`)
+      ${H && hero.roughMap ? "roughnessFactor = clamp(roughnessFactor * (1.0 - uBake.z * 0.35 * smoothstep(0.55, 0.85, vBake.b)), 0.04, 1.0);   // the map's roughness; polished edges"
+        : "roughnessFactor = clamp(mix(uRough.y, uRough.x, smoothstep(0.015, 0.25, dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)))) * chRough, 0.05, 1.0);"}`)
       .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\n      metalnessFactor = max(metalnessFactor, chGold * 0.75);")
       .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
       { vec3 nW = inverseTransformDirection(geometryNormal, viewMatrix), acc = vec3(0.0);
@@ -98,7 +106,13 @@ export function surface(THREE, SC, { macro = "none", rough = [.6, .9], vary = fa
           float fall = pow(clamp(1.0 - pow(d / 3.8, 4.0), 0.0, 1.0), 2.0) / (d * d);   // inverse square, gone by 3.8 m
           acc += uSc[i].w * fall * max(dot(nW, L / d), 0.0); }
         reflectedLight.directDiffuse += acc * uScCol * BRDF_Lambert(material.diffuseColor);
-        ${macro === "cloth" ? "reflectedLight.directDiffuse += uScCol * pow(1.0 - max(dot(geometryNormal, geometryViewDir), 0.0), 3.0) * 0.07;   // candle rim on the folds" : ""}
+        ${macro === "cloth" || (H && hero.rim) ? "reflectedLight.directDiffuse += uScCol * pow(1.0 - max(dot(geometryNormal, geometryViewDir), 0.0), 3.0) * 0.07;   // candle rim on the folds" : ""}
+        ${H ? `{ // the bake: occlusion on the light that comes from everywhere (less on the direct), the baked key light (warm, shadowed), a glow from within
+          float ao = mix(1.0, vBake.r, uBake.x);
+          reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao; reflectedLight.directDiffuse *= mix(1.0, ao, 0.65); reflectedLight.directSpecular *= mix(1.0, ao, 0.8);
+          reflectedLight.indirectDiffuse += uScCol * vBake.g * uBake.y * BRDF_Lambert(material.diffuseColor) * 3.14159;
+          reflectedLight.indirectSpecular += uScCol * vBake.g * uBake.y * 0.35 * metalnessFactor * material.specularColor;
+          totalEmissiveRadiance += vec3(1.0, 0.68, 0.32) * uGlow * (0.25 + 0.75 * vBake.r) * 0.55; }` : ""}
         ${streaks ? `{ // the glossy floor: each light point leaves a long streak towards the eye (narrow across, long along the view)
           vec3 nG = normalize(mix(inverseTransformDirection(nonPerturbedNormal, viewMatrix), nW, 0.04));   // the boards' plane, a trace of their relief (more breaks the streak into hard bits)
           vec3 V = normalize(cameraPosition - vWPos), Rv = reflect(-V, nG), S = normalize(cross(vec3(0.0, 1.0, 0.0), V)), U = normalize(cross(S, Rv));
@@ -114,7 +128,7 @@ export function surface(THREE, SC, { macro = "none", rough = [.6, .9], vary = fa
           reflectedLight.directSpecular += sp * uStreak * 0.3 * (1.0 - roughnessFactor * 0.7) * (0.12 + 0.88 * graze); }   // wider streaks carry more light: a lower gain keeps the total` : ""}
       }`);
   };
-  m.customProgramCacheKey = () => `ch-${macro}-${vary}-${streaks}-${wax}`;   // few programs: each one costs compile time at boot
+  m.customProgramCacheKey = () => `ch-${macro}-${vary}-${streaks}-${wax}` + (H ? `-hero${hero.roughMap ? "r" : ""}${hero.rim ? "c" : ""}` : "");   // few programs: each one costs compile time at boot
   return m;
 }
 

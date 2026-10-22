@@ -83,7 +83,12 @@ export async function createFull(THREE, B, ctx, mods) {
     room.upgrade(gfx, (t) => renderer.initTexture(t)).then(async (failed) => { if (failed.length) console.warn("chamber textures", failed);
       try { await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 2500))]); } catch {}
       warm = 11; await new Promise((r) => { warmDone = r; kick(); });
-      texDone({ level: gfx, size: texSize, failed }); kick(); });
+      texDone({ level: gfx, size: texSize, failed }); kick();
+      /* then the hero assets, one station at a time, within the budget (?hero=0 keeps the simple objects, for comparisons) */
+      let noHero = false; try { noHero = new URLSearchParams(location.search).get("hero") === "0"; } catch {}
+      if (!noHero && mods.load) api.heroes = Promise.all([mods.load("hero"), mods.load("budget")]).then(([H, BG]) =>
+        H.startHeroes({ THREE, engine: api, room, SH: mods.shell, X, B, budget: BG, level: gfx, V: mods.V || "dev", STATIONS }))
+        .catch((e) => { console.warn("chamber heroes", e); return { failed: [String(e)] }; }); });
   }
   async function setGfx(level) {
     if (level === gfx || !GFX[level]) return; gfx = level;
@@ -289,6 +294,8 @@ export async function createFull(THREE, B, ctx, mods) {
       kick(); },
     endGuide() { orbTo = null; if (nav.up) lookUp(false); kick(); },
     setStage(s) { stage = s; renderer.shadowMap.needsUpdate = true; kick(); },   // a stage moves objects: redraw the shadows once
+    get stageActive() { return !!stage; },
+    heroes: null,   // a promise of the hero assets' report (hero.js), once they start
     ease,
     raycast(x, y, list) { const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1), camera); return ray.intersectObjects(list, true); },
     rayPlane(x, y, plane) { const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1), camera); return ray.ray.intersectPlane(plane, new THREE.Vector3()); },
