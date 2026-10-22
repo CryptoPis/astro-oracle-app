@@ -18,7 +18,7 @@ export function createStage({ engine, station, B, ui, THREE }) {
   begin.type = "button"; card.append(title, lore, src);   // below the window (in the foot), never over the glass
   const stepBox = el("div", "ch-step"), stepN = el("span", "label"), stepT = el("p"), next = el("button", "btn", tx("next"));
   next.type = "button"; stepBox.append(stepN, stepT, next); stepBox.hidden = true;
-  const foot = el("div", "ch-hud-foot ch-foot-col"); foot.append(card, begin, stepBox); document.body.append(foot);
+  const foot = el("div", "ch-hud-foot ch-foot-col"); foot.append(card, begin, stepBox); ui.layer.append(foot);
   let ritual = null, i = -1, glow = 0, glowT = 0;
   const moon = B.moonNow();
   title.textContent = `${B.MOON_NAMES[moon.code] ? B.MOON_NAMES[moon.code][B.S.lang] || moon.name : moon.name} · ${moon.illumination}%`;

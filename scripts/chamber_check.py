@@ -100,6 +100,38 @@ def smoke(page, cdp, tier, errors):
     return fails, mem
 
 
+OVER_SHEET = """() => {   // the room's overlays that would be seen over the open list of practices
+  const sheet = document.querySelector('#chCompass .ch-compass-in').getBoundingClientRect(), out = [];
+  for (const n of document.querySelectorAll('.ch-zl, .ch-hz, .ch-hud-foot, .ch-hud > *, .ch-symbols span, .ch-answer')) {
+    const r = n.getBoundingClientRect(); if (!r.width || !r.height) continue;
+    let e = n, shown = true; while (e && e !== document) { const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity < .05) { shown = false; break; } e = e.parentElement; }
+    if (!shown) continue;
+    const hit = document.elementFromPoint(Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2)));
+    const overList = r.bottom > sheet.top && r.top < sheet.bottom;
+    if (overList || (hit && n.contains(hit))) out.push((n.className || n.tagName) + ' ' + (n.textContent || '').trim().slice(0, 24)); }
+  return out; }"""
+
+
+def overlays_over_sheets(page, tier):
+    """Bug report 2026-10-22 (Android 360x800): zodiac glyphs and transit chips ("Jupiter ☌ your Sun") were drawn over the
+    services list. With the dome in view, and with the horoscope stage running, the list must cover all of the room."""
+    fails = []
+    for setup, undo in (("window.__chamber.up(true)", "window.__chamber.up(false)"), ("window.__chamber.open('horo')", "window.__astro.back(); window.__astro.back()")):
+        page.evaluate(setup)
+        page.wait_for_timeout(3200)
+        page.evaluate("window.__chamber.compass()")
+        page.wait_for_timeout(700)
+        seen = page.evaluate(OVER_SHEET)
+        if seen:
+            fails.append(f"{tier}: shown over the list ({setup}): {seen[:6]}")
+        page.evaluate("window.__astro.back()")   # closes the list
+        page.wait_for_timeout(500)
+        for part in undo.split("; "):
+            page.evaluate(part)
+            page.wait_for_timeout(1300)
+    return fails
+
+
 def deep_tarot(page, cdp):
     """Three full tarot draws (shuffle, pull, server draw, flips, reading) then back: card faces must be released."""
     from scripts.chamber_videos import tarot_flow
@@ -196,6 +228,7 @@ def main():
                     all_fails.append(f"full: textures did not load: {tex}")
                 report["full_auto"] = {**lvl, "textures": tex}
             fails, mem = smoke(page, cdp, tier, errors)
+            fails += overlays_over_sheets(page, tier)
             if tier == "full":
                 ok, b0, b1 = deep_tarot(page, cdp)
                 print(f"full: 3 tarot draws · GPU geometries/textures {b0['geometries']}/{b0['textures']} -> {b1['geometries']}/{b1['textures']}")

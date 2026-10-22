@@ -23,8 +23,8 @@ export function createStage({ THREE, engine, station, B, ui }) {
 
   const hint = el("p", "ch-stage-hint", tx("swirl")), take = el("button", "btn", tx("take")), skip = el("button", "btn ghost", tx("skip"));
   take.type = skip.type = "button"; take.hidden = true;
-  hint.setAttribute("aria-live", "polite"); ui.hud.append(hint); const foot = el("div", "ch-hud-foot"), row = el("div", "ch-row"); row.append(take, skip); foot.append(row); document.body.append(foot);
-  const labels = el("div", "ch-symbols"); document.body.append(labels);
+  hint.setAttribute("aria-live", "polite"); ui.hud.append(hint); const foot = el("div", "ch-hud-foot"), row = el("div", "ch-row"); row.append(take, skip); foot.append(row); ui.layer.append(foot);
+  const labels = el("div", "ch-symbols"); ui.layer.append(labels);
 
   let phase = "swirl", turned = 0, spin = 0, flipT = 0, flipA = 0, last = null, drag = null, symbols = [];
   const photo = () => { B.haptic.tap(); B.go("coffee"); };

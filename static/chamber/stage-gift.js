@@ -30,7 +30,7 @@ export function createStage({ THREE, engine, station, B, ui, F }) {
     const from = engine.project(station.center.clone().add(new THREE.Vector3(0, .15, 0))), target = ui.coinsTarget(), tr = target.getBoundingClientRect();
     const svg = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#e2bd6a"/><circle cx="12" cy="12" r="8.2" fill="none" stroke="#7d5c24" stroke-width=".8"/></svg>';
     for (let i = 0; i < n; i++) {
-      const c = el("i", "ch-coin"); c.innerHTML = svg; document.body.append(c);
+      const c = el("i", "ch-coin"); c.innerHTML = svg; ui.layer.append(c);
       const sx = from.x + (Math.random() - .5) * 60, sy = from.y, ux = sx + (Math.random() - .5) * 80, uy = sy - 90 - Math.random() * 90;
       const anim = c.animate([{ transform: `translate(${sx}px, ${sy}px) scale(.4)`, opacity: 0 }, { transform: `translate(${ux}px, ${uy}px) scale(1)`, opacity: 1, offset: .35 },
         { transform: `translate(${tr.left + tr.width * .25}px, ${tr.top + tr.height / 2}px) scale(.55)`, opacity: .9 }],

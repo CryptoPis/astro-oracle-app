@@ -121,7 +121,7 @@ export async function start(B) {
     addEventListener("resize", () => { bandNow = null; }); const band = () => bandNow || (measure(), bandNow);
     zodiac = L.createLabels(root, B.SIGNS.map((s) => ({ text: `${B.g(s)} ${B.sname(s)}` })), { cls: "ch-zl", bounds: band });
     const behind = (p) => v.copy(p).applyMatrix4(engine.camera.matrixWorldInverse).z > -.1;
-    const off = engine.onFrame(() => zodiac && zodiac.update(pts, engine.project, engine.up && !engine.focused && !state.panel && !state.stage, behind));
+    const off = engine.onFrame(() => zodiac && zodiac.update(pts, engine.project, engine.up && !engine.focused && !covered(), behind));
     zodiac.off = off;
   }
   zodiacLabels().catch((e) => console.warn("zodiac labels", e));
@@ -226,7 +226,7 @@ export async function start(B) {
     const [mod] = await Promise.all([load(STAGES[id]), engine.focus(id, "stage")]);
     const hud = $("#chHud"); hud.replaceChildren(); hud.hidden = false; root.classList.add("stage-on");
     const ui = {
-      hud, T,
+      hud, T, layer: root,   // the stage's own overlays live in the room's layer (never on <body>): one stacking order with the list and the panel
       panel(nodes, title) { $("#chPanel").replaceChildren(...[].concat(nodes)); engine.refocus("panel"); B.go("chamber"); if (title) $("#chPTitle").textContent = title; },
       hidePanel,
       sound: (name) => sound.play(name),
@@ -256,10 +256,14 @@ export async function start(B) {
     } finally { state.opening = false; }
   }
 
+  /* the room is covered: a panel, a stage, the list of practices, the first-visit card, a bottom sheet or the birth-date
+     sheet. Then the room's own overlays (the dome's labels, a stage's chips and glyphs) never show over or through it */
+  function covered() { return state.panel || !!state.stage || state.compass || state.intro || !!B.S.sheetOpen || !!B.S.onboarding; }
+
   /* ── compass (direct access, also for screen readers) ── */
-  function openCompass() { state.compass = true; const c = $("#chCompass"); c.hidden = false; requestAnimationFrame(() => c.classList.add("on")); refreshNew(); syncBack();
+  function openCompass() { state.compass = true; root.classList.add("compass-on"); const c = $("#chCompass"); c.hidden = false; requestAnimationFrame(() => c.classList.add("on")); refreshNew(); syncBack();
     setTimeout(() => { const f = c.querySelector(".ch-item"); f && f.focus({ preventScroll: true }); }, 60); }
-  function closeCompass() { if (!state.compass) return; state.compass = false; const c = $("#chCompass"); c.classList.remove("on"); setTimeout(() => { if (!state.compass) c.hidden = true; }, 300); syncBack(); $("#chCompassBtn").focus({ preventScroll: true }); }
+  function closeCompass() { if (!state.compass) return; state.compass = false; root.classList.remove("compass-on"); const c = $("#chCompass"); c.classList.remove("on"); setTimeout(() => { if (!state.compass) c.hidden = true; }, 300); syncBack(); $("#chCompassBtn").focus({ preventScroll: true }); }
 
   /* ── first visit: a short guided intro; a floating light visits the main objects ── */
   let introStep = 0;

@@ -1234,7 +1234,7 @@ const PERF = (() => {
   return { tier, lite: tier === "lite", plat, fps: tier === "lite" ? 30 : 60 };
 })();
 /* the room (static/chamber/) is the interface: its module is loaded at boot; the build stamps a content hash */
-const CHAMBER_URL = "./static/chamber/main.js?v=4c237d17a6";
+const CHAMBER_URL = "./static/chamber/main.js?v=99d7b0f02f";
 
 /* PICK_LANG: the interface language at boot. The server's user.lang (written by every explicit switch, on any device)
    wins over this device's stored choice, which can be stale (another device switched since): otherwise the app's own
@@ -2275,12 +2275,14 @@ function openPlanet(id) {
   Sheet.open(box, pname(id));
 }
 
+/* a sheet over the room (a planet, the birth-date question): the room's own overlays step back (chamber.css) */
+const coverRoom = () => document.documentElement.classList.toggle("sheet-on", !!(S.sheetOpen || S.onboarding));
 const Sheet = {
   open(node, label) { const sh = $("#bsheet"), bk = $("#bsBack"); $("#bsBody").replaceChildren(node); sh.setAttribute("aria-label", label || "");
     $("#bsClose").setAttribute("aria-label", t("close")); sh.hidden = false; bk.hidden = false; void sh.offsetWidth;
-    sh.classList.add("on"); bk.classList.add("on"); sh.scrollTop = 0; S.sheetOpen = true; haptic.tap(); try { tg.BackButton.show(); } catch {}
+    sh.classList.add("on"); bk.classList.add("on"); sh.scrollTop = 0; S.sheetOpen = true; coverRoom(); haptic.tap(); try { tg.BackButton.show(); } catch {}
     setTimeout(() => $("#bsClose").focus({ preventScroll: true }), 50); },
-  close() { if (!S.sheetOpen) return; S.sheetOpen = false; const sh = $("#bsheet"), bk = $("#bsBack"); sh.classList.remove("on"); bk.classList.remove("on");
+  close() { if (!S.sheetOpen) return; S.sheetOpen = false; coverRoom(); const sh = $("#bsheet"), bk = $("#bsBack"); sh.classList.remove("on"); bk.classList.remove("on");
     setTimeout(() => { if (!S.sheetOpen) { sh.hidden = true; bk.hidden = true; } }, 430); if (S.syncBack) S.syncBack(); }
 };
 $("#bsClose").addEventListener("click", () => Sheet.close());
@@ -2583,11 +2585,11 @@ $("#shareBtn").addEventListener("click", () => { const link = $("#refLink").valu
   if (tg && tg.openTelegramLink && !S.demo) tg.openTelegramLink(url); else { const a = el("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; a.click(); } });
 
 /* ═════════════ onboarding ═════════════ */
-function showOnboarding() { const s = $("#onboard"); s.hidden = false; $("#obDate").max = new Date().toISOString().slice(0, 10); }
+function showOnboarding() { const s = $("#onboard"); s.hidden = false; S.onboarding = true; coverRoom(); $("#obDate").max = new Date().toISOString().slice(0, 10); }
 $("#obForm").addEventListener("submit", async (e) => { e.preventDefault(); const v = $("#obDate").value, btn = $("#obForm button");
   if (!validDate(v)) { $("#obErr").textContent = t("badDate"); haptic.err(); return; }
   if (S.saving) return; S.saving = true; btn.classList.add("busy"); btn.disabled = true; $("#obErr").textContent = "";
-  try { await api("PATCH", "/api/user/profile", { birth_date: v }); $("#onboard").hidden = true; haptic.ok(); afterProfileChange(); }
+  try { await api("PATCH", "/api/user/profile", { birth_date: v }); $("#onboard").hidden = true; S.onboarding = false; coverRoom(); haptic.ok(); afterProfileChange(); }
   catch (err) { haptic.err(); $("#obErr").textContent = errText(err); }
   finally { S.saving = false; btn.classList.remove("busy"); btn.disabled = false; } });
 

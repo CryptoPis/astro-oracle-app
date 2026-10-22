@@ -53,7 +53,7 @@ export function createStage({ THREE, engine, B, ui, F, X }) {
   for (let d = 0; d < 360; d += 5) if (d % 30) { const m = new THREE.Mesh(tickGeo, goldDim), p = at(d, R_OUT - .025); m.scale.y = .2; m.position.copy(p); m.rotation.z = Math.atan2(p.y, p.x) + Math.PI / 2; wheel.add(m); }
   let glyphs = null; const glyphW = glyphAt.map(() => new THREE.Vector3());
   import(new URL("./labels.js" + new URL(import.meta.url).search, import.meta.url).href).then((L) => {
-    glyphs = L.createLabels(document.body, GLYPHS.map((ch, i) => ({ text: ch + "︎", title: B.sname(B.SIGNS[i]) })), { cls: "ch-hz" }); }).catch(() => {});
+    glyphs = L.createLabels(ui.layer, GLYPHS.map((ch, i) => ({ text: ch + "︎", title: B.sname(B.SIGNS[i]) })), { cls: "ch-hz" }); }).catch(() => {});
   const core = new THREE.Sprite(glowMat(0xffe2a8, .9)); core.scale.set(.12, .12, 1); wheel.add(core);
 
   /* ── planets and beams (rebuilt per period) ── */
@@ -125,7 +125,7 @@ export function createStage({ THREE, engine, B, ui, F, X }) {
   btnProfile.addEventListener("click", () => B.go("profile"));
   const list = el("div", "ch-tr"); hint.setAttribute("aria-live", "polite");   // the beams as buttons too (screen readers, small hands)
   row.append(btnRead, btnProfile); ui.hud.append(seg, day, hint); ui.hud.classList.add("ch-hud-dome");
-  const foot = el("div", "ch-hud-foot ch-foot-col"); foot.append(list, row); document.body.append(foot);   // the transit chips sit above the button, under the wheel
+  const foot = el("div", "ch-hud-foot ch-foot-col"); foot.append(list, row); ui.layer.append(foot);   // the transit chips sit above the button, under the wheel
   addEventListener("resize", relayout);
 
   /* ── a touched beam: its meaning and why ── */

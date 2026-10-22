@@ -287,3 +287,11 @@ html #chat .msg.ai::before { content: ""; position: absolute; left: -6px; top: -
 .ch-zl { font: 600 .72rem/1 var(--oracle, serif); letter-spacing: .03em; padding: 3px 6px; }
 .ch-hz { font: 400 .95rem/1 "Noto Sans Symbols", "Segoe UI Symbol", "DejaVu Sans", serif; }
 @media (prefers-reduced-motion: reduce) { .ch-zl-box, .ch-hz-box, .ch-zl, .ch-hz { transition: none; } }
+
+/* ── a sheet over the room: the list of practices, the first-visit card, a bottom sheet (a planet), the birth-date sheet.
+   The room's own overlays (the dome's zodiac labels, a stage's chips, glyphs, symbols, answer, flying coins) all live in
+   the room's layer (.ch) and step back: nothing of the room is drawn over or through a sheet ── */
+.ch.compass-on :is(.ch-zl-box, .ch-hz-box, .ch-hud, .ch-hud-foot, .ch-symbols, .ch-answer, .ch-coin, .ch-plaque, .ch-hint, .ch-arrow),
+.ch.intro-on :is(.ch-zl-box, .ch-hz-box, .ch-hud-foot, .ch-symbols, .ch-answer),
+html.sheet-on .ch :is(.ch-zl-box, .ch-hz-box, .ch-hud, .ch-hud-foot, .ch-symbols, .ch-answer, .ch-coin) {
+  opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; transition: opacity var(--t1) var(--ease), visibility 0s var(--t1); }

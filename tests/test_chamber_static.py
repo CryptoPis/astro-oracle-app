@@ -110,3 +110,22 @@ def test_chamber_loads_its_images_lazily():
     full = (CH / "full.js").read_text(encoding="utf-8")
     assert "loadTextures()" in full and "frames === 2" in full and "decide(TR.windowAverage(samples))" in full   # after the verdict
     assert ".webp" not in (CH / "room.js").read_text(encoding="utf-8")   # only tex.js builds image URLs
+
+
+def test_room_overlays_never_show_over_a_sheet():
+    """Bug (Android 360x800): the dome's zodiac labels and the horoscope stage's chips ("Jupiter ☌ your Sun") were drawn
+    over the services list. Cause: stages appended them to <body>, outside the room's stacking context (.ch is fixed), and
+    the dome labels did not know the list was open. Every overlay now lives in the room's layer and steps back under any
+    sheet (scripts/chamber_check.py measures it in the browser)."""
+    for f in CH.glob("stage-*.js"):
+        assert "document.body" not in f.read_text(encoding="utf-8"), f.name
+    main = (CH / "main.js").read_text(encoding="utf-8")
+    assert "layer: root" in main and "!covered()" in main and 'root.classList.add("compass-on")' in main
+    assert "state.compass || state.intro || !!B.S.sheetOpen || !!B.S.onboarding" in main
+    css = (CH / "chamber.css").read_text(encoding="utf-8")
+    for sel in (".ch.compass-on :is(", "html.sheet-on .ch :is("):
+        block = css[css.index(sel):css.index("}", css.index(sel))]
+        for o in (".ch-zl-box", ".ch-hz-box", ".ch-hud-foot", ".ch-symbols"):
+            assert o in block, (sel, o)
+    app = (ROOT / "frontend" / "app.html").read_text(encoding="utf-8")
+    assert app.count("coverRoom()") >= 4   # the planet sheet and the birth-date sheet mark the page while open
