@@ -4,7 +4,9 @@
    exactly what the screen would show and the composite adds light without any colour conversion.
    Medium graphics skip it: the glow sprites stand in for the bloom. */
 
-export function makePost(THREE, renderer, { strength = .55, threshold = .6 } = {}) {
+/* threshold .72 (was .6): only flames, highlights and the open chest bloom, not a lit card or a gold band; .42 strength
+   (was .55): the glow sprites already carry the halo */
+export function makePost(THREE, renderer, { strength = .42, threshold = .72 } = {}) {
   // no multisampling: with the A2 room, 2x MSAA here cost High 2 fps on a mid GPU (58.5 vs 60.2 idle); the 1.75 pixel ratio keeps edges fine
   const scene = new THREE.WebGLRenderTarget(1, 1, { samples: 0, depthBuffer: true, stencilBuffer: false });
   const half = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, stencilBuffer: false }));

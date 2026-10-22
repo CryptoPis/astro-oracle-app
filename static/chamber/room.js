@@ -48,6 +48,7 @@ export function buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH }) {
     ceramic: new THREE.MeshStandardMaterial({ color: 0xf2ece3, metalness: 0, roughness: .28, envMap: env, envMapIntensity: .7 }),   // porcelain
     hidden: new THREE.MeshBasicMaterial({ visible: false }),
   };
+  const extraGold = [];   // the objects' own gilded materials (the mirror's frame, the chest's bands): glints sample them too
   const receivers = [...shell.receivers], casters = [...shell.casters];
   // the star dome: the night-sky plate seen from below under live stars (planets and the ecliptic are meshes, setSky)
   const domeMat = domeMaterial(THREE, F.clock);
@@ -80,9 +81,12 @@ export function buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH }) {
   }
   function register(id, grp, center, dist, hit, extra = {}) {
     grp.add(hit); hit.userData.station = id; grp.updateMatrixWorld(true);
-    // the "new today" halo: not depth-tested (as a camera-facing quad it would cut a hard line through the table), and
-    // it fades while its object is focused (room.focus)
-    const newGlow = F.glow(T.glow, 0xffd27a, 1.3, 0); newGlow.position.copy(center); newGlow.material.depthTest = false;
+    // the "new today" mark: a soft gold ring on the floor round the object, depth-tested (the object stands in it). It
+    // used to be a 1.3 m camera-facing glow over the object's centre, drawn through everything: on the tarot table it sat
+    // on the deck as a white blob. It fades while its object is focused (room.focus)
+    const ringR = extra.ringR || .78, newGlow = new THREE.Mesh(new THREE.PlaneGeometry(ringR * 2, ringR * 2).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: T.ring, color: 0xffd27a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    newGlow.position.set(center.x, (extra.ringY != null ? extra.ringY : 0) + .014, center.z); newGlow.renderOrder = 2;
     grp.add(newGlow);
     stations.set(id, { id, grp, center: grp.localToWorld(center.clone()), dist, hit, newGlow, isNew: false, ...extra });
   }
@@ -138,7 +142,7 @@ export function buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH }) {
     const from = toward(WALL - .3, 2.5), to = toward(1.6, 0);
     scene.add(F.beam(from, to, 1.1, 0xb0c0ff, .04 + night.moon * .06));
     const mid = from.clone().lerp(to, .5), box = new THREE.Box3(new THREE.Vector3(mid.x - 1.1, .2, mid.z - 1.1), new THREE.Vector3(mid.x + 1.1, 2.6, mid.z + 1.1));
-    scene.add(F.dust(140, box, 0xd8e0ff, 9));
+    scene.add(F.dust(170, box, 0xd8e0ff, 13, { shafts: [{ a: from, b: to, r: .55 }] }));   // motes that light up in the moonbeam
   }
   // 3 · the oracle's candle: a tall brass candlestick, a thick candle and the second candle light
   let flameLight;
@@ -180,7 +184,7 @@ export function buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH }) {
     rete.position.z = .07; g.add(rete);
     const hang = new THREE.Mesh(new THREE.TorusGeometry(.07, .012, 6, 16), mat.gold); hang.position.y = .62; g.add(hang);
     place(g, S.num.slot, WALL - .1, 1.85);
-    register("num", g, new THREE.Vector3(0, 0, .03), 1.9, hitBox(1.25, 1.25, .2, 0), { rings, rete });
+    register("num", g, new THREE.Vector3(0, 0, .03), 1.9, hitBox(1.25, 1.25, .2, 0), { rings, rete, ringY: -1.85, ringR: .6 });
   }
   // 6 · the star-chart scroll on a small table
   { const g = new THREE.Group();
@@ -195,7 +199,7 @@ export function buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH }) {
   // 7 · the aura mirror: an ornate gold oval (a bevelled frame, bead mouldings, a ring of beads, a scalloped crest
   // with two scrolls, a cartouche at the foot) on a dark cheval stand; dark violet glass; motes drifting before it
   { const g = new THREE.Group(), a = .4, b = .6, Y = 1.3, fw = .085;
-    const gilt = new THREE.MeshStandardMaterial({ color: 0xeac57a, metalness: .9, roughness: .26, envMap: env, envMapIntensity: 1.9 });   // a brighter, burnished gold for the frame   // the glass's half axes, its centre, the frame's width
+    const gilt = new THREE.MeshStandardMaterial({ color: 0xeac57a, metalness: .9, roughness: .26, envMap: env, envMapIntensity: 1.9 }); extraGold.push(gilt);   // a brighter, burnished gold for the frame   // the glass's half axes, its centre, the frame's width
     const ell = (ra, rb, n = 64, cw = false) => { const pts = []; for (let i = 0; i < n; i++) { const t = (cw ? -i : i) / n * TAU; pts.push(new THREE.Vector2(Math.cos(t) * ra, Math.sin(t) * rb)); } return pts; };
     const oval = new THREE.Group(); oval.position.y = Y; g.add(oval);
     { const sh = new THREE.Shape(ell(a + fw, b + fw)); sh.holes.push(new THREE.Path(ell(a + .004, b + .004, 64, true)));
@@ -255,7 +259,7 @@ export function buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH }) {
   // guards, an ornate lock plate with a keyhole; inside, a warm glow and soft god rays that rise when it opens
   { const g = new THREE.Group(), Wc = .52, Dc = .34, Hc = .27, R = .15;   // width, depth, body height, lid rise
     const oak = new THREE.MeshStandardMaterial({ map: T.table, color: 0xb88f6c, roughness: .58, metalness: 0, envMap: env, envMapIntensity: .3 });
-    const iron = new THREE.MeshStandardMaterial({ color: 0xa47c3e, metalness: .9, roughness: .38, envMap: env, envMapIntensity: 1.2 });   // gilded iron, darker than the lock
+    const iron = new THREE.MeshStandardMaterial({ color: 0xa47c3e, metalness: .9, roughness: .38, envMap: env, envMapIntensity: 1.2 }); extraGold.push(iron);   // gilded iron, darker than the lock
     const rr = (w, h, r) => { const s = new THREE.Shape(), x = w / 2 - r, y = h / 2 - r;
       s.absarc(x, y, r, 0, Math.PI / 2); s.absarc(-x, y, r, Math.PI / 2, Math.PI); s.absarc(-x, -y, r, Math.PI, Math.PI * 1.5); s.absarc(x, -y, r, Math.PI * 1.5, Math.PI * 2); return s; };
     // the body: a rounded-corner block (bevelled), on a slightly wider plinth
@@ -326,6 +330,11 @@ export function buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH }) {
     register("gift", g, new THREE.Vector3(0, .3, 0), 1.05, hitBox(.7, .7, .55, .3), { lid, inner, body, rays, open: glowMat.uniforms.uOpen, stageDist: 1.0, stageRise: .7, stageOff: -.05 });
   }
 
+  /* two more light points for the shell's shader (pools on the floor and walls, streaks on the boards): the tarot candle and
+     the oracle's candle, so their flicker moves on the surfaces round them */
+  { const at = (st) => { const c = st.candle; c.updateMatrixWorld(true); return c.localToWorld(new THREE.Vector3(0, c.userData.flameY, 0)); };
+    const a = at(stations.get("tarot")), b = at(stations.get("advisor")); SC.uSc.value[11].set(a.x, a.y, a.z, 0); SC.uSc.value[12].set(b.x, b.y, b.z, 0); }
+
   /* the objects cast and receive the shadows (not the moon window: the moonlight comes through it) */
   for (const s of stations.values()) if (s.id !== "moon") s.grp.traverse((o) => {
     const m = o.material; if (!o.isMesh || o === s.hit || !m) return;
@@ -339,7 +348,20 @@ export function buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH }) {
   stations.set("horo", { id: "horo", grp: dome, center: new THREE.Vector3(0, 7.5, 0), dist: 0, hit: domeHit, newGlow: null, isNew: false });
 
   const smoke = F.smoke(new THREE.Vector3(Math.sin(S.dream.slot * STEP + .3) * 2.6, 1.0, -Math.cos(S.dream.slot * STEP + .3) * 2.6)); scene.add(smoke);
-  scene.add(F.dust(110, new THREE.Box3(new THREE.Vector3(-2.5, .3, -2.5), new THREE.Vector3(2.5, 3.2, 2.5)), 0xffe2a8, 6));
+  // dust in the central candle's cone (it hangs at 3.1 m and lights the rug) and, fainter, everywhere else
+  scene.add(F.dust(220, new THREE.Box3(new THREE.Vector3(-3.2, .3, -3.2), new THREE.Vector3(3.2, 3.2, 3.2)), 0xffe2a8, 11,
+    { shafts: [{ a: new THREE.Vector3(0, 3.1, 0), b: new THREE.Vector3(0, .2, 0), r: 1.25 }] }));
+  /* embers rising from the candles near the objects (the table candle, the oracle's flame twice, the sill) and from the
+     candelabras; one draw, animated in the shader */
+  { const em = []; const flameAt = (c) => { c.updateMatrixWorld(true); return c.localToWorld(new THREE.Vector3(0, c.userData.flameY || 0, 0)); };
+    em.push(flameAt(stations.get("tarot").candle)); const adv = flameAt(stations.get("advisor").candle); em.push(adv, adv);
+    for (const c of shell.ritual) em.push(c.localToWorld(new THREE.Vector3(0, c.userData.flame.position.y + .03, 0)));
+    for (const p of shell.flamePoints) em.push(p);
+    scene.add(F.sparks(em, 140)); }
+  /* glints on the gold of the objects: points sampled over their gold surfaces (one instanced draw) */
+  const glints = F.glints(...sampleGold(THREE, [...stations.values()].filter((s) => s.id !== "horo").map((s) => s.grp),
+    [shell.mats.gold, mat.brass, mat.gold, ...extraGold], 90, X.rng(53)));
+  scene.add(glints);
 
   /* ── birthday: a golden glow all evening ── */
   const u = B.S.user || {}, today = new Date();
@@ -408,6 +430,7 @@ export function buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH }) {
     { const gl = stations.get("aura").glass; gl.worldToLocal(gl.material.uniforms.uCam.value.copy(camera.position)); }
     const k = flick(t, 0), kf = flick(t * (1 + busy * .9), 2.1) * (1 + busy * .35);
     central.intensity = 11 * k * (birthday ? 1.25 : 1); flameLight.intensity = 2.6 * kf;
+    SC.uSc.value[11].w = .75 * flick(t * 1.13, 7.7); SC.uSc.value[12].w = 1.1 * kf;   // the table candle and the oracle's flame, on the shell
     shell.update(t, dt, camera); ambient.intensity = fill * k;
     const st = stations.get("num"); st.rings.forEach((p, i) => { if (!p.userData.target) p.rotation.z += dt * (.02 + i * .015) * (i % 2 ? -1 : 1); });
     smoke.userData.update(t); tNow = t;
@@ -421,7 +444,7 @@ export function buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH }) {
       c.a.position.set(-.3 * (1 - e2), Math.sin(t) * .01, 0); c.b.position.set(.3 * (1 - e2), Math.cos(t) * .01, 0); c.a.rotation.z = (1 - e2) * .6; c.b.rotation.z = -(1 - e2) * .6;
       for (const g of [c.a, c.b]) { g.children[0].material.size = .06 + (k >= 1 ? .03 * (1 + Math.sin(t * 3)) : 0); g.children[0].material.opacity = fade; g.children[1].material.opacity = .55 * fade; }
       if (fade <= 0) { stations.get("chart").grp.remove(c.grp); c.grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); R.compat = null; } }
-    for (const s of stations.values()) if (s.newGlow) { const want = s.isNew && focusId !== s.id ? .3 + .22 * Math.sin(t * 1.6 + s.grp.position.x) : 0; s.newGlow.material.opacity += (want - s.newGlow.material.opacity) * Math.min(1, dt * 3); }
+    for (const s of stations.values()) if (s.newGlow) { const want = s.isNew && focusId !== s.id ? .5 + .3 * Math.sin(t * 1.6 + s.grp.position.x) : 0; s.newGlow.material.opacity += (want - s.newGlow.material.opacity) * Math.min(1, dt * 3); }
     F.face(camera);
   }
   /* ── the real sky on the dome (from /api/sky): planets on a gold ecliptic ring, retrogrades with a red halo ── */
@@ -439,9 +462,24 @@ export function buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH }) {
       if (p.retro) { const r = F.glow(T.glow, 0xff5a6a, big * 1.9, .35); r.position.copy(g.position); skyGroup.add(r); } }
   }
 
-  return { scene, stations, update, central, flameLight, moonLight, ambient, birthday, night, engr, setSky, skyAt, setShadows, upgrade, shell,
+  return { scene, stations, update, central, flameLight, moonLight, ambient, birthday, night, engr, setSky, skyAt, setShadows, upgrade, shell, SC, glints, env,
     focus(id) { focusId = id; },
     setBusy(on, path) { busy = on ? 1 : 0; busyBook = !!(on && path && path.startsWith("/api/dreams")); }, react, mat };
+}
+
+/* points on the gold of some groups (for the glints): every mesh whose material is one of `mats` (instanced meshes and
+   the hidden hit boxes skipped) gives vertices in proportion to its size; returns [world points, world normals] */
+export function sampleGold(THREE, groups, mats, count, rnd) {
+  const pool = [], set = new Set(mats);
+  for (const g of groups) { g.updateMatrixWorld(true); g.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !set.has(o.material) || !o.geometry.attributes.normal) return;
+    const box = (o.geometry.boundingSphere || (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere)); pool.push([o, Math.max(.02, box.radius)]); }); }
+  const total = pool.reduce((a, [, w]) => a + w, 0), pts = [], nrm = [], nm = new THREE.Matrix3();
+  if (!total) return [pts, nrm];
+  for (let i = 0; i < count; i++) { let x = rnd() * total, k = 0; while (k < pool.length - 1 && x > pool[k][1]) { x -= pool[k][1]; k++; }
+    const o = pool[k][0], p = o.geometry.attributes.position, n = o.geometry.attributes.normal, v = (rnd() * p.count) | 0;
+    pts.push(new THREE.Vector3().fromBufferAttribute(p, v).applyMatrix4(o.matrixWorld));
+    nrm.push(new THREE.Vector3().fromBufferAttribute(n, v).applyMatrix3(nm.getNormalMatrix(o.matrixWorld)).normalize()); }
+  return [pts, nrm];
 }
 
 /* candlelight warmer at night, cooler towards dawn (local time); moonlight stronger at night */

@@ -109,8 +109,8 @@ export async function start(B) {
   };
   async function makeEngine(tier) {
     if (tier === "full") {
-      const [THREE, tex, fx, room, full, post, shell] = await Promise.all([import(THREE_URL), load("tex"), load("fx"), load("room"), load("full"), load("post"), load("shell")]);
-      return full.createFull(THREE, B, ctx, { tex, fx, room, post, shell, tier: TR });
+      const [THREE, tex, fx, room, full, post, shell, adapt] = await Promise.all([import(THREE_URL), load("tex"), load("fx"), load("room"), load("full"), load("post"), load("shell"), load("adapt")]);
+      return full.createFull(THREE, B, ctx, { tex, fx, room, post, shell, tier: TR, adapt, load });
     }
     const lite = await load("lite"); return lite.createLite(B, ctx);
   }
@@ -291,6 +291,8 @@ export async function start(B) {
     else if (e.key === "ArrowUp") engine.lookUp(true); else if (e.key === "ArrowDown") engine.lookUp(false);
     else if (e.key === "Enter" && e.target === document.body) open(engine.up ? "horo" : STATIONS[engine.index()].id);
   });
+  /* scrolling a sheet: the room behind it holds its last frame (the GPU is left to the scrolling) */
+  scroller.addEventListener("scroll", () => { if (state.panel && engine.hold) engine.hold(220); }, { passive: true });
   /* the room keeps rendering for a moment when something reacts behind the panel (the oracle thinking, a reading) */
   function awake(ms) { engine.pause(false); clearTimeout(pauseTimer); pauseTimer = setTimeout(() => { if (state.panel && !state.busy) engine.pause(true); }, ms); }
   document.addEventListener("astro:busy", (e) => { state.busy = Math.max(0, state.busy + (e.detail.on ? 1 : -1)); engine.setBusy(state.busy > 0, e.detail.path);

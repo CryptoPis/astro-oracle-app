@@ -104,6 +104,14 @@ export function makeTextures(THREE, B) {
     g.addColorStop(0, `rgba(${core},1)`); g.addColorStop(.18, `rgba(${edge},.55)`); g.addColorStop(.5, `rgba(${edge},.12)`); g.addColorStop(1, `rgba(${edge},0)`);
     x.fillStyle = g; x.fillRect(0, 0, S, S); return c;
   }
+  /* a soft gold ring (the "new today" mark on the floor round an object): a gaussian annulus, a faint fill inside */
+  function ring() {
+    const S = 256, [c, x] = canvas(S), img = x.createImageData(S, S), d = img.data;
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const r = Math.hypot(i - S / 2 + .5, j - S / 2 + .5) / (S / 2), k = (j * S + i) * 4;
+      const a = Math.exp(-(((r - .78) / .07) ** 2)) + Math.exp(-(((r - .9) / .025) ** 2)) * .5 + Math.max(0, .78 - r) * .12 * (r < .78 ? 1 : 0);
+      d[k] = 255; d[k + 1] = 214; d[k + 2] = 150; d[k + 3] = Math.min(255, a * 255 * (r < 1 ? 1 : 0)); }
+    x.putImageData(img, 0, 0); return c;
+  }
   function smoke() {
     const S = 128, n = noise(17);
     const [c] = pixels(S, S, (i, j) => { const u = i / S - .5, v = j / S - .5, d = Math.sqrt(u * u + v * v) * 2, f = Math.max(0, 1 - d);
@@ -123,7 +131,7 @@ export function makeTextures(THREE, B) {
     stone: tex(stone(), { repeat: [12, 3] }), floor: tex(wood(), { repeat: [8, 8] }), table: tex(wood([58, 36, 26]), { repeat: [1, 1] }),
     rug: tex(rug()), velvet: tex(velvet()), parchment: tex(parchment()), chart: tex(starChart()),   // (the metals are lit PBR now: no matcaps)
     glow: tex(glow(), { srgb: false }), glowCool: tex(glow("235,240,255", "170,190,255"), { srgb: false }),
-    glowViolet: tex(glow("240,230,255", "139,108,255"), { srgb: false }), smoke: tex(smoke(), { srgb: false }),
+    glowViolet: tex(glow("240,230,255", "139,108,255"), { srgb: false }), smoke: tex(smoke(), { srgb: false }), ring: tex(ring(), { srgb: false }),
     flatN: (() => { const [c, x] = canvas(4); x.fillStyle = "rgb(128,128,255)"; x.fillRect(0, 0, 4, 4); return tex(c, { srgb: false, mips: false }); })(),   // a flat normal map until the real one arrives
   };
   /* a runtime image (img/<name>.webp), decoded off the main thread where the browser can; sRGB for colour maps */

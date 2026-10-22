@@ -11,7 +11,7 @@
 const TAU = Math.PI * 2;
 export const FW = 2 * 6 * Math.sin(Math.PI / 10);   // the width of one wall face (corner radius 6 m)
 const TILE = { stone: 1.7, oak: 1.3, velvet: .55 };   // metres per texture tile
-const N = 11;                                          // light points: ten candelabras (one per pillar) + the window sill
+const N = 13;                                          // light points: ten candelabras (one per pillar), the window sill, the tarot candle, the oracle's candle
 
 /* uniforms shared by every shell material: the light points (xyz world, w intensity), their colour, the window */
 export function makeSconceUniforms(THREE) {
@@ -30,13 +30,15 @@ const MACRO = {
     k *= mix(0.7, 1.0, smoothstep(0.0, 1.0, p.y)) * mix(1.0, 0.72, smoothstep(3.1, 4.2, p.y));
     k *= mix(0.62, 1.0, smoothstep(0.0, 0.2 * ${FW.toFixed(4)}, dc));
     r *= mix(0.92, 1.08, n); return vec3(k); }`,
-  /* oak: patches and plank-scale tone, a worn walk round the objects (lighter, smoother), dust against the walls */
+  /* oak: patches and plank-scale tone, a polished walk round the objects (darker and glossier, as waxed boards are where
+     people stand: it used to be lighter, and it sat exactly under the objects as a pale grey ring), dust against the
+     walls; a warm, saturated stain (old oak under wax is red-brown, never grey) */
   floor: `vec3 chMacro(vec3 p, inout float r) {
     float n = chF(p.xz * 0.45), n2 = chN(p.xz * 1.7 + 5.0), rr = length(p.xz);
-    float k = mix(0.72, 1.1, n) * mix(0.9, 1.05, n2);
-    float wear = exp(-pow((rr - 2.85) / 0.32, 2.0)) * (0.55 + 0.45 * n2);
-    k *= 1.0 + wear * 0.25; r *= 1.0 - wear * 0.3;
-    k *= mix(1.0, 0.65, smoothstep(4.6, 5.7, rr)); return vec3(k); }`,
+    float k = mix(0.7, 1.04, n) * mix(0.9, 1.04, n2);
+    float wear = exp(-pow((rr - 2.85) / 0.45, 2.0)) * (0.55 + 0.45 * n2);
+    k *= 1.0 - wear * 0.1; r *= 1.0 - wear * 0.45;
+    k *= mix(1.0, 0.65, smoothstep(4.6, 5.7, rr)); return vec3(k) * vec3(1.06, 0.93, 0.8); }`,
   /* velvet drapes: slow light/dark patches, a darker centre and a gold embroidered border down both edges */
   cloth: `vec3 chMacro(vec3 p, inout float r) {
     float n = chF(vec2(p.x + p.z, p.y) * 0.9), u = vRawUv.x / ${(1 / TILE.velvet).toFixed(4)}, e = min(u, 1.0 - u), y = vRawUv.y * ${TILE.velvet.toFixed(3)};
@@ -100,12 +102,16 @@ export function surface(THREE, SC, { macro = "none", rough = [.6, .9], vary = fa
         ${streaks ? `{ // the glossy floor: each light point leaves a long streak towards the eye (narrow across, long along the view)
           vec3 nG = normalize(mix(inverseTransformDirection(nonPerturbedNormal, viewMatrix), nW, 0.04));   // the boards' plane, a trace of their relief (more breaks the streak into hard bits)
           vec3 V = normalize(cameraPosition - vWPos), Rv = reflect(-V, nG), S = normalize(cross(vec3(0.0, 1.0, 0.0), V)), U = normalize(cross(S, Rv));
+          /* graze: 0 looking straight down, 1 along the boards. A waxed floor mirrors at a grazing look and hardly at all from
+             above (Fresnel): seen from above (the chest, the mirror) the long streaks used to spread over every board and
+             wash the oak out to a pale grey. Now they shorten and fade as the look steepens */
+          float graze = pow(1.0 - clamp(dot(V, nG), 0.0, 1.0), 2.5), along = 0.06 + 0.84 * graze;
           vec3 sp = vec3(0.0);
           for (int i = 0; i < ${N}; i++) { vec3 L = uSc[i].xyz - vWPos; float d = length(L); vec3 D = L / d - Rv; float a = dot(D, S), b = dot(D, U);
-            sp += uScCol * (uSc[i].w * exp(-a * a / 0.011 - b * b / 0.9) / (1.0 + d * d * 0.05)); }   // soft across, long along the view, fading with distance
+            sp += uScCol * (uSc[i].w * exp(-a * a / 0.011 - b * b / along) / (1.0 + d * d * 0.05)); }   // soft across, long along the view, fading with distance
           { vec3 L = uWin.xyz - vWPos; float d = length(L); vec3 D = L / d - Rv; float a = dot(D, S), b = dot(D, U);
-            sp += vec3(0.55, 0.62, 0.9) * (uWin.w * exp(-a * a / 0.014 - b * b / 0.4) / (1.0 + d * d * 0.08)); }
-          reflectedLight.directSpecular += sp * uStreak * 0.3 * (1.0 - roughnessFactor * 0.7); }   // wider streaks carry more light: a lower gain keeps the total` : ""}
+            sp += vec3(0.55, 0.62, 0.9) * (uWin.w * exp(-a * a / 0.014 - b * b / (0.04 + 0.36 * graze)) / (1.0 + d * d * 0.08)); }
+          reflectedLight.directSpecular += sp * uStreak * 0.3 * (1.0 - roughnessFactor * 0.7) * (0.12 + 0.88 * graze); }   // wider streaks carry more light: a lower gain keeps the total` : ""}
       }`);
   };
   m.customProgramCacheKey = () => `ch-${macro}-${vary}-${streaks}-${wax}`;   // few programs: each one costs compile time at boot
@@ -268,7 +274,7 @@ export function buildShell(THREE, { scene, X, F, SC, renderer, STEP, WALL, moonS
     stone: surface(THREE, SC, { map: T.stone, normalMap: flatN, color: 0xd2c8c8, macro: "wall", rough: [.72, .96] }),
     reveal: surface(THREE, SC, { map: T.stone, normalMap: flatN, normalScale: new THREE.Vector2(.35, .35), color: 0xb4aaac, macro: "wall", rough: [.72, .96] }),
     pillar: surface(THREE, SC, { map: T.stone, normalMap: flatN, color: 0xb4aaae, macro: "wall", rough: [.72, .96] }),
-    floor: surface(THREE, SC, { map: T.floor, normalMap: flatN, normalScale: new THREE.Vector2(.45, .45), macro: "floor", rough: [.3, .6], streaks: true }),
+    floor: surface(THREE, SC, { map: T.floor, normalMap: flatN, normalScale: new THREE.Vector2(.85, .85), macro: "floor", rough: [.2, .52], streaks: true }),   // waxed oak: the grain reads, the gloss carries the streaks
     wains: surface(THREE, SC, { map: T.floor, normalMap: flatN, color: 0xb8a698, macro: "wall", rough: [.5, .82] }),
     frame: surface(THREE, SC, { map: T.floor, normalMap: carved, normalScale: new THREE.Vector2(1.1, 1.1), color: 0x4e4640, macro: "none", rough: [.5, .78] }),   // dark aged oak
     rug: surface(THREE, SC, { map: T.rug, bumpMap: T.rug, bumpScale: 2, color: 0xffffff, macro: "none", rough: [.86, .98] }),
@@ -363,6 +369,9 @@ export function buildShell(THREE, { scene, X, F, SC, renderer, STEP, WALL, moonS
     const im = new THREE.InstancedMesh(g, billboardMaterial(THREE, F.clock, cam, "glow"), clusters.length);
     clusters.forEach(([p, s], i) => im.setMatrixAt(i, new THREE.Matrix4().compose(p, new THREE.Quaternion(), new THREE.Vector3(s, s, s))));
     instAttr(g, "aSeed", clusters.map((_, i) => (i * .37) % 1), 1); im.frustumCulled = false; im.renderOrder = 4; scene.add(im); }
+  // a flame point per candle cluster (the middle candle's top), for the embers (room.js)
+  const flamePoints = [];
+  for (let k = 0; k < 10; k++) for (const [c, hs] of [[upper, .23], [lower, .17]]) { const cup = c.cups[(c.cups.length - 1) >> 1]; flamePoints.push(cup.clone().applyMatrix4(pillarFrame(k)).add(new THREE.Vector3(0, hs + .03, 0))); }
   // the light points for the pools and streaks: between the two clusters of each pillar
   for (let k = 0; k < 10; k++) { const p = new THREE.Vector3(0, 1.75, .3).applyMatrix4(pillarFrame(k)); SC.uSc.value[k].set(p.x, p.y, p.z, 0); }
 
@@ -547,5 +556,5 @@ export function buildShell(THREE, { scene, X, F, SC, renderer, STEP, WALL, moonS
     const want = level === "high" ? env.texture : null;
     if (mats.floor.envMap !== want) { mats.floor.envMap = want; mats.floor.envMapIntensity = .5; mats.floor.needsUpdate = true; }
   }
-  return { mats, sets, casters, receivers, win, W, paneGeo, ritual, env, update, setLevel };
+  return { mats, sets, casters, receivers, win, W, paneGeo, ritual, env, update, setLevel, flamePoints };
 }

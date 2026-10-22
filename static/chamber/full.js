@@ -19,15 +19,21 @@ export function ease(x) {
    again; only Medium that is too slow as well leaves for LITE (ctx.onSlow), which is then remembered for this build
    only. ?gfx=high|medium forces a level (no changes, no LITE). */
 export const GFX = { high: { dpr: 1.75, tex: 1024, bloom: true }, medium: { dpr: 1.4, tex: 512, bloom: false } };
+/* Inside a level the render scale and the particle share adapt to the measured frame time (rules in adapt.js). */
 
 /* two patches of three.js's shader chunks, for every built-in material:
-   - the colour finish: lift the exposure, write display-ready sRGB (also into the bloom's target, so High and Medium look alike) and
-     raise the black point to the palette's night (#0b0710)
-   - soft warm shadows: a shadowed light keeps 38 % of its strength, tinted warm, instead of going black */
+   - the colour finish: lift the exposure, roll the highlights off, write display-ready sRGB (also into the bloom's target, so High
+     and Medium look alike) and raise the black point to the palette's night (#0b0710)
+   - soft warm shadows: a shadowed light keeps 38 % of its strength, tinted warm, instead of going black
+   The roll-off (chShoulder) leaves everything below 0.62 untouched, so the room keeps its measured brightness, and bends the
+   rest towards 1.0 on the brightest channel (the hue stays): a candle-lit card or a flame's halo never clips to flat white. */
+export const SHOULDER = "vec3 chShoulder(vec3 c) { float m = max(c.r, max(c.g, c.b)); const float K = 0.62;"
+  + " if (m <= K) return c; float r = K + (1.0 - K) * (1.0 - exp(-(m - K) / (1.0 - K))); return c * (r / m); }";
 function colourFinish(THREE) {
   const C = THREE.ShaderChunk;
   if (C.colorspace_fragment.includes("CH_FINISH")) return;
-  C.colorspace_fragment = "/* CH_FINISH */ gl_FragColor.rgb *= 1.3; gl_FragColor = sRGBTransferOETF( gl_FragColor );"   // exposure +0.38 stop
+  C.common += "\n" + SHOULDER + "\n";
+  C.colorspace_fragment = "/* CH_FINISH */ gl_FragColor.rgb = chShoulder(gl_FragColor.rgb * 1.3); gl_FragColor = sRGBTransferOETF( gl_FragColor );"   // exposure +0.38 stop
     + " gl_FragColor.rgb = vec3(0.0431, 0.0275, 0.0627) + gl_FragColor.rgb * vec3(0.9569, 0.9725, 0.9373);";
   C.shadowmap_pars_fragment += "\nvec3 chShade( float s ) { return mix( vec3( 0.38, 0.33, 0.28 ), vec3( 1.0 ), s ); }\n";
   C.lights_fragment_begin = C.lights_fragment_begin.replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? (get\w*Shadow\([^;]*\)) : 1\.0;/g,
@@ -39,7 +45,9 @@ export async function createFull(THREE, B, ctx, mods) {
   let forcedGfx = null; try { forcedGfx = new URLSearchParams(location.search).get("gfx"); } catch {}
   if (!GFX[forcedGfx]) forcedGfx = null;
   let gfx = forcedGfx || "high";
-  const host = ctx.host, dprOf = (level) => Math.min(devicePixelRatio || 1, GFX[level].dpr);
+  const host = ctx.host, AD = mods.adapt;
+  let quality = { scale: 1, calm: 0, last: 0 };   // adaptive render scale (adapt.js), on top of the level's pixel ratio
+  const dprOf = (level) => Math.min(devicePixelRatio || 1, GFX[level].dpr) * quality.scale;
   colourFinish(THREE);
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", stencil: false });
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;   // the encoding happens in the colour finish
@@ -50,6 +58,9 @@ export async function createFull(THREE, B, ctx, mods) {
   const X = mods.tex.makeTextures(THREE, B), F = mods.fx.makeFx(THREE, X);
   const room = mods.room.buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH: mods.shell });
   const scene = room.scene;
+  /* the particle layers' point sizes follow the pixel ratio; their share follows the level and the adaptive scale */
+  const particles = () => { F.setPx(renderer.getPixelRatio()); F.setBudget(AD.particleShare(gfx, quality.scale)); };
+  particles();
   room.setShadows(gfx); renderer.shadowMap.needsUpdate = true;
   let post = GFX[gfx].bloom && renderer.capabilities.isWebGL2 ? mods.post.makePost(THREE, renderer) : null;
   let texSize = 0, texDone = null, compiling = false, warm = 0, warmDone = null, warmRT = null;
@@ -81,12 +92,27 @@ export async function createFull(THREE, B, ctx, mods) {
     if (post && !GFX[level].bloom) { post.dispose(); post = null; }
     else if (!post && GFX[level].bloom && renderer.capabilities.isWebGL2) post = mods.post.makePost(THREE, renderer);
     if (post) post.setSize(...renderer.getDrawingBufferSize(new THREE.Vector2()).toArray());
-    room.setShadows(level); renderer.shadowMap.needsUpdate = true;
+    room.setShadows(level); renderer.shadowMap.needsUpdate = true; particles();
     try { await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 2500))]); } catch {}
     compiling = false; kick();
   }
+  /* adaptive quality: once the level is settled, every WINDOW frames the render scale may step (adapt.js) */
+  let qSamples = [], settledLevel = !!forcedGfx;
+  function adaptStep(rawMs, now) {
+    if (!settledLevel || compiling || warm) return;
+    qSamples.push(rawMs); if (qSamples.length < AD.WINDOW) return;
+    const avg = TR.windowAverage(qSamples); qSamples = [];
+    const next = AD.adapt(quality, avg, now, gfx), changed = next.scale !== quality.scale; quality = next;
+    if (changed) { renderer.setPixelRatio(dprOf(gfx)); renderer.setSize(innerWidth, innerHeight);
+      if (post) post.setSize(...renderer.getDrawingBufferSize(new THREE.Vector2()).toArray()); particles(); }
+  }
   const camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, .05, 40);
   const EYE = 1.45;
+  /* the eye's base position (before the parallax and the breathing are added); par: the parallax in -1..1 from the
+     tilt or the finger, parT its target */
+  const eye = new THREE.Vector3(0, EYE, 0), par = new THREE.Vector2(), parT = new THREE.Vector2(), tiltPar = new THREE.Vector2();
+  const _r = new THREE.Vector3(), _u = new THREE.Vector3();
+  let holdUntil = 0;   // the room holds its last frame while a sheet is being scrolled (engine.hold)
 
   /* ── pose: yaw/pitch in the room, or a focus on one object ── */
   const nav = { yaw: 0, yawT: 0, pitch: -.1, pitchT: -.1, tiltY: 0, tiltP: 0, tY: 0, tP: 0, up: false };
@@ -107,7 +133,7 @@ export async function createFull(THREE, B, ctx, mods) {
     return { pos, look: c.clone(), off: mode === "panel" ? .36 : (st.stageOff || 0) };
   }
   function glide(to, dur = 900) {
-    return new Promise((resolve) => { const from = { pos: camera.position.clone(), look: currentLook.clone(), off: pose.off };
+    return new Promise((resolve) => { const from = { pos: eye.clone(), look: currentLook.clone(), off: pose.off };
       if (focus && focus.resolve) focus.resolve(); focus = { from, to, t0: performance.now(), dur: B.reduced ? 1 : dur, resolve }; kick(); });
   }
   const currentLook = new THREE.Vector3();
@@ -117,12 +143,15 @@ export async function createFull(THREE, B, ctx, mods) {
   const pick = (x, y, list) => { const ray = new THREE.Raycaster(), v = new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
     ray.setFromCamera(v, camera); const hits = ray.intersectObjects(list, false); return hits.length ? hits[0].object.userData.station : null; };
   const ringHits = () => [...room.stations.values()].filter((s) => s.id !== "horo").map((s) => s.hit);
+  const touchPar = (e) => parT.set(Math.max(-1, Math.min(1, (e.clientX / innerWidth - .5) * 2)), Math.max(-1, Math.min(1, (e.clientY / innerHeight - .5) * -2)));
   function down(e) {
+    touchPar(e);
     if (stage && stage.down && stage.down(e)) return;
     ptr = { x: e.clientX, y: e.clientY, t: performance.now(), yaw: nav.yaw, axis: null, hist: [[performance.now(), e.clientX]] };
     try { cv.setPointerCapture(e.pointerId); } catch {}
   }
   function move(e) {
+    if (ptr || e.buttons) touchPar(e);
     if (stage && stage.move && stage.move(e)) return;
     if (!ptr || focused) return; const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
     if (!ptr.axis && Math.hypot(dx, dy) > 8) ptr.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
@@ -130,6 +159,7 @@ export async function createFull(THREE, B, ctx, mods) {
     if (ptr.axis === "y" && Math.abs(dy) > 50 && !ptr.done) { ptr.done = true; if (dy < 0 && !nav.up) lookUp(true); else if (dy > 0 && nav.up) lookUp(false); }
   }
   function up(e) {
+    parT.copy(tiltPar);
     if (stage && stage.up && stage.up(e)) return;
     if (!ptr) return; const p = ptr; ptr = null;
     if (!p.axis && performance.now() - p.t < 450) { if (focused) return ctx.onTapFocused && ctx.onTapFocused(e);
@@ -146,7 +176,8 @@ export async function createFull(THREE, B, ctx, mods) {
   /* tilt parallax: Telegram's DeviceOrientation, or the browser's; tiny and smoothed */
   let tiltBase = null;
   const onTilt = (beta, gamma) => { if (beta == null || gamma == null) return; if (!tiltBase) tiltBase = { beta };
-    nav.tY = Math.max(-1, Math.min(1, gamma / 40)) * .03; nav.tP = Math.max(-1, Math.min(1, (beta - tiltBase.beta) / 40)) * -.02; kick(); };
+    nav.tY = Math.max(-1, Math.min(1, gamma / 40)) * .03; nav.tP = Math.max(-1, Math.min(1, (beta - tiltBase.beta) / 40)) * -.02;
+    tiltPar.set(Math.max(-1, Math.min(1, gamma / 30)), Math.max(-1, Math.min(1, (beta - tiltBase.beta) / 30))); if (!ptr) parT.copy(tiltPar); kick(); };
   const tgo = B.tg && B.tg.DeviceOrientation;
   const tgTilt = () => onTilt(tgo.beta * 57.3, tgo.gamma * 57.3), winTilt = (e) => onTilt(e.beta, e.gamma);
   if (!B.reduced) { try { if (tgo && tgo.start && B.tg.isVersionAtLeast && B.tg.isVersionAtLeast("8.0")) { tgo.start({ refresh_rate: 50 }); B.tg.onEvent("deviceOrientationChanged", tgTilt); }
@@ -169,17 +200,25 @@ export async function createFull(THREE, B, ctx, mods) {
     nav.pitch += (nav.pitchT - nav.pitch) * (1 - Math.exp(-dt * 5));
     nav.tiltY += (nav.tY - nav.tiltY) * k; nav.tiltP += (nav.tP - nav.tiltP) * k;
     if (focus) { const p = Math.min(1, (now - focus.t0) / focus.dur), e = ease(p);
-      camera.position.lerpVectors(focus.from.pos, focus.to.pos, e); currentLook.lerpVectors(focus.from.look, focus.to.look, e); pose.off = focus.from.off + (focus.to.off - focus.from.off) * e;
+      eye.lerpVectors(focus.from.pos, focus.to.pos, e); currentLook.lerpVectors(focus.from.look, focus.to.look, e); pose.off = focus.from.off + (focus.to.off - focus.from.off) * e;
       if (p >= 1) { const r = focus.resolve; focus = null; r && r(); } }
-    else if (!focused) { camera.position.copy(pose.pos); roomLook(currentLook); }
-    camera.lookAt(currentLook);
+    else if (!focused) { eye.copy(pose.pos); roomLook(currentLook); }
+    camera.position.copy(eye); camera.lookAt(currentLook);
+    /* parallax and breathing (none with reduced motion): the eye shifts a few centimetres with the tilt or the finger and
+       rises and falls by a few millimetres; it keeps looking at the same point, so near things slide against far ones */
+    if (!B.reduced) { const kp = 1 - Math.exp(-dt * 3); par.x += (parT.x - par.x) * kp; par.y += (parT.y - par.y) * kp;
+      const tt = (now - t0) / 1000, near = focused ? .5 : 1;
+      _r.setFromMatrixColumn(camera.matrixWorld, 0); _u.setFromMatrixColumn(camera.matrixWorld, 1);
+      camera.position.addScaledVector(_r, (par.x * .045 + Math.sin(tt * .31) * .004) * near).addScaledVector(_u, (par.y * .03 + Math.sin(tt * .83) * .0045) * near);
+      camera.lookAt(currentLook); }
     applyOffset();
     if (orbTo) { orb.position.lerp(orbTo, 1 - Math.exp(-dt * 2.4)); orb.material.opacity += (.9 - orb.material.opacity) * k; orbCore.material.opacity = orb.material.opacity; }
     else if (orb.material.opacity > .001) { orb.material.opacity *= 1 - k; orbCore.material.opacity = orb.material.opacity; }
     const t = (now - t0) / 1000; room.update(t, dt, camera); if (stage && stage.update) stage.update(t, dt);
-    if (compiling) { raf = requestAnimationFrame(frame); return; }
+    if (compiling || (now < holdUntil && !focus && !warm)) { raf = requestAnimationFrame(frame); return; }   // hold the last frame
     if (warm) warmStep();
     if (post) post.render(scene, camera); else renderer.render(scene, camera);
+    adaptStep(rawMs, now);
     frames++; if (frames === 2) { ctx._ready(); if (forcedGfx) loadTextures(); }   // a forced level needs no measuring
     if (frames >= mStart && samples.length < TR.WINDOW) { samples.push(rawMs); if (samples.length === TR.WINDOW) decide(TR.windowAverage(samples)); }
     const moving = Math.abs(nav.yawT - nav.yaw) > 1e-4 || Math.abs(nav.pitchT - nav.pitch) > 1e-4 || focus || ptr;
@@ -192,14 +231,14 @@ export async function createFull(THREE, B, ctx, mods) {
     const step = TR.nextStep(gfx, avgMs, { forced: ctx.forced, fixedLevel: !!forcedGfx });
     if (step === "lite") { ctx.onSlow(); return; }
     if (step === "medium") { setGfx("medium").then(() => { samples = []; mStart = frames + TR.SETTLE; }); return; }   // textures wait for the verdict
-    loadTextures();
+    settledLevel = true; loadTextures();
   }
   let offW = 0;
   function applyOffset() { const w = innerWidth, h = innerHeight;
     if (Math.abs(pose.off) < .001) { if (camera.view && camera.view.enabled) camera.clearViewOffset(); }
     else camera.setViewOffset(w, h, 0, pose.off * h, w, h);
     if (offW !== w) { offW = w; } }
-  function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); particles();
     if (post) post.setSize(...renderer.getDrawingBufferSize(new THREE.Vector2()).toArray()); kick(); }
   addEventListener("resize", resize);
   const vis = () => { if (!document.hidden) kick(); }; document.addEventListener("visibilitychange", vis);
@@ -218,6 +257,8 @@ export async function createFull(THREE, B, ctx, mods) {
   const api = {
     tier: "full", canvas: cv, room, THREE, F, X, camera, scene, renderer,
     get gfx() { return gfx; }, get gfxMeasuredMs() { return measured; }, get gfxMeasures() { return measures.slice(); }, texReady, setGfx,
+    get quality() { return { ...quality }; },
+    hold(ms) { holdUntil = Math.max(holdUntil, performance.now() + ms); },
     index, get up() { return nav.up; },
     turnTo(i) { if (focused) return; nav.up = false; nav.pitchT = -.1; const cur = nav.yawT; let target = i * STEP; while (target - cur > Math.PI) target -= TAU; while (cur - target > Math.PI) target += TAU; nav.yawT = target; kick(); ctx.onTurned(((i % 10) + 10) % 10); },
     step(d) { api.turnTo(index() + d); },
@@ -227,7 +268,7 @@ export async function createFull(THREE, B, ctx, mods) {
       api.pause(false);   // a glide only finishes in a rendered frame
       if (id !== "horo" && nav.up) { nav.up = false; nav.pitchT = -.1; }
       if (id !== "horo") { const st = room.stations.get(id); if (st) { const slot = STATIONS.find((s) => s.id === id).slot; api.turnTo(slot); nav.yaw = nav.yawT; } }
-      if (!focused) { camera.position.copy(pose.pos); roomLook(currentLook); }
+      if (!focused) { eye.copy(pose.pos); camera.position.copy(pose.pos); roomLook(currentLook); }
       focused = id; room.focus(id); await glide(focusPose(id, mode), 900);
     },
     async refocus(mode) { api.pause(false); if (focused) await glide(focusPose(focused, mode), 480); },
