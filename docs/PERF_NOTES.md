@@ -531,3 +531,31 @@ turned, extruded and swept shapes with baked light), not hand-sculpted art.
 Screenshots (360x800 @2, Georgian): `dist/screens/chamber-stations/before-high-*` (the start of this branch),
 `final-high-*`, `final-medium-*`, `final-lite-*` (`python -m scripts.chamber_stations --label final`; `--no-hero` keeps
 the simple objects). Models: `cd scripts/hero && npm install && node build.mjs` (writes static/chamber/hero/).
+
+# Astro Room 1, phase 1 (2026-10-22, branch `astro-room-1`)
+
+The room is the only interface (the classic one is removed); bugs from a real Android phone (360x800) fixed; the
+room's own reflections (reflect.js: two cube captures, once after the photographic set and once after the hero models)
+and candle glints on the hero objects; a live camera for the photo practices.
+
+`python -m scripts.chamber_check --perf` (390x844 @2, CPU throttled 4×, GT 630 via ANGLE/D3D11), the old build
+(`backup-before-astro-room-1`) and this one run one after the other on the same machine. **The desktop was busy
+during these runs** (another load on the CPU/GPU: the automatic level, which picks High on a quiet machine, chose
+Medium for the old build here), so the absolute numbers are lower than on a quiet run; compare old with new only.
+
+| | old: FULL High | **new: FULL High** | old: FULL Medium | **new: FULL Medium** | old: LITE | **new: LITE** |
+|---|---|---|---|---|---|---|
+| page parsed | 1126 ms | **586 ms** | 1154 ms | **651 ms** | 1090 ms | **634 ms** |
+| interactive | 4178 ms | **3583 ms** | 4258 ms | 6314 ms * | 2382 ms | **1802 ms** |
+| FPS idle | 52.8 (worst 50 ms) | **54 (worst 50 ms)** | 60.3 | **60.3** | 60.3 | **60.3** |
+| FPS turning | 55.3 (worst 34 ms) | **60 (worst 33 ms)** | 60.2 | **60.3** | 60.2 | **60.2** |
+| FPS scrolling a panel | 59.8 | **60** | 60.3 | **60.3** | 60 | **60.3** |
+
+\* the room's boot in that run took 3.7 s against 1.9 s (High: 1.7 s both): most likely the cold shader cache and the
+machine's load (Medium runs after High in the same browser with different programs). To be measured again on a quiet
+machine in phase 2's performance pass.
+
+Download changes: the page source is ~90 KB smaller (classic CSS and code, 41 texts); the astrolabe model 107 -> 152 KB
+and the coffee model 75 -> 94 KB (gzip, High); the reflections and the page texture are made on the phone (no download).
+The reflection captures render the room 12 times into cube maps of 256 px (Medium 128) plus the mirror's 512 px
+(Medium 256), twice per visit, while the room is still (before the warm-up and after the models arrive).

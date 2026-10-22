@@ -59,13 +59,13 @@
 ## 3. BotFather: მინი აპლიკაციის რეგისტრაცია
 1. @BotFather → `/mybots` → @astrogm2026bot → **Bot Settings** → **Configure Mini App** → **Enable Mini App** → ჩასვი Render-ის მისამართი, ბოლოში `/`-ით:
    `<YOUR-RENDER-URL>/`
-2. @BotFather → `/newapp` → აირჩიე @astrogm2026bot → სახელი: `Astro Oracle` → აღწერა → ფოტო (640×360, ლოგო) → GIF-ზე `/empty` →
+2. @BotFather → `/newapp` → აირჩიე @astrogm2026bot → სახელი: `Astro Room` → აღწერა → ფოტო (640×360, ლოგო) → GIF-ზე `/empty` →
    URL: იგივე მისამართი → **short name: `app`**.
    ამის შემდეგ იმუშავებს მეგობრის მოწვევის ბმულები: `t.me/astrogm2026bot/app?startapp=ref_...`
-3. ბოტის მენიუს ღილაკს („🔮 Open“) სერვერი თავად აყენებს.
-4. **სახელის შესწორება:** Telegram აპლიკაციის თავზე ამჟამად წერს „AI Astrologer“, აპლიკაციაში კი ბრენდი არის „Astro Oracle“.
-   @BotFather → `/myapps` → აირჩიე აპლიკაცია → **Edit Title** → ჩაწერე `Astro Oracle`.
-   (სურვილისამებრ: `/mybots` → @astrogm2026bot → **Edit Bot** → **Edit Name** → `Astro Oracle`.)
+3. ბოტის მენიუს ღილაკს („🔮 Astro Room“) სერვერი თავად აყენებს.
+4. **სახელის შესწორება:** Telegram აპლიკაციის თავზე ამჟამად შეიძლება სხვა სახელი ეწეროს, აპლიკაციის ბრენდი კი არის „Astro Room“ (2026-10-22-მდე „Astro Oracle“).
+   @BotFather → `/myapps` → აირჩიე აპლიკაცია → **Edit Title** → ჩაწერე `Astro Room`.
+   (სურვილისამებრ: `/mybots` → @astrogm2026bot → **Edit Bot** → **Edit Name** → `Astro Room`; ბოტის username @astrogm2026bot არ იცვლება.)
 
 ---
 

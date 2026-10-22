@@ -1,4 +1,4 @@
-# $Astro Oracle: roadmap
+# Astro Room: roadmap
 
 ## Done
 - Backend: FastAPI + aiogram 3 webhook, Telegram initData auth, async SQLAlchemy, Groq JSON-mode AI, $AST ledger.
@@ -100,7 +100,7 @@
 - Send `/purge_cache`, then `/purge_cache apply` to the bot to remove old garbled shared AI texts.
 - Run `scripts/ai_benchmark.py` with the Groq key and set `GROQ_MODEL_KA` on Render (`docs/AI_QUALITY.md`).
 - Test the live version on a real phone and in Telegram Desktop (see the checklist in the last report).
-- BotFather: rename the Mini App title to "Astro Oracle" (see `docs/DEPLOY.md` §3.4).
+- BotFather: rename the Mini App title (and optionally the bot name) to "Astro Room" (see `docs/DEPLOY.md` §3.4); the username stays.
 - Art (optional): the 8 planet images from `docs/ART_PROMPTS.md` §8.
 - Art (optional): a second gold variant per sign for daily rotation (`<sign>-2`), Minor Arcana if the deck grows to 78.
 - Deploy following `docs/DEPLOY.md` (Neon + Render + cron-job.org), register the Mini App in BotFather, run `/diag`.

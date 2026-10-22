@@ -1,6 +1,7 @@
-# $Astro Oracle: Telegram Mini App backend (v2)
+# Astro Room: Telegram Mini App (bot @astrogm2026bot)
 
-FastAPI + aiogram 3 (webhook) + async SQLAlchemy. The bot is now a thin entry point; all features live in the Mini App (`static/index.html`).
+FastAPI + aiogram 3 (webhook) + async SQLAlchemy. The bot is a thin entry point; all features live in the Mini App: a candle-lit room
+in which every practice is an object (`static/chamber/`, three.js; a 2.5D light version on weak devices), with the app's views in a glass panel.
 
 ```
 astro-oracle/
@@ -16,14 +17,16 @@ astro-oracle/
 │   └── bot/               handlers.py (/start, /stats, /send), scheduler.py (morning push)
 ├── static/
 │   ├── index.html         built Mini App page (do not edit; edit frontend/app.html)
-│   └── img/               logo + zodiac art (webp)
-├── frontend/app.html      Mini App source: design, screens, API client, demo mode
+│   ├── chamber/           the room: ES modules, hero models, runtime images
+│   ├── vendor/            three.js 0.160.0 (MIT)
+│   └── img/               logo, tarot deck (webp)
+├── frontend/app.html      the panel's views, API client, i18n, demo mode
 ├── scripts/               migrate_legacy_db.py, build_frontend.py
 └── tests/test_api.py
 ```
 
 ## Frontend
-`frontend/app.html` is the whole Mini App: night-sky design, rotating astrolabe with the live moon phase, smoke and fog effects, 3D tarot cards, horoscope, dream journal, profile, ka/en/ru.
+The room (`static/chamber/main.js`) is the interface; `frontend/app.html` holds the practices' views shown in its panel (horoscope, tarot, dreams, numerology, sphere, moon, compatibility, advisor, aura and coffee photo readings, kundli, profile), the API client, i18n (ka/en/ru) and a demo backend.
 - Inside Telegram it talks to the API with `Authorization: tma <initData>`.
 - Opened in a normal browser (no initData) it runs in **demo mode** with sample data, so the design can be reviewed without a server.
 - After editing, run `python -m scripts.build_frontend` → `static/index.html` (served at `/`) and `dist/preview.html` (standalone preview).
@@ -74,10 +77,10 @@ Run a **single** process/worker (bot dispatcher + scheduler + SQLite). Scaling o
 
 Errors: `{"detail": {"code": "...", "message": "..."}}`. Codes: `daily_quota` (429), `ai_unavailable` (503), `needs_birth_date`, `bad_sign` (400), `already_claimed` (409).
 
-## Assets still needed
-- `static/img/zodiac/`: Aries, Taurus, Gemini, Cancer are in place. Leo → Pisces are missing; the app shows a gold glyph medallion for them until art is added (`<sign>.webp`, then add it to `ART` in `frontend/app.html`).
-- Tarot: 21 illustrated cards + card back in `static/img/tarot/`. The Hierophant painting is missing; the app draws a gold-line face for it until `hierophant.webp` is added (then add it to `TAROT_IMG` in `frontend/app.html`).
-- Practice icons (12) in `static/img/icons/`.
+## Assets
+Tarot: the full 22-card deck and the card back in `static/img/tarot/`. Zodiac signs, planets and practice icons are
+code-drawn SVG (no image files). The room's runtime images and models: `static/chamber/img/`, `static/chamber/hero/`.
+Never any text, letters or digits inside an image. Third-party assets and their licences: `docs/ASSETS.md`.
 
 ## Not yet ported from the legacy bot
 Leaderboard, tasks (channel/X), admin cashout review. Mining (tap-to-earn) is parked; see ROADMAP.md.
