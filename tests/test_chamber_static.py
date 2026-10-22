@@ -129,3 +129,15 @@ def test_room_overlays_never_show_over_a_sheet():
             assert o in block, (sel, o)
     app = (ROOT / "frontend" / "app.html").read_text(encoding="utf-8")
     assert app.count("coverRoom()") >= 4   # the planet sheet and the birth-date sheet mark the page while open
+
+
+def test_tarot_cards_never_go_into_the_cloth():
+    """Bug (Android 360x800): the drawn card lost a corner. Cause (stage-tarot.js update): the idle float lifted the card's
+    body along its own y, which points into the table once the card lies face up, and the flip turns the card round its
+    centre, so an edge cut through the velvet. Now the float follows the table's up and the lowest corner is lifted
+    clear every frame (scripts/chamber_check.py measures it over three full draws)."""
+    src = (CH / "stage-tarot.js").read_text(encoding="utf-8")
+    assert "u.body.position.y = u.f" not in src
+    assert "_lu.copy(_up).applyQuaternion(_iq.copy(c.quaternion).invert())" in src
+    assert "const under = FLOOR - lowest(c); if (under > 0) u.body.position.addScaledVector(_lu, under);" in src
+    assert "const FLOOR = TOP - .001;" in src and ".836" in (ROOT / "scripts" / "chamber_check.py").read_text(encoding="utf-8")

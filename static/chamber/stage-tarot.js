@@ -221,6 +221,17 @@ export function createStage({ THREE, engine, station, B, ui, F }) {
 
   const scr = (o) => engine.project(o.getWorldPosition(new THREE.Vector3()));
   const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+  /* a card never goes into the cloth. The body floats along the TABLE's up (not the card's own y: once a card lies face
+     up, rotation.x = π, its own "up" points into the table: the float sank it 4-12 mm and a tilted corner vanished under
+     the velvet, the cut-off corner seen on phones), and every frame its lowest corner is measured and lifted clear
+     (a flip turns the card round its centre, so one edge would cut through the cloth mid-arc) */
+  const FLOOR = TOP - .001;   // the cloth's surface (0.837 m; the stage's TOP rides 2 mm above it)
+  const CORNERS = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => new THREE.Vector3(x * W / 2, y * TH / 2, z * H / 2))));
+  const _lu = new THREE.Vector3(), _iq = new THREE.Quaternion(), _bm = new THREE.Matrix4(), _c = new THREE.Vector3();
+  function lowest(c) {   // the card's lowest point in the stage's space, with its body's current float
+    c.updateMatrix(); c.userData.body.updateMatrix(); _bm.multiplyMatrices(c.matrix, c.userData.body.matrix);
+    let lo = 1e9; for (const k of CORNERS) lo = Math.min(lo, _c.copy(k).applyMatrix4(_bm).y); return lo;
+  }
   return {
     debug: () => ({ mode, busy, deck: engine.project(grp.localToWorld(deckPos.clone())), fan: fan.map(scr), slots: slots.map(scr), box: scr(station.box) }),
     async start() { syncHud(); },
@@ -236,8 +247,12 @@ export function createStage({ THREE, engine, station, B, ui, F }) {
       const drawn = new Set(slots.length ? slots : picked);
       for (let i = 0; i < N; i++) { const c = cards[i], u = c.userData, onDeck = c.position.distanceToSquared(deckPos) < .0009 && c.position.y < BASE + N * STACK * 1.6;
         const want = drawn.has(c) && !(drag && drag.c === c) ? 1 : 0; u.f = (u.f || 0) + (want - (u.f || 0)) * Math.min(1, dt * 2.5);
-        u.body.position.y = u.f * (.008 + .004 * Math.sin(t * 1.1 + u.seed)); u.body.rotation.z = u.f * .022 * Math.sin(t * .7 + u.seed); u.body.rotation.x = u.f * .018 * Math.cos(t * .8 + u.seed);
-        const lift = Math.max(0, c.position.y + u.body.position.y - BASE), k = Math.min(1, lift / .12);
+        _lu.copy(_up).applyQuaternion(_iq.copy(c.quaternion).invert());   // the table's up, in the card's own space
+        const float = u.f * (.008 + .004 * Math.sin(t * 1.1 + u.seed));
+        u.body.rotation.z = u.f * .022 * Math.sin(t * .7 + u.seed); u.body.rotation.x = u.f * .018 * Math.cos(t * .8 + u.seed);
+        u.body.position.copy(_lu).multiplyScalar(float);
+        const under = FLOOR - lowest(c); if (under > 0) u.body.position.addScaledVector(_lu, under);   // lifted clear of the cloth
+        const lift = Math.max(0, c.position.y + float - BASE), k = Math.min(1, lift / .12);
         _m.compose(_p.set(c.position.x + lift * .18, TOP + .0006, c.position.z + lift * .25), _q.setFromAxisAngle(_up, c.rotation.y), _s.set(1 + k * .5, 1, 1 + k * .5));
         shadows.setMatrixAt(i, _m); shadowOp[i] = onDeck && i !== 0 ? 0 : (i === 0 && onDeck ? .3 : .38 * (1 - k * .7)); }   // the deck's own shadow lighter: the model and the bake carry it
       shadows.instanceMatrix.needsUpdate = true; shadowGeo.attributes.aOp.needsUpdate = true;
