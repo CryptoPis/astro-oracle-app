@@ -50,6 +50,8 @@ PLATES = {
     # the aura mirror: its glass (corners TL, TR, BR, BL) gets the living aura and the candles' reflections in the shader
     "aura": {"src": "03_52_05 PM.png", "crop": [0.15, 0, 1.0, 1], "q": 74, "anchor": (0.59, 0.47), "size": 0.7,
              "glass": [(0.468, 0.152), (0.788, 0.132), (0.738, 0.818), (0.388, 0.808)]},
+    # the astrolabe: the painted armillary stays; 3D rings orbit just outside it (size = their diameter)
+    "num": {"src": "03_54_54 PM.png", "crop": [0.05, 0, 0.95, 1], "anchor": (0.505, 0.32), "size": 0.47},
 }
 
 

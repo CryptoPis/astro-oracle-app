@@ -14,6 +14,7 @@ const S0 = 1.06;   // the plate's height over the screen's at rest: a little roo
    right), fov = vertical field of view, k = size trim, keep = the 3D parts shown over the painting (the rest of the
    station, its table or stand, is the painting's), fit = the parts whose box sets the size and the anchor (default keep),
    span = "max": the size is the box's longest side (a ball), not its diagonal; setup(st) = once, when painted;
+   tick(st, t) = before each draw of the station;
    stage = the camera of the station's interactive stage: { el, zoom, off }, or "room": the room's own stage camera */
 export const CONF = {
   tarot: { el: 38, az: -40, fov: 38, k: 1, keep: (st) => [st.deck], stage: "room" },   // the spread is laid out for the room's top-down camera
@@ -28,6 +29,21 @@ export const CONF = {
   chart: { el: 0, az: 0, fov: 40, k: 1, keep: () => [], panelZoom: 1.04, panelOff: .22 },
   /* the aura mirror: the painted frame; in its glass (the plate's "glass") the aura flows and the candles glint */
   aura: { el: 0, az: 0, fov: 40, k: 1, keep: () => [], panelZoom: 1.02, panelOff: .26 },
+  /* the astrolabe: the painted armillary stays; three real brass rings orbit it in layers, each tilted its own way and
+     turning at its own pace, a small light riding each one */
+  num: { el: 4, az: 0, fov: 38, k: 1, span: "max", keep: (st) => [st.orrery], panelZoom: 1, panelOff: .16,
+    setup(st, { THREE, room }) {
+      const g = new THREE.Group(); g.position.copy(st.grp.worldToLocal(st.center.clone())); g.scale.setScalar(.3); st.grp.add(g); st.orrery = g;
+      const brass = new THREE.MeshStandardMaterial({ color: 0xe2b45a, metalness: .92, roughness: .26, emissive: 0x6a3c0c,
+        envMap: room.envFor ? room.envFor() : null, envMapIntensity: 1.4 });
+      const bead = new THREE.MeshBasicMaterial({ color: 0xffdc96 });
+      const rings = [[1.0, 1.22, .19], [1.035, -.62, -.13], [.965, .3, .09]].map(([r, tilt, w], i) => {
+        const piv = new THREE.Group(), tilter = new THREE.Group(); tilter.rotation.x = tilt;
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(r, .021, 10, 160), brass), b = new THREE.Mesh(new THREE.SphereGeometry(.045, 12, 8), bead);
+        tilter.add(ring, b); piv.add(tilter); g.add(piv); return { piv, b, r, w, ph: i * 2.1 }; });
+      st.orreryTick = (t) => { for (const R of rings) { R.piv.rotation.y = R.ph + t * R.w; const a = R.ph + t * R.w * 2.6; R.b.position.set(Math.cos(a) * R.r, Math.sin(a) * R.r, 0); } };
+    },
+    tick: (st, t) => st.orreryTick(t) },
 };
 
 const VS = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }";
@@ -131,7 +147,7 @@ export async function createScenes({ THREE, renderer, room, B, V, level, STATION
   const plates = manifest.plates || {};
   const ids = Object.keys(CONF).filter((id) => plates[id] && room.stations.get(id));
   if (!ids.length) return null;
-  for (const id of ids) if (CONF[id].setup) CONF[id].setup(room.stations.get(id));
+  for (const id of ids) if (CONF[id].setup) CONF[id].setup(room.stations.get(id), { THREE, room });
 
   /* ── the plate pass: its own scene and camera, drawn before the room's ── */
   const blank = new THREE.DataTexture(new Uint8Array([18, 12, 28, 255]), 1, 1); blank.needsUpdate = true;
@@ -249,6 +265,7 @@ export async function createScenes({ THREE, renderer, room, B, V, level, STATION
     if (P.moon) U.uMoon.value.set(P.moon[0], P.moon[1], P.moon[2], 1); else U.uMoon.value.set(0, 0, 1, 0);
     if (P.glass) { const g = P.glass; U.uGa.value.set(g[0][0], g[0][1], g[1][0], g[1][1]); U.uGb.value.set(g[2][0], g[2][1], g[3][0], g[3][1]); U.uGlass.value = 1; } else U.uGlass.value = 0;
     U.uTime.value = opts.time; U.uPar.value.copy(opts.par || _zero); U.uFade.value = 1 - soft * .3;
+    if (CONF[id].tick) CONF[id].tick(room.stations.get(id), opts.time);
     renderer.render(bg, bgCam);
     const bgc = scene.background; scene.background = null;
     isolate(id, scene, opts.keep); try { renderer.render(scene, camera); } finally { restore(); scene.background = bgc; }
