@@ -458,3 +458,76 @@ Measured with `python -m scripts.chamber_check --perf` (headless Chrome, 390x844
   other windows stayed at 17 ms. Below the 40 ms limit.
 - All numbers come from a desktop machine with a throttled CPU; a real phone (and a busy browser on the same
   machine) can differ.
+
+# Chamber realism 1 (2026-10-22, branch `chamber-realism-1`)
+
+Real-phone review (Chrome Android, 360x800, FULL High): a white blob on the tarot deck, a washed-out grey floor at
+the mirror and the chest, a flat dark plane inside the chest, an empty dome, almost no visible effects, primitive
+objects. Causes, found before editing:
+
+| defect | cause |
+|---|---|
+| white blob on the deck | room.js `register()`: the "new today" halo was a 1.3 m additive sprite with a white core, not depth-tested, centred on the deck; the colour finish clipped (x1.3, no roll-off) and the bloom started at 0.6 |
+| pale grey floor (mirror, chest) | shell.js floor shader: the candelabras' reflection streaks had no Fresnel term, so seen from above they spread over every board (floor patch 90,69,60 -> 55,31,27 without them); the worn walk at r 2.85 m (under the objects) was lighter |
+| flat chest interior | room.js: one dark `MeshBasicMaterial` plane and one gaussian glow |
+| empty dome | dome shader: stars only; the horoscope wheel's glyphs were canvas text textures |
+| effects invisible | fx.js `dust()`: `uPx` never set, motes 1-2 px on a phone; no embers, glints, candle light on objects, camera parallax |
+| primitive objects | room.js: cylinders and boxes with Lambert, no normal/roughness maps, no occlusion |
+
+What changed: a hue-keeping highlight roll-off; the "new today" mark is a gold ring on the floor; Fresnel floor
+streaks; motes in light shafts, embers, gold glints, parallax and breathing; generated hero models for every station
+(scripts/hero: three.js geometry, per-vertex bake of occlusion / key light / edge wear with three-mesh-bvh,
+meshopt-compressed quantized GLB with a Medium LOD, tiling WebP detail maps, no text); a material library and a
+loader that fades each model in over the simple object (hero.js) within a download budget (budget.js); the dome's
+constellations, HTML zodiac labels and atmosphere; floor reflections; adaptive render scale (adapt.js).
+
+## Download budget (gzip, as the server sends it)
+
+| | before | after |
+|---|---|---|
+| first paint (page, three.js, the chamber's boot modules and CSS) | 338.6 KB | 351.3 KB (cap: 0.8 MB Medium / 1.5 MB High) |
+| High, everything after the lazy loads | 1.60 MB | 2.62 MB (cap 4 MB): + 10 models, maps, loader = 1.00 MB |
+| Medium, everything after the lazy loads | 0.94 MB | 1.49 MB (cap 1.5 MB): 8 models (the book and the astrolabe stay simple) |
+| Data Saver or 2G | | no models; 3G plans like Medium |
+
+Models one by one (gzip, High / Medium): tarot 137 / 78 KB, chest 111 / 79, aura 170 / 142, num 107 / 84, coffee 75 / 44,
+sphere 48 / 30, advisor 37 / 21, chart 35 / 23, dream 30 / 23, moon 30 / 25; detail maps 201 KB (512 px) / 105 KB (256 px);
+loader 23 KB. Order: the station in view first, then its neighbours.
+
+## Measured
+
+`python -m scripts.chamber_check --perf`: headless Chrome, 390x844 @2, CPU throttled 4x, GeForce GT 630 via
+ANGLE/D3D11; before = tag `backup-before-chamber-realism-1` measured with the same script, back to back. Frames over
+33 ms / 50 ms counted in each window (idle 4 s, turning 6 s, a sheet scrolled at 40 px per frame 4 s).
+
+| | before | after |
+|---|---|---|
+| High idle fps (worst, >33 ms, >50 ms) | 60.3 (17, 0, 0) | 58.5 (34, 7, 0) |
+| High turning | 59.5 (33, 4, 0) | 59.0 (34, 8, 0) |
+| High sheet scrolling | 60.0 (33, 1, 0) | 60.3 (17, 0, 0) |
+| Medium idle / turning / scrolling | 60.3 / 60.2 / 60.3 | 60.3 / 60.2 / 60.3 |
+| LITE idle / turning / scrolling | 60.3 / 60.2 / 60.0 | 60.3 / 60.2 / 60.0 |
+| interactive High (chamber boot) | 3677 ms (1531) | 3551 ms (1505) |
+| interactive Medium (chamber boot) | 4735 ms (2934) | 5339 ms (3414) |
+| interactive LITE (chamber boot) | 2127 ms (189) | 2243 ms (191) |
+| all models in (after page start) | | High 12.5 s (10), Medium 15.2 s (8) |
+| JS heap, 10 station visits after the warm-up | 17.7 -> 17.8 MB (+0.8 %) | 23.1 -> 23.3 MB (+0.6 %) |
+| GPU geometries / textures after the tour and 3 tarot draws | 188 / 34, no growth | 175 / 55, no growth |
+
+How High got back to about 60 (interleaved A/B, High forced, no adaptation):
+- the shell's lighting looped over 14 light points on every pixel (the floor twice): 47-54 fps without the models.
+  The ten candelabras are now placed and flickered in the shader and only the three nearest a pixel's direction are
+  lit (five for the floor's streaks): 60.3. An early-out (`continue`) in the old loop measured no faster on ANGLE.
+- the models sampled both shadow maps per pixel although their bake carries their shadows: they only cast now
+  (54.5 -> 58.5 with every model in).
+- the remaining single late frames (about 3 %) are below what the adaptive scale reacts to (its upper quartile); a
+  device that misses every other frame steps down (0.1 per step, floor 0.7 of the level's pixel ratio).
+
+Caveats: desktop numbers with a throttled CPU; a real phone's GPU, heat and browser differ, and a busy desktop moves
+these numbers by several fps (each comparison above was run back to back). Medium boots about 0.5 s later at 4x CPU
+(more shader code to compile on a cold cache). The models are procedural ("hero" within what code can generate:
+turned, extruded and swept shapes with baked light), not hand-sculpted art.
+
+Screenshots (360x800 @2, Georgian): `dist/screens/chamber-stations/before-high-*` (the start of this branch),
+`final-high-*`, `final-medium-*`, `final-lite-*` (`python -m scripts.chamber_stations --label final`; `--no-hero` keeps
+the simple objects). Models: `cd scripts/hero && npm install && node build.mjs` (writes static/chamber/hero/).
