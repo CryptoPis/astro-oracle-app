@@ -22,6 +22,8 @@ export const CONF = {
     setup: (st) => { st.ball.material.uniforms.uOver.value = 1; } },
   /* the window: the painting alone; tonight's real phase is shaded on its moon (the plate's "moon" disc) */
   moon: { el: 0, az: 0, fov: 40, k: 1, keep: () => [], panelZoom: 1, panelOff: .1, stage: { zoom: 1.04, off: .06 } },
+  /* the oracle's candle, the book of dreams, the star-chart scroll: the paintings alone, alive with their light */
+  advisor: { el: 0, az: 0, fov: 40, k: 1, keep: () => [], panelZoom: 1, panelOff: .14 },
 };
 
 const VS = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }";
@@ -58,6 +60,11 @@ void main() {
   vec2 p = vec2(vUv.x, 1.0 - vUv.y) * uView;          // css px, y down
   vec2 uv = (p - uRect.xy) / uRect.zw;                 // the plate, y down (the texture is not flipped)
   vec2 cu = clamp(uv, 0.0, 1.0);
+  if (uLife > 0.0) {   // the flames tremble: a heat shimmer where the candlelight is strongest (the light map's core)
+    float Lc = texture2D(tLight, cu).r; Lc = Lc * Lc * Lc;
+    cu.x += Lc * uLife * 0.0028 * sin(p.y * 0.11 - uTime * 7.3 + p.x * 0.03) * (0.6 + 0.4 * sin(uTime * 2.3));
+    cu.y += Lc * uLife * 0.0012 * sin(p.x * 0.07 + uTime * 5.1);
+  }
   vec3 night = mix(vec3(0.07, 0.045, 0.11), vec3(0.03, 0.02, 0.05), vUv.y);
   vec3 col = plate(cu);
   if (uMoon.w > 0.5) {   // the phase: only the moon's own pixels (bright, colourless) darken; the window's bars stay

@@ -43,6 +43,8 @@ PLATES = {
     # no 3D object: the room's shader shades tonight's real phase on the painted moon (moon: centre x, y, diameter / H)
     "moon": {"src": "03_33_18 PM.png", "crop": [0.12, 0, 0.88, 1], "top": 0.3, "anchor": (0.505, 0.42), "size": 0.5,
              "moon": (0.653, 0.255, 0.24)},
+    # paintings alone (no 3D object): the anchor only places the plate
+    "advisor": {"src": "03_57_39 PM.png", "crop": [0.1, 0, 1.0, 1], "anchor": (0.6, 0.42), "size": 0.5},
 }
 
 
