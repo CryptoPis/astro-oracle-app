@@ -24,6 +24,7 @@ export const CONF = {
   moon: { el: 0, az: 0, fov: 40, k: 1, keep: () => [], panelZoom: 1, panelOff: .1, stage: { zoom: 1.04, off: .06 } },
   /* the oracle's candle, the book of dreams, the star-chart scroll: the paintings alone, alive with their light */
   advisor: { el: 0, az: 0, fov: 40, k: 1, keep: () => [], panelZoom: 1, panelOff: .14 },
+  dream: { el: 0, az: 0, fov: 40, k: 1, keep: () => [], panelZoom: 1.04, panelOff: .2 },
 };
 
 const VS = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }";

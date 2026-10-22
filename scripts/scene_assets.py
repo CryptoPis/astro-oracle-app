@@ -45,6 +45,7 @@ PLATES = {
              "moon": (0.653, 0.255, 0.24)},
     # paintings alone (no 3D object): the anchor only places the plate
     "advisor": {"src": "03_57_39 PM.png", "crop": [0.1, 0, 1.0, 1], "anchor": (0.6, 0.42), "size": 0.5},
+    "dream": {"src": "03_52_57 PM.png", "crop": [0.05, 0, 0.95, 1], "anchor": (0.5, 0.45), "size": 0.3},
 }
 
 
