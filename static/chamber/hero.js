@@ -142,7 +142,7 @@ export async function startHeroes({ THREE, engine, room, SH, X, B, budget, level
       mats.forEach((m) => { m.transparent = false; m.opacity = 1; m.depthWrite = true; });
       const kept = adapt(st, nodes, lib);
       if (kept) { const keep = new Set([root, sh, ...kept].filter(Boolean));
-        for (const o of [...st.grp.children]) if (!keep.has(o) && !o.userData.stageOwned) { st.grp.remove(o); o.traverse((x) => { if (x.geometry && !x.userData.shared) x.geometry.dispose(); }); } }
+        for (const o of [...st.grp.children]) if (!keep.has(o) && !o.userData.stageOwned && !o.userData.keep) { st.grp.remove(o); o.traverse((x) => { if (x.geometry && !x.userData.shared) x.geometry.dispose(); }); } }
       room.heroGold(mats.filter((m) => m.metalness > .5));
       renderer.shadowMap.needsUpdate = true; engine.kick();
       report.loaded.push(it.name); report.bytes += it.gzip;

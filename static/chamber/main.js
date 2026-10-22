@@ -116,10 +116,25 @@ export async function start(B) {
   }
   try { engine = await makeEngine(choice.tier); }
   catch (e) { console.warn("chamber full tier failed, using lite", e); html.dataset.ctier = "lite"; liteWhy = "error"; engine = await makeEngine("lite"); }
+  /* the zodiac's names on the dome (FULL): HTML labels in the person's language, never text in a texture; shown while
+     the dome is in view (looking up, nothing open) */
+  let zodiac = null;
+  async function zodiacLabels() {
+    if (engine.tier !== "full" || !engine.room || !engine.room.zodiacAt) return;
+    const L = await load("labels"), v = new engine.THREE.Vector3(), pts = engine.room.zodiacAt;
+    // the free band between the top bar and the name plaque, measured once and on resize (no layout reads per frame)
+    let bandNow = null; const measure = () => { const t = $(".ch-top").getBoundingClientRect().bottom + 12, p = $("#chPlaque").getBoundingClientRect(); bandNow = [t, (p.height ? p.top : innerHeight) - 16]; };
+    addEventListener("resize", () => { bandNow = null; }); const band = () => bandNow || (measure(), bandNow);
+    zodiac = L.createLabels(root, B.SIGNS.map((s) => ({ text: `${B.g(s)} ${B.sname(s)}` })), { cls: "ch-zl", bounds: band });
+    const behind = (p) => v.copy(p).applyMatrix4(engine.camera.matrixWorldInverse).z > -.1;
+    const off = engine.onFrame(() => zodiac && zodiac.update(pts, engine.project, engine.up && !engine.focused && !state.panel && !state.stage, behind));
+    zodiac.off = off;
+  }
+  zodiacLabels().catch((e) => console.warn("zodiac labels", e));
   async function swapToLite(why) {
     if (engine.tier !== "full") return; console.warn("chamber: switching to the light version", why);
     if (why === "slow") B.store.set("astro.chSlow", V);   // High and Medium were both too slow: remembered for this build only
-    liteWhy = why; const old = engine; html.dataset.ctier = "lite"; engine = await makeEngine("lite"); old.dispose(); refreshNew(); plaque(); showTier();
+    liteWhy = why; const old = engine; html.dataset.ctier = "lite"; engine = await makeEngine("lite"); old.dispose(); if (zodiac) { zodiac.dispose(); zodiac = null; } refreshNew(); plaque(); showTier();
   }
   /* the Profile shows the tier that is really running (High / Medium / Lite) and why Lite, next to the graphics choice */
   function showTier() {
@@ -149,6 +164,7 @@ export async function start(B) {
       const dot = el("i", "ch-item-new"); dot.setAttribute("aria-label", T("newToday"));
       b.append(art, txt, dot); b.addEventListener("click", () => { closeCompass(); open(s.id); }); return b; }));
     plaque(); refreshNew(); showTier();
+    if (zodiac) zodiac.setTexts(B.SIGNS.map((s) => `${B.g(s)} ${B.sname(s)}`));
   }
 
   /* ── "something new today" glow ── */

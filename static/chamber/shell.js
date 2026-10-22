@@ -11,7 +11,7 @@
 const TAU = Math.PI * 2;
 export const FW = 2 * 6 * Math.sin(Math.PI / 10);   // the width of one wall face (corner radius 6 m)
 const TILE = { stone: 1.7, oak: 1.3, velvet: .55 };   // metres per texture tile
-const N = 13;                                          // light points: ten candelabras (one per pillar), the window sill, the tarot candle, the oracle's candle
+const N = 14;                                          // light points: ten candelabras (one per pillar), the window sill, the tarot candle, the oracle's candle, the open chest
 
 /* uniforms shared by every shell material: the light points (xyz world, w intensity), their colour, the window */
 export function makeSconceUniforms(THREE) {

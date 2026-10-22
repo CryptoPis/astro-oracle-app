@@ -333,7 +333,27 @@ export function buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH }) {
   /* two more light points for the shell's shader (pools on the floor and walls, streaks on the boards): the tarot candle and
      the oracle's candle, so their flicker moves on the surfaces round them */
   { const at = (st) => { const c = st.candle; c.updateMatrixWorld(true); return c.localToWorld(new THREE.Vector3(0, c.userData.flameY, 0)); };
-    const a = at(stations.get("tarot")), b = at(stations.get("advisor")); SC.uSc.value[11].set(a.x, a.y, a.z, 0); SC.uSc.value[12].set(b.x, b.y, b.z, 0); }
+    const a = at(stations.get("tarot")), b = at(stations.get("advisor")); SC.uSc.value[11].set(a.x, a.y, a.z, 0); SC.uSc.value[12].set(b.x, b.y, b.z, 0);
+    const g = stations.get("gift"); g.grp.updateMatrixWorld(true); const c = g.grp.localToWorld(new THREE.Vector3(0, .5, 0)); SC.uSc.value[13].set(c.x, c.y, c.z, 0); }
+
+  /* fake reflections in the waxed floor: under each object a soft gradient of its own light (the ball's violet, the
+     candles' amber, the mirror's gold) stretched towards the room, broken by the boards and stronger at a grazing look
+     (Fresnel). One additive quad per object; the chest's grows when it opens. They stay when the models arrive. */
+  const reflMat = (color, s, open) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uColor: { value: new THREE.Color(color) }, uS: { value: s }, uOpen: open || { value: 0 }, uTime: F.clock },
+    vertexShader: "varying vec2 vUv; varying vec3 vW; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
+    fragmentShader: `uniform vec3 uColor; uniform float uS, uOpen, uTime; varying vec2 vUv; varying vec3 vW;
+      float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      void main() { float across = 1.0 - smoothstep(0.15, 0.5, abs(vUv.x - 0.5)), along = pow(1.0 - vUv.y, 1.6) * smoothstep(0.0, 0.08, 1.0 - vUv.y);
+        vec3 V = normalize(cameraPosition - vW); float graze = 0.3 + 0.7 * pow(1.0 - clamp(V.y, 0.0, 1.0), 1.5);
+        float plank = floor(vW.x / 0.16 + vW.z * 0.0), boards = 0.8 + 0.2 * h(vec2(plank, floor(vW.z / 1.3))) - 0.1 * smoothstep(0.46, 0.5, abs(fract(vW.x / 0.16) - 0.5));
+        float a = across * along * graze * boards * (uS + uOpen * 0.5) * (0.92 + 0.08 * sin(uTime * 7.0 + vW.x * 3.0));
+        gl_FragColor = vec4(uColor * a, a); }` });
+  const REFL = { tarot: [0xffb070, .2, 1.2, 1.3], sphere: [0x9b7cff, .32, .7, 1.2], advisor: [0xffb060, .38, .5, 1.4], dream: [0xffc890, .12, .8, 1.1],
+    chart: [0xffc890, .1, .9, 1.0], aura: [0xe2bd6a, .18, 1.1, 1.2], coffee: [0xffc890, .1, .7, 1.0], gift: [0xffb860, .08, .7, 1.1] };
+  for (const [id, [color, s, w, len]] of Object.entries(REFL)) { const st = stations.get(id); if (!st) continue;
+    const g = new THREE.PlaneGeometry(w, len).rotateX(-Math.PI / 2).translate(0, .006, len / 2 + .05), m = new THREE.Mesh(g, reflMat(color, s, id === "gift" ? st.open : null));
+    m.renderOrder = 2; m.userData.keep = true; m.position.y = -st.grp.position.y; st.grp.add(m); st.refl = m; }
 
   /* the objects cast and receive the shadows (not the moon window: the moonlight comes through it) */
   for (const s of stations.values()) if (s.id !== "moon") s.grp.traverse((o) => {
@@ -433,6 +453,7 @@ export function buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH }) {
     const k = flick(t, 0), kf = flick(t * (1 + busy * .9), 2.1) * (1 + busy * .35);
     central.intensity = 11 * k * (birthday ? 1.25 : 1); flameLight.intensity = 2.6 * kf;
     SC.uSc.value[11].w = .75 * flick(t * 1.13, 7.7); SC.uSc.value[12].w = 1.1 * kf;   // the table candle and the oracle's flame, on the shell
+    { const g = stations.get("gift"); SC.uSc.value[13].w = 3.2 * g.open.value * flick(t * .9, 3.3); }   // the open chest floods the floor and walls round it with gold
     shell.update(t, dt, camera); ambient.intensity = fill * k;
     const st = stations.get("num"); st.rings.forEach((p, i) => { if (!p.userData.target) p.rotation.z += dt * (.02 + i * .015) * (i % 2 ? -1 : 1); });
     smoke.userData.update(t); tNow = t;
@@ -454,6 +475,44 @@ export function buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH }) {
   const ecl = new THREE.Mesh(new THREE.TorusGeometry(ER, .014, 6, 160), new THREE.MeshBasicMaterial({ color: 0xe2bd6a, transparent: true, opacity: .55, fog: false }));
   ecl.rotation.x = Math.PI / 2; ecl.position.y = EY; scene.add(ecl);
   const skyGroup = new THREE.Group(); scene.add(skyGroup);
+  /* the zodiac on the dome: twelve gold dividers across the ecliptic ring, a fine second ring above it, and each sign's
+     constellation as faint gold lines between soft stars, above its part of the ring. The names are HTML labels
+     (labels.js, main.js), placed at zodiacAt[i]; nothing here is text. Shapes are simplified stick figures. */
+  const domeAt = (lon, e, r = 5.86) => { const a = Math.PI + lon * Math.PI / 180; return new THREE.Vector3(Math.cos(a) * Math.cos(e) * r, 4.2 + Math.sin(e) * r, -Math.sin(a) * Math.cos(e) * r); };
+  const zodiacAt = [];
+  { const bar = new THREE.CylinderGeometry(.012, .012, .5, 6), im = new THREE.InstancedMesh(bar, shell.mats.domeGold, 12), o = new THREE.Object3D();
+    for (let i = 0; i < 12; i++) { o.position.copy(domeAt(i * 30, ALT + .02, 5.72)); o.lookAt(0, 4.2, 0); o.rotateX(Math.PI / 2); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
+      zodiacAt.push(domeAt(i * 30 + 15, ALT + .07, 5.7)); }
+    scene.add(im);
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(5.7 * Math.cos(ALT + .1), .01, 6, 160), new THREE.MeshBasicMaterial({ color: 0xe2bd6a, transparent: true, opacity: .4, fog: false }));
+    ring2.rotation.x = Math.PI / 2; ring2.position.y = 4.2 + 5.7 * Math.sin(ALT + .1); scene.add(ring2); }
+  { const FIG = [   // [u, v] per star (u along the ring, v up the dome), then the lines as index pairs
+      [[[-1, -.3], [.1, .05], [.55, .25], [.9, .5]], [[0, 1], [1, 2], [2, 3]]],                                                              // Aries
+      [[[-.9, .7], [-.25, .15], [0, 0], [.3, .12], [.15, -.25], [.85, .75], [.7, -.6]], [[0, 1], [1, 2], [2, 3], [3, 5], [2, 4], [4, 6]]],     // Taurus
+      [[[-.7, .9], [-.6, .2], [-.5, -.6], [.1, .95], [.2, .25], [.35, -.55], [-.3, .55]], [[0, 1], [1, 2], [3, 4], [4, 5], [0, 3], [1, 6]]],   // Gemini
+      [[[0, .9], [0, .1], [-.6, -.6], [.6, -.5], [.05, -.2]], [[0, 1], [1, 4], [4, 2], [4, 3]]],                                                // Cancer
+      [[[-.9, -.4], [-.3, -.3], [.2, -.35], [.35, .2], [.1, .6], [.45, .85], [.75, .6]], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [1, 3]]],   // Leo
+      [[[-1, .3], [-.5, .1], [0, 0], [.35, .4], [.4, -.4], [.85, -.2], [.8, .7]], [[0, 1], [1, 2], [2, 3], [2, 4], [4, 5], [3, 6]]],           // Virgo
+      [[[-.6, -.4], [-.3, .4], [.3, .5], [.6, -.3], [0, -.8]], [[0, 1], [1, 2], [2, 3], [1, 3], [3, 4]]],                                       // Libra
+      [[[-1, .6], [-.8, .3], [-.5, .1], [-.2, -.1], [.15, -.35], [.5, -.4], [.8, -.15], [.85, .2]], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7]]],   // Scorpio
+      [[[-.6, -.3], [-.2, -.5], [.25, -.4], [.3, .1], [-.1, .25], [-.5, .15], [.7, .4]], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [3, 6]]],   // Sagittarius
+      [[[-.9, .4], [-.4, -.1], [.2, -.5], [.8, -.3], [.6, .3]], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0]]],                                      // Capricorn
+      [[[-.9, .5], [-.4, .3], [0, .45], [.3, .1], [.1, -.4], [.6, -.6], [.8, -.1]], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [3, 6]]],          // Aquarius
+      [[[-1, .6], [-.6, .3], [-.2, 0], [.2, -.3], [.6, -.5], [.9, -.2], [.75, .2]], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6]]],          // Pisces
+    ];
+    /* the app's own star patterns (CONST: the real stars of each sign, x right, y down, magnitude 1..3), else the simple ones */
+    if (B.CONST && B.SIGNS) B.SIGNS.forEach((s, i) => { const c = B.CONST[s]; if (c) FIG[i] = [c[0].map(([x, y, m]) => [(x - .5) * 2, (.5 - y) * 2, m]), c[1]]; });
+    const lp = [], sp = [], sz = [];
+    FIG.forEach(([stars, lines], i) => { const at = (u, v) => domeAt(i * 30 + 15 + u * 10, ALT + .21 + v * .09, 5.84);
+      for (const [a, b] of lines) { const A = at(...stars[a]), Bv = at(...stars[b]); lp.push(A.x, A.y, A.z, Bv.x, Bv.y, Bv.z); }
+      stars.forEach(([u, v, m], k) => { const p = at(u, v); sp.push(p.x, p.y, p.z); sz.push(m ? (m === 1 ? 1.6 : m === 2 ? 1.15 : .8) : k % 3 === 0 ? 1.4 : 1); }); });
+    const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(lp, 3));
+    const lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0xe8c77e, transparent: true, opacity: .46, depthWrite: false, fog: false }));
+    const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute("aS", new THREE.Float32BufferAttribute(sz, 1));
+    const stars = new THREE.Points(sg, new THREE.ShaderMaterial({ uniforms: { uTime: F.clock }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: "attribute float aS; uniform float uTime; varying float vA; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(aS * 260.0 / -mv.z, 2.0, 14.0); vA = 0.75 + 0.25 * sin(uTime * 1.3 + position.x * 7.0); }",
+      fragmentShader: "varying float vA; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; float a = (exp(-d * d * 9.0) + exp(-d * d * 60.0)) * 0.6 * vA; if (a < 0.01) discard; gl_FragColor = vec4(vec3(1.0, 0.9, 0.7) * a, a); }" }));
+    lines.renderOrder = stars.renderOrder = 3; scene.add(lines, stars); }
   const TINT = { sun: 0xffe7a0, moon: 0xe6e2ff, mercury: 0xc8d2ea, venus: 0xf6d6a8, mars: 0xff8a6a, jupiter: 0xf0c890, saturn: 0xe8d29a, uranus: 0x9fe6e0, neptune: 0x8fb0ff, pluto: 0xc9a6d8 };
   const skyAt = (lon, lift = 0) => { const a = Math.PI + lon * Math.PI / 180; return new THREE.Vector3(Math.cos(a) * (ER - lift), EY + lift * .3, -Math.sin(a) * (ER - lift)); };
   function setSky(sky) {
@@ -464,7 +523,7 @@ export function buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH }) {
       if (p.retro) { const r = F.glow(T.glow, 0xff5a6a, big * 1.9, .35); r.position.copy(g.position); skyGroup.add(r); } }
   }
 
-  return { scene, stations, update, central, flameLight, moonLight, ambient, birthday, night, engr, setSky, skyAt, setShadows, upgrade, shell, SC, glints, env: shell.env, heroGold,
+  return { scene, stations, update, central, flameLight, moonLight, ambient, birthday, night, engr, setSky, skyAt, setShadows, upgrade, shell, SC, glints, env: shell.env, heroGold, zodiacAt,
     focus(id) { focusId = id; },
     setBusy(on, path) { busy = on ? 1 : 0; busyBook = !!(on && path && path.startsWith("/api/dreams")); }, react, mat };
 }
@@ -529,6 +588,16 @@ function domeMaterial(THREE, clock) {
         float b = dot(d, vec3(-0.7071, 0.0, -0.7071)), band = exp(-b * b / 0.03) * (0.6 + 0.4 * n(p * 6.0 + uTime * 0.01));
         vec3 col = base + vec3(0.14, 0.09, 0.2) * band * (1.0 - inCap) + max(sky - base * 0.6, 0.0) * 0.95 * inCap;
         col += stars(p, 22.0, 0.4, 0.095, 1.0) * 1.7 + stars(p, 48.0, 0.55, 0.1, 7.0) * 1.0 + stars(p, 100.0, 0.65, 0.085, 13.0) * 0.7 + stars(p, 190.0, 0.7, 0.08, 19.0) * 0.45;
+        /* atmosphere: a slow violet-rose nebula drifting over the sky, a soft haze where the dome meets the walls (the
+           candles' smoke rising), and now and then a shooting star (one every ~11 s, 0.8 s long) */
+        { float neb = n(p * 3.2 + vec2(uTime * 0.008, -uTime * 0.005)) * 0.6 + n(p * 7.1 - vec2(uTime * 0.012, 0.0)) * 0.4;
+          col += vec3(0.16, 0.07, 0.22) * smoothstep(0.45, 0.85, neb) * 0.55 + vec3(0.2, 0.08, 0.14) * smoothstep(0.62, 0.95, neb) * 0.3 * (1.0 - th);
+          col += vec3(0.12, 0.07, 0.16) * smoothstep(0.62, 1.0, th) * (0.7 + 0.3 * n(vec2(atan(p.y, p.x) * 3.0, uTime * 0.05)));
+          float k = floor(uTime / 11.0), ph = (uTime - k * 11.0) / 0.8;
+          if (ph < 1.0) { vec2 a0 = (vec2(h(vec2(k, 1.0)), h(vec2(k, 2.0))) - 0.5) * 1.1, dir = normalize(vec2(h(vec2(k, 3.0)) - 0.5, h(vec2(k, 4.0)) - 0.5) + 1e-3);
+            vec2 head = a0 + dir * ph * 0.5, rel = p - head; float along = dot(rel, -dir), across = abs(dot(rel, vec2(-dir.y, dir.x)));
+            float tail = step(0.0, along) * (1.0 - smoothstep(0.0, 0.16, along)), px = max(fwidth(p.x), fwidth(p.y));
+            col += vec3(1.0, 0.92, 0.8) * tail * (1.0 - smoothstep(0.0, px * 1.5 + 0.002, across)) * sin(ph * 3.14159) * 1.2; } }
         col *= mix(0.62, 1.0, (1.0 - smoothstep(0.72, 1.0, th)));             // deeper towards the rim, where the dome meets the walls
         gl_FragColor = vec4(col, 1.0); }`,
   });

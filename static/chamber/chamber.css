@@ -279,3 +279,13 @@ html[data-ui="chamber"] #chat .msg.ai::before { content: ""; position: absolute;
 .ch-trb.harmonious { border-color: rgba(127,214,196,.5); } .ch-trb.challenging { border-color: rgba(224,96,122,.55); }
 /* focus: the gold ring of the app on every chamber control */
 .ch-btn:focus-visible, .ch-plaque:focus-visible, .ch-item:focus-visible, .ch-arrow:focus-visible, .ch-trb:focus-visible, .ch-tabs button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+/* HTML labels over 3D points (labels.js): the zodiac on the dome, the signs round the horoscope wheel. Moved by
+   transform only; shown while their part of the sky is in view. */
+.ch-zl-box, .ch-hz-box { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .5s ease; }
+.ch-zl-box.on, .ch-hz-box.on { opacity: 1; }
+.ch-zl, .ch-hz { position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform; transition: opacity .3s ease; color: var(--gold-hi, #f0d28e);
+  text-shadow: 0 0 4px rgba(6, 4, 18, .95), 0 0 10px rgba(6, 4, 18, .8), 0 0 14px rgba(226, 189, 106, .25); }
+.ch-zl { font: 600 .72rem/1 var(--oracle, serif); letter-spacing: .03em; padding: 3px 6px; }
+.ch-hz { font: 400 .95rem/1 "Noto Sans Symbols", "Segoe UI Symbol", "DejaVu Sans", serif; }
+@media (prefers-reduced-motion: reduce) { .ch-zl-box, .ch-hz-box, .ch-zl, .ch-hz { transition: none; } }

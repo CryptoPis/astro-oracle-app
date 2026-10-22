@@ -47,15 +47,13 @@ export function createStage({ THREE, engine, B, ui, F, X }) {
   const ring = (r, mat, tube = .01) => { const g = new THREE.TorusGeometry(r, tube, 6, 128); geos.push(g); const m = new THREE.Mesh(g, mat); wheel.add(m); return m; };
   ring(R_OUT, gold, .012); ring(R_MID, gold, .007); ring(R_IN, goldDim, .005);
   const tickGeo = new THREE.BoxGeometry(.006, R_OUT - R_MID, .006); geos.push(tickGeo);
+  const glyphAt = [];   // the signs' places on the wheel (wheel space): HTML labels follow them (labels.js), no text in a texture
   for (let i = 0; i < 12; i++) { const t = new THREE.Mesh(tickGeo, gold), p = at(i * 30, (R_OUT + R_MID) / 2); t.position.copy(p); t.rotation.z = Math.atan2(p.y, p.x) + Math.PI / 2; wheel.add(t);
-    const g = glyph(GLYPHS[i]); g.position.copy(at(i * 30 + 15, (R_OUT + R_MID) / 2)); wheel.add(g); }
+    glyphAt.push(at(i * 30 + 15, (R_OUT + R_MID) / 2)); }
   for (let d = 0; d < 360; d += 5) if (d % 30) { const m = new THREE.Mesh(tickGeo, goldDim), p = at(d, R_OUT - .025); m.scale.y = .2; m.position.copy(p); m.rotation.z = Math.atan2(p.y, p.x) + Math.PI / 2; wheel.add(m); }
-  function glyph(ch) {   // zodiac signs are symbols (as in the app's own wheel), drawn small in gold
-    const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d");
-    x.font = '40px "Noto Sans Symbols", "Segoe UI Symbol", "DejaVu Sans", serif'; x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#f0d28e"; x.fillText(ch + "︎", 32, 34);
-    const t = new THREE.CanvasTexture(c); disposables.push(t); const m = new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false }); disposables.push(m);
-    const s = new THREE.Sprite(m); s.scale.set(.09, .09, 1); return s;
-  }
+  let glyphs = null; const glyphW = glyphAt.map(() => new THREE.Vector3());
+  import(new URL("./labels.js" + new URL(import.meta.url).search, import.meta.url).href).then((L) => {
+    glyphs = L.createLabels(document.body, GLYPHS.map((ch, i) => ({ text: ch + "︎", title: B.sname(B.SIGNS[i]) })), { cls: "ch-hz" }); }).catch(() => {});
   const core = new THREE.Sprite(glowMat(0xffe2a8, .9)); core.scale.set(.12, .12, 1); wheel.add(core);
 
   /* ── planets and beams (rebuilt per period) ── */
@@ -165,7 +163,8 @@ export function createStage({ THREE, engine, B, ui, F, X }) {
       const arrived = arrivals.length ? Math.min(1, Math.max(0, (now - arrivals[arrivals.length - 1].t0 - 1600) / 900)) : 1;
       for (const b of beams) { const u = b.mesh.material.uniforms; u.uT.value = t; u.uOn.value = arrived; u.uSel.value += ((selected === b.item ? 1 : 0) - u.uSel.value) * .1; }
       core.material.opacity = .7 + .2 * Math.sin(t * 1.4);
+      if (glyphs) { wheel.updateMatrixWorld(); glyphAt.forEach((p, i) => glyphW[i].copy(p).applyMatrix4(wheel.matrixWorld)); glyphs.update(glyphW, engine.project, root.scale.x > .3 * fit); }
     },
-    end() { removeEventListener("resize", relayout); clear(); engine.scene.remove(root); for (const g of geos) g.dispose(); for (const d of disposables) d.dispose(); foot.remove(); ui.hud.classList.remove("ch-hud-dome"); ui.hud.replaceChildren(); },
+    end() { removeEventListener("resize", relayout); clear(); engine.scene.remove(root); if (glyphs) glyphs.dispose(); glyphs = null; for (const g of geos) g.dispose(); for (const d of disposables) d.dispose(); foot.remove(); ui.hud.classList.remove("ch-hud-dome"); ui.hud.replaceChildren(); },
   };
 }

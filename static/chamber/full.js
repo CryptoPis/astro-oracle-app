@@ -118,6 +118,7 @@ export async function createFull(THREE, B, ctx, mods) {
   const eye = new THREE.Vector3(0, EYE, 0), par = new THREE.Vector2(), parT = new THREE.Vector2(), tiltPar = new THREE.Vector2();
   const _r = new THREE.Vector3(), _u = new THREE.Vector3();
   let holdUntil = 0;   // the room holds its last frame while a sheet is being scrolled (engine.hold)
+  const hooks = new Set();   // called after every drawn frame (engine.onFrame): HTML labels that follow the 3D view
 
   /* ── pose: yaw/pitch in the room, or a focus on one object ── */
   const nav = { yaw: 0, yawT: 0, pitch: -.1, pitchT: -.1, tiltY: 0, tiltP: 0, tY: 0, tP: 0, up: false };
@@ -223,6 +224,7 @@ export async function createFull(THREE, B, ctx, mods) {
     if (compiling || (now < holdUntil && !focus && !warm)) { raf = requestAnimationFrame(frame); return; }   // hold the last frame
     if (warm) warmStep();
     if (post) post.render(scene, camera); else renderer.render(scene, camera);
+    for (const f of hooks) f(now);
     adaptStep(rawMs, now);
     frames++; if (frames === 2) { ctx._ready(); if (forcedGfx) loadTextures(); }   // a forced level needs no measuring
     if (frames >= mStart && samples.length < TR.WINDOW) { samples.push(rawMs); if (samples.length === TR.WINDOW) decide(TR.windowAverage(samples)); }
@@ -264,6 +266,7 @@ export async function createFull(THREE, B, ctx, mods) {
     get gfx() { return gfx; }, get gfxMeasuredMs() { return measured; }, get gfxMeasures() { return measures.slice(); }, texReady, setGfx,
     get quality() { return { ...quality }; },
     hold(ms) { holdUntil = Math.max(holdUntil, performance.now() + ms); },
+    onFrame(fn) { hooks.add(fn); return () => hooks.delete(fn); },
     index, get up() { return nav.up; },
     turnTo(i) { if (focused) return; nav.up = false; nav.pitchT = -.1; const cur = nav.yawT; let target = i * STEP; while (target - cur > Math.PI) target -= TAU; while (cur - target > Math.PI) target += TAU; nav.yawT = target; kick(); ctx.onTurned(((i % 10) + 10) % 10); },
     step(d) { api.turnTo(index() + d); },
@@ -303,7 +306,7 @@ export async function createFull(THREE, B, ctx, mods) {
     stationCenter(id) { const s = room.stations.get(id); return s && s.center.clone(); },
     kick,
     dispose() {
-      paused = true; if (raf) cancelAnimationFrame(raf); raf = 0;
+      paused = true; if (raf) cancelAnimationFrame(raf); raf = 0; hooks.clear();
       cv.removeEventListener("pointerdown", down); removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up);
       removeEventListener("resize", resize); document.removeEventListener("visibilitychange", vis); removeEventListener("deviceorientation", winTilt);
       try { if (tgo && tgo.stop) { tgo.stop(); B.tg.offEvent("deviceOrientationChanged", tgTilt); } } catch {}
