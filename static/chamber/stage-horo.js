@@ -23,7 +23,7 @@ const R_OUT = .95, R_MID = .78, R_IN = .56, R_NATAL = .44, R_TRANSIT = 1.1;
 
 export function createStage({ THREE, engine, B, ui, F, X }) {
   const tx = (k) => (TX[B.S.lang] || TX.en)[k], el = B.el, cam = engine.camera;
-  const root = new THREE.Group(), wheel = new THREE.Group(); root.add(wheel); engine.scene.add(root);
+  const root = new THREE.Group(), wheel = new THREE.Group(); root.add(wheel); root.userData.stageOwned = true; engine.scene.add(root);   // stage-owned: shown over the painted dome
   const disposables = [], glowMat = (color, op = 1) => { const m = new THREE.SpriteMaterial({ map: X.T.glow, color, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }); disposables.push(m); return m; };
   const gold = new THREE.MeshBasicMaterial({ color: 0xe2bd6a, transparent: true, opacity: .85, fog: false }), goldDim = gold.clone(); goldDim.opacity = .35;
   disposables.push(gold, goldDim);

@@ -149,7 +149,7 @@ export async function createFull(THREE, B, ctx, mods) {
   const roomLook = (out) => out.set(Math.sin(nav.yaw + nav.tiltY) * Math.cos(nav.pitch + nav.tiltP), Math.sin(nav.pitch + nav.tiltP), -Math.cos(nav.yaw + nav.tiltY) * Math.cos(nav.pitch + nav.tiltP)).add(pose.pos);
   const index = () => ((Math.round(nav.yaw / STEP) % 10) + 10) % 10;
 
-  const painted = (id) => P && scenes.has(id);
+  const painted = (id) => P && scenes.has(id) && id !== "horo";   // a station with its own painted camera (the dome keeps the room's)
   /* a painted station's camera at rest, at the glide's end ("panel": a little closer, raised over the panel; "stage": the
      stage's own angle and closeness) */
   function paintedPose(id, mode) {
@@ -333,6 +333,7 @@ export async function createFull(THREE, B, ctx, mods) {
       renderer.clear();
       aim(q, W, H);
       if (!q.dome && painted(q.id)) scenes.draw(q.id, scene, camera, W, H, { time, par, keep: orbKeep, soft: focused === q.id ? pose.soft : 0 });
+      else if ((q.dome || q.id === "horo") && P && scenes.has("horo")) scenes.draw("horo", scene, camera, W, H, { time, par, keep: orbKeep, sx: q.sx, sy: q.sy });
       else renderer.render(scene, camera);
     }
     if (rt) { rt.scissorTest = false; renderer.setRenderTarget(rt); } else renderer.setScissorTest(false);

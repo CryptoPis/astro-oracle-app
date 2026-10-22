@@ -47,6 +47,10 @@ export const CONF = {
   /* the coffee cup: the painting shows the cup turned over on its saucer (the reading's moment); the real cup, porcelain
      with its gold rim and the grounds swirling, comes in the stage, over the painting out of focus */
   coffee: { el: 0, az: 0, fov: 40, k: 1, hero: true, keep: (st, soft) => soft > .5 ? [st.cup] : [], stage: "room", panelZoom: 1.02, panelOff: .22 },
+  /* the star dome: the painting seen straight up; the room's camera keeps looking up (the zodiac wheel of the stage and
+     the signs' labels sit over it); the plate stays put on the screen; a few constellations are traced on its sky */
+  horo: { el: 0, az: 0, fov: 66, k: 1, fixed: true, keep: () => [],
+    lines: [[0.22, 0.30, 0.28, 0.33], [0.28, 0.33, 0.33, 0.33], [0.33, 0.33, 0.38, 0.36], [0.38, 0.36, 0.40, 0.42], [0.40, 0.42, 0.47, 0.41], [0.47, 0.41, 0.46, 0.36], [0.46, 0.36, 0.38, 0.36], [0.62, 0.30, 0.66, 0.35], [0.66, 0.35, 0.70, 0.32], [0.70, 0.32, 0.74, 0.37], [0.74, 0.37, 0.78, 0.33], [0.36, 0.60, 0.40, 0.62], [0.40, 0.62, 0.44, 0.64], [0.33, 0.55, 0.40, 0.62], [0.47, 0.70, 0.44, 0.64], [0.62, 0.56, 0.66, 0.62], [0.66, 0.62, 0.70, 0.68], [0.58, 0.64, 0.66, 0.62], [0.66, 0.62, 0.73, 0.59]] },
   /* the gift chest: the painting shows it open, the gold glowing (the gift waiting); in the stage a real chest stands
      closed over the painting out of focus and opens under the finger (Poly Haven "treasure_chest", CC0, see
      docs/ASSETS.md), its lid on a hinge at the back, scaled to the room's chest so the stage, the glow inside and the
@@ -95,6 +99,8 @@ uniform vec4 uMoon;     // a painted moon: centre (plate UV), radius (of the pla
 uniform vec3 uSun;      // tonight's sun round the moon (x: right, z: towards us)
 uniform vec4 uGa, uGb;  // a painted glass: corners TL, TR (uGa) and BR, BL (uGb), plate UV; uGlass = on
 uniform float uGlass;
+uniform vec4 uSeg[24];  // constellation lines on a painted sky (plate UV), uSegN of them
+uniform float uSegN;
 varying vec2 vUv;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -165,6 +171,15 @@ void main() {
       col += g * 0.55 * gm * uLife * smoothstep(0.35, 1.0, q.y);
     }
   }
+  if (uSegN > 0.0) {   // the constellations: thin gold lines, a light running along them, the stars twinkling
+    vec2 a = vec2(uRect.z / uRect.w, 1.0); float g = 0.0, st = 0.0;
+    for (int i = 0; i < 24; i++) { if (float(i) >= uSegN) break; vec4 sg = uSeg[i];
+      vec2 pa = (cu - sg.xy) * a, ba = (sg.zw - sg.xy) * a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0), d = length(pa - ba * h);
+      float run = 0.5 + 0.5 * sin(uTime * 0.7 - float(i) * 0.8 + h * 3.0);
+      g += smoothstep(0.0022, 0.0, d) * (0.25 + 0.45 * run) + smoothstep(0.01, 0.0, d) * 0.06;
+      st += smoothstep(0.0055, 0.0, length(pa)) * (0.7 + 0.3 * sin(uTime * 2.1 + float(i) * 1.7)) + smoothstep(0.0055, 0.0, length(pa - ba)); }
+    col += vec3(0.95, 0.78, 0.45) * g * 0.55 * uReady + vec3(1.0, 0.94, 0.82) * min(st, 1.0) * 0.8 * uReady;
+  }
   float L = texture2D(tLight, cu).r;
   float inside = smoothstep(0.0, 0.02, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)) + 0.01);
   col = mix(night, col, inside * uReady);
@@ -201,7 +216,7 @@ export async function createScenes({ THREE, renderer, room, B, V, level, STATION
     tMap: { value: blank }, tLight: { value: blank }, uRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uView: { value: new THREE.Vector2(1, 1) },
     uTex: { value: new THREE.Vector2(1, 1) }, uPar: { value: new THREE.Vector2() }, uBlur: { value: 0 }, uReady: { value: 0 }, uTime: { value: 0 },
     uFade: { value: 1 }, uLod0: { value: 0 }, uLife: { value: B.reduced ? 0 : 1 }, uMoon: { value: new THREE.Vector4() }, uSun: { value: new THREE.Vector3() },
-    uGa: { value: new THREE.Vector4() }, uGb: { value: new THREE.Vector4() }, uGlass: { value: 0 },
+    uGa: { value: new THREE.Vector4() }, uGb: { value: new THREE.Vector4() }, uGlass: { value: 0 }, uSeg: { value: Array.from({ length: 24 }, () => new THREE.Vector4()) }, uSegN: { value: 0 },
   };
   try { const m = B.moonNow(), a = (m.age_days || 0) / 29.53 * Math.PI * 2; U.uSun.value.set(Math.sin(a), 0, -Math.cos(a)); } catch {}
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: FS, depthTest: false, depthWrite: false });
@@ -300,15 +315,17 @@ export async function createScenes({ THREE, renderer, room, B, V, level, STATION
     const c = want(id), P = plates[id], f = fitOf(id), pl = placement(id, W, H);
     const soft = opts.soft || 0, D = pose(id, W, H).D, d = Math.max(.05, camera.position.distanceTo(f.T)), zoom = soft > 0 ? Math.min(Math.max(D / d, 1 + soft * .35), 1.5) : D / d;   // a room-camera stage: the backdrop grows a little, never huge
     _p.copy(f.T).project(camera);
-    const px = (_p.x + 1) / 2 * W, py = (1 - _p.y) / 2 * H, ph = pl.ph * zoom, pw = pl.pw * zoom;
+    let px = (_p.x + 1) / 2 * W, py = (1 - _p.y) / 2 * H, ph = pl.ph * zoom, pw = pl.pw * zoom;
+    if (CONF[id].fixed) { const z = opts.fixedZoom || 1; px = pl.sx + (opts.sx || 0); py = pl.sy + (opts.sy || 0); ph = pl.ph * z; pw = pl.pw * z; }
     U.uRect.value.set(px - P.anchor[0] * pw, py - P.anchor[1] * ph, pw, ph);
     U.uView.value.set(W, H);
     U.uLod0.value = c && c.ready ? Math.max(0, Math.log2(c.h / (ph * renderer.getPixelRatio()))) : 0;
-    U.uBlur.value = Math.max(soft * 2.6, Math.min(2.4, Math.max(0, zoom - 1.04) * 5));
+    U.uBlur.value = CONF[id].fixed ? 0 : Math.max(soft * 2.6, Math.min(2.4, Math.max(0, zoom - 1.04) * 5));
     if (c && c.ready) { U.tMap.value = c.tex; U.tLight.value = c.light; U.uTex.value.set(c.w, c.h); c.shown = Math.min(1, (performance.now() - c.at) / 450); c.used = performance.now(); }
     else { U.tMap.value = blank; U.tLight.value = blank; U.uTex.value.set(1, 1); }
     U.uReady.value = c && c.ready ? c.shown * c.shown * (3 - 2 * c.shown) : 0;
     if (P.moon) U.uMoon.value.set(P.moon[0], P.moon[1], P.moon[2], 1); else U.uMoon.value.set(0, 0, 1, 0);
+    const ln = CONF[id].lines || []; ln.forEach((l, i) => U.uSeg.value[i].set(l[0], l[1], l[2], l[3])); U.uSegN.value = ln.length;
     if (P.glass) { const g = P.glass; U.uGa.value.set(g[0][0], g[0][1], g[1][0], g[1][1]); U.uGb.value.set(g[2][0], g[2][1], g[3][0], g[3][1]); U.uGlass.value = 1; } else U.uGlass.value = 0;
     U.uTime.value = opts.time; U.uPar.value.copy(opts.par || _zero); U.uFade.value = 1 - soft * .42;
     if (CONF[id].tick) CONF[id].tick(room.stations.get(id), opts.time);

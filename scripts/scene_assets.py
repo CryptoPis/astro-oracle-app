@@ -56,6 +56,8 @@ PLATES = {
     "coffee": {"src": "03_51_16 PM.png", "crop": [0.04, 0, 0.94, 1], "anchor": (0.53, 0.55), "size": 0.4},
     # the painted chest, open and glowing, stays; the stage brings a real CC0 chest to open
     "gift": {"src": "03_39_05 PM.png", "crop": [0.04, 0, 0.88, 1], "top": 0.5, "anchor": (0.46, 0.5), "size": 0.66},
+    # the star dome, seen straight up: the room's own camera looks up at it, the zodiac wheel and the labels over it
+    "horo": {"src": "03_39_51 PM.png", "crop": [0.17, 0, 0.83, 1], "top": 0.5, "anchor": (0.5, 0.5), "size": 0.9},
 }
 
 
