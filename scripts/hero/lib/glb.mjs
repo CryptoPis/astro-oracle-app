@@ -14,7 +14,7 @@ import * as THREE from "three";
 /* ratio < 1: the Medium version, simplified by meshopt (about `ratio` of the triangles, within `error` of the shape) */
 export async function writeGLB(asset, file, { ratio = 1, error = .002 } = {}) {
   const doc = new Document(), buf = doc.createBuffer(), scene = doc.createScene(asset.name), mats = new Map(), byName = new Map();
-  const root = doc.createNode(asset.name); scene.addChild(root);
+  const root = doc.createNode(`asset_${asset.name}`); scene.addChild(root);   // never the name of one of its nodes (the loader would rename one)
   /* UVs (metres times a density) are stored in 0..1 over the asset's own range, so they quantize to 12 bits like the
      rest; the runtime gives every texture of the asset repeat = range and offset = min (root extras: uv) */
   const lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];

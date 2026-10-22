@@ -23,6 +23,7 @@ TIERS = {"high": "&tier=full&gfx=high", "medium": "&tier=full&gfx=medium", "lite
 # station: the follow-up action shot as "<station>-2" (None: one shot)
 STATIONS = {
     "room": None,
+    "up": None,
     "tarot": "tarot",
     "sphere": "sphere",
     "moon": None,
@@ -53,6 +54,7 @@ def main() -> None:
     ap.add_argument("--only", nargs="*", default=None)
     ap.add_argument("--lang", default="ka")
     ap.add_argument("--out", type=Path, default=ROOT / "dist" / "screens" / "chamber-stations")
+    ap.add_argument("--no-hero", action="store_true", help="keep the simple objects (?hero=0), for before/after")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     httpd = serve()
@@ -66,23 +68,35 @@ def main() -> None:
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.on("console", lambda m: errors.append(m.text) if m.type == "error" and "favicon" not in m.text and "404" not in m.text else None)
-            page.goto(base + TIERS[tier])
+            page.goto(base + TIERS[tier] + ("&hero=0" if args.no_hero else ""))
             page.wait_for_function("window.__chamber && document.getElementById('splash').hidden", timeout=30000)
             page.evaluate("Promise.race([window.__chamber.engine.texReady || Promise.resolve(), new Promise((r) => setTimeout(r, 20000))])")
+            # the hero assets arrive after the photographic set: wait for all of them (FULL only)
+            page.evaluate("window.__chamber.engine.heroes ? Promise.race([window.__chamber.engine.heroes, new Promise((r) => setTimeout(r, 90000))]) : null")
             page.wait_for_timeout(1500)
             for sid, follow in STATIONS.items():
                 if args.only and sid not in args.only:
                     continue
                 name = f"{args.label}-{tier}-{sid}"
-                if sid != "room":
+                if sid == "up":
+                    page.evaluate("window.__chamber.up(true)")
+                elif sid != "room":
                     page.evaluate(f"window.__chamber.open('{sid}')")
                 page.wait_for_timeout(2600)
                 page.screenshot(path=str(args.out / f"{name}.png"))
                 if follow and tier != "lite":
+                    try:
+                        page.wait_for_selector("#chHud .ch-act", timeout=15000)
+                    except Exception:
+                        print(tier, sid, "no stage button; focused:", page.evaluate("window.__chamber.engine.focused"), errors[-3:])
+                        continue
                     page.evaluate(FOLLOW[follow])
                     page.wait_for_timeout(3200)
                     page.screenshot(path=str(args.out / f"{name}-2.png"))
-                if sid != "room":
+                if sid == "up":
+                    page.evaluate("window.__chamber.up(false)")
+                    page.wait_for_timeout(1200)
+                elif sid != "room":
                     for _ in range(2):
                         if page.evaluate("!!window.__chamber.engine.focused || document.getElementById('scroller').classList.contains('ch-open')"):
                             page.evaluate("window.__astro.back()")

@@ -13,7 +13,7 @@ export default {
   build() {
     const rnd = rng(19), wood = [], gold = [], cloth = [], wax = [], deckEdge = [], deckTop = [], box = [], boxGold = [], lid = [], lidGold = [];
     /* the top: a disc with an ogee edge, an apron ring under it */
-    wood.push(lathe([[0, .776], [.6, .776], [.615, .782], [.622, .795], [.618, .806], [.624, .816], [.62, .825], [0, .825]], 72));
+    wood.push(boxUV(lathe([[0, .776], [.6, .776], [.615, .782], [.622, .795], [.618, .806], [.624, .816], [.62, .825], [0, .825]], 72), 1.4));
     wood.push(lathe([[.5, .70], [.53, .705], [.535, .77], [.5, .776]], 64));
     /* the pedestal: a turned baluster with knops and rings, from the legs' block up to the top */
     wood.push(lathe([[0, .17], [.085, .17], [.09, .2], [.075, .23], [.06, .27], [.072, .3], [.082, .33], [.07, .36], [.05, .42], [.046, .52], [.056, .56], [.07, .6],

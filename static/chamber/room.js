@@ -387,7 +387,7 @@ export function buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH }) {
     if (kind === "quill") R.quill = 1;
     if (kind === "compat") { const st = stations.get("chart");
       if (R.compat) st.grp.remove(R.compat.grp);
-      const a = constellation(.1, 5), b = constellation(.1, 9), grp = new THREE.Group(); grp.add(a, b); grp.position.set(0, 1.05, .05); st.grp.add(grp);
+      const a = constellation(.1, 5), b = constellation(.1, 9), grp = new THREE.Group(); grp.add(a, b); grp.position.set(0, 1.05, .05); grp.userData.stageOwned = true; st.grp.add(grp);
       R.compat = { grp, a, b, t0: clockNow() }; }
   }
   let tNow = 0, focusId = null; const clockNow = () => tNow;

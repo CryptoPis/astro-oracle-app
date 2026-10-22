@@ -17,15 +17,16 @@
     "coin",
     "gem"
    ],
+   "contact": true,
    "high": {
     "path": "chest.glb",
-    "bytes": 293676,
-    "gzip": 110836
+    "bytes": 293680,
+    "gzip": 110842
    },
    "medium": {
     "path": "chest-m.glb",
-    "bytes": 196860,
-    "gzip": 100033
+    "bytes": 161336,
+    "gzip": 78806
    }
   },
   {
@@ -38,15 +39,170 @@
     "wax",
     "cardBack"
    ],
+   "contact": true,
    "high": {
     "path": "tarot.glb",
-    "bytes": 248432,
-    "gzip": 133853
+    "bytes": 250576,
+    "gzip": 137208
    },
    "medium": {
     "path": "tarot-m.glb",
-    "bytes": 151684,
-    "gzip": 99695
+    "bytes": 117032,
+    "gzip": 78148
+   }
+  },
+  {
+   "name": "sphere",
+   "station": "sphere",
+   "mats": [
+    "oak",
+    "gold"
+   ],
+   "contact": true,
+   "high": {
+    "path": "sphere.glb",
+    "bytes": 101044,
+    "gzip": 47800
+   },
+   "medium": {
+    "path": "sphere-m.glb",
+    "bytes": 43348,
+    "gzip": 30405
+   }
+  },
+  {
+   "name": "advisor",
+   "station": "advisor",
+   "mats": [
+    "gold",
+    "wax"
+   ],
+   "contact": true,
+   "high": {
+    "path": "advisor.glb",
+    "bytes": 79840,
+    "gzip": 36578
+   },
+   "medium": {
+    "path": "advisor-m.glb",
+    "bytes": 34156,
+    "gzip": 20990
+   }
+  },
+  {
+   "name": "dream",
+   "station": "dream",
+   "mats": [
+    "oak",
+    "leather",
+    "parchment",
+    "gold"
+   ],
+   "contact": true,
+   "high": {
+    "path": "dream.glb",
+    "bytes": 72572,
+    "gzip": 30155
+   },
+   "medium": {
+    "path": "dream-m.glb",
+    "bytes": 47772,
+    "gzip": 22721
+   }
+  },
+  {
+   "name": "num",
+   "station": "num",
+   "mats": [
+    "gold"
+   ],
+   "contact": false,
+   "high": {
+    "path": "num.glb",
+    "bytes": 227332,
+    "gzip": 106913
+   },
+   "medium": {
+    "path": "num-m.glb",
+    "bytes": 157908,
+    "gzip": 84271
+   }
+  },
+  {
+   "name": "chart",
+   "station": "chart",
+   "mats": [
+    "oak",
+    "parchment",
+    "gold"
+   ],
+   "contact": true,
+   "high": {
+    "path": "chart.glb",
+    "bytes": 77056,
+    "gzip": 34665
+   },
+   "medium": {
+    "path": "chart-m.glb",
+    "bytes": 38112,
+    "gzip": 22832
+   }
+  },
+  {
+   "name": "aura",
+   "station": "aura",
+   "mats": [
+    "gold",
+    "oak"
+   ],
+   "contact": true,
+   "high": {
+    "path": "aura.glb",
+    "bytes": 361136,
+    "gzip": 169859
+   },
+   "medium": {
+    "path": "aura-m.glb",
+    "bytes": 259452,
+    "gzip": 141689
+   }
+  },
+  {
+   "name": "coffee",
+   "station": "coffee",
+   "mats": [
+    "oak",
+    "porcelain",
+    "gold"
+   ],
+   "contact": true,
+   "high": {
+    "path": "coffee.glb",
+    "bytes": 143736,
+    "gzip": 74698
+   },
+   "medium": {
+    "path": "coffee-m.glb",
+    "bytes": 66936,
+    "gzip": 44465
+   }
+  },
+  {
+   "name": "moon",
+   "station": "moon",
+   "mats": [
+    "gold"
+   ],
+   "contact": false,
+   "high": {
+    "path": "moon.glb",
+    "bytes": 56164,
+    "gzip": 29540
+   },
+   "medium": {
+    "path": "moon-m.glb",
+    "bytes": 39864,
+    "gzip": 25451
    }
   }
  ],
