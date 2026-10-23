@@ -363,7 +363,8 @@ export async function createFull(THREE, B, ctx, mods) {
      later in the background (the photographs' pass). A cold shader cache is what made the first boot slow */
   const compiled = P ? scenes.compileFirst(scene, camera, STATIONS[0].id).catch(() => {})   // the first painting's object and the plate only
     : renderer.compileAsync(scene, camera).catch(() => {});
-  compiled.then(() => { mStart = frames + TR.SETTLE; performance.mark("chamber-compiled"); });
+  compiled.then(() => { mStart = frames + TR.SETTLE; });
+  compiled.then(() => performance.mark("chamber-compiled"));
   await Promise.race([compiled, new Promise((r) => setTimeout(r, 2500))]);
   kick();
   performance.mark("chamber-first-kick");
