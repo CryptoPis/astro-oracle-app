@@ -3,6 +3,7 @@
      motto written along the arc in the person's language (it changes with the station, a slow crossfade);
    - the sigil: each station's own seal (a star polygon {n/k} in a circle, made here, not drawn by hand) above its name
      on the plaque; it draws itself when the station comes into view;
+   - the frame: a thin gilded double rule round the screen with a flourish in each corner, the same on every station;
    - parallax: the arch and the sigil drift a few pixels with the tilt or the finger, against the painting (none with
      reduced motion). */
 const NS = "http://www.w3.org/2000/svg";
@@ -52,6 +53,11 @@ export function createMagic({ root, B, T, engine }) {
   const sigC = el("circle", { cx: 50, cy: 50, r: 44, class: "o" }), sigP = el("path", { class: "s" });
   sig.append(sigC, sigP);
   const plaque = root.querySelector("#chPlaque"); if (plaque) plaque.prepend(sig);
+  /* ── the frame ── */
+  const frame = document.createElement("div"); frame.className = "ch-frame"; frame.setAttribute("aria-hidden", "true");
+  for (const c of ["tl", "tr", "bl", "br"]) { const f = el("svg", { class: c, viewBox: "0 0 46 46" });
+    f.append(el("path", { d: "M1 38V11Q1 1 11 1H38M6 28V13Q6 6 13 6H28M17 1Q17 9 9 9" }), el("circle", { cx: 11, cy: 11, r: 1.8 })); frame.append(f); }
+  root.prepend(frame);
   root.append(arch);
 
   let cur = null, swap = 0;
@@ -74,5 +80,5 @@ export function createMagic({ root, B, T, engine }) {
     off = engine.onFrame(() => { const p = engine.parallax; if (!p) return; if (Math.abs(p.x - lx) + Math.abs(p.y - ly) < .002) return; lx = p.x; ly = p.y;
       root.style.setProperty("--px", lx.toFixed(3)); root.style.setProperty("--py", ly.toFixed(3)); });
   }
-  return { show, seal: (id) => sealPath(...(SEALS[id] || SEALS.tarot)), dispose() { off && off(); arch.remove(); sig.remove(); } };
+  return { show, seal: (id) => sealPath(...(SEALS[id] || SEALS.tarot)), dispose() { off && off(); arch.remove(); sig.remove(); frame.remove(); } };
 }

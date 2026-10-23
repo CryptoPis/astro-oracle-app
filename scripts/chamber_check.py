@@ -132,28 +132,19 @@ def overlays_over_sheets(page, tier):
     return fails
 
 
-CLOTH = .836   # the tarot table's velvet surface (static/chamber/room.js, scripts/hero/assets/tarot.mjs)
-CARD_WATCH = """() => { const e = window.__chamber.engine, T = e.THREE, v = new T.Vector3(); window.__cardLow = 9; window.__cardWatch = true;
-  const tick = () => { e.scene.traverse((o) => { const u = o.userData; if (!u || !u.face || !u.body || !u.card) return;   // the drawn cards
-      const edge = u.body.children[0]; if (!edge.geometry.boundingBox) edge.geometry.computeBoundingBox(); const bb = edge.geometry.boundingBox;
-      for (const x of [bb.min.x, bb.max.x]) for (const y of [bb.min.y, bb.max.y]) for (const z of [bb.min.z, bb.max.z]) {
-        v.set(x, y, z).applyMatrix4(edge.matrixWorld); window.__cardLow = Math.min(window.__cardLow, v.y); } });
-    if (window.__cardWatch) requestAnimationFrame(tick); };
-  requestAnimationFrame(tick); }"""
-
-
 def deep_tarot(page, cdp):
-    """Three full tarot draws (shuffle, pull, server draw, flips, reading) then back: card faces must be released, and no
-    drawn card may dip into the cloth at any frame (bug 2026-10-22: a face-up card sank and lost a corner under the velvet)."""
+    """Three full tarot draws (shuffle, pull, server draw, flips, reading) then back: the cards are HTML over the painting
+    (Phase 2.5), so no GPU object may grow, and leaving the table must take every card element with it."""
     from scripts.chamber_videos import tarot_flow
     base = heap(page, cdp)
-    page.evaluate(CARD_WATCH)
     for k in range(3):
         tarot_flow(page, three=k % 2 == 0)
         for _ in range(2):                                          # the reading panel, then the table
             page.evaluate("window.__astro.back()")
             page.wait_for_timeout(1400)
-    low = page.evaluate("(() => { window.__cardWatch = false; return window.__cardLow; })()")
+    page.evaluate("window.__chamber.close()")
+    page.wait_for_timeout(1400)
+    low = page.evaluate("document.querySelectorAll('.tt-card').length")   # cards left behind after the table closed
     after = heap(page, cdp)
     ok = after["textures"] <= base["textures"] and after["geometries"] <= base["geometries"]
     return ok, base, after, low
@@ -245,11 +236,11 @@ def main():
             if tier == "full":
                 ok, b0, b1, low = deep_tarot(page, cdp)
                 print(f"full: 3 tarot draws · GPU geometries/textures {b0['geometries']}/{b0['textures']} -> {b1['geometries']}/{b1['textures']}"
-                      f" · lowest card corner {low:.4f} m (cloth {CLOTH})")
+                      f" · cards left after closing {low}")
                 if not ok:
                     fails.append("full: tarot draws leaked GPU objects")
-                if low < CLOTH:
-                    fails.append(f"full: a drawn card went {1000 * (CLOTH - low):.1f} mm into the cloth")
+                if low:
+                    fails.append(f"full: {low} tarot cards stayed on the screen after the table closed")
                 if page.evaluate("document.getElementById('chCoinVal').textContent") == "1,250":
                     fails.append("full: tarot draws paid no reward")
             all_fails += fails

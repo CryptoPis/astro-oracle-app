@@ -255,6 +255,7 @@ export async function start(B) {
   async function open(id) {
     if (state.opening) return; const s = byId(id); if (!s) return;
     state.opening = true; B.haptic.tap(); sound.play("pick");
+    oneSheet("station");   // one sheet at a time: the list of practices and a bottom sheet close first
     if (state.stage || (state.panel && state.station !== id)) leaveCurrent();   // e.g. another object chosen from the compass
     state.station = id;
     if (["tarot", "horo", "moon"].includes(id)) B.store.set("astro.chSeen." + id, B.todayKey());
@@ -275,7 +276,15 @@ export async function start(B) {
   function covered() { return state.panel || !!state.stage || state.compass || state.intro || !!B.S.sheetOpen || !!B.S.onboarding; }
 
   /* ── compass (direct access, also for screen readers) ── */
-  function openCompass() { state.compass = true; root.classList.add("compass-on"); const c = $("#chCompass"); c.hidden = false; requestAnimationFrame(() => c.classList.add("on")); refreshNew(); syncBack();
+  /* only one sheet is ever open: the list of practices, a station's panel (or stage) and a bottom sheet (a planet) close
+     each other; `who` is the one about to open */
+  function oneSheet(who) {
+    if (who !== "compass") closeCompass();
+    if (who !== "sheet" && B.S.sheetOpen && B.Sheet) B.Sheet.close();
+    if (who === "compass" && (state.panel || state.stage || engine.focused)) closeAll();
+  }
+  B.S.onSheetOpen = () => oneSheet("sheet");
+  function openCompass() { oneSheet("compass"); state.compass = true; root.classList.add("compass-on"); const c = $("#chCompass"); c.hidden = false; requestAnimationFrame(() => c.classList.add("on")); refreshNew(); syncBack();
     setTimeout(() => { const f = c.querySelector(".ch-item"); f && f.focus({ preventScroll: true }); }, 60); }
   function closeCompass() { if (!state.compass) return; state.compass = false; root.classList.remove("compass-on"); const c = $("#chCompass"); c.classList.remove("on"); setTimeout(() => { if (!state.compass) c.hidden = true; }, 300); syncBack(); $("#chCompassBtn").focus({ preventScroll: true }); }
 

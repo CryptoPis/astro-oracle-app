@@ -84,20 +84,23 @@ def drag(page, a, b, steps=16):
 def tarot_flow(page, three):
     page.evaluate("window.__chamber.open('tarot')")
     page.wait_for_timeout(2600)
+    page.click(f".ch-hud .seg button[data-v='{'three' if three else 'daily'}']")   # the spread is remembered: always say which
+    page.wait_for_timeout(300)
     if three:
-        page.click(".ch-hud .seg button[data-v='three']")
         page.wait_for_timeout(900)
         page.fill(".ch-q", "რა მელის ამ თვეში?")
         page.wait_for_timeout(600)
     d = dbg(page)["deck"]
     drag(page, (d["x"] - 90, d["y"]), (d["x"] + 90, d["y"]))      # a swipe across the deck: the riffle
-    page.wait_for_timeout(2600)
+    page.wait_for_function("(() => { const d = window.__chamber.state.stage.debug(); return d.mode === 'fan' && !d.busy && d.fan.length; })()", timeout=15000)
+    page.wait_for_timeout(900)                                    # the fan settles
     for _ in range(3 if three else 1):
         fan = dbg(page)["fan"]
         c = fan[len(fan) // 2]
         drag(page, (c["x"], c["y"]), (c["x"], c["y"] - 150), steps=18)
         page.wait_for_timeout(1300)
-    page.wait_for_timeout(2600)                                   # the server draws, the cards shimmer
+    page.wait_for_function("window.__chamber.state.stage.debug().mode === 'flip'", timeout=15000)   # the server draws, the cards shimmer
+    page.wait_for_timeout(600)
     for s in dbg(page)["slots"]:
         drag(page, (s["x"], s["y"] + 30), (s["x"], s["y"] - 60), steps=14)   # turned over by hand
         page.wait_for_timeout(1500)

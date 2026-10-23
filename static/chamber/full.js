@@ -336,7 +336,7 @@ export async function createFull(THREE, B, ctx, mods) {
       else { renderer.setScissor(x0, H - y1, x1 - x0, y1 - y0); renderer.setScissorTest(true); }
       renderer.clear();
       aim(q, W, H);
-      if (!q.dome && painted(q.id)) scenes.draw(q.id, scene, camera, W, H, { time, par, keep: orbKeep, soft: focused === q.id ? pose.soft : 0 });
+      if (!q.dome && painted(q.id)) scenes.draw(q.id, scene, camera, W, H, { time, par, keep: orbKeep });
       else if ((q.dome || q.id === "horo") && P && scenes.has("horo")) scenes.draw("horo", scene, camera, W, H, { time, par, keep: orbKeep, sx: q.sx, sy: q.sy });
       else renderer.render(scene, camera);
     }

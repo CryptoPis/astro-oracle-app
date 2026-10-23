@@ -50,3 +50,41 @@ def test_no_original_art_in_the_repository():
         assert "ChatGPT" not in path.name, path
     for path in SC.iterdir():
         assert path.suffix in (".webp", ".json"), path
+
+
+def test_life_atlas_per_plate():
+    """The living painting's depth and region masks: three tiles of 162 x 270 side by side, small, without alpha."""
+    for sid, p in PLATES.items():
+        life = p["life"]
+        path = SC / life["path"]
+        with Image.open(path) as im:
+            assert im.format == "WEBP" and im.mode == "RGB" and im.size == (486, 270), (sid, im.size, im.mode)
+        assert path.stat().st_size == life["bytes"] <= 30 * 1024, (sid, life["bytes"])
+        assert life["depth"] in ("depth-anything-v2-small", "coarse")
+
+
+def test_plates_are_never_upscaled():
+    """High is the painting's own resolution (at most 1920 px tall), never more than its painted pixels."""
+    for sid, p in PLATES.items():
+        hi, med = p["files"]["high"], p["files"]["medium"]
+        assert hi["h"] <= min(1920, p["src_px"][1]) and med["h"] <= 1024 and med["h"] <= hi["h"], sid
+
+
+def test_videos_are_optional_and_never_on_a_saving_connection():
+    """A station's loops are listed only when their files exist; the room asks budget.js before it loads one."""
+    video = ROOT / "static" / "chamber" / "video"
+    for sid, p in PLATES.items():
+        for state, v in (p.get("video") or {}).items():
+            for k in ("webm", "mp4", "path"):
+                if k in v:
+                    assert (video / v[k]).exists(), (sid, state, v[k])
+            assert v["bytes"] <= 1024 * 1024, (sid, state)      # a loop stays under 1 MB
+    js = (ROOT / "static" / "chamber" / "scenes.js").read_text("utf-8")
+    assert 'BG.connection(navigator.connection) !== "save"' in js and "if (B.reduced) return false;" in js
+    assert "el.muted = true" in js and "el.playsInline = true" in js
+
+
+def test_asset_requests_cover_every_station():
+    doc = (ROOT / "docs" / "ASSET_REQUESTS.md").read_text("utf-8")
+    for sid in PLATES:
+        assert f"`{sid}`" in doc, sid

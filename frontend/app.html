@@ -1852,7 +1852,12 @@ let toastTimer;
 function toast(content, isErr, ms = 2600) { const n = $("#toast"); n.replaceChildren(); n.classList.toggle("err", !!isErr);
   if (typeof content === "string") n.textContent = content; else n.append(content);
   n.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => n.classList.remove("show"), ms); }
-function rewardToast(n) { haptic.ok(); const b = el("b", null, `+${n} $AST`); toast(b); const c = $("#chCoins"); if (!c) return; c.classList.remove("bump"); void c.offsetWidth; c.classList.add("bump"); sparkle(c); }
+/* a reward: a small "+N" badge rises out of the coin pill in the top bar (never a toast over the content), the pill bumps */
+function rewardToast(n) { haptic.ok(); const c = $("#chCoins"); if (!c) return toast(el("b", null, `+${n} $AST`));
+  c.querySelectorAll(".coin-gain").forEach((x) => x.remove()); const b = el("span", "coin-gain", `+${n}`); b.setAttribute("aria-hidden", "true");
+  c.append(b); setTimeout(() => b.remove(), reduced ? 1800 : 1500);
+  const live = $("#chCoinVal"); if (live) live.setAttribute("aria-label", `+${n} $AST`);
+  c.classList.remove("bump"); void c.offsetWidth; c.classList.add("bump"); sparkle(c); }
 function starburst(host) { if (reduced) return; const b = el("span", "burst"); b.setAttribute("aria-hidden", "true");
   for (let i = 0; i < (PERF.lite ? 10 : 18); i++) { const ray = el("i"); ray.style.setProperty("--a", `${i * 360 / (PERF.lite ? 10 : 18)}deg`); ray.style.animationDelay = `${(i % 3) * 40}ms`; b.append(ray); }
   host.append(b); setTimeout(() => b.remove(), 1300); }
@@ -2322,7 +2327,8 @@ function openPlanet(id) {
 /* a sheet over the room (a planet, the birth-date question): the room's own overlays step back (chamber.css) */
 const coverRoom = () => document.documentElement.classList.toggle("sheet-on", !!(S.sheetOpen || S.onboarding || S.camOpen));
 const Sheet = {
-  open(node, label) { const sh = $("#bsheet"), bk = $("#bsBack"); $("#bsBody").replaceChildren(node); sh.setAttribute("aria-label", label || "");
+  open(node, label) { if (S.onSheetOpen) S.onSheetOpen();   // the room closes its list of practices: one sheet at a time
+    const sh = $("#bsheet"), bk = $("#bsBack"); $("#bsBody").replaceChildren(node); sh.setAttribute("aria-label", label || "");
     $("#bsClose").setAttribute("aria-label", t("close")); sh.hidden = false; bk.hidden = false; void sh.offsetWidth;
     sh.classList.add("on"); bk.classList.add("on"); sh.scrollTop = 0; S.sheetOpen = true; coverRoom(); haptic.tap(); try { tg.BackButton.show(); } catch {}
     setTimeout(() => $("#bsClose").focus({ preventScroll: true }), 50); },

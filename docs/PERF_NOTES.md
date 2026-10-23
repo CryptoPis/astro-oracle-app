@@ -601,3 +601,20 @@ Plate pass cost: one full-screen pass (no trigonometry in its hashes; the candle
 fog only in the lower part; Medium drops one dust layer); during a swipe two panels are drawn in scissored halves, so the
 fill stays one screen. Draw calls at rest: the plate plus the station's own object (Medium: 6 calls, ~10k triangles at
 the tarot table), against the whole room before.
+
+## Phase 2.5: living paintings (2026-10-23)
+
+`python -m scripts.chamber_check --perf` (390x844 touch, CPU 4x, headless Chrome: GPU fragment cost under-reported,
+so the real check is the phone; adapt.js still steps High -> Medium -> LITE on slow frames):
+
+| tier | interactive | idle FPS | turning FPS | panel scroll FPS | per frame |
+|---|---|---|---|---|---|
+| FULL High | 3.2 s | 60.3 (worst 17 ms) | 60.2 | 60.3 | 1 draw call, 2 triangles (the 3D pass is skipped: no model over a painting) |
+| FULL Medium | 3.4 s | 60.3 | 60.2 | 60.0 (1 frame > 33 ms) | 1 draw call |
+| LITE | 1.9 s | 60.3 | 60.0 | 60.0 | - |
+
+Bytes (gzip for code): first screen 486 KB on High / 471 KB on Medium (code 387 KB + the first plate + its 12 KB life
+atlas; Google Fonts and the Telegram SDK come from their CDNs). Heaviest station 250 KB (High) / 150 KB (Medium) before
+any video; hero models: 0 bytes (never requested with the paintings). Videos: none on Data Saver / 2G (checked: no
+request), idle loops on High only. Memory: three full tarot draws then closing: heap 18.3 -> 18.4 MB, GPU textures
+48 -> 45, no card element left behind.

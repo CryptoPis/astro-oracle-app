@@ -1,93 +1,76 @@
-/* Oracle chamber (FULL): the tarot table. Swipe across the deck to shuffle (a real riffle in 3D), the cards fan
-   out in an arc, drag a card up to draw it (one, or three for past/present/future), then turn each card over by
-   hand. The cards themselves are drawn by the server (POST /api/tarot/draw, the same call as the classic UI);
-   reversed cards land upside down. The reading appears as ink on parchment; the small box holds the collection. */
+/* Oracle chamber (FULL): the tarot table. The painted deck is the deck: the stage lays real cards over it as HTML (gilded
+   edges, a true 3D turn in CSS), anchored to the painting so they ride its parallax and the camera's glide. Swipe across
+   the deck to shuffle (a riffle; the station's shuffle clip plays over the painting when it has one), the cards fan out
+   in an arc, drag a card up (or touch it) to draw it (one, or three for past/present/future), then turn each card over
+   by hand. The cards are drawn by the server (POST /api/tarot/draw, the same call as the classic UI); reversed cards
+   land upside down. The reading appears as ink on parchment; the box of revealed cards keeps the collection. */
 
 const TX = {
   ka: { shuffle: "გადაუსვი თითი დასტას და აურიე კარტები", fanOne: "კარტები გაიშალა: ერთი კარტი ზემოთ ამოწიე",
     fanThree: "ამოწიე სამი კარტი: წარსული, აწმყო, მომავალი", speaking: "კარტები ლაპარაკობენ…", flip: "შეეხე კარტს და გადმოაბრუნე",
-    box: "გამოვლენილი კარტების ყუთი", boxHint: "აქ ინახება ყველა კარტი, რომელიც უკვე გაგიშლია.", shuffleBtn: "არევა", readAgain: "ამოკითხვის ნახვა",
-    choose: "ამირჩიე შენ", turn: "კარტის გადმობრუნება" },
+    box: "გამოვლენილი კარტების ყუთი", boxHint: "აქ ინახება ყველა კარტი, რომელიც უკვე გაგიშლია.", shuffleBtn: "არევა", readAgain: "განმარტების ჩვენება",
+    choose: "ამირჩიე შენ", turn: "კარტის გადმობრუნება", boxBtn: "კარტების ყუთი" },
   en: { shuffle: "Swipe across the deck to shuffle the cards", fanOne: "The cards are fanned: drag one card up",
     fanThree: "Drag three cards up: past, present, future", speaking: "The cards are speaking…", flip: "Touch a card to turn it over",
     box: "The box of revealed cards", boxHint: "Every card you have drawn is kept here.", shuffleBtn: "Shuffle", readAgain: "Show the reading",
-    choose: "Choose for me", turn: "Turn a card over" },
+    choose: "Choose for me", turn: "Turn a card over", boxBtn: "Box of cards" },
   ru: { shuffle: "Проведи по колоде, чтобы перетасовать карты", fanOne: "Карты разложены веером: вытяни одну карту вверх",
     fanThree: "Вытяни три карты: прошлое, настоящее, будущее", speaking: "Карты говорят…", flip: "Коснись карты, чтобы перевернуть её",
     box: "Шкатулка открытых карт", boxHint: "Здесь хранятся все карты, которые ты уже открыл.", shuffleBtn: "Перетасовать", readAgain: "Показать толкование",
-    choose: "Выбери за меня", turn: "Перевернуть карту" },
+    choose: "Выбери за меня", turn: "Перевернуть карту", boxBtn: "Шкатулка карт" },
 };
+const ID = "tarot", N = 18, FAN = 9, EASE = "cubic-bezier(.2,.7,.1,1)";
 
-export function createStage({ THREE, engine, station, B, ui, F }) {
+export function createStage({ engine, B, ui }) {
   const tx = (k) => (TX[B.S.lang] || TX.en)[k];
-  const { el, $ } = B, grp = station.grp;
-  const TOP = .838, W = .142, H = .216, TH = .003, N = 22, FAN = 9;
-  const root = new THREE.Group(); root.userData.stageOwned = true; grp.add(root);   // stage-owned: shown over a painting too
-  const deckPos = new THREE.Vector3(0, TOP, -.25);
-  station.deck.visible = false;
+  const { el } = B, sc = engine.scenes, P = sc.plates[ID];
 
-  /* materials and the card: a thin gilded slab (the edge), a back plane facing up and a face plane facing down
-     (flip = half turn round x). The planes and the slab live in a "body" group that floats a little on its own,
-     so the card's logical position (tweens, drags, picking) never drifts. */
-  const loader = new THREE.TextureLoader(), textures = [];
-  const backTex = loader.load(B.BACK_IMG, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; }); textures.push(backTex);
-  const backMat = new THREE.MeshLambertMaterial({ map: backTex, emissive: 0x000000 });
-  const edgeMat = new THREE.MeshStandardMaterial({ color: 0xd9ad55, metalness: .85, roughness: .32, envMap: engine.room.envFor(), envMapIntensity: 1.4 });
-  /* a card as a real object: a rounded rectangle (r 8 mm) with thickness, its edge gilded (a bevelled extrusion), the
-     back and the face as shapes of the same outline, uv 0..1 over the card */
-  const card = (w, h, r) => { const sh = new THREE.Shape(), x = w / 2 - r, y = h / 2 - r;
-    sh.absarc(x, y, r, 0, Math.PI / 2); sh.absarc(-x, y, r, Math.PI / 2, Math.PI); sh.absarc(-x, -y, r, Math.PI, Math.PI * 1.5); sh.absarc(x, -y, r, Math.PI * 1.5, Math.PI * 2); return sh; };
-  const planeGeo = new THREE.ShapeGeometry(card(W - .002, H - .002, .007), 6);
-  { const uv = planeGeo.attributes.uv, p = planeGeo.attributes.position; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / (W - .002) + .5, p.getY(i) / (H - .002) + .5); }
-  const edgeGeo = new THREE.ExtrudeGeometry(card(W - .0016, H - .0016, .0075), { depth: TH - .0012, bevelEnabled: true, bevelThickness: .0006, bevelSize: .0008, bevelSegments: 2, curveSegments: 6 })
-    .rotateX(-Math.PI / 2).translate(0, -(TH - .0012) / 2, 0);
-  /* soft contact shadows on the cloth: one instanced quad per card, darker and tighter the closer the card lies */
-  const shadowMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
-    vertexShader: "attribute float aOp; varying vec2 vUv; varying float vOp; void main() { vUv = uv; vOp = aOp; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }",
-    fragmentShader: `varying vec2 vUv; varying float vOp; void main() { vec2 q = abs(vUv - 0.5) * 2.0; vec2 d = max(q - vec2(0.62, 0.72), 0.0) / vec2(0.38, 0.28);
-      float a = (1.0 - smoothstep(0.0, 1.0, length(d))) * vOp; if (a < 0.004) discard; gl_FragColor = vec4(0.02, 0.0, 0.03, a); }` });
-  const shadowGeo = new THREE.PlaneGeometry(W * 1.45, H * 1.35).rotateX(-Math.PI / 2), shadowOp = new Float32Array(N);
-  shadowGeo.setAttribute("aOp", new THREE.InstancedBufferAttribute(shadowOp, 1));
-  const shadows = new THREE.InstancedMesh(shadowGeo, shadowMat, N); shadows.frustumCulled = false; shadows.renderOrder = 1; root.add(shadows);
-  const sweepMat = new THREE.ShaderMaterial({ uniforms: { uT: { value: -1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: "uniform float uT; varying vec2 vUv; void main() { float d = vUv.x + vUv.y * .6 - uT * 1.9 + .3; float a = smoothstep(.16, 0., abs(d)) * .75; gl_FragColor = vec4(vec3(1., .9, .65) * a, a); }" });
+  /* ── the table: a layer pinned to the painted deck (its centre follows the plate every frame) ── */
+  const table = el("div", "tt"); table.setAttribute("aria-hidden", "true"); ui.layer.append(table);
+  let cw = 0, ch = 0;
+  const size = () => { cw = Math.round(Math.max(54, Math.min(innerWidth * .18, 92))); ch = Math.round(cw / .67);
+    table.style.setProperty("--cw", cw + "px"); table.style.setProperty("--ch", ch + "px"); };
+  size();
+  table.style.setProperty("--tt-back", `url("${B.BACK_IMG}")`); B.preload && B.preload([B.BACK_IMG]);
   function makeCard(i) {
-    const c = new THREE.Group(), body = new THREE.Group(); c.add(body);
-    const edge = new THREE.Mesh(edgeGeo, edgeMat); body.add(edge);
-    const back = new THREE.Mesh(planeGeo, backMat); back.rotation.x = -Math.PI / 2; back.position.y = TH / 2 + .0002; body.add(back);
-    const face = new THREE.Mesh(planeGeo, new THREE.MeshBasicMaterial({ color: 0x1a1440 })); face.rotation.x = Math.PI / 2; face.position.y = -TH / 2 - .0002; body.add(face);
-    c.userData = { i, face, back, body, flipped: false, reversed: false, seed: i * 1.37 };
-    c.position.copy(deckPos).setY(BASE + i * STACK); root.add(c); return c;
+    const c = el("div", "tt-card"), inn = el("div", "tt-in"), back = el("div", "tt-back"), face = el("div", "tt-face"), img = el("img");
+    img.alt = ""; img.decoding = "async"; img.draggable = false; face.append(img); inn.append(back, face); c.append(inn); table.append(c);
+    const o = { i, el: c, inn, img, x: 0, y: 0, r: 0, z: i, flipped: false, reversed: false, card: null };
+    c.addEventListener("pointerdown", (e) => cardDown(e, o)); return o;
   }
-  const STACK = TH + .0004, BASE = TOP + TH / 2 + .0005;   // the deck's height per card; a card's centre lying on the cloth
   const cards = Array.from({ length: N }, (_, i) => makeCard(i));
-
-  /* ── tiny tween system (the app's easing curve) ── */
-  const tweens = new Set();
-  function tween(obj, to, dur = 480, delay = 0) {
-    return new Promise((resolve) => { const from = { px: obj.position.x, py: obj.position.y, pz: obj.position.z, rx: obj.rotation.x, ry: obj.rotation.y, rz: obj.rotation.z };
-      tweens.add({ obj, from, to, t0: performance.now() + delay, dur: B.reduced ? 1 : dur, resolve }); engine.kick(); });
+  /* a card's place relative to the deck's centre (px), its turn (rad) and its layer; a transition of `dur` ms after `delay` */
+  function place(o, { x = o.x, y = o.y, r = o.r, z = o.z, lift = 0 }, dur = 420, delay = 0) {
+    Object.assign(o, { x, y, r, z }); const ms = B.reduced ? 1 : dur;
+    o.el.style.transition = `transform ${ms}ms ${EASE} ${B.reduced ? 0 : delay}ms`;
+    o.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${r.toFixed(3)}rad) scale(${1 + lift * .06})`;
+    o.el.style.zIndex = z;
+    return new Promise((res) => setTimeout(res, ms + (B.reduced ? 0 : delay)));
   }
-  const fx = new Set();
+  const deckAt = (o, k) => place(o, { x: 0, y: -k * .9, r: 0, z: k }, 0);
+  cards.forEach(deckAt);
 
   /* ── state ── */
-  let mode = "deck", spread = B.S.spread === "three" ? "three" : "daily", fan = [], slots = [], picked = [], reading = null, busy = false;
+  let mode = "deck", spread = B.S.spread === "three" ? "three" : "daily", order = cards.slice(), fan = [], picked = [], slots = [], reading = null, busy = false;
+  /* every new deal (a reset, a shuffle) takes a new number: an animation of an older one, finishing late, changes nothing */
+  let gen = 0;
   const need = () => (spread === "three" ? 3 : 1);
-  const slotPos = (k) => spread === "three" ? new THREE.Vector3((k - 1) * .168, BASE + .001, 0) : new THREE.Vector3(0, BASE + .001, 0);
+  const slotXY = (k) => ({ x: spread === "three" ? (k - 1) * cw * 1.14 : 0, y: -ch * .15 });
 
-  /* ── HUD: spread switch, question, hint ── */
-  const seg = el("div", "seg ch-seg"), qIn = el("input", "field ch-q"), hint = el("p", "ch-stage-hint"), act = el("button", "btn ghost ch-act");
+  /* ── HUD: spread switch, question, hint, the gesture's button, the box ── */
+  const seg = el("div", "seg ch-seg"), qIn = el("input", "field ch-q"), hint = el("p", "ch-stage-hint"), act = el("button", "btn ghost ch-act"), boxBtn = el("button", "btn ghost ch-act tt-boxbtn", tx("boxBtn"));
   [["daily", "sDaily"], ["three", "sThree"]].forEach(([v, k]) => { const b = el("button", null, B.t(k)); b.type = "button"; b.dataset.v = v;
-    b.addEventListener("click", () => { if (busy || spread === v) return; spread = v; B.S.spread = v; B.haptic.tap(); syncHud(); reset(); }); seg.append(b); });
-  qIn.maxLength = 300; qIn.placeholder = B.t("questionPh"); act.type = "button";
+    b.addEventListener("click", () => { if (busy || spread === v) return; spread = v; B.S.spread = v; B.haptic.tap(); reset(); }); seg.append(b); });
+  qIn.maxLength = 300; qIn.placeholder = B.t("questionPh"); act.type = boxBtn.type = "button";
   act.addEventListener("click", () => {   // every gesture has a button too (keyboard, screen readers, a tired hand)
     if (mode === "deck") shuffle();
     else if (mode === "fan" && !busy) { const free = fan.slice(); while (picked.length < need() && free.length) take(free.splice((Math.random() * free.length) | 0, 1)[0]); }
-    else if (mode === "flip") { const c = slots.find((x) => !x.userData.flipped); if (c) flip(c); }
+    else if (mode === "flip") { const c = slots.find((x) => !x.flipped); if (c) flip(c); }
     else if (mode === "read" && reading) showReading(); });
+  boxBtn.addEventListener("click", openBox);
   hint.setAttribute("aria-live", "polite");
   ui.hud.append(seg, qIn, hint, act);
+  const foot = el("div", "ch-hud-foot"); foot.append(boxBtn); ui.layer.append(foot);
   function syncHud() {
     seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === spread)));
     qIn.hidden = !(spread === "three" && (mode === "deck" || mode === "fan"));
@@ -95,99 +78,101 @@ export function createStage({ THREE, engine, station, B, ui, F }) {
     act.hidden = mode === "wait" || (mode === "read" && !reading); hint.hidden = !hint.textContent;
     act.textContent = mode === "deck" ? tx("shuffleBtn") : mode === "fan" ? tx("choose") : mode === "flip" ? tx("turn") : tx("readAgain");
     seg.hidden = mode === "wait" || mode === "flip";
+    table.classList.toggle("waiting", mode === "wait");
   }
 
-  /* ── shuffle: split the deck, riffle the halves back together ── */
+  /* ── shuffle: split the deck, riffle the halves back together, fan out ── */
   async function shuffle() {
     if (busy || (mode !== "deck" && mode !== "fan")) return; busy = true; B.haptic.soft(); ui.sound("shuffle");
-    if (mode === "fan") { await gather(); }
-    const order = cards.slice().sort((a, b) => a.position.y - b.position.y), half = order.length >> 1;
+    const g = ++gen;
+    sc.clip(ID, "action");   // the station's shuffle clip over the painting, when it has one
+    if (mode === "fan") await gather(g);
+    if (g !== gen) return;
+    const half = order.length >> 1;
     await Promise.all(order.map((c, i) => { const left = i < half, k = left ? i : i - half;
-      return tween(c, { px: deckPos.x + (left ? -.075 : .075), py: BASE + k * STACK, pz: deckPos.z + (left ? .01 : -.01), ry: left ? .12 : -.12, rx: 0, rz: left ? .05 : -.05 }, 300, i * 6); }));
+      return place(c, { x: (left ? -.62 : .62) * cw, y: -k * .9 - 4, r: left ? -.1 : .1, z: k }, 280, i * 8); }));
     const mixed = []; for (let i = 0; i < half; i++) { mixed.push(order[i]); if (order[half + i]) mixed.push(order[half + i]); }
-    await Promise.all(mixed.map((c, i) => tween(c, { px: deckPos.x, py: BASE + i * STACK, pz: deckPos.z, rx: 0, ry: (Math.random() - .5) * .04, rz: 0 }, 260, i * 14)));
-    busy = false; B.haptic.tap();
-    await fanOut();
+    if (g !== gen) return;
+    order = mixed;
+    await Promise.all(order.map((c, i) => place(c, { x: (Math.random() - .5) * 3, y: -i * .9, r: (Math.random() - .5) * .03, z: i }, 260, i * 16)));
+    if (g !== gen) return;
+    B.haptic.tap();
+    await fanOut(g);
   }
-  async function fanOut() {
-    const order = cards.slice().sort((a, b) => b.position.y - a.position.y); fan = order.slice(0, FAN); mode = "fan"; syncHud();
-    await Promise.all(fan.map((c, i) => { const a = (i - (FAN - 1) / 2) * .08, R = .56; c.userData.fanRy = -a;
-      return tween(c, { px: Math.sin(a) * R, py: BASE + i * STACK * 1.3, pz: .82 - Math.cos(a) * R, rx: 0, ry: -a, rz: 0 }, 480, i * 45); }));
+  async function fanOut(g) {
+    fan = order.slice(-FAN).reverse(); mode = "fan"; syncHud();
+    const R = cw * 2.9;
+    await Promise.all(fan.map((c, i) => { const a = (i - (FAN - 1) / 2) * .15;
+      return place(c, { x: Math.sin(a) * R, y: -ch * 1.18 + (1 - Math.cos(a)) * R, r: a, z: 40 + i }, 460, i * 40); }));
+    if (g === gen) busy = false;   // the fan is open: cards can be drawn
   }
-  async function gather() {
-    await Promise.all(cards.map((c, i) => tween(c, { px: deckPos.x, py: BASE + i * STACK, pz: deckPos.z, rx: 0, ry: 0, rz: 0 }, 420, i * 8)));
-    fan = []; mode = "deck";
+  async function gather(g = gen) {
+    fan = []; mode = "deck"; syncHud();
+    await Promise.all(order.map((c, i) => place(c, { x: 0, y: -i * .9, r: 0, z: i }, 380, i * 8)));
+    return g === gen;
   }
 
-  /* ── drawing: drag a fanned card up (or touch it) and it goes to the next slot ── */
+  /* ── drawing: drag a fanned card up (or touch it) and it goes to the next slot; touching a slotted card turns it ── */
   let drag = null;
-  const plane = () => new THREE.Plane(new THREE.Vector3(0, 1, 0), 0).applyMatrix4(grp.matrixWorld);
-  const toLocal = (v) => grp.worldToLocal(v.clone());
-  const hitCard = (e, list) => { const hits = engine.raycast(e.clientX, e.clientY, list.map((c) => c)); if (!hits.length) return null; let o = hits[0].object; while (o && !list.includes(o)) o = o.parent; return o; };
-  function down(e) {
-    if (busy) return true;
-    if (hitCard(e, [station.box, station.lid].filter(Boolean).map((m) => m))) { openBox(); return true; }
-    if (mode === "deck") { drag = { x: e.clientX, y: e.clientY, kind: "shuffle" }; return true; }
-    if (mode === "fan") { const c = hitCard(e, fan); if (c) { drag = { x: e.clientX, y: e.clientY, kind: "pull", c, start: c.position.clone(), moved: false }; B.haptic.tap(); }
-      else drag = { x: e.clientX, y: e.clientY, kind: "shuffle" }; return true; }
-    if (mode === "flip") { const c = hitCard(e, slots.filter((s) => !s.userData.flipped)); if (c) drag = { x: e.clientX, y: e.clientY, kind: "flip", c, ang: 0 }; return true; }
-    return true;
+  function cardDown(e, o) {
+    e.stopPropagation(); if (busy && mode !== "flip") return;
+    if (mode === "deck") { drag = { kind: "shuffle", x: e.clientX, y: e.clientY }; }
+    else if (mode === "fan" && fan.includes(o)) { drag = { kind: "pull", o, x: e.clientX, y: e.clientY, x0: o.x, y0: o.y, moved: false }; B.haptic.tap(); place(o, { lift: 1, z: 90 }, 120); }
+    else if (mode === "flip" && slots.includes(o) && !o.flipped) { flip(o); return; }
+    else return;
+    try { o.el.setPointerCapture(e.pointerId); } catch {}
+    const mv = (ev) => cardMove(ev), end = (ev) => { o.el.removeEventListener("pointermove", mv); o.el.removeEventListener("pointerup", end); o.el.removeEventListener("pointercancel", end); cardUp(ev); };
+    o.el.addEventListener("pointermove", mv); o.el.addEventListener("pointerup", end); o.el.addEventListener("pointercancel", end);
   }
-  function move(e) {
-    if (!drag) return true;
-    if (drag.kind === "pull") { const p = engine.rayPlane(e.clientX, e.clientY, plane()); if (!p) return true; const l = toLocal(p);
-      drag.moved = drag.moved || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8;
-      drag.c.position.set(l.x, BASE + .03, l.z); drag.c.rotation.y *= .9; engine.kick(); }
-    if (drag.kind === "flip") { drag.ang = Math.max(0, Math.min(Math.PI, Math.abs(e.clientY - drag.y + (e.clientX - drag.x) * .4) / 140 * Math.PI));
-      drag.c.rotation.x = drag.ang; drag.c.position.y = BASE + .001 + Math.sin(drag.ang) * .05; engine.kick(); }
-    return true;
+  function cardMove(e) {
+    if (!drag || drag.kind !== "pull") return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.moved = drag.moved || Math.hypot(dx, dy) > 8;
+    const o = drag.o; o.el.style.transition = "none"; o.x = drag.x0 + dx; o.y = drag.y0 + dy;
+    o.el.style.transform = `translate3d(${o.x}px, ${o.y}px, 0) rotate(${(o.r * .5).toFixed(3)}rad) scale(1.06)`;
   }
-  function up(e) {
-    const d = drag; drag = null; if (!d) return true;
-    const dx = e.clientX - d.x, dy = e.clientY - d.y;
-    if (d.kind === "shuffle") { if (Math.abs(dx) > 40 || Math.abs(dy) > 60) shuffle(); else if (mode === "deck") shuffle(); return true; }
-    if (d.kind === "pull") { const l = d.c.position, pulled = !d.moved || l.z < d.start.z - .05;
-      if (pulled && picked.length < need()) take(d.c); else tween(d.c, { px: d.start.x, py: d.start.y, pz: d.start.z, rx: 0, ry: d.c.userData.fanRy ?? d.c.rotation.y, rz: 0 }, 300); return true; }
-    if (d.kind === "flip") { if (d.ang > Math.PI / 2 || Math.hypot(dx, dy) < 8) flip(d.c); else tween(d.c, { rx: 0, py: BASE + .001 }, 300); return true; }
-    return true;
+  function cardUp(e) {
+    const d = drag; drag = null; if (!d) return;
+    if (d.kind === "shuffle") { shuffle(); return; }
+    const pulled = !d.moved || e.clientY - d.y < -36;
+    if (pulled && picked.length < need()) take(d.o); else place(d.o, { x: d.x0, y: d.y0, z: d.o.z }, 280);
   }
-  async function take(c) {
-    const k = picked.length; picked.push(c); fan = fan.filter((x) => x !== c); B.haptic.soft(); ui.sound("pick");
-    const p = slotPos(k); await tween(c, { px: p.x, py: p.y + .02, pz: p.z, rx: 0, ry: 0, rz: 0 }, 480); await tween(c, { py: p.y }, 240);
+  /* a swipe on the painting itself (the canvas) shuffles too */
+  let sw = null;
+  function down(e) { if (!busy && (mode === "deck" || mode === "fan")) sw = { x: e.clientX, y: e.clientY }; return true; }
+  function move() { return true; }
+  function up(e) { const s = sw; sw = null; if (s && (Math.abs(e.clientX - s.x) > 40 || Math.abs(e.clientY - s.y) > 60)) shuffle(); return true; }
+
+  async function take(o) {
+    const k = picked.length; picked.push(o); fan = fan.filter((x) => x !== o); B.haptic.soft(); ui.sound("pick");
+    const s = slotXY(k); await place(o, { x: s.x, y: s.y - ch * .08, r: 0, z: 70 + k, lift: 1 }, 420); await place(o, { y: s.y }, 200);
     if (picked.length === need()) draw();
   }
 
   /* ── the server draws the cards; the slotted cards shimmer while it does ── */
   async function draw() {
     if (mode !== "fan") return;   // several cards may land at once: draw exactly one time
-    busy = true; mode = "wait"; syncHud(); slots = picked.slice();
-    await Promise.all(fan.map((c, i) => tween(c, { px: deckPos.x, py: BASE + (N + i) * STACK, pz: deckPos.z, rx: 0, ry: 0, rz: 0 }, 420, i * 20)));
+    busy = true; mode = "wait"; slots = picked.slice(); syncHud(); const g = gen;
+    const rest = order.filter((c) => !slots.includes(c));
+    await Promise.all(rest.map((c, i) => place(c, { x: 0, y: ch * .95 - i * .9, r: 0, z: i }, 380, i * 14)));   // the rest of the deck lies below
+    rest.forEach((c) => c.el.classList.add("tt-rest"));
     try {
       const q = qIn.value.trim();
       const r = await B.api("POST", "/api/tarot/draw", { spread, question: spread === "three" && q ? q : null });
+      if (g !== gen) return;   // the table was reset meanwhile
       reading = r; B.store.set("astro.chSeen.tarot", B.todayKey());
       if (r.repeated) B.toast(B.t("dailyDone"));
       await Promise.all(r.cards.map((c, i) => new Promise((res) => { const s = slots[i]; if (!s) return res();
-        s.userData.card = c; s.userData.reversed = !!c.reversed;
-        if (c.reversed) s.rotation.y = Math.PI;   // lands upside down, still face down
-        const src = B.TAROT_IMG[c.id];
-        if (!src) return res();
-        loader.load(src, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; textures.push(t); s.userData.face.material.map = t; s.userData.face.material.color.set(0xffffff); s.userData.face.material.needsUpdate = true; res(); }, undefined, () => res()); })));
+        s.card = c; s.reversed = !!c.reversed; s.el.classList.toggle("rev", s.reversed);
+        const src = B.TAROT_IMG[c.id]; if (!src) return res();
+        s.img.onload = s.img.onerror = () => res(); s.img.src = src; })));
       mode = "flip"; busy = false; syncHud();
     } catch (e) { busy = false; B.showError(e); reset(); }
   }
-  async function flip(c) {
-    if (c.userData.flipped) return; c.userData.flipped = true; B.haptic.flip(); ui.sound("flip");
-    // lift, turn over the long edge with a slight roll, settle back onto the cloth
-    const from = c.rotation.x;
-    await tween(c, { rx: from + .18, py: BASE + .012, rz: -.04 }, 140);                          // anticipation: the edge lifts
-    await tween(c, { rx: from + (Math.PI - from) * .55, py: BASE + .1, pz: c.position.z - .02, rz: .12 }, 300);   // the arc over the long edge, a slight roll
-    await tween(c, { rx: Math.PI + .05, py: BASE + .014, pz: c.position.z + .02, rz: -.02 }, 300);
-    await tween(c, { rx: Math.PI, py: BASE + .001, rz: 0 }, 220);                                // settles flat
-    const sweep = new THREE.Mesh(planeGeo, sweepMat.clone()); sweep.rotation.x = Math.PI / 2; sweep.position.y = -TH / 2 - .0012; c.userData.body.add(sweep);   // on the face (turned up now)
-    const wp = c.getWorldPosition(new THREE.Vector3()); fx.add(F.burst(engine.scene, wp, { count: 40, speed: .45 }));
-    const t0 = performance.now(); fx.add({ update() { const k = (performance.now() - t0) / 900; sweep.material.uniforms.uT.value = k * 1.3 - .3; if (k >= 1) { c.userData.body.remove(sweep); sweep.material.dispose(); return false; } return true; } });
-    if (slots.every((s) => s.userData.flipped)) { mode = "read"; syncHud(); setTimeout(showReading, B.reduced ? 0 : 1100); }
+  async function flip(o) {
+    if (o.flipped) return; o.flipped = true; B.haptic.flip(); ui.sound("flip");
+    o.el.classList.add("flipped");   // the 3D turn over the long edge, lifted (chamber.css)
+    setTimeout(() => o.el.classList.add("shine"), B.reduced ? 0 : 520);
+    if (slots.every((s) => s.flipped)) { mode = "read"; syncHud(); setTimeout(showReading, B.reduced ? 0 : 1300); }
   }
 
   /* ── the reading: ink on parchment, in the glass panel ── */
@@ -214,57 +199,23 @@ export function createStage({ THREE, engine, station, B, ui, F }) {
   /* back to a fresh deck: the drawn faces are released */
   function reset() {
     reading = null; picked = []; fan = [];
-    for (const c of slots) { const m = c.userData.face.material; if (m.map) { textures.splice(textures.indexOf(m.map), 1); m.map.dispose(); m.map = null; m.color.set(0x1a1440); m.needsUpdate = true; }
-      c.userData.flipped = false; c.userData.reversed = false; c.userData.card = null; }
-    slots = []; mode = "deck"; busy = false; syncHud(); gather();
+    for (const c of cards) { c.flipped = false; c.reversed = false; c.card = null; c.el.classList.remove("flipped", "shine", "rev", "tt-rest"); c.img.removeAttribute("src"); }
+    slots = []; busy = false; gen++; gather();
   }
 
-  const scr = (o) => engine.project(o.getWorldPosition(new THREE.Vector3()));
-  const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
-  /* a card never goes into the cloth. The body floats along the TABLE's up (not the card's own y: once a card lies face
-     up, rotation.x = π, its own "up" points into the table: the float sank it 4-12 mm and a tilted corner vanished under
-     the velvet, the cut-off corner seen on phones), and every frame its lowest corner is measured and lifted clear
-     (a flip turns the card round its centre, so one edge would cut through the cloth mid-arc) */
-  const FLOOR = TOP - .001;   // the cloth's surface (0.837 m; the stage's TOP rides 2 mm above it)
-  const CORNERS = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => new THREE.Vector3(x * W / 2, y * TH / 2, z * H / 2))));
-  const _lu = new THREE.Vector3(), _iq = new THREE.Quaternion(), _bm = new THREE.Matrix4(), _c = new THREE.Vector3();
-  function lowest(c) {   // the card's lowest point in the stage's space, with its body's current float
-    c.updateMatrix(); c.userData.body.updateMatrix(); _bm.multiplyMatrices(c.matrix, c.userData.body.matrix);
-    let lo = 1e9; for (const k of CORNERS) lo = Math.min(lo, _c.copy(k).applyMatrix4(_bm).y); return lo;
-  }
+  /* the table follows the painted deck (the camera's glide, the parallax) without a layout read per frame */
+  let lx = null, ly = null, ls = null;
+  const onResize = () => { size(); lx = null; }; addEventListener("resize", onResize);
   return {
-    debug: () => ({ mode, busy, deck: engine.project(grp.localToWorld(deckPos.clone())), fan: fan.map(scr), slots: slots.map(scr), box: scr(station.box) }),
+    debug: () => { const mid = (c) => { const r = c.el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+      return { mode, busy, deck: sc.toScreen(ID, P.anchor[0], P.anchor[1]), fan: fan.map(mid), slots: slots.map(mid) }; },
     async start() { syncHud(); },
     down, move, up,
-    update(t, dt) {
-      const now = performance.now();
-      for (const tw of tweens) { const p = Math.min(1, Math.max(0, (now - tw.t0) / tw.dur)); if (p <= 0) continue; const e = engine.ease(p), o = tw.obj, f = tw.from, to = tw.to;
-        if (to.px != null) o.position.x = f.px + (to.px - f.px) * e; if (to.py != null) o.position.y = f.py + (to.py - f.py) * e; if (to.pz != null) o.position.z = f.pz + (to.pz - f.pz) * e;
-        if (to.rx != null) o.rotation.x = f.rx + (to.rx - f.rx) * e; if (to.ry != null) o.rotation.y = f.ry + (to.ry - f.ry) * e; if (to.rz != null) o.rotation.z = f.rz + (to.rz - f.rz) * e;
-        if (p >= 1) { tweens.delete(tw); tw.resolve(); } }
-      for (const f of fx) if (!f.update(dt)) fx.delete(f);
-      /* the drawn cards breathe a little above the cloth (the body only); every card off the deck casts a soft shadow */
-      const drawn = new Set(slots.length ? slots : picked);
-      for (let i = 0; i < N; i++) { const c = cards[i], u = c.userData, onDeck = c.position.distanceToSquared(deckPos) < .0009 && c.position.y < BASE + N * STACK * 1.6;
-        const want = drawn.has(c) && !(drag && drag.c === c) ? 1 : 0; u.f = (u.f || 0) + (want - (u.f || 0)) * Math.min(1, dt * 2.5);
-        _lu.copy(_up).applyQuaternion(_iq.copy(c.quaternion).invert());   // the table's up, in the card's own space
-        const float = u.f * (.008 + .004 * Math.sin(t * 1.1 + u.seed));
-        u.body.rotation.z = u.f * .022 * Math.sin(t * .7 + u.seed); u.body.rotation.x = u.f * .018 * Math.cos(t * .8 + u.seed);
-        u.body.position.copy(_lu).multiplyScalar(float);
-        const under = FLOOR - lowest(c); if (under > 0) u.body.position.addScaledVector(_lu, under);   // lifted clear of the cloth
-        const lift = Math.max(0, c.position.y + float - BASE), k = Math.min(1, lift / .12);
-        _m.compose(_p.set(c.position.x + lift * .18, TOP + .0006, c.position.z + lift * .25), _q.setFromAxisAngle(_up, c.rotation.y), _s.set(1 + k * .5, 1, 1 + k * .5));
-        shadows.setMatrixAt(i, _m); shadowOp[i] = onDeck && i !== 0 ? 0 : (i === 0 && onDeck ? .3 : .38 * (1 - k * .7)); }   // the deck's own shadow lighter: the model and the bake carry it
-      shadows.instanceMatrix.needsUpdate = true; shadowGeo.attributes.aOp.needsUpdate = true;
-      if (mode === "wait") backMat.emissive.setRGB(.18 + .14 * Math.sin(t * 5), .13 + .1 * Math.sin(t * 5), .05);
-      else backMat.emissive.setRGB(0, 0, 0);
+    update() {
+      const p = sc.toScreen(ID, P.anchor[0], P.anchor[1]); if (!p) return;
+      if (lx !== null && Math.abs(p.x - lx) < .3 && Math.abs(p.y - ly) < .3 && ls === p.scale) return;
+      lx = p.x; ly = p.y; ls = p.scale; table.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0)`;
     },
-    end() {
-      for (const f of fx) f.dispose && f.dispose(); fx.clear(); tweens.clear();
-      grp.remove(root); planeGeo.dispose(); edgeGeo.dispose(); shadowGeo.dispose(); shadowMat.dispose(); shadows.dispose(); backMat.dispose(); edgeMat.dispose(); sweepMat.dispose();
-      for (const c of cards) c.userData.face.material.dispose();
-      for (const t of textures) t.dispose(); textures.length = 0;
-      station.deck.visible = true; ui.hud.replaceChildren();
-    },
+    end() { sc.rest(ID); removeEventListener("resize", onResize); table.remove(); foot.remove(); ui.hud.replaceChildren(); },
   };
 }
