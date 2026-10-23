@@ -96,7 +96,7 @@ export async function start(B) {
     STATIONS, STEP, host: $("#chStage"), forced: !!choice.forced,
     onPick: (id) => open(id),
     onTurning: () => { if (!B.store.get("astro.chTurned")) B.store.set("astro.chTurned", "1"); },
-    onTurned: (i) => { plaque(i); },
+    onTurned: (i) => { plaque(i); sound.play("whoosh"); },
     onLook: (on) => { plaque(); syncBack(); },
     onTapFocused: () => {},
     onSlow: () => swapToLite("slow"), onLost: () => swapToLite("lost"),
@@ -144,6 +144,7 @@ export async function start(B) {
     const up = engine.up, s = up ? byId("horo") : STATIONS[i != null ? i : engine.index()];
     $("#chName").textContent = stationName(s); $("#chSub").textContent = up ? T("domeTap") : T("sub_" + s.id);
     if (magic) magic.show(s.id);
+    root.classList.toggle("dome-on", !!up);   // over the dome the arch steps back: its labels name the signs there
     $("#chPlaque").setAttribute("aria-label", `${stationName(s)}: ${up ? T("domeTap") : T("sub_" + s.id)}`);
     $("#chHint").textContent = up ? T("down") : B.store.get("astro.chTurned") ? T("up") : T("swipe");
     $("#chTitle").textContent = "";
@@ -229,12 +230,41 @@ export async function start(B) {
 
   /* ── interactive stages (FULL): the object itself is the interface; the panel comes for the reading ── */
   const STAGES = { tarot: "stage-tarot", sphere: "stage-sphere", gift: "stage-gift", horo: "stage-horo", moon: "stage-moon", coffee: "stage-coffee" };
-  /* sound: off by default; the module loads on the first gesture after it is switched on (Profile) */
-  let soundMod = null;
+  /* sound (sound.js): on by default, quiet; Profile switches it off, or the music or the effects alone. The audio context
+     is made and resumed INSIDE the first touch (iOS and Android WebViews keep a context made later, after an await,
+     suspended), with a silent buffer played to unlock it; the module itself loads after */
+  let soundMod = null, actx = null, soundLoading = null;
   const sound = { play(n) { if (soundMod) soundMod.play(n); } };
-  async function soundOn() { if (!soundMod) soundMod = (await load("sound")).createSound(); await soundMod.enable(); }
-  addEventListener("pointerdown", () => { if (B.store.get("astro.sound") === "on") soundOn(); }, { once: true, capture: true });
-  document.addEventListener("astro:sound", (e) => { if (e.detail) soundOn(); else if (soundMod) soundMod.disable(); });
+  const mix = () => ({ music: B.store.get("astro.music") !== "off", sfx: B.store.get("astro.sfx") !== "off" });
+  function unlock() {
+    if (B.store.get("astro.sound") === "off") return;
+    try {
+      if (!actx) { try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch {}
+        actx = new (window.AudioContext || window.webkitAudioContext)();
+        const b = actx.createBuffer(1, 1, 22050), src = actx.createBufferSource(); src.buffer = b; src.connect(actx.destination); src.start(0); }
+      if (actx.state !== "running") actx.resume();
+    } catch { return; }
+    soundOn();
+  }
+  async function soundOn() {
+    if (!actx) return unlock();
+    if (!soundLoading) soundLoading = (async () => {
+      const [mod, BG, files] = await Promise.all([load("sound"), load("budget"),
+        fetch(new URL(`./audio/audio.json?v=${V}`, import.meta.url).href).then((r) => r.json()).catch(() => ({}))]);
+      soundMod = mod.createSound({ ctx: actx, B, conn: BG.connection(navigator.connection), files });
+    })();
+    await soundLoading; await soundMod.enable(mix());
+  }
+  const firstTouch = () => { unlock(); if (actx && actx.state === "running") { removeEventListener("pointerdown", firstTouch, true); removeEventListener("touchend", firstTouch, true); } };
+  addEventListener("pointerdown", firstTouch, true); addEventListener("touchend", firstTouch, true);
+  document.addEventListener("astro:sound", (e) => { if (e.detail) unlock(); else if (soundMod) soundMod.disable(); });
+  document.addEventListener("astro:mix", () => { if (soundMod) { const m = mix(); soundMod.setMusic(m.music); soundMod.setSfx(m.sfx); } });
+  document.addEventListener("astro:reward", () => sound.play("coin"));
+  /* a soft tap for the room's own buttons (a station's object has its own sound) */
+  root.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.closest(".ch-item") && b.id !== "chPlaque") sound.play("tap"); });
+  scroller.addEventListener("click", (e) => { if (e.target.closest(".seg button, .ch-tabs button, #chPClose")) sound.play("tap"); });
+  /* each station's own sound when it opens */
+  const OPEN_FX = { advisor: "candle", sphere: "shimmer", dream: "page", chart: "page" };
   async function openStage(id) {
     if (engine.tier !== "full" || !STAGES[id]) return false;
     const [mod] = await Promise.all([load(STAGES[id]), engine.focus(id, "stage")]);
@@ -254,7 +284,7 @@ export async function start(B) {
   /* ── opening a station ── */
   async function open(id) {
     if (state.opening) return; const s = byId(id); if (!s) return;
-    state.opening = true; B.haptic.tap(); sound.play("pick");
+    state.opening = true; B.haptic.tap(); sound.play(OPEN_FX[id] || "pick");
     oneSheet("station");   // one sheet at a time: the list of practices and a bottom sheet close first
     if (state.stage || (state.panel && state.station !== id)) leaveCurrent();   // e.g. another object chosen from the compass
     state.station = id;
@@ -326,7 +356,9 @@ export async function start(B) {
   /* the room keeps rendering for a moment when something reacts behind the panel (the oracle thinking, a reading) */
   function awake(ms) { engine.pause(false); clearTimeout(pauseTimer); pauseTimer = setTimeout(() => { if (state.panel && !state.busy) engine.pause(true); }, ms); }
   document.addEventListener("astro:busy", (e) => { state.busy = Math.max(0, state.busy + (e.detail.on ? 1 : -1)); engine.setBusy(state.busy > 0, e.detail.path);
+    if (!e.detail.on && /^\/api\/(advisor|compatibility|dreams\/analyze)/.test(e.detail.path || "")) sound.play("reveal");   // a reading arrives: bells, the music ducks
     if (state.panel) awake(state.busy ? 60000 : 1500); });
+  document.addEventListener("astro:vision", () => sound.play("reveal"));
   document.addEventListener("astro:vision", (e) => { if (e.detail.kind === "aura") { engine.react("aura", e.detail.reading.colors); if (state.panel) awake(5000); } });
   document.addEventListener("astro:compat", () => { engine.react("compat"); if (state.panel) awake(9000); });
   { const d = $("#dreamText"); if (d) d.addEventListener("input", () => { engine.react("quill"); if (state.panel) awake(1200); }); }
@@ -348,7 +380,7 @@ export async function start(B) {
 
   // scripts (demo only) can drive the chamber
   if (B.S.demo) window.__chamber = { open, close: () => B.go("home"), turn: (i) => engine.turnTo(i), up: (on) => engine.lookUp(on), get engine() { return engine; },
-    compass: () => openCompass(), state, tier: () => engine.tier, why: () => liteWhy, STATIONS };
+    compass: () => openCompass(), state, tier: () => engine.tier, why: () => liteWhy, STATIONS, get sound() { return soundMod; }, get audio() { return actx; } };
   performance.mark("chamber-ready");
   return { tier: engine.tier };
 }

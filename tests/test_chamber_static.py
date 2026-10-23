@@ -196,3 +196,53 @@ def test_reward_is_a_badge_from_the_coin_pill_not_a_toast():
     css = (CH / "chamber.css").read_text(encoding="utf-8")
     assert ".coin-gain { position: absolute; right: calc(100% + 6px); top: 50%;" in css
 
+
+
+def test_living_paintings_keep_their_exposure_and_never_show_blocks():
+    """Phase 2.6 (phone): the scroll, the dream book and the candle were washed out yellow-white, and the moon and the
+    astrolabe's left ring showed square blocks. Causes: the flame and gilt masks took the bright pages and the wax for
+    light sources (glow, flicker, sparks added on top), and the sky's twinkle used 3 px screen cells over every bright
+    pixel of the sky (the moon too). Now: flames must stand out from their surroundings, light only modulates, and a
+    ceiling keeps everything within ~12 % of the painted light; only small bright points twinkle, with a smooth phase
+    in the painting's own space; the moon's depth is flat and the parallax fades at depth edges."""
+    sc = (CH / "scenes.js").read_text(encoding="utf-8")
+    assert "floor(p / 3.0)" not in sc and "vnoise(cu * uTex / 7.0)" in sc
+    assert "col = min(col, base * 1.12 +" in sc and "(1.0 - smoothstep(0.03, 0.12, edge))" in sc
+    build = (ROOT / "scripts" / "scene_assets.py").read_text(encoding="utf-8")
+    assert "(lum - around > 0.2)" in build and "def stars(" in build and "dep = dep * (1 - disc)" in build
+
+
+def test_tarot_backs_are_images_not_css_variables():
+    """Phase 2.6 (phone): the cards were plain navy. Cause: the back was a url() in a CSS custom property, resolved
+    against chamber.css (/static/chamber/static/img/... 404) in the real app; the demo inlines a data URI and hid it."""
+    src = (CH / "stage-tarot.js").read_text(encoding="utf-8")
+    assert "bimg.src = B.BACK_IMG" in src and "--tt-back" not in src
+    assert "--tt-back" not in (CH / "chamber.css").read_text(encoding="utf-8")
+
+
+def test_zodiac_arch_bands_never_meet():
+    magic = (CH / "magic.js").read_text(encoding="utf-8")
+    assert "Math.cos(a) * 268" in magic and "const r2 = 226," in magic and "r: 256" in magic
+    assert ".dome-on .ch-arch" in (CH / "chamber.css").read_text(encoding="utf-8")
+
+
+def test_sound_mixer():
+    """Music (quiet) and effects on by default, each with its own switch; the context is unlocked inside the first touch;
+    files only when listed and never on Data Saver / 2G; the music fades when the app is hidden and ducks under reveals."""
+    snd = (CH / "sound.js").read_text(encoding="utf-8")
+    assert "const MUSIC = .25, SFX = .5" in snd and 'conn !== "save"' in snd
+    assert '"visibilitychange"' in snd and 'onEvent("deactivated"' in snd and 'if (name === "reveal" || name === "chest") duck();' in snd
+    for name in ("tap", "whoosh", "shuffle", "flip", "page", "candle", "shimmer", "chest", "coin", "reveal"):
+        assert f"    {name}() {{" in snd, name
+    main = (CH / "main.js").read_text(encoding="utf-8")
+    unlock = main[main.index("function unlock()"):main.index("async function soundOn()")]
+    assert "await" not in unlock and "new (window.AudioContext || window.webkitAudioContext)()" in unlock and "src.start(0)" in unlock
+    assert 'addEventListener("touchend", firstTouch, true)' in main and 'B.store.get("astro.sound") === "off"' in main
+    app = (ROOT / "frontend" / "app.html").read_text(encoding="utf-8")
+    assert 'id="musicSeg" data-key="astro.music"' in app and 'id="sfxSeg" data-key="astro.sfx"' in app
+    assert 'new CustomEvent("astro:reward"' in app
+    import json
+    m = json.loads((CH / "audio" / "audio.json").read_text(encoding="utf-8"))
+    assert set(m) >= {"music", "sfx"}
+    for f in list((m["music"] or {}).values()) + list(m["sfx"].values()):
+        assert (CH / "audio" / f).exists(), f

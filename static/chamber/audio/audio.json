@@ -1,0 +1,5 @@
+{
+ "note": "written by scripts/audio_assets.py: the recorded music loop and effects present in this folder (any missing one is synthesised by the room)",
+ "music": null,
+ "sfx": {}
+}

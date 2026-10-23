@@ -31,10 +31,12 @@ export function createStage({ engine, B, ui }) {
   const size = () => { cw = Math.round(Math.max(54, Math.min(innerWidth * .18, 92))); ch = Math.round(cw / .67);
     table.style.setProperty("--cw", cw + "px"); table.style.setProperty("--ch", ch + "px"); };
   size();
-  table.style.setProperty("--tt-back", `url("${B.BACK_IMG}")`); B.preload && B.preload([B.BACK_IMG]);
+  B.preload && B.preload([B.BACK_IMG]);   // the ornate back: an <img> of the app's own asset (a url() in a CSS variable resolved against chamber.css and 404ed)
   function makeCard(i) {
     const c = el("div", "tt-card"), inn = el("div", "tt-in"), back = el("div", "tt-back"), face = el("div", "tt-face"), img = el("img");
-    img.alt = ""; img.decoding = "async"; img.draggable = false; face.append(img); inn.append(back, face); c.append(inn); table.append(c);
+    img.alt = ""; img.decoding = "async"; img.draggable = false; face.append(img);
+    const bimg = el("img"); bimg.alt = ""; bimg.decoding = "async"; bimg.draggable = false; bimg.src = B.BACK_IMG; back.append(bimg);
+    inn.append(back, face); c.append(inn); table.append(c);
     const o = { i, el: c, inn, img, x: 0, y: 0, r: 0, z: i, flipped: false, reversed: false, card: null };
     c.addEventListener("pointerdown", (e) => cardDown(e, o)); return o;
   }
@@ -181,7 +183,7 @@ export function createStage({ engine, B, ui }) {
     const box = el("div", "ch-parch ch-ink"), out = el("div", "cards-text"); B.renderTarotText(out, reading);
     const again = el("button", "btn wide", B.t("drawAgain")); again.type = "button";
     again.addEventListener("click", async () => { await ui.hidePanel(); reset(); });
-    box.append(out); ui.panel([box, again]);
+    box.append(out); ui.panel([box, again]); ui.sound("reveal");
     requestAnimationFrame(() => box.classList.add("on"));
   }
   async function openBox() {

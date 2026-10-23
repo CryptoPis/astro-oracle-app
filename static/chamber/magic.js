@@ -34,14 +34,16 @@ export function createMagic({ root, B, T, engine }) {
   const arch = el("svg", { class: "ch-arch", viewBox: "0 0 400 150", preserveAspectRatio: "xMidYMin meet", "aria-hidden": "true" });
   const C = [200, -150];   // the ring's centre, above the screen: only its lower arc shows
   const ring = el("g", { class: "ch-arch-ring" });
-  ring.append(el("circle", { cx: C[0], cy: C[1], r: 272, class: "ln" }), el("circle", { cx: C[0], cy: C[1], r: 250, class: "ln dash" }));
+  /* two bands that never meet: the signs ride the outer ring (r 256..280), the motto sits well inside it (r <= 226, its
+     tallest letters reach ~212): 30 units of clear night between them at every angle */
+  ring.append(el("circle", { cx: C[0], cy: C[1], r: 280, class: "ln" }), el("circle", { cx: C[0], cy: C[1], r: 256, class: "ln dash" }));
   (B.SIGNS || []).forEach((s, i) => {
-    const a = (i / 12) * Math.PI * 2, t = el("text", { x: C[0] + Math.cos(a) * 261, y: C[1] + Math.sin(a) * 261, class: "gl",
-      transform: `rotate(${(a * 180 / Math.PI - 90).toFixed(1)} ${(C[0] + Math.cos(a) * 261).toFixed(1)} ${(C[1] + Math.sin(a) * 261).toFixed(1)})` });
+    const a = (i / 12) * Math.PI * 2, t = el("text", { x: C[0] + Math.cos(a) * 268, y: C[1] + Math.sin(a) * 268, class: "gl",
+      transform: `rotate(${(a * 180 / Math.PI - 90).toFixed(1)} ${(C[0] + Math.cos(a) * 268).toFixed(1)} ${(C[1] + Math.sin(a) * 268).toFixed(1)})` });
     t.textContent = B.g ? B.g(s) : ""; ring.append(t);
   });
   const spin = el("g", { class: "ch-arch-spin" }); spin.append(ring);
-  const r2 = 236, a0 = 40 * Math.PI / 180, x1 = C[0] - r2 * Math.sin(a0), y1 = C[1] + r2 * Math.cos(a0), x2 = C[0] + r2 * Math.sin(a0);
+  const r2 = 226, a0 = 40 * Math.PI / 180, x1 = C[0] - r2 * Math.sin(a0), y1 = C[1] + r2 * Math.cos(a0), x2 = C[0] + r2 * Math.sin(a0);
   const path = el("path", { id: "chArchPath", d: `M${x1.toFixed(1)} ${y1.toFixed(1)}A${r2} ${r2} 0 0 0 ${x2.toFixed(1)} ${y1.toFixed(1)}`, fill: "none" });
   const motto = el("text", { class: "ch-motto" }), tp = el("textPath", { href: "#chArchPath", startOffset: "50%", "text-anchor": "middle" });
   motto.append(tp);

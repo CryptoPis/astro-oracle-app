@@ -15,7 +15,7 @@ Per plate:
   of the plate's alpha: Safari premultiplies decoded images and lossy WebP drops the colour under transparent pixels).
 - life: one small lossless WebP per plate (<name>-life.webp), three tiles side by side, each the plate at 162 x 270 (32 levels):
   tile 0 = depth (R, 0 far .. 1 near; Depth Anything V2 when installed, see depth_model.py), flames (G), gilt (B);
-  tile 1 = water (R), sky and stars (G), smoke (B); tile 2 = nebula (R), velvet (G), spare (B). The living painting
+  tile 1 = water (R), stars (G: only small bright points twinkle), smoke (B); tile 2 = nebula (R), velvet (G), the sky's whole zone (B). The living painting
   shader (static/chamber/scenes.js) reads it for the parallax and for what moves where. Flames, gilt and velvet are
   found from the colours; water, sky, smoke and nebula are drawn by hand below (`regions`, original painting UV);
 - rays: where the strongest light sits on the plate (UV), the origin of the soft light rays;
@@ -167,16 +167,34 @@ def shapes(cfg_regions, key: str, W0: int, H0: int) -> np.ndarray:
     return blur(np.asarray(m, np.float32) / 255, W0 * 0.01)
 
 
+def flames(a: np.ndarray) -> np.ndarray:
+    """The flames: bright, warm AND much brighter than their surroundings (a lit page or a candle's wax is bright and
+    warm too, but it is a large bright area: it is not a light source and must never glow or spark), 0/1."""
+    lum = a @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    w = a.shape[1]
+    around = blur(lum, w * 0.05)
+    return ((lum > 0.8) & (a[..., 0] > a[..., 2] * 1.3) & (lum - around > 0.2)).astype(np.float32)
+
+
+def stars(a: np.ndarray, region: np.ndarray) -> np.ndarray:
+    """The sky's twinkling points: small bright dots above their neighbourhood, inside the sky region; a big bright disc
+    (the moon) and lit panes are not stars and stay still."""
+    lum = a @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    w = a.shape[1]
+    peak = np.clip((lum - blur(lum, w * 0.004) - 0.04) / 0.12, 0, 1) * (lum > 0.35)
+    big = blur((lum > 0.55).astype(np.float32), w * 0.012) > 0.45        # a wide bright area: the moon, a lit cloud
+    return np.clip(blur(peak * ~big, w * 0.0015) * 1.6, 0, 1) * region
+
+
 def colour_masks(a: np.ndarray) -> dict:
-    """Flames (bright, warm cores), gilt (warm, saturated, mid-bright) and velvet (deep purple) from the colours."""
+    """Flames (bright, warm cores of light), gilt (warm, saturated, mid-bright) and velvet (deep purple) from the colours."""
     lum = a @ np.array([0.2126, 0.7152, 0.0722], np.float32)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     sat = a.max(-1) - a.min(-1)
     w = a.shape[1]
-    flame = ((lum > 0.8) & (r > b * 1.3)).astype(np.float32)
-    flame = np.clip(blur(flame, w * 0.004) * 2.2, 0, 1)
+    flame = np.clip(blur(flames(a), w * 0.004) * 2.2, 0, 1)
     sm = lambda x, e0, e1: np.clip((x - e0) / (e1 - e0), 0, 1)
-    gold = sm(lum, 0.22, 0.5) * sm(sat, 0.16, 0.36) * (g < r * 1.02) * (b * 1.35 < g) * (1 - flame)
+    gold = sm(lum, 0.22, 0.5) * sm(sat, 0.16, 0.36) * (g < r * 1.02) * (b * 1.35 < g) * (1 - flame) * (1 - sm(lum, 0.62, 0.8))   # not the bright pages
     velvet = sm(b - g, 0.02, 0.1) * sm(r - g, -0.02, 0.06) * (1 - sm(lum, 0.3, 0.5))
     return {"flame": flame, "gold": np.clip(blur(gold, w * 0.003) * 1.2, 0, 1), "velvet": np.clip(blur(velvet, w * 0.006) * 1.4, 0, 1)}
 
@@ -185,11 +203,10 @@ def life_atlas(plate: np.ndarray, layers: dict) -> Image.Image:
     """The three tiles side by side (see the module's doc)."""
     tw, th = LIFE
     small = lambda x: np.asarray(Image.fromarray((np.clip(x, 0, 1) * 255 + 0.5).astype(np.uint8), "L").resize((tw, th), Image.LANCZOS))
-    zero = np.zeros((th, tw), np.uint8)
     tiles = [
         np.stack([small(layers["depth"]), small(layers["flame"]), small(layers["gold"])], -1),
         np.stack([small(layers["water"]), small(layers["sky"]), small(layers["smoke"])], -1),
-        np.stack([small(layers["nebula"]), small(layers["velvet"]), zero], -1),
+        np.stack([small(layers["nebula"]), small(layers["velvet"]), small(layers["skyzone"])], -1),
     ]
     x = np.concatenate(tiles, 1).astype(np.float32)
     x = np.round(x / 255 * (LEVELS - 1)) * (255 / (LEVELS - 1))
@@ -220,9 +237,7 @@ def videos(name: str) -> dict:
 
 def light_mask(a: np.ndarray) -> np.ndarray:
     """Where candlelight falls: the flames (bright and warm) spread out, 0..1."""
-    lum = a @ np.array([0.2126, 0.7152, 0.0722], np.float32)
-    flame = (lum > 0.78) & (a[..., 0] > a[..., 2] * 1.25)
-    f = flame.astype(np.float32)
+    f = flames(a)
     w = a.shape[1]
     near = blur(f, w * 0.03)
     far = blur(f, w * 0.09)
@@ -235,7 +250,12 @@ def build(name: str, cfg: dict, art: Path, kit: Path | None = None) -> dict:
     H0, W0 = a.shape[:2]
     # the whole painting's depth and masks, cropped and filled with the plate below
     dep, how = depth_model.depth(a, cfg["anchor"], cfg["size"])
-    layers = {"depth": blur(dep, W0 * 0.006), **colour_masks(a)}   # a smooth depth: the parallax bends, never tears
+    if cfg.get("moon"):   # the painted moon moves as one rigid disc: its depth is made flat (no warping, no tearing)
+        mx, my, md = cfg["moon"]
+        yy, xx = np.mgrid[0:H0, 0:W0].astype(np.float32)
+        disc = blur((((xx - mx * W0) ** 2 + (yy - my * H0) ** 2) < (md * H0 * 0.62) ** 2).astype(np.float32), W0 * 0.01)
+        dep = dep * (1 - disc) + float((dep * disc).sum() / max(disc.sum(), 1)) * disc
+    layers = {"depth": blur(dep, W0 * 0.012), **colour_masks(a)}   # a smooth depth: the parallax bends, never tears
     reg = cfg.get("regions") or {}
     for k in ("water", "sky", "smoke", "nebula"):
         layers[k] = shapes(reg, k, W0, H0)
@@ -243,7 +263,8 @@ def build(name: str, cfg: dict, art: Path, kit: Path | None = None) -> dict:
         layers["velvet"] = layers["velvet"] * shapes(reg, "velvet", W0, H0)
     else:
         layers["velvet"] = layers["velvet"] * 0
-    layers["sky"] = layers["sky"] * (1 - layers["gold"])   # the window's bars and the dome's ring glint, they do not twinkle
+    layers["skyzone"] = layers["sky"]                        # the whole sky: where star motes drift
+    layers["sky"] = stars(a, layers["sky"] * (1 - layers["gold"]))   # only the stars twinkle (not the moon, the bars, the ring)
     x0, y0, x1, y1 = cfg["crop"]
     px0, py0, px1, py1 = int(x0 * W0), int(y0 * H0), int(x1 * W0), int(y1 * H0)
     a = a[py0:py1, px0:px1]

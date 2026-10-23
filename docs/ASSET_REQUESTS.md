@@ -48,3 +48,26 @@ no text, PNG, into `D:/AST/art-reference` (never into the repository):
 | `tarot` | 706 x 1177 (14 % night bands) | table with the deck and the candle, portrait |
 | `gift` | 768 x 1280 (20 % night bands) | the closed chest whole, portrait (and the same frame open, for `gift-open.webp`) |
 | `sphere`, `moon`, `horo` | mirrored edges above and below | the scene extended up and down, portrait |
+
+## Sound (optional: the room synthesises all of it now)
+
+Sources: **CC0 or the Pixabay licence only**; for each file add a row to `docs/ASSETS.md` (name, author, page, licence).
+Put the files in `static/chamber/audio/`, then run `python -m scripts.audio_assets` (it lists them and flags any too big).
+
+| file | what | limits |
+|---|---|---|
+| `ambient.ogg` (Opus) + `ambient.m4a` (AAC) | one calm mystical loop: soft pads, low drone, distant bells or harp, no vocals, no beat | 60-120 s, seamless (last bar flows into the first), ~96 kbps stereo, <= 1.6 MB each |
+| `sfx-shuffle.mp3` | cards riffled and squared | <= 30 KB, < 1 s |
+| `sfx-flip.mp3` | one card turned over, a faint chime | <= 30 KB |
+| `sfx-chest.mp3` | wooden lid opening + a gold chime | <= 30 KB, < 2 s |
+| `sfx-candle.mp3` | a candle catching, soft whoosh | <= 30 KB |
+| `sfx-shimmer.mp3` | crystal shimmer, glassy and airy | <= 30 KB |
+| `sfx-page.mp3` | one parchment page turned | <= 30 KB |
+| `sfx-coin.mp3` | two or three small gold coins, bright | <= 30 KB |
+| `sfx-tap.mp3` | a very soft UI tap (wood or glass) | <= 30 KB, < 0.2 s |
+| `sfx-whoosh.mp3` | a soft air sweep (turning to the next station) | <= 30 KB, < 0.6 s |
+| `sfx-reveal.mp3` | a short rising bell phrase (a reading appears) | <= 30 KB |
+
+Search hints (Pixabay / freesound CC0 filter): "mystical ambient pad loop", "tarot card shuffle", "card flip", "treasure
+chest open", "candle light whoosh", "crystal shimmer", "page turn parchment", "coin pickup gold", "soft ui click",
+"air whoosh soft", "magic bell reveal". Trim silence, normalise to about -16 LUFS (effects) / -20 LUFS (music).

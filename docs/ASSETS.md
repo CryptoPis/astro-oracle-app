@@ -45,3 +45,10 @@ The third-party CC0 chest (Poly Haven "Treasure Chest") was removed with its fil
 | The stations' painted scenes (plates 0.6 portrait at the painting's own resolution, at most 1920 px; Medium 1024 px) | `static/chamber/scene/*.webp`, `scene/scenes.json` | the project's own generated art references (runtime copies only, built by `scripts/scene_assets.py`) | own |
 | Life atlases (depth + region masks per plate, 486 x 270 lossless WebP) | `static/chamber/scene/*-life.webp` | built from the same plates by `scripts/scene_assets.py`; depth by Depth Anything V2 Small (Apache-2.0, run at build time only, the model is never shipped or committed: `scripts/depth_model.py`) | own |
 | Station videos and "after" stills (optional, none yet) | `static/chamber/video/` | to be made by the project from its own plates (see `docs/ASSET_REQUESTS.md`) | own |
+
+## Sound
+
+| what | where | source | licence |
+|---|---|---|---|
+| Ambient music (generative: drone, pads, bells, harp) and every effect (tap, station whoosh, shuffle, pick, flip, page, candle, crystal shimmer, chest + chime, coin, wipe, reveal) | `static/chamber/sound.js` | synthesised at run time with the Web Audio API by the project's own code (no audio file shipped yet) | own |
+| Recorded music loop / effects (optional, none yet) | `static/chamber/audio/` listed in `audio.json` by `scripts/audio_assets.py` | to be added from CC0 or Pixabay-licence sources only; record each file here: name, author, source page, licence | CC0 / Pixabay |

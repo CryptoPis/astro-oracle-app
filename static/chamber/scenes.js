@@ -104,7 +104,10 @@ void main() {
   if (uHasLife > 0.5) {
     /* 2.5D: every pixel slides with its depth against the viewer's tilt (near more, far less, the middle stays) */
     float d = life(cu, 0.0).r;
-    cu = clamp(cu + (d - 0.5) * uDepth * vec2(uPar.x, -uPar.y) / uRect.zw, 0.0, 1.0);
+    /* where the depth jumps (an object's outline), the slide fades out: neighbouring pixels never part, nothing tears */
+    vec2 dt = vec2(3.0 / 162.0, 3.0 / 270.0);
+    float edge = 2.0 * (abs(life(cu + vec2(dt.x, 0.0), 0.0).r - d) + abs(life(cu + vec2(0.0, dt.y), 0.0).r - d));   // two taps: cheap
+    cu = clamp(cu + (d - 0.5) * (1.0 - smoothstep(0.03, 0.12, edge)) * uDepth * vec2(uPar.x, -uPar.y) / uRect.zw, 0.0, 1.0);
     A = life(cu, 0.0); Bm = life(cu, 1.0); Cm = life(cu, 2.0);
     if (on > 0.0) {
       /* velvet sways, water ripples, the nebula churns in its glass: tiny moves of the painting's own pixels */
@@ -159,6 +162,7 @@ void main() {
       st += smoothstep(0.0055, 0.0, length(pa)) * (0.7 + 0.3 * sin(uTime * 2.1 + float(i) * 1.7)) + smoothstep(0.0055, 0.0, length(pa - ba)); }
     col += vec3(0.95, 0.78, 0.45) * g * 0.55 * uReady + vec3(1.0, 0.94, 0.82) * min(st, 1.0) * 0.8 * uReady;
   }
+  vec3 base = col;   // the painting as painted (with its moon phase, mirror and constellations): the exposure's baseline
   /* the gilt: from the life atlas (or, without one, found from the colour) */
   float lg = dot(col, vec3(0.3, 0.59, 0.11)), sg = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
   float goldm = uHasLife > 0.5 ? A.b * uLife : smoothstep(0.24, 0.55, lg) * smoothstep(0.16, 0.38, sg) * step(col.b * 1.3, col.g) * step(col.g, col.r * 1.05) * uLife;
@@ -168,18 +172,19 @@ void main() {
   if (uLife > 0.0) {
     /* the candles: two slow waves and a quick tremble, stronger where their light falls; the flames themselves pulse */
     float fl = uFl;
-    col *= 1.0 + L * (0.07 + 0.09 * fl) * uLife;
-    col += vec3(1.0, 0.62, 0.3) * L * L * 0.035 * (1.0 + fl) * uLife;
-    col += vec3(1.0, 0.72, 0.38) * A.g * (0.1 + 0.08 * fl) * on * still;
+    col *= 1.0 + L * (0.03 + 0.05 * fl) * uLife;
+    col += vec3(1.0, 0.62, 0.3) * L * L * 0.02 * (1.0 + fl) * uLife * (1.0 - smoothstep(0.35, 0.75, dot(base, vec3(0.3, 0.59, 0.11))));
+    col *= 1.0 + A.g * 0.07 * fl * on * still;   // the flames breathe (brighter and dimmer), they never wash out
     /* fog low in the room, drifting; smoke where the painting has it, rising slowly */
     float fogY = smoothstep(0.55, 1.0, 1.0 - vUv.y);
     if (fogY > 0.0) { float fn = vnoise(p * 0.006 + vec2(uTime * 0.03, uTime * 0.01)) * (0.6 + 0.4 * (1.0 - uDetail)) + uDetail * vnoise(p * 0.015 - vec2(uTime * 0.05, 0.0)) * 0.4;
       col = mix(col, vec3(0.2, 0.14, 0.3), fogY * fn * 0.22 * uLife); }
     if (Bm.b > 0.01) { float sn = vnoise(p * 0.012 + vec2(uTime * 0.04, uTime * 0.09)) * vnoise(p * 0.03 - vec2(0.0, uTime * 0.14));
       col += vec3(0.62, 0.56, 0.72) * Bm.b * sn * 0.3 * on * still; }
-    /* the sky: its bright points twinkle, each at its own pace */
-    if (Bm.g > 0.01) { float lum = dot(col, vec3(0.3, 0.59, 0.11)); vec2 sc = floor(p / 3.0); float hs = hash(sc + 17.0);
-      col *= 1.0 + Bm.g * smoothstep(0.32, 0.8, lum) * 0.45 * sin(uTime * (1.2 + hs * 3.0) + hs * 40.0) * on; }
+    /* the stars twinkle, each at its own pace: the phase is a smooth noise of the painting's own place (no screen cells,
+       so no blocks), and only the small bright points of the sky carry it (never the moon, the bars, the ring) */
+    if (Bm.g > 0.01) { float ph = vnoise(cu * uTex / 7.0) * 6.2832, sp = 1.4 + vnoise(cu * uTex / 11.0 + 9.0) * 2.0;
+      col *= 1.0 + Bm.g * 0.35 * sin(uTime * sp + ph) * on; }
     /* the water: a moving glint on its bright ripples (the moon's, the candles') */
     if (Bm.r > 0.01) { float lum = dot(col, vec3(0.3, 0.59, 0.11)), gl = pow(max(0.0, sin(p.x * 0.09 + sin(p.y * 0.21 + uTime * 1.3) * 2.0 - uTime * 0.8)), 24.0);
       col += vec3(0.9, 0.92, 1.0) * Bm.r * gl * smoothstep(0.2, 0.6, lum) * 0.55 * on * still; }
@@ -189,23 +194,27 @@ void main() {
     vec3 m = motes(p, 38.0, 0.035, 0.12 * uMot, 0.07, 6.0, 0.0) * (0.12 + L * 0.9);
     if (uDetail > 0.5) m += motes(p, 22.0, 0.06, 0.08 * uMot, 0.09, 14.0, 9.0) * (0.06 + L * 0.5);
     m += motes(p, 30.0, 0.55, 0.1 * uMot, 0.06, 3.0, 21.0) * smoothstep(0.35, 0.8, L) * 1.6;
-    if (Bm.g > 0.01) m += motes(p, 26.0, 0.012, 0.1 * uMot, 0.05, 2.0, 33.0) * Bm.g * vec3(0.8, 0.9, 1.25) * 1.2;
+    if (Cm.b > 0.01) m += motes(p, 26.0, 0.012, 0.1 * uMot, 0.05, 2.0, 33.0) * Cm.b * vec3(0.8, 0.9, 1.25) * 0.9;
     col += m * uReady * uLife * still;
     /* the light's rays: soft shafts from the strongest flame, turning very slowly (High) */
     if (uRays.z > 0.0 && uDetail > 0.5) { vec2 rp = (p - (uRect.xy + uRays.xy * uRect.zw)) / uRect.w; float rd = length(rp), ang = atan(rp.y, rp.x);
       float sh = vnoise(vec2(ang * 9.0, uTime * 0.05)) * vnoise(vec2(ang * 23.0 + 5.0, -uTime * 0.03));
-      col += vec3(1.0, 0.78, 0.45) * smoothstep(0.25, 0.75, sh) * exp(-rd * 2.6) * smoothstep(0.02, 0.12, rd) * uRays.z * 0.16 * uLife * uReady; }
+      col += vec3(1.0, 0.78, 0.45) * smoothstep(0.25, 0.75, sh) * exp(-rd * 2.6) * smoothstep(0.02, 0.12, rd) * uRays.z * 0.07 * uLife * uReady; }
   }
   if (goldm > 0.0) {
     float sweep = smoothstep(0.07, 0.0, abs(fract((p.x * 0.55 + p.y) / (uView.y * 1.6) - uTime * 0.03) - 0.5));
     vec2 gc = floor(p / 9.0); float hs = hash(gc + 91.0);
     float tw = hs > 0.982 ? pow(max(0.0, sin(uTime * (0.8 + hs * 2.5) + hs * 50.0)), 18.0) * smoothstep(0.5, 0.0, length(fract(p / 9.0) - 0.5)) : 0.0;
-    col += vec3(1.0, 0.86, 0.56) * goldm * (sweep * 0.2 + tw * 0.7) * uReady * still;
+    col += vec3(1.0, 0.86, 0.56) * goldm * (sweep * 0.1 + tw * 0.45) * uReady * still;
   }
+  /* the ceiling: everything the painting's life added stays within ~12 % of the painted light (bright pages and wax stay
+     as painted, never washed out), with a little more room in the dark for the dust and the embers */
+  if (uLife > 0.0) { float lb = dot(base, vec3(0.3, 0.59, 0.11)); col = min(col, base * 1.12 + vec3(0.07, 0.06, 0.05) * (1.0 - smoothstep(0.12, 0.55, lb))); }
   if (uAct.w > 0.0) {   // the gesture's bloom: gold light swelling from its centre, a few rays in it
     vec2 q = (cu - uAct.xy) * vec2(uRect.z / uRect.w, 1.0); float r = length(q) / uAct.z, ang = atan(q.y, q.x);
     float ray = 0.6 + 0.4 * smoothstep(0.3, 0.9, vnoise(vec2(ang * 7.0, uTime * 0.4)));
-    col += vec3(1.0, 0.8, 0.45) * uAct.w * (exp(-r * r * 2.2) * 0.75 + exp(-r * 1.4) * ray * 0.35);
+    col += vec3(1.0, 0.8, 0.45) * uAct.w * (exp(-r * r * 2.2) * 0.75 + exp(-r * 1.4) * ray * 0.35) * (1.0 - 0.6 * smoothstep(0.4, 0.85, dot(base, vec3(0.3, 0.59, 0.11))));
+    col = min(col, vec3(1.0));
   }
   /* a soft vignette: the painting's edges sink into the room's night */
   vec2 v = (vUv - 0.5) * vec2(1.1, 0.9); col *= 1.0 - 0.34 * dot(v, v) * 2.0;
