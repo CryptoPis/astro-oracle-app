@@ -559,3 +559,45 @@ Download changes: the page source is ~90 KB smaller (classic CSS and code, 41 te
 and the coffee model 75 -> 94 KB (gzip, High); the reflections and the page texture are made on the phone (no download).
 The reflection captures render the room 12 times into cube maps of 256 px (Medium 128) plus the mirror's 512 px
 (Medium 256), twice per visit, while the room is still (before the warm-up and after the models arrive).
+
+## Astro Room phase 2: painted stations (2026-10-23)
+
+Every station is now a painting (plate) with its real 3D object in front, drawn from a camera fitted to the painting;
+the room's stone shell is no longer drawn (and, with every station painted, its photographs are no longer fetched).
+
+**Downloads** (bytes as served; gzip for code):
+
+| | High | Medium |
+|---|---|---|
+| first screen (page 91 KB, room code 104 KB, three.js 162 KB, scenes.json 24 KB, the tarot painting) | **452 KB** | **421 KB** |
+| one painting (plate) | 70-226 KB (tarot 70, sphere 100, gift 108, advisor 106, moon 148, coffee 154, horo 199, aura 201, chart 208, num 216, dream 226) | 40-127 KB |
+| all 11 paintings (each loads when its station or a neighbour is in view; three at most on the GPU) | 1738 KB | 976 KB |
+| generated models still loaded (tarot deck, coffee cup; the others are skipped) | 226 KB gz | 133 KB gz |
+| the CC0 chest (only when the chest's station comes near) + the glTF loader | 391 + 22 KB | 178 + 22 KB |
+| no longer fetched: the room's photographs (stone, floor, rug, normals) | ~1.2 MB less | ~0.5 MB less |
+
+**Speed** (`python -m scripts.chamber_check --perf`: 390x844, CPU throttled 4x, GT 630 via ANGLE/D3D11; the desktop
+was busy with other work during some runs, so absolute numbers vary by ±0.5 s; compare the columns run back to back):
+
+| | phase 1: FULL High | **phase 2: FULL High** | phase 1: FULL Medium | **phase 2: FULL Medium** | phase 1: LITE | **phase 2: LITE** |
+|---|---|---|---|---|---|---|
+| chamber boot | 1528-1588 ms | **1579 ms** | 3122-3335 ms | **1403 ms** | 193-201 ms | 245 ms |
+| interactive | 3440-3569 ms | **3260 ms** | 5376-5691 ms | **3178 ms** | 1785-1809 ms | 1871 ms |
+| FPS idle | 57.8-58.3 (worst 34-50 ms) | **60.3 (worst 17 ms)** | 60.3-60.5 | **60.5** | 60.3 | **60.3** |
+| FPS turning | 59.2-59.3 (worst 34 ms) | **60.2 (worst 17 ms)** | 60.2 | **60.2** | 60.2 | **60** |
+| FPS scrolling a panel | 60 | **60** | 60.5 | **60.3** | 60.3 | **60.3** |
+| JS heap before → after 10 more station visits | 23.6 → 23.7 MB | **21.0 → 21.1 MB** | | | 7.0 MB | 7.1 MB |
+
+**The slow Medium boot (3.7 s, flagged in phase 1) was a cold shader cache, not Medium itself.** In a fresh browser
+both levels booted in ~5 s; a second Medium run in the same browser took 2.3 s, and Medium after High 3.4 s (the
+measuring tool runs High first, which hid it). The boot waited (up to 2.5 s) for every material in the scene to compile;
+three.js 0.160 compiles every material of a scene whether shown or not, so hiding objects did not help. Now the first
+compile is only what the first painting shows (its object as proxies in a scratch group, the plate pass), and everything
+else compiles in the background afterwards: cold boot **~2.95 s** (High and Medium), Medium after High **1.4 s**.
+The first painting is requested as soon as the scenes start (it used to wait for the first drawn frame), its neighbours
+1.5 s later, and the veil stays until the first painting is on the GPU.
+
+Plate pass cost: one full-screen pass (no trigonometry in its hashes; the candles' flicker computed once per frame in JS;
+fog only in the lower part; Medium drops one dust layer); during a swipe two panels are drawn in scissored halves, so the
+fill stays one screen. Draw calls at rest: the plate plus the station's own object (Medium: 6 calls, ~10k triangles at
+the tarot table), against the whole room before.

@@ -14,7 +14,7 @@ const S0 = 1.06;   // the plate's height over the screen's at rest: a little roo
    right), fov = vertical field of view, k = size trim, keep = the 3D parts shown over the painting (the rest of the
    station, its table or stand, is the painting's), fit = the parts whose box sets the size and the anchor (default keep),
    span = "max": the size is the box's longest side (a ball), not its diagonal; setup(st) = once, when painted;
-   tick(st, t) = before each draw of the station; hero: true = its generated model is shown (the others skip it);
+   tick(st, t) = before each draw of the station; near(st) = when its plate is wanted (the station in view or next to it); hero: true = its generated model is shown (the others skip it);
    stage = the camera of the station's interactive stage: { el, zoom, off, soft (1: the painting out of focus) }, or "room": the room's own stage camera */
 export const CONF = {
   tarot: { el: 38, az: -40, fov: 38, k: 1, hero: true, keep: (st) => [st.deck], stage: "room" },   // the spread is laid out for the room's top-down camera
@@ -58,7 +58,8 @@ export const CONF = {
   gift: { el: 14, az: -18, fov: 36, k: 1.05, span: "max", hero: "cc0",
     keep: (st, soft) => soft > .5 ? (st.cc0 ? [st.cc0, st.inner] : [st.body, st.lid, st.inner]) : [], fit: (st) => [st.cc0 || st.body],
     stage: { el: 22, zoom: 1.1, off: .02, soft: 1 }, panelZoom: 1.03, panelOff: .3,
-    setup(st, { THREE, room, level, V }) {
+    near(st, { THREE, room, level, V }) {   // fetched only when the chest's station comes near (not at the room's start)
+      if (st.cc0Asked) return; st.cc0Asked = true;
       const file = new URL(`./hero/chest-cc0${level === "high" ? "" : "-m"}.glb?v=${V}`, import.meta.url).href;
       (async () => {
         const { GLTFLoader, MeshoptDecoder } = await import(new URL("../vendor/three-gltf-0.160.0.module.min.js", import.meta.url).href);
@@ -94,7 +95,7 @@ uniform vec4 uRect;     // the plate on the screen, css px: left, top, width, he
 uniform vec2 uView;     // the screen, css px
 uniform vec2 uTex;      // the plate's texture size, px
 uniform vec2 uPar;      // parallax of the atmosphere, -1..1
-uniform float uBlur, uReady, uTime, uFade, uLife, uLod0;   // uLod0: the plate's own mip level on this screen
+uniform float uBlur, uReady, uTime, uFade, uLife, uLod0, uFl, uDetail;   // uFl: the candles' flicker now (-1..1, the same for every pixel); uDetail: 1 High, 0 Medium   // uLod0: the plate's own mip level on this screen
 uniform vec4 uMoon;     // a painted moon: centre (plate UV), radius (of the plate's height), on (1)
 uniform vec3 uSun;      // tonight's sun round the moon (x: right, z: towards us)
 uniform vec4 uGa, uGb;  // a painted glass: corners TL, TR (uGa) and BR, BL (uGb), plate UV; uGlass = on
@@ -102,7 +103,7 @@ uniform float uGlass;
 uniform vec4 uSeg[24];  // constellation lines on a painted sky (plate UV), uSegN of them
 uniform float uSegN;
 varying vec2 vUv;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }   // no trigonometry: cheap on old GPUs
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
 /* where a point lies in a four-cornered glass: (s, t) 0..1 across and down (inverse bilinear, after I. Quilez) */
@@ -115,19 +116,21 @@ vec2 inQuad(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d) {
   return vec2(s, t);
 }
 vec3 plate(vec2 uv) {
-  if (uBlur < 0.05) return texture2D(tMap, uv).rgb;
+  vec3 c = texture2D(tMap, uv).rgb;   // one return path (ANGLE warns of an uninitialised result otherwise)
+  if (uBlur >= 0.05) {
 #if __VERSION__ >= 300
   /* out of focus: a ring of eight taps round the centre, all from the mip level of the blur (explicit, so a magnified
      plate blurs as much as a small one), a little turned each frame-free so the taps never line up into a grid */
   float lod = uBlur + uLod0; vec2 o = exp2(lod) * 1.1 / uTex;
-  vec3 c = textureLod(tMap, uv, lod).rgb * 0.2;
+  c = textureLod(tMap, uv, lod).rgb * 0.2;
   for (int i = 0; i < 8; i++) { float a = float(i) * 0.785398 + 0.39; c += textureLod(tMap, uv + vec2(cos(a), sin(a)) * o, lod).rgb * 0.1; }
-  return c;
 #else
   vec2 o = exp2(uBlur) * 0.85 / uTex;
-  return texture2D(tMap, uv, uBlur).rgb * 0.36 + (texture2D(tMap, uv + vec2(o.x, o.y), uBlur).rgb + texture2D(tMap, uv + vec2(-o.x, o.y), uBlur).rgb
+  c = texture2D(tMap, uv, uBlur).rgb * 0.36 + (texture2D(tMap, uv + vec2(o.x, o.y), uBlur).rgb + texture2D(tMap, uv + vec2(-o.x, o.y), uBlur).rgb
     + texture2D(tMap, uv + vec2(o.x, -o.y), uBlur).rgb + texture2D(tMap, uv + vec2(-o.x, -o.y), uBlur).rgb) * 0.16;
 #endif
+  }
+  return c;
 }
 /* dust motes (slow, everywhere, glinting in the light) and sparks (fast, rising from the flames) */
 vec3 motes(vec2 p, float L, float cell, float speed, float share, float size, float par, float seed) {
@@ -188,14 +191,16 @@ void main() {
   col = mix(night, col, inside * uReady);
   if (uLife > 0.0) {
     /* the candles: two slow waves and a quick tremble, stronger where their light falls */
-    float t = uTime, fl = 0.55 * sin(t * 2.1) + 0.3 * sin(t * 5.3 + 1.7) + 0.25 * (vnoise(vec2(t * 7.0, 0.5)) - 0.5);
+    float fl = uFl;
     col *= 1.0 + L * (0.07 + 0.09 * fl) * uLife;
     col += vec3(1.0, 0.62, 0.3) * L * L * 0.035 * (1.0 + fl) * uLife;
     /* fog low in the room, drifting */
-    float fogY = smoothstep(0.55, 1.0, 1.0 - vUv.y), fn = vnoise(p * 0.006 + vec2(uTime * 0.03, uTime * 0.01)) * 0.6 + vnoise(p * 0.015 - vec2(uTime * 0.05, 0.0)) * 0.4;
-    col = mix(col, vec3(0.2, 0.14, 0.3), fogY * fn * 0.22 * uLife);
+    float fogY = smoothstep(0.55, 1.0, 1.0 - vUv.y);
+    if (fogY > 0.0) { float fn = vnoise(p * 0.006 + vec2(uTime * 0.03, uTime * 0.01)) * (0.6 + 0.4 * (1.0 - uDetail)) + uDetail * vnoise(p * 0.015 - vec2(uTime * 0.05, 0.0)) * 0.4;
+      col = mix(col, vec3(0.2, 0.14, 0.3), fogY * fn * 0.22 * uLife); }
     /* dust glints in the light; sparks near the flames */
-    vec3 m = motes(p, L, 38.0, 0.035, 0.12, 0.07, 6.0, 0.0) * (0.12 + L * 0.9) + motes(p, L, 22.0, 0.06, 0.08, 0.09, 14.0, 9.0) * (0.06 + L * 0.5);
+    vec3 m = motes(p, L, 38.0, 0.035, 0.12, 0.07, 6.0, 0.0) * (0.12 + L * 0.9);
+    if (uDetail > 0.5) m += motes(p, L, 22.0, 0.06, 0.08, 0.09, 14.0, 9.0) * (0.06 + L * 0.5);
     m += motes(p, L, 30.0, 0.55, 0.1, 0.06, 3.0, 21.0) * smoothstep(0.35, 0.8, L) * 1.6;
     col += m * uReady * uLife * (1.0 - smoothstep(0.5, 2.0, uBlur));
   }
@@ -210,7 +215,7 @@ void main() {
   gl_FragColor = vec4(col * uFade, 1.0);
 }`;
 
-export async function createScenes({ THREE, renderer, room, B, V, level, STATIONS }) {
+export async function createScenes({ THREE, renderer, room, B, V, level, STATIONS, first }) {
   const base = new URL("./scene/", import.meta.url), url = (p) => new URL(`${p}?v=${V}`, base).href;
   let manifest;
   try { manifest = await (await fetch(url("scenes.json"))).json(); } catch (e) { console.warn("scenes manifest", e); return null; }
@@ -218,13 +223,15 @@ export async function createScenes({ THREE, renderer, room, B, V, level, STATION
   const ids = Object.keys(CONF).filter((id) => plates[id] && room.stations.get(id));
   if (!ids.length) return null;
   for (const id of ids) if (CONF[id].setup) CONF[id].setup(room.stations.get(id), { THREE, room, level, V });
+  /* the first station's plate is asked for now, while the room compiles, not at the first drawn frame */
+  setTimeout(() => { if (first) facing(first); });
 
   /* ── the plate pass: its own scene and camera, drawn before the room's ── */
   const blank = new THREE.DataTexture(new Uint8Array([18, 12, 28, 255]), 1, 1); blank.needsUpdate = true;
   const U = {
     tMap: { value: blank }, tLight: { value: blank }, uRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uView: { value: new THREE.Vector2(1, 1) },
     uTex: { value: new THREE.Vector2(1, 1) }, uPar: { value: new THREE.Vector2() }, uBlur: { value: 0 }, uReady: { value: 0 }, uTime: { value: 0 },
-    uFade: { value: 1 }, uLod0: { value: 0 }, uLife: { value: B.reduced ? 0 : 1 }, uMoon: { value: new THREE.Vector4() }, uSun: { value: new THREE.Vector3() },
+    uFade: { value: 1 }, uLod0: { value: 0 }, uFl: { value: 0 }, uDetail: { value: level === "high" ? 1 : 0 }, uLife: { value: B.reduced ? 0 : 1 }, uMoon: { value: new THREE.Vector4() }, uSun: { value: new THREE.Vector3() },
     uGa: { value: new THREE.Vector4() }, uGb: { value: new THREE.Vector4() }, uGlass: { value: 0 }, uSeg: { value: Array.from({ length: 24 }, () => new THREE.Vector4()) }, uSegN: { value: 0 },
   };
   try { const m = B.moonNow(), a = (m.age_days || 0) / 29.53 * Math.PI * 2; U.uSun.value.set(Math.sin(a), 0, -Math.cos(a)); } catch {}
@@ -235,9 +242,10 @@ export async function createScenes({ THREE, renderer, room, B, V, level, STATION
 
   /* ── textures: fetched and decoded off the main thread, three at most on the GPU ── */
   const cache = new Map();   // id -> { tex, light, ready, shown (0..1 fade-in), used }
-  const size = level === "high" ? "high" : "medium";
+  let size = level === "high" ? "high" : "medium";   // the plates loaded from now on (a level change keeps those already in)
   function want(id) {
     if (!plates[id]) return null;
+    if (CONF[id] && CONF[id].near) CONF[id].near(room.stations.get(id), { THREE, room, level, V });
     let c = cache.get(id); if (c) { c.used = performance.now(); return c; }
     c = { tex: null, light: null, ready: false, shown: 0, used: performance.now() }; cache.set(id, c);
     const f = plates[id].files[size];
@@ -262,11 +270,13 @@ export async function createScenes({ THREE, renderer, room, B, V, level, STATION
   }
   const slotOf = (id) => STATIONS.find((s) => s.id === id).slot;
   const near = (id, r) => { if (!id) return []; const out = [id]; for (let d = 1; d <= r; d++) for (const s of [-d, d]) { const n = STATIONS[((slotOf(id) + s) % 10 + 10) % 10].id; if (plates[n] && CONF[n]) out.push(n); } return out; };
-  let cur = null;
+  let cur = null, booted = false;
   function facing(id) {   // the station in view changed: its plate first, then its neighbours'
     if (id === cur) return; cur = id; const c = want(id);
-    const next = () => near(id, 1).slice(1).forEach(want);
+    const wait = first === id && !booted ? 1500 : 0;   // at the start the neighbours wait for the first paint
+    const next = () => setTimeout(() => { if (cur === id) near(id, 1).slice(1).forEach(want); }, wait);
     if (c && c.loading) c.loading.then(next); else next();
+    booted = true;
   }
 
   /* ── the 3D parts shown over a painting and the camera fitted to it ── */
@@ -289,7 +299,7 @@ export async function createScenes({ THREE, renderer, room, B, V, level, STATION
   }
   /* the painted placement on a W x H screen: the plate's rect and where the object's point lands */
   function placement(id, W, H) {
-    const P = plates[id], aspect = P.files[size].w / P.files[size].h, s0 = Math.max(S0, W / (aspect * H) * 1.02);
+    const P = plates[id], aspect = P.files.medium.w / P.files.medium.h, s0 = Math.max(S0, W / (aspect * H) * 1.02);
     const ph = H * s0, pw = ph * aspect;
     const x = Math.min(0, Math.max(W - pw, W / 2 - P.anchor[0] * pw)), y = (H - ph) / 2;
     return { s0, pw, ph, sx: x + P.anchor[0] * pw, sy: y + P.anchor[1] * ph };
@@ -336,6 +346,7 @@ export async function createScenes({ THREE, renderer, room, B, V, level, STATION
     if (P.moon) U.uMoon.value.set(P.moon[0], P.moon[1], P.moon[2], 1); else U.uMoon.value.set(0, 0, 1, 0);
     const ln = CONF[id].lines || []; ln.forEach((l, i) => U.uSeg.value[i].set(l[0], l[1], l[2], l[3])); U.uSegN.value = ln.length;
     if (P.glass) { const g = P.glass; U.uGa.value.set(g[0][0], g[0][1], g[1][0], g[1][1]); U.uGb.value.set(g[2][0], g[2][1], g[3][0], g[3][1]); U.uGlass.value = 1; } else U.uGlass.value = 0;
+    { const t = opts.time; U.uFl.value = .55 * Math.sin(t * 2.1) + .3 * Math.sin(t * 5.3 + 1.7) + .12 * Math.sin(t * 13.7 + Math.sin(t * 3.1) * 2); }
     U.uTime.value = opts.time; U.uPar.value.copy(opts.par || _zero); U.uFade.value = 1 - soft * .42;
     if (CONF[id].tick) CONF[id].tick(room.stations.get(id), opts.time);
     renderer.render(bg, bgCam);
@@ -347,11 +358,23 @@ export async function createScenes({ THREE, renderer, room, B, V, level, STATION
 
   return {
     ids, has: (id) => ids.includes(id),
+    /* compile only what a painted station shows (its kept parts, the plate pass), without a stall where the driver allows */
+    compileFirst(scene, camera, id) {
+      const p = renderer.compileAsync(bg, bgCam);
+      if (!ids.includes(id)) return Promise.all([p, renderer.compileAsync(scene, camera)]);
+      /* three.js compiles every material of a scene, shown or not: so the parts go in as proxies in a scratch group (the
+         scene's lights still count) */
+      const st = room.stations.get(id), tmp = new THREE.Group();
+      for (const k of (CONF[id].keep(st, 0) || []).filter(Boolean)) k.traverse((o) => { if (!o.isMesh) return;
+        const m = new THREE.Mesh(o.geometry, o.material); m.matrixAutoUpdate = false; m.matrix.copy(o.matrixWorld); m.frustumCulled = false; tmp.add(m); });
+      return Promise.all([p, renderer.compileAsync(tmp, camera, scene)]).finally(() => tmp.clear());
+    },
     skipsHero: (id) => ids.includes(id) && CONF[id].hero !== true,   // a painted station that never shows its generated model
     conf: (id) => CONF[id], plates, facing, want, pose, fitOf, draw,
     ready: (id) => { const c = cache.get(id); return !!(c && (c.ready || c.failed)); },
     loaded: (id) => { const c = want(id); return c && c.loading ? c.loading.then(() => true, () => false) : Promise.resolve(false); },
     bytes: (id) => plates[id] && plates[id].files[size].bytes,
+    setLevel(l) { size = l === "high" ? "high" : "medium"; U.uDetail.value = l === "high" ? 1 : 0; },
     dispose() { for (const c of cache.values()) if (c.ready) { c.tex.dispose(); c.light.dispose(); } cache.clear(); mat.dispose(); quad.geometry.dispose(); blank.dispose(); },
   };
 }

@@ -58,11 +58,12 @@ export async function createFull(THREE, B, ctx, mods) {
   const X = mods.tex.makeTextures(THREE, B), F = mods.fx.makeFx(THREE, X);
   const room = mods.room.buildRoom(THREE, B, X, F, { STEP, STATIONS, renderer, SH: mods.shell });
   const scene = room.scene;
+  performance.mark("chamber-room-built");
   /* the painted scenes (scenes.js): a station with a painting is drawn as that painting with its 3D object in front, from
      a camera fitted to the painting; one swipe moves one station (the panels slide like turning). Stations without a
      painting, and the dome, keep the room's own view from its middle. */
   let scenes = null;
-  if (mods.load) try { scenes = await (await mods.load("scenes")).createScenes({ THREE, renderer, room, B, V: mods.V || "dev", level: gfx, STATIONS }); }
+  if (mods.load) try { scenes = await (await mods.load("scenes")).createScenes({ THREE, renderer, room, B, V: mods.V || "dev", level: gfx, STATIONS, first: STATIONS[0].id }); }
   catch (e) { console.warn("chamber scenes", e); scenes = null; }
   const P = !!scenes;
   /* the particle layers' point sizes follow the pixel ratio; their share follows the level and the adaptive scale */
@@ -81,18 +82,21 @@ export async function createFull(THREE, B, ctx, mods) {
     const k = 11 - warm; warmCam.copy(camera); warmCam.aspect = 1; warmCam.position.set(0, 1.45, 0);
     if (k < 10) warmCam.lookAt(Math.sin(k * STEP) * 3, 1.2, -Math.cos(k * STEP) * 3); else warmCam.lookAt(0, 9, -2);
     warmCam.updateProjectionMatrix(); renderer.setRenderTarget(warmRT); renderer.render(scene, warmCam); renderer.setRenderTarget(null);
-    if (--warm === 0) { warmRT.dispose(); warmRT = null; warmDone(); }
+    if (--warm === 0) { warmRT.dispose(); warmRT = null; if (warmDone) warmDone(); }
   }
   const texReady = new Promise((r) => { texDone = r; });
   function loadTextures() {   // once, at the level's size, after the first frames
     if (texSize) return; texSize = GFX[gfx].tex;
     // each image goes to the GPU the frame it is swapped in (initTexture), not the first time its object is in view
-    room.upgrade(gfx, (t) => renderer.initTexture(t)).then(async (failed) => { if (failed.length) console.warn("chamber textures", failed);
+    /* painted everywhere (every station and the dome): the room's stone, floor and rug photographs are never seen, so they
+       are not fetched (about 1.2 MB on High), and the room is not warmed up nor its late effects compiled */
+    const allPainted = P && STATIONS.every((s) => scenes.has(s.id)) && scenes.has("horo");
+    (allPainted ? Promise.resolve([]) : room.upgrade(gfx, (t) => renderer.initTexture(t))).then(async (failed) => { if (failed.length) console.warn("chamber textures", failed);
       try { await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 2500))]); } catch {}
       await captureReflections();   // before the warm-up, so the materials that switch to them compile out of sight
-      warm = 11; await new Promise((r) => { warmDone = r; kick(); });
-      texDone({ level: gfx, size: texSize, failed }); kick();
-      if (room.late && room.late.length) await api.showLate(room.late);   // the extra effects, compiled in the background
+      if (!allPainted) { warm = 11; await new Promise((r) => { warmDone = r; kick(); }); }
+      texDone({ level: gfx, size: texSize, failed, painted: allPainted }); kick();
+      if (!allPainted && room.late && room.late.length) await api.showLate(room.late);   // the extra effects, compiled in the background
       /* then the hero assets, one station at a time, within the budget */
       if (mods.load) api.heroes = Promise.all([mods.load("hero"), mods.load("budget")]).then(([H, BG]) =>
         H.startHeroes({ THREE, engine: api, room, SH: mods.shell, X, B, budget: BG, level: gfx, V: mods.V || "dev", STATIONS }))
@@ -118,7 +122,7 @@ export async function createFull(THREE, B, ctx, mods) {
     if (post && !GFX[level].bloom) { post.dispose(); post = null; }
     else if (!post && GFX[level].bloom && renderer.capabilities.isWebGL2) post = mods.post.makePost(THREE, renderer);
     if (post) post.setSize(...renderer.getDrawingBufferSize(new THREE.Vector2()).toArray());
-    room.setShadows(level); renderer.shadowMap.needsUpdate = true; particles();
+    room.setShadows(level); renderer.shadowMap.needsUpdate = true; particles(); if (scenes) scenes.setLevel(level);
     try { await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 2500))]); } catch {}
     compiling = false; kick();
   }
@@ -355,11 +359,16 @@ export async function createFull(THREE, B, ctx, mods) {
   nav.yaw = nav.yawT = 0; camera.position.copy(pose.pos); roomLook(currentLook); camera.lookAt(currentLook);
   // the room shows after at most 2.5 s, but the measuring window opens only 10 frames after the compile has really
   // finished: a phone still compiling shaders is not a slow phone
-  const compiled = renderer.compileAsync(scene, camera).catch(() => {});
-  compiled.then(() => { mStart = frames + TR.SETTLE; });
+  /* painted: the first compile is only what the first painting shows (its object, the plate pass); everything else compiles
+     later in the background (the photographs' pass). A cold shader cache is what made the first boot slow */
+  const compiled = P ? scenes.compileFirst(scene, camera, STATIONS[0].id).catch(() => {})   // the first painting's object and the plate only
+    : renderer.compileAsync(scene, camera).catch(() => {});
+  compiled.then(() => { mStart = frames + TR.SETTLE; performance.mark("chamber-compiled"); });
   await Promise.race([compiled, new Promise((r) => setTimeout(r, 2500))]);
   kick();
+  performance.mark("chamber-first-kick");
   await Promise.race([ready, new Promise((r) => setTimeout(r, 4000))]);
+  performance.mark("chamber-first-frames");
 
   const api = {
     tier: "full", canvas: cv, room, THREE, F, X, camera, scene, renderer,

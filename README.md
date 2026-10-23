@@ -2,6 +2,8 @@
 
 FastAPI + aiogram 3 (webhook) + async SQLAlchemy. The bot is a thin entry point; all features live in the Mini App: a candle-lit room
 in which every practice is an object (`static/chamber/`, three.js; a 2.5D light version on weak devices), with the app's views in a glass panel.
+Each station is a painting from the project's art set with its real 3D object in front of it, the camera fitted to the
+painting (`static/chamber/scenes.js`, plates built by `scripts/scene_assets.py`); swiping moves one station.
 
 ```
 astro-oracle/
@@ -79,7 +81,8 @@ Errors: `{"detail": {"code": "...", "message": "..."}}`. Codes: `daily_quota` (4
 
 ## Assets
 Tarot: the full 22-card deck and the card back in `static/img/tarot/`. Zodiac signs, planets and practice icons are
-code-drawn SVG (no image files). The room's runtime images and models: `static/chamber/img/`, `static/chamber/hero/`.
+code-drawn SVG (no image files). The room's runtime images and models: `static/chamber/scene/` (the painted stations), `static/chamber/img/`,
+`static/chamber/hero/` (generated models and one CC0 model).
 Never any text, letters or digits inside an image. Third-party assets and their licences: `docs/ASSETS.md`.
 
 ## Not yet ported from the legacy bot
