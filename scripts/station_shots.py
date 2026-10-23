@@ -30,6 +30,7 @@ def main() -> None:
     ap.add_argument("--services", action="store_true")
     ap.add_argument("--gfx", default=None)
     ap.add_argument("--tier", default="full", choices=("full", "lite"))
+    ap.add_argument("--lang", default="en", choices=("ka", "en", "ru"))
     ap.add_argument("--dist", type=Path, default=ROOT / "dist")
     ap.add_argument("--out", type=Path, default=ROOT / "dist" / "screens" / "phase2")
     args = ap.parse_args()
@@ -40,7 +41,7 @@ def main() -> None:
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=True, args=ARGS)
         ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=3)
-        ctx.add_init_script("try { localStorage.setItem('astro.lang', 'en'); localStorage.setItem('astro.chIntro', '1') } catch (e) {}")
+        ctx.add_init_script(f"try {{ localStorage.setItem('astro.lang', '{args.lang}'); localStorage.setItem('astro.chIntro', '1') }} catch (e) {{}}")
         page = ctx.new_page()
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))

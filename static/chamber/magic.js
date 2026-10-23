@@ -61,7 +61,10 @@ export function createMagic({ root, B, T, engine }) {
     sig.classList.remove("draw"); void sig.getBBox; requestAnimationFrame(() => sig.classList.add("draw"));
     const text = T("motto_" + id); clearTimeout(swap);
     motto.classList.add("out");
-    swap = setTimeout(() => { tp.textContent = text && text !== "motto_" + id ? text : ""; motto.classList.remove("out"); }, cur ? 260 : 0);
+    swap = setTimeout(() => { tp.textContent = text && text !== "motto_" + id ? text : ""; motto.style.fontSize = "";
+      /* a long motto (Georgian runs longer) shrinks to the arc's visible part rather than running off it */
+      try { const room = path.getTotalLength() * .9, w = motto.getComputedTextLength(); if (w > room) motto.style.fontSize = `${(13.5 * room / w).toFixed(2)}px`; } catch {}
+      motto.classList.remove("out"); }, cur ? 260 : 0);
   }
 
   /* ── parallax: a few pixels with the tilt or the finger ── */
