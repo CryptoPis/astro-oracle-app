@@ -39,11 +39,12 @@ const ICON = {
   prev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
   next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
   x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  room: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 21V10.5a7.5 7.5 0 0 1 15 0V21"/><path d="M9 21v-7a3 3 0 0 1 6 0v7"/><path d="M2.5 21h19"/><path d="M12 3.2v-1"/></svg>',
 };
 
 export async function start(B) {
   performance.mark("chamber-start");
-  const [st, TR] = await Promise.all([load("stations"), load("tier"), css()]);
+  const [st, TR, BG] = await Promise.all([load("stations"), load("tier"), load("budget"), css()]);
   const { STATIONS, EXTRA, STEP, byId, stationOfView, makeT } = st;
   const T = makeT(B), $ = B.$, el = B.el, html = document.documentElement;
   try { $("#splashText").textContent = T("loading"); } catch {}
@@ -64,6 +65,7 @@ export async function start(B) {
     <div class="ch-stage" id="chStage"></div>
     <header class="ch-top">
       <button class="ch-btn" id="chCompassBtn" type="button">${ICON.compass}</button>
+      <button class="ch-roombtn" id="chRoomBtn" type="button" hidden>${ICON.room}<span id="chRoomLbl"></span></button>
       <span class="ch-title" id="chTitle" aria-live="polite"></span>
       <span class="ch-coins" id="chCoins">${ICON.coin}<b id="chCoinVal"></b></span>
       <button class="ch-btn ch-me" id="chMe" type="button"></button>
@@ -89,8 +91,17 @@ export async function start(B) {
   const me = $("#chMe"), u0 = B.S.user || {};
   if (u0.photo_url) { const i = el("img"); i.src = u0.photo_url; i.alt = ""; me.append(i); } else me.textContent = (u0.first_name || "✦").slice(0, 1);
 
+  /* ── the Room (the start screen): the painting of the whole room, its objects open the stations. Made before the 3D
+     engine so the painting downloads alongside it; if it cannot load, the room starts at a station as before ── */
+  const lifeLevel = () => B.reduced || BG.connection(navigator.connection) === "save" || ["weak", "slowBefore", "noWebgl", "slow", "lost"].includes(liteWhy)
+    ? "static" : html.dataset.ctier === "full" ? "full" : "lite";
+  const roomP = Promise.all([load("roomview"), load("room-hotspots")])
+    .then(([RV, H]) => RV.createRoomView({ root, B, T, V, H, life: lifeLevel(), onPick: pickFromRoom }))
+    .catch((e) => { console.warn("room view", e); return null; });
+  let rview = null, engineWarm = false;
+
   /* ── engine ── */
-  const state = { station: null, panel: false, compass: false, intro: false, busy: 0, opening: false };
+  const state = { station: null, panel: false, compass: false, intro: false, busy: 0, opening: false, room: false };
   let engine = null;
   const ctx = {
     STATIONS, STEP, host: $("#chStage"), forced: !!choice.forced,
@@ -127,7 +138,19 @@ export async function start(B) {
   zodiacLabels().catch((e) => console.warn("zodiac labels", e));
   /* the veil (the splash with its seal) stays until the first station's painting is decoded and on the GPU, 2.5 s at most:
      the first thing seen is the painted room, not the plate's stand-in */
-  if (engine.sceneReady) { performance.mark("chamber-scene-wait"); await Promise.race([engine.sceneReady(), new Promise((r) => setTimeout(r, 2500))]); performance.mark("chamber-scene-in"); }
+  /* with the Room, the veil waits for its painting instead (2.5 s at most: then its small first paint shows while the rest
+     arrives); a painting that fails drops the Room and the veil waits for the station as before */
+  rview = await roomP;
+  if (rview) {
+    const r = await Promise.race([rview.ready, new Promise((res) => setTimeout(() => res(null), 2500))]);
+    if (r === false) { rview.dispose(); rview = null; }
+    else { showRoom(); rview.ready.then((ok) => { if (!ok) dropRoom(); });
+      /* the engine keeps rendering under the Room until its own start is done (FULL: the tier's measuring window, then the
+         texture set and the first painting; they need rendered frames), 15 s at most, then rests */
+      const warm = engine.texReady ? engine.texReady.then(() => engine.sceneReady && engine.sceneReady()) : Promise.resolve();
+      Promise.race([warm, new Promise((res) => setTimeout(res, 15000))]).then(() => { engineWarm = true; rest(); }); }
+  }
+  if (!rview && engine.sceneReady) { performance.mark("chamber-scene-wait"); await Promise.race([engine.sceneReady(), new Promise((r) => setTimeout(r, 2500))]); performance.mark("chamber-scene-in"); }
   /* the magic layer (magic.js): the arch with the zodiac ring and the station's motto, the sigil on the plaque */
   let magic = null;
   load("magic").then((m) => { magic = m.createMagic({ root, B, T, engine }); plaque();
@@ -136,6 +159,31 @@ export async function start(B) {
     if (engine.tier !== "full") return; console.warn("chamber: switching to the light version", why);
     if (why === "slow") B.store.set("astro.chSlow", V);   // High and Medium were both too slow: remembered for this build only
     liteWhy = why; const old = engine; html.dataset.ctier = "lite"; engine = await makeEngine("lite"); old.dispose(); if (zodiac) { zodiac.dispose(); zodiac = null; } refreshNew(); plaque();
+    if (rview) rview.setLife(lifeLevel()); rest();
+  }
+
+  /* ── the Room: in, out ── */
+  function showRoom() {   // no plaque() here: it may run before the magic layer exists
+    if (!rview) return; state.room = true; root.classList.add("room-on"); rview.show(); $("#chRoomBtn").hidden = false; syncBack();
+  }
+  function leaveRoom() { if (!state.room) return; state.room = false; root.classList.remove("room-on"); rview.hide(); engine.pause(false); syncBack(); }
+  function rest() { if (engineWarm && state.room && !state.panel) engine.pause(true); }   // the engine sleeps under the Room
+  /* the Room button and Back from a station: whatever is open closes, the Room comes back */
+  async function goRoom() {
+    if (!rview || state.room) return;
+    closeCompass(); if (B.S.sheetOpen && B.Sheet) B.Sheet.close();
+    showRoom();
+    if (state.panel || state.stage || engine.focused) await closeAll();
+    rest();
+  }
+  /* a tap in the Room: the Room zooms toward the object and fades (roomview.js), the station opens as from the compass */
+  function pickFromRoom(id) {
+    if (id !== "profile") { state.room = false; root.classList.remove("room-on"); engine.pause(false); }
+    open(id);
+  }
+  function dropRoom() {   // the painting failed after all: the room as before
+    if (!rview) return; const was = state.room; rview.dispose(); rview = null; state.room = false;
+    root.classList.remove("room-on"); $("#chRoomBtn").hidden = true; if (was) engine.pause(false); syncBack();
   }
 
   /* ── labels ── */
@@ -154,6 +202,7 @@ export async function start(B) {
     $("#chCompassX").setAttribute("aria-label", T("close")); $("#chPClose").setAttribute("aria-label", T("toRoom"));
     $("#chMe").setAttribute("aria-label", T("profile")); $("#chPrev").setAttribute("aria-label", "‹"); $("#chNext").setAttribute("aria-label", "›");
     $("#chCatch").setAttribute("aria-label", T("toRoom"));
+    $("#chRoomLbl").textContent = T("room"); $("#chRoomBtn").setAttribute("aria-label", T("toRoom")); if (rview) rview.setTexts();
     $("#chList").replaceChildren(...[...STATIONS, ...EXTRA].map((s) => {
       /* a gilded card: the practice in a medallion, its name, its motto (the mystical line) and what it does, a price badge
          (a placeholder: the prices come with the coin economy) and the station's seal faint in the corner */
@@ -176,7 +225,7 @@ export async function start(B) {
     return { gift: u.daily_reward_available !== false, tarot: !seen("tarot"), horo: !!u.birth_date && !seen("horo"), moon: !seen("moon") };
   }
   function refreshNew() {
-    const m = newMap(); engine.setNew(m);
+    const m = newMap(); engine.setNew(m); if (rview) rview.setNew(m);
     document.querySelectorAll("#chList .ch-item").forEach((b) => b.classList.toggle("is-new", !!m[b.dataset.id]));
   }
 
@@ -205,7 +254,7 @@ export async function start(B) {
     if (state.closing) return; state.closing = true;
     leaveCurrent();
     await engine.unfocus(); state.station = null; state.closing = false;
-    refreshNew(); plaque(); syncBack();
+    refreshNew(); plaque(); syncBack(); rest();
   }
   async function hidePanel() {   // inside a stage, closing the panel returns to the object (the cards, the wheel)
     if (!state.panel) return; state.panel = false; clearTimeout(pauseTimer); scroller.classList.remove("ch-open"); $("#chCatch").hidden = true;
@@ -214,17 +263,20 @@ export async function start(B) {
   B.S.onGo = (name) => {
     if (name === "home") { if (state.stage && state.panel) hidePanel(); else closeAll(); return; }
     const s = name === "chamber" ? byId(state.station) : stationOfView(name);
+    if (s && s.id !== "profile") leaveRoom();   // a station's view opened from elsewhere (a link in a panel): its station, not the Room
     if (s && s.id !== "profile" && engine.focused !== s.id && !state.opening) { state.station = s.id; engine.focus(s.id, "panel"); }
     openPanel(name, s);
   };
   B.S.onBack = () => {
     if (state.compass) { closeCompass(); return true; }
     if (state.intro) { endIntro(); return true; }
+    // panel -> station (the app's go("home") closes it) -> the Room; never out of the app before the Room
+    if (rview && !state.room && !state.panel && !state.stage && !engine.focused) { goRoom(); return true; }
     if (!state.panel && !engine.focused && engine.up) { engine.lookUp(false); return true; }
     return false;   // the app then calls go("home"), which closes everything
   };
   function syncBack() {
-    const show = state.panel || !!engine.focused || state.compass || engine.up;
+    const show = state.panel || state.compass || (!state.room && (!!engine.focused || engine.up || !!rview));
     try { if (show) tg.BackButton.show(); else tg.BackButton.hide(); } catch {}
   }
 
@@ -261,7 +313,7 @@ export async function start(B) {
   document.addEventListener("astro:mix", () => { if (soundMod) { const m = mix(); soundMod.setMusic(m.music); soundMod.setSfx(m.sfx); } });
   document.addEventListener("astro:reward", () => sound.play("coin"));
   /* a soft tap for the room's own buttons (a station's object has its own sound) */
-  root.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.closest(".ch-item") && b.id !== "chPlaque") sound.play("tap"); });
+  root.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.closest(".ch-item, .rv-hs") && b.id !== "chPlaque") sound.play("tap"); });
   scroller.addEventListener("click", (e) => { if (e.target.closest(".seg button, .ch-tabs button, #chPClose")) sound.play("tap"); });
   /* each station's own sound when it opens */
   const OPEN_FX = { advisor: "candle", sphere: "shimmer", dream: "page", chart: "page" };
@@ -286,6 +338,7 @@ export async function start(B) {
     if (state.opening) return; const s = byId(id); if (!s) return;
     state.opening = true; B.haptic.tap(); sound.play(OPEN_FX[id] || "pick");
     oneSheet("station");   // one sheet at a time: the list of practices and a bottom sheet close first
+    if (id !== "profile") leaveRoom();   // e.g. chosen from the compass over the Room (the profile opens over the Room)
     if (state.stage || (state.panel && state.station !== id)) leaveCurrent();   // e.g. another object chosen from the compass
     state.station = id;
     if (["tarot", "horo", "moon"].includes(id)) B.store.set("astro.chSeen." + id, B.todayKey());
@@ -303,7 +356,7 @@ export async function start(B) {
 
   /* the room is covered: a panel, a stage, the list of practices, the first-visit card, a bottom sheet or the birth-date
      sheet. Then the room's own overlays (the dome's labels, a stage's chips and glyphs) never show over or through it */
-  function covered() { return state.panel || !!state.stage || state.compass || state.intro || !!B.S.sheetOpen || !!B.S.onboarding; }
+  function covered() { return state.room || state.panel || !!state.stage || state.compass || state.intro || !!B.S.sheetOpen || !!B.S.onboarding; }
 
   /* ── compass (direct access, also for screen readers) ── */
   /* only one sheet is ever open: the list of practices, a station's panel (or stage) and a bottom sheet (a planet) close
@@ -336,6 +389,7 @@ export async function start(B) {
   $("#chCompassX").addEventListener("click", closeCompass);
   $("#chCompass").addEventListener("click", (e) => { if (e.target.id === "chCompass") closeCompass(); });
   $("#chMe").addEventListener("click", () => open("profile"));
+  $("#chRoomBtn").addEventListener("click", () => { B.haptic.tap(); goRoom(); });
   $("#chPlaque").addEventListener("click", () => open(engine.up ? "horo" : STATIONS[engine.index()].id));
   $("#chPrev").addEventListener("click", () => { B.haptic.tap(); engine.step(-1); });
   $("#chNext").addEventListener("click", () => { B.haptic.tap(); engine.step(1); });
@@ -346,7 +400,7 @@ export async function start(B) {
     const end = (e) => { if (y0 == null) return; const d = e.clientY - y0; y0 = null; scroller.classList.remove("ch-drag"); scroller.style.transform = ""; if (d > 90) B.go("home"); };
     phead.addEventListener("pointerup", end); phead.addEventListener("pointercancel", end); }
   addEventListener("keydown", (e) => {
-    if (state.panel || state.compass || state.intro || /input|textarea/i.test((e.target.tagName || ""))) return;
+    if (state.room || state.panel || state.compass || state.intro || /input|textarea/i.test((e.target.tagName || ""))) return;
     if (e.key === "ArrowLeft") engine.step(-1); else if (e.key === "ArrowRight") engine.step(1);
     else if (e.key === "ArrowUp") engine.lookUp(true); else if (e.key === "ArrowDown") engine.lookUp(false);
     else if (e.key === "Enter" && e.target === document.body) open(engine.up ? "horo" : STATIONS[engine.index()].id);
@@ -380,7 +434,7 @@ export async function start(B) {
 
   // scripts (demo only) can drive the chamber
   if (B.S.demo) window.__chamber = { open, close: () => B.go("home"), turn: (i) => engine.turnTo(i), up: (on) => engine.lookUp(on), get engine() { return engine; },
-    compass: () => openCompass(), state, tier: () => engine.tier, why: () => liteWhy, STATIONS, get sound() { return soundMod; }, get audio() { return actx; } };
+    compass: () => openCompass(), room: () => goRoom(), get roomView() { return rview; }, state, tier: () => engine.tier, why: () => liteWhy, STATIONS, get sound() { return soundMod; }, get audio() { return actx; } };
   performance.mark("chamber-ready");
   return { tier: engine.tier };
 }

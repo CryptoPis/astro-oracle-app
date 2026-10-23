@@ -405,3 +405,57 @@ html #scroller { border-top-color: rgba(226,189,106,.62); box-shadow: 0 -24px 70
 .tt-card.tt-rest { opacity: .5; pointer-events: none; }
 .stage-on.panel-on .tt { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .tt-card.flipped .tt-in, .tt-card.shine .tt-face::after, .tt.waiting .tt-card .tt-back { animation: none; } }
+
+/* ── the Room (roomview.js): the painting of the whole room is the start screen; its objects are tap areas ── */
+.rv { position: absolute; inset: 0; z-index: 8; overflow: hidden; background: #0d0a24; opacity: 0; transition: opacity 300ms var(--ease); }
+.rv.on { opacity: 1; }
+.rv.out { opacity: 0; transition: opacity 460ms cubic-bezier(.5, 0, .75, .2); }
+.rv-back { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(22px) brightness(.45); transform: scale(1.12); }
+.rv-art { position: absolute; transform-origin: 50% 50%; transition: transform 460ms cubic-bezier(.5, 0, .75, .2); }
+.rv.out .rv-art { transform: scale(2.1); }
+.rv-lq, .rv-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rv-lq { filter: blur(8px); }
+.rv-img { opacity: 0; transition: opacity 500ms var(--ease); }
+.rv-art.loaded .rv-img { opacity: 1; }
+/* idle life: CSS only, transform and opacity (no repaint); none on Data Saver, weak phones and reduced motion */
+.rv-life { position: absolute; inset: 0; pointer-events: none; }
+.rv-life i { position: absolute; display: block; border-radius: 50%; will-change: transform, opacity; }
+.rv-fl { width: calc(var(--s) * 3.4%); aspect-ratio: 3 / 4; margin: calc(var(--s) * -2.8%) 0 0 calc(var(--s) * -1.7%); mix-blend-mode: screen;
+  background: radial-gradient(ellipse at 50% 60%, rgba(255,224,160,.75), rgba(255,170,70,.22) 46%, rgba(255,150,60,0) 72%); animation: rv-flicker 2s ease-in-out infinite alternate; }
+@keyframes rv-flicker { 0% { opacity: .5; transform: scale(.9, .94); } 28% { opacity: .95; transform: scale(1.05, 1.1); } 52% { opacity: .68; transform: scale(.96, 1); }
+  76% { opacity: 1; transform: scale(1.02, 1.06); } 100% { opacity: .6; transform: scale(.94, .97); } }
+.rv-glow { width: calc(var(--s) * 15%); aspect-ratio: 1; margin: calc(var(--s) * -7.5%) 0 0 calc(var(--s) * -7.5%); mix-blend-mode: screen; animation: rv-breathe 5.5s ease-in-out infinite; }
+.rv-glow.violet { background: radial-gradient(circle, rgba(180,130,255,.34), rgba(140,90,240,0) 68%); }
+.rv-glow.gold { background: radial-gradient(circle, rgba(255,206,130,.34), rgba(255,180,90,0) 68%); }
+@keyframes rv-breathe { 0%, 100% { opacity: .35; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.08); } }
+.rv-star { width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; background: #fff6dc; box-shadow: 0 0 6px 1px rgba(255,240,200,.8); opacity: 0; animation: rv-twinkle 4s linear infinite; }
+@keyframes rv-twinkle { 0%, 100% { opacity: 0; transform: scale(.4); } 50% { opacity: 1; transform: scale(1); } }
+.rv-mote { width: 3px; height: 3px; background: #f3d79a; box-shadow: 0 0 5px rgba(243,215,154,.9); opacity: 0; animation: rv-drift 18s linear infinite; }
+@keyframes rv-drift { 0% { opacity: 0; transform: translate3d(0, 0, 0); } 15% { opacity: .75; } 85% { opacity: .5; } 100% { opacity: 0; transform: translate3d(var(--dx), -150px, 0); } }
+/* the tap areas: a soft gold ring that breathes out, the object's name under it */
+.rv-spots { position: absolute; inset: 0; transition: opacity 200ms var(--ease); }
+.rv.out .rv-spots { opacity: 0; }
+.rv-hs { position: absolute; padding: 0; margin: 0; border: 0; border-radius: 18px; background: transparent; color: var(--gold-hi); -webkit-tap-highlight-color: transparent; }
+.rv-hs::before { content: ""; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%;
+  background: #f6dfa4; box-shadow: 0 0 8px 2px rgba(240,200,120,.75); }
+.rv-ring { position: absolute; left: 50%; top: 50%; width: 32px; height: 32px; margin: -16px 0 0 -16px; border-radius: 50%; pointer-events: none;
+  border: 1.5px solid rgba(240,210,142,.9); box-shadow: 0 0 12px rgba(240,200,120,.55), inset 0 0 8px rgba(240,200,120,.35); animation: rv-pulse 2.8s ease-out infinite; }
+.rv-hs:nth-child(3n+2) .rv-ring { animation-delay: -.9s; } .rv-hs:nth-child(3n) .rv-ring { animation-delay: -1.8s; }
+@keyframes rv-pulse { 0% { opacity: 0; transform: scale(.5); } 25% { opacity: .95; } 100% { opacity: 0; transform: scale(1.45); } }
+.rv-hs.is-new .rv-ring { border-color: #ffe7ad; box-shadow: 0 0 16px rgba(255,214,140,.85), inset 0 0 10px rgba(255,214,140,.5); }
+.rv-name { position: absolute; left: 50%; top: calc(50% + 19px); transform: translateX(-50%); width: max-content; max-width: 126px; padding: 2px 8px 3px; border-radius: 99px;
+  font: 600 .68rem/1.2 var(--body); text-align: center; color: var(--gold-hi); background: rgba(13,10,36,.66); border: 1px solid rgba(226,189,106,.32);
+  text-shadow: 0 1px 2px rgba(0,0,0,.8); pointer-events: none; }
+.rv-hs:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.rv[data-life="static"] .rv-ring { animation: none; opacity: .8; transform: scale(.85); }
+@media (prefers-reduced-motion: reduce) { .rv-ring { animation: none; opacity: .8; } .rv.out .rv-art { transform: none; } .rv-life { display: none; } }
+/* the Room button: gold, in the top bar on every station (and over a panel), gone in the Room itself */
+.ch-roombtn { display: inline-flex; align-items: center; gap: 6px; height: 42px; flex: none; padding: 0 14px 0 11px; border-radius: 99px; color: #2a1b06;
+  background: linear-gradient(180deg, #f3d898, #c99a45); border: 1px solid rgba(255,236,190,.75); font: 600 .9rem var(--display);
+  box-shadow: 0 4px 18px rgba(0,0,0,.35), 0 0 14px rgba(240,200,120,.3); transition: transform var(--t1) var(--ease); }
+.ch-roombtn svg { width: 20px; height: 20px; }
+.ch-roombtn:active { transform: scale(.95); }
+.ch-roombtn:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 3px; }
+.ch-roombtn[hidden], .room-on .ch-roombtn { display: none; }
+.ch-top > .ch-title { pointer-events: none; }   /* the dome's tap area lies under the bar's empty middle */
+.room-on .ch-plaque, .room-on .ch-hint, .room-on .ch-arrow, .room-on .ch-arch { opacity: 0; pointer-events: none; }
