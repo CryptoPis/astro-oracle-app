@@ -58,9 +58,9 @@ def test_the_tarot_table_is_set_over_the_video():
     assert 'L.createLiving({ B, V, name: "tarot", life, host: t2, conn, camera: false });' in tar   # no veils, no drift
     assert "if (J.table) PLANE = { ...PLANE, ...J.table }; if (J.deck) DECK = { ...DECK, ...J.deck };" in tar
     assert "t2-warm" not in tar and "t2-veil" not in tar and "lv.imgs.get(" not in tar   # the cut-out layers' life is gone
-    assert "if (c.flipped) lift(c); else flip(c);" in tar and 'c.el.classList.toggle("up", up)' in tar   # a turned card lifts, and back
+    assert "lift(" not in tar and "flip(c)" not in tar   # no manual turning any more: the cards turn over in the air
     css = (CH / "chamber.css").read_text(encoding="utf-8")
-    assert "t2-warm" not in css and ".t2-card.flipped.up .t2-cin {" in css
+    assert "t2-warm" not in css and ".t2-big.open .t2-bin { transform: rotateY(180deg); }" in css
     sc = css[css.index(".t2-scroll {"):css.index(".t2-scroll.on {")]
     assert "box-shadow" not in sc and "feTurbulence" in sc and "mask:" in sc and "#3b2412" in sc   # aged parchment, torn edges, brown ink
     assert ".t2-scroll .chip { display: inline; padding: 0; border: 0; border-radius: 0; background: none;" in css   # no pills
@@ -198,16 +198,22 @@ def test_back_goes_tarot_scroll_then_room_and_a_missing_painting_falls_back():
 
 
 def test_tarot_ritual_flow_and_daily_rule():
+    """Three steps (phone feedback: too many before the card was seen): choose, hold the deck, the reveal. The cut, the fan, the
+    manual draw and the manual turning are gone; the daily-card rule and the server's draw are the same."""
     t = (CH / "tarot2.js").read_text(encoding="utf-8")
-    flow = ["choose", "ask", "hold", "cut", "piles", "fan", "wait", "flip", "read"]
-    for s in flow:
+    for s in ("choose", "hold", "wait", "reveal", "shown", "rest"):
         assert f'"{s}"' in t, s
-    assert t.index('setState("ask")') < t.index('setState("cut")') < t.index('setState("piles")') < t.index('setState("fan")') < t.index('setState("wait")') < t.index('setState("flip")') < t.index('setState("read")')
+    assert t.index('setState("hold")') < t.index('setState("wait")') < t.index('setState("reveal")') < t.index('setState("shown")') < t.index('setState("rest")')
+    for gone in ('"cut"', '"piles"', '"fan"', "function pull(", "takePile", "t2-pile", "function lift(", 'setState("flip")', "t2_pick"):
+        assert gone not in t, gone
     assert 'B.api("POST", "/api/tarot/draw", { spread, question: spread === "three" && q ? q : null })' in t
-    assert 'speak(r.repeated ? "t2_again" : "t2_flip")' in t   # the card of the day is the same card all day
-    assert 'd.from === "cut"' in t   # the press that finished the shuffle never cuts the deck
-    assert 'sound.hold("shuffle")' in t and "selectionChanged" in t and "B.renderTarotText(out, reading)" in t
+    assert 'speak(reading.repeated ? "t2_again" : "t2_shown")' in t   # the card of the day is the same card all day
+    assert "HOLD_NEED = 1500" in t and 'sound.hold("shuffle")' in t and "selectionChanged" in t and "B.renderTarotText(out, reading)" in t
+    # let go too soon: nothing happens (the ring empties), the hand shows the hold again
+    assert 'ring.style.setProperty("--p", 0);\n    if (done) { B.haptic.flip(); play("whoosh"); draw(); }\n    else { speak("t2_holdMore"); hideHint(); hintLater(700); }' in t
     assert "rewardToast" not in t and "reward.coins_earned" in t   # the reward glints softly; no badge of its own
+    # the question: a quill on the table's corner, never a step
+    assert 'el("button", "t2-qbtn")' in t and '.t2[data-state="choose"] .t2-qbtn, .t2[data-state="hold"][data-spread="three"] .t2-qbtn' in (CH / "chamber.css").read_text(encoding="utf-8")
 
 
 def test_room2_texts_in_three_languages():
@@ -216,12 +222,14 @@ def test_room2_texts_in_three_languages():
     for lang in ("ka", "en", "ru"):
         i = src.index(f"\n  {lang}: {{")
         j = src.index("\n  },", i)
-        keys[lang] = dict(re.findall(r'((?:t2|s2|obj)_\w+|sound(?:On|Off)): "([^"]+)"', src[i:j]))
+        keys[lang] = dict(re.findall(r'((?:t2|s2|obj|gh)_\w+|sound(?:On|Off)): "([^"]+)"', src[i:j]))
     assert keys["ka"].keys() == keys["en"].keys() == keys["ru"].keys() and len(keys["en"]) >= 27 + 24
-    used = set(re.findall(r'"((?:t2|s2|obj)_\w+)"', "".join((CH / f).read_text(encoding="utf-8") for f in ("tarot2.js", "room2.js", "sphere2.js"))))
-    used |= {f"t2_whisper{i}" for i in (1, 2, 3)} | {"obj_cat", "obj_raven"} | {f"t2_s_{k}" for k in ("ask", "hold", "cut", "draw", "flip")}
+    used = set(re.findall(r'"((?:t2|s2|obj|gh)_\w+)"', "".join((CH / f).read_text(encoding="utf-8") for f in ("tarot2.js", "room2.js", "sphere2.js", "ghost.js"))))
+    used |= {f"t2_whisper{i}" for i in (1, 2, 3)} | {"obj_cat", "obj_raven"} | {f"t2_s_{k}" for k in ("choose", "hold", "flip")}
+    used |= {f"gh_{k}" for k in ("hi", "tarot", "sphere", "gift", "last")}
+    used |= {f"gh_h_{k}" for k in ("tarot", "sphere", "moon", "aura", "num", "dream", "coffee", "advisor", "gift", "chart", "horo")}
     used |= {f"s2_whisper{i}" for i in (1, 2, 3)} | {f"s2_s_{k}" for k in ("ask", "hold", "answer")} | {f"s2_t_{k}" for k in ("yes", "wait", "no")}
-    assert used - {"t2_whisper", "t2_s_", "s2_whisper", "s2_s_", "s2_t_"} <= set(keys["en"]), used - set(keys["en"])
+    assert used - {"t2_whisper", "t2_s_", "s2_whisper", "s2_s_", "s2_t_", "gh_", "gh_h_"} <= set(keys["en"]), used - set(keys["en"])
     assert all(re.search("[Ⴀ-ჿ]", v) for v in keys["ka"].values()) and all(re.search("[Ѐ-ӿ]", v) for v in keys["ru"].values())
 
 
@@ -229,11 +237,11 @@ def test_modules_load_in_node():
     node = shutil.which("node")
     if not node:
         return
-    for m in ("living", "room2", "tarot2", "sphere2", "sound"):
+    for m in ("living", "room2", "tarot2", "sphere2", "sound", "ghost"):
         js = f"import({json.dumps((CH / f'{m}.js').as_uri())}).then((x) => console.log(Object.keys(x).join(',')))"
         r = subprocess.run([node, "--input-type=module", "-e", js], capture_output=True, text=True, timeout=30)
         assert r.returncode == 0, r.stderr
-        assert {"living": "createLiving", "room2": "createRoom2", "tarot2": "createTarot2", "sphere2": "createSphere2", "sound": "createSound"}[m] in r.stdout
+        assert {"living": "createLiving", "room2": "createRoom2", "tarot2": "createTarot2", "sphere2": "createSphere2", "sound": "createSound", "ghost": "createGhost"}[m] in r.stdout
 
 
 def test_tarot_loop_is_a_pingpong_and_the_cards_lie_still():
@@ -249,7 +257,7 @@ def test_tarot_loop_is_a_pingpong_and_the_cards_lie_still():
     t2css = css[css.index("/* ── the tarot ritual (tarot2.js)"):]
     # nothing on the table moves by itself: the only endless animation is the riffle, while the deck is held
     assert re.findall(r"\.t2[^{]*\{[^}]*infinite", t2css) == [".t2.riffle .t2-card .t2-cin { animation: t2-riffle 260ms ease-in-out infinite"]
-    assert ".t2-card.lift .t2-bk { box-shadow:" in css
+    assert ".t2-card.lift" not in css and ".t2-card.laid .t2-face { box-shadow:" in css
 
 
 def test_tarot_choice_lies_on_the_table():
@@ -284,33 +292,55 @@ def test_tarot_hints_moons_and_whispers():
     t = (CH / "tarot2.js").read_text(encoding="utf-8")
     css = (CH / "chamber.css").read_text(encoding="utf-8")
     src = (CH / "stations.js").read_text(encoding="utf-8")
-    for st in ("choose", "ask", "hold", "cut", "piles", "fan", "flip", "read"):   # a ghost hand for every step
+    for st in ("choose", "hold", "shown"):   # a ghost hand for every step: choose, hold the deck, swipe between the cards / touch to read
         assert f"    {st}: () =>" in t, st
-    for g in ("tap", "hold", "swipe", "pull"):
+    for g in ("tap", "hold", "swipe"):
         assert f'g: "{g}"' in t and f".t2-hand.g-{g} {{" in css
+    assert "g-pull" not in css and 'g: "pull"' not in t
+    assert 'k: "t2_h_swipe"' in t and 'k: "t2_h_read"' in t
     assert '"astro.t2Rituals", teaching = () => (+B.store.get(RITUALS) || 0) < 3' in t and "teaching() ? 1500 : 5000" in t
     assert 't2.addEventListener("pointerdown", () => { finger = true; hideHint(); }, true);' in t   # any touch hides it at once
     assert "h.at.length * 3" in t and "infinite" not in css[css.index(".t2-hint {"):css.index(".t2 .lv-plate")]   # it rests
-    assert 'STEPS = ["ask", "hold", "cut", "draw", "flip"]' in t and 'T("t2_s_" + m.dataset.k)' in t   # five moons, a long press names one
+    assert 'STEPS = ["choose", "hold", "flip"]' in t and 'T("t2_s_" + m.dataset.k)' in t   # three moons: choose, shuffle, reveal
     assert 'T(key, vars).split("|")' in t and 'say.querySelector(".t2-line:not(.off)")' in t   # line by line, two at most
     assert "font: italic 400 .8rem/1.4 var(--oracle)" in css and "@keyframes t2-line { from { opacity: 0; filter: blur(6px)" in css
-    words = {"ka": ["აირჩიე", "ჩაწერე ან გამოტოვე", "დააჭირე და გეჭიროს", "გაასრიალე", "აირჩიე ნაწილი", "ამოიღე {n} კარტი", "გადმოაბრუნე", "შეეხე, რომ წაიკითხო"],
-             "en": ["Choose", "Write or skip", "Press and hold", "Swipe", "Pick a pile", "Draw 1 card", "Turn it over", "Touch to read"],
-             "ru": ["Выбери", "Напиши или пропусти", "Нажми и держи", "Проведи", "Выбери стопку", "Вытяни 1 карту", "Переверни", "Коснись, чтобы прочитать"]}
+    words = {"ka": ["აირჩიე", "დააჭირე და გეჭიროს", "გადაფურცლე კარტები", "შეეხე, რომ წაიკითხო"],
+             "en": ["Choose", "Press and hold", "Swipe between cards", "Touch to read"],
+             "ru": ["Выбери", "Нажми и держи", "Листай карты", "Коснись, чтобы прочитать"]}
     for lang, ws in words.items():
         i = src.index(f"\n  {lang}: {{"); block = src[i:src.index("\n  },", i)]
         for w in ws:
             assert f'"{w}"' in block, (lang, w)
+        for k in ("t2_cut", "t2_pile", "t2_flip", "t2_h_draw1", "t2_s_cut", "t2_pileN"):   # the old steps' words are gone
+            assert f"{k}:" not in block, (lang, k)
+
+
+def test_tarot_big_reveal():
+    """The card(s) fly from the deck to the centre, big (~80% of the width, the card's ratio), turning over in the air; the name,
+    three keywords, "reversed" softly; three cards one at a time (the position over it, a swipe, three dots); a touch or a swipe up:
+    the scroll; closing it lays the cards down on the table and she says her last line."""
+    t = (CH / "tarot2.js").read_text(encoding="utf-8")
+    css = (CH / "chamber.css").read_text(encoding="utf-8")
+    assert "RATIO = 1.47" in t and "Math.min(W * .8 * RATIO, bottom - top)" in t and "BW = BH / RATIO" in t
+    assert "perspective(1600px)" in t and '{ transform: "rotateY(180deg)" }' in t and 'play("flip")' in t and 'play("breath")' in t
+    assert ".t2-big.lit::before { animation: t2-breath 1.5s" in css and ".t2-big.rev .t2-face img" in css
+    assert "T(c.position)" in t and "(c.keywords || []).slice(0, 3)" in t and 'T("reversed")' in t and "B.cardName(c.id)" in t
+    assert "go(cur + (dx < 0 ? 1 : -1))" in t and "dy < -60 || Math.hypot(dx, dy) < 12" in t and 'el("div", "t2-dots")' in t
+    assert 'speak("t2_bye")' in t and 'setState("rest")' in t and ".t2-card.laid .t2-cin { transform: translate3d(0, 0, 1px) rotateY(180deg)" in css
+    assert 'if (["wait", "reveal", "shown", "rest"].includes(state)) reset();' in t   # a fresh table next time
+    src = (CH / "stations.js").read_text(encoding="utf-8")
+    for k in ("t2_shown", "t2_bye", "t2_quill", "t2_s_choose"):
+        assert src.count(f"    {k}: ") == 3, k
 
 
 def test_tarot_deck_dark_antique_and_new_deck_support():
     t = (CH / "tarot2.js").read_text(encoding="utf-8")
     css = (CH / "chamber.css").read_text(encoding="utf-8")
     assert 'viewBox="0 0 68 100"' not in t and "const src = (d && d.back) || B.BACK_IMG;" in t   # every back is the deck's image, never drawn
-    assert t.count("backNode()") == 2 and ".t2-bk svg" not in css   # one back node for the choices and the 22 cards (deck, fan, slots)
-    assert 'c.face.classList.toggle("aged", !(src && src.includes("/tarot2/")))' in t
+    assert t.count("backNode()") == 3 and ".t2-bk svg" not in css   # one back node for the choices, the 22 cards (deck, laid down) and the big ones
+    assert 'aged = !(src && src.includes("/tarot2/"))' in t and 'x.face.classList.toggle("aged", aged)' in t
     assert ".t2-face.aged img { filter: saturate(.45) sepia(" in css and "feTurbulence" in css[css.index(".t2-face.aged::after"):]
-    assert "showTip(c.face, B.cardName(c.card.id), true)" in t   # the name in HTML when a card is lifted
+    assert "nm.textContent = B.cardName(c.id)" in t   # the name in HTML under the big card (the new deck's images carry no text)
     app = (ROOT / "frontend" / "app.html").read_text(encoding="utf-8")
     assert 'DECK2_DIR = "static/img/tarot2/"' in app and 'fetch(DECK2_DIR + "deck.json")' in app and "TAROT_IMG[id] = `${DECK2_DIR}${id}.webp`" in app and "BACK_IMG, DECK2," in app
     deck = json.loads((ROOT / "static" / "img" / "tarot2" / "deck.json").read_text(encoding="utf-8"))
@@ -366,3 +396,37 @@ def test_the_sphere_ritual_states_limit_and_sound():
     assert "sphere: { fire: .32, rain: .5 }" in snd and "chime() {" in snd and "hum() {" in snd
     assert "if (!on || !sfxOn) return { set() {}, stop() {} };" in snd   # the effects switch silences the hum
 
+
+def test_ghost_guide_in_the_room():
+    """The guide spirit: drawn in code (SVG, no image, no video), in the room only, a first-visit tour (the table, the ball, the
+    chest), a peek after 15 s untouched (once a minute at most), a boo with one bubble (5 s), Halloween's lantern, the profile's
+    switch, reduced motion and LITE."""
+    g = (CH / "ghost.js").read_text(encoding="utf-8")
+    room = (CH / "room2.js").read_text(encoding="utf-8")
+    main = (CH / "main.js").read_text(encoding="utf-8")
+    css = (CH / "chamber.css").read_text(encoding="utf-8")
+    html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+    snd = (CH / "sound.js").read_text(encoding="utf-8")
+    assert "<svg" in g and "<img" not in g and not re.search(r"\.(webp|png|jpe?g|mp4|webm)\b", g)   # code-drawn only
+    assert 'attributeName="d"' in g and "svg.pauseAnimations()" in g   # the hem breathes; still under reduced motion and LITE
+    assert 'const TOUR = ["hi", "tarot", "sphere", "gift", "last"];' in g and "IDLE_MS = 15000, PEEK_GAP = 60000, BUBBLE_MS = 5000" in g
+    assert 'B.store.set("astro.ghTour", "1")' in g and 'B.store.get("astro.ghost") !== "off"' in g and '"astro.ghTried"' in g
+    assert 'play("boo")' in g and "boo() { tone(" in snd and "if (!on || !sfxOn) return;" in snd   # the effects switch rules it
+    assert "E.lucky_numbers" in g and "E.quote" in g and "B.S && B.S.energy" in g   # the day's omen: no new request
+    # in the room only: made by room2.js, stopped when the room hides or an object is picked; shown only when nothing is over the room
+    assert "G.createGhost({ host: rv," in room and "if (ghost) ghost.stop(); }," in room and "ghost.tried(h.station); ghost.stop();" in room
+    assert "const canGhost = () => state.room && !state.tarot && !state.sphere && !state.panel && !state.stage && !state.compass" in main
+    assert 'load("ghost")' in main
+    assert ".gh-layer.still .gh-svg" in css and "@media (prefers-reduced-motion: reduce) { .gh-svg" in css and ".gh-layer.lite .gh-svg" in css
+    assert css.index("/* ── the guide spirit (ghost.js)") < css.index("/* ── the tarot ritual (tarot2.js)")
+    # the profile's switch
+    assert 'id="ghostSeg" data-key="astro.ghost"' in html and 'new CustomEvent("astro:ghost"' in html and '"astro:ghost"' in room
+    for lab in ('ghostLabel:"მეგზური სული"', 'ghostLabel:"Guide spirit"', 'ghostLabel:"Дух-проводник"'):
+        assert lab in html
+    node = shutil.which("node")
+    if node:   # Halloween: Oct 25 - Nov 1 by the person's own date
+        js = (f"import({json.dumps((CH / 'ghost.js').as_uri())}).then(({{ halloween: h }}) => console.log(JSON.stringify("
+              "[h(new Date(2026, 9, 24)), h(new Date(2026, 9, 25)), h(new Date(2026, 9, 31)), h(new Date(2026, 10, 1)), h(new Date(2026, 10, 2))])))")
+        r = subprocess.run([node, "--input-type=module", "-e", js], capture_output=True, text=True, timeout=30)
+        assert r.returncode == 0, r.stderr
+        assert json.loads(r.stdout) == [False, True, True, True, False]

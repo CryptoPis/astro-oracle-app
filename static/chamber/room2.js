@@ -9,7 +9,8 @@
      opens the tarot ritual, the crystal ball Medea's ball). The way back walks out again (show() after a pick);
    - the cat: a tap, its eyes catch the light and it purrs. The raven, rarely, caws; a tap: it caws.
    Screen readers get one hidden button per object. The same interface as the room before it (main.js): ready, show,
-   hide, layout, setTexts, setNew, setLife, dispose. */
+   hide, layout, setTexts, setNew, setLife, dispose.
+   The guide spirit (ghost.js, G) lives here: its tour on the first visit, its peeks, its boo; never in a station. */
 
 const ICON = {
   menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M5 7.5h14M7 12h10M9 16.5h6"/></svg>',
@@ -20,7 +21,7 @@ const SVG = "http://www.w3.org/2000/svg";
 const HOLD_MS = 520;
 const SCENES = new Set(["tarot", "sphere"]);   // Medea's own scenes: the walk crossfades straight into them
 
-export function createRoom2({ root, B, T, V, L, life, conn, onPick, onMenu, sound }) {
+export function createRoom2({ root, B, T, V, L, G, life, conn, onPick, onMenu, sound, canGhost = () => true }) {
   const el = B.el;
   const rv = el("div", "r2"); rv.id = "chRoom"; rv.hidden = true;
   root.querySelector(".ch-stage").after(rv);
@@ -30,6 +31,9 @@ export function createRoom2({ root, B, T, V, L, life, conn, onPick, onMenu, soun
   mute.type = menu.type = "button"; mute.innerHTML = ICON.sound; menu.innerHTML = ICON.menu;
   ui.append(mute, menu); name.setAttribute("aria-hidden", "true");
   rv.append(touch, name, ui, sr);
+  const hotRim = (id, on) => { const h = lv.json && lv.json.hotspots.find((x) => x.id === id); if (h) rim(h, on); };
+  const ghost = G ? G.createGhost({ host: rv, B, T, lv, sound, glow: hotRim, life, canShow: () => canGhost() && !busy && rv.classList.contains("on"), onTourEnd: () => pulseAll() }) : null;
+  document.addEventListener("astro:ghost", () => { if (ghost) ghost.setEnabled(B.store.get("astro.ghost") !== "off"); });
 
   /* ── the creatures ── */
   let glintAt = -1e9;
@@ -100,7 +104,7 @@ export function createRoom2({ root, B, T, V, L, life, conn, onPick, onMenu, soun
     pick(h);
   }
   async function pick(h) {
-    busy = true; last = h; B.haptic.tap(); rim(h, true); if (sound) sound.play("whoosh");
+    busy = true; last = h; B.haptic.tap(); rim(h, true); if (sound) sound.play("whoosh"); if (ghost) { ghost.tried(h.station); ghost.stop(); }
     await new Promise((r) => setTimeout(r, B.reduced ? 0 : 220));
     if (SCENES.has(h.station)) return into(h);
     await lv.dolly(h.x + h.w / 2, h.y + h.h / 2, 1);
@@ -128,7 +132,7 @@ export function createRoom2({ root, B, T, V, L, life, conn, onPick, onMenu, soun
     setTexts(); });
   function setTexts() {
     for (const [id, b] of buttons) { const h = lv.json.hotspots.find((x) => x.id === id); b.textContent = T(NAME(h)); }
-    menu.setAttribute("aria-label", T("compass")); syncMute();
+    menu.setAttribute("aria-label", T("compass")); syncMute(); if (ghost) ghost.setTexts();
   }
   function syncMute() { const on = B.store.get("astro.sound") !== "off"; mute.classList.toggle("muted", !on); mute.setAttribute("aria-label", T(on ? "soundOff" : "soundOn")); mute.setAttribute("aria-pressed", String(!on)); }
   mute.addEventListener("click", () => { const on = B.store.get("astro.sound") === "off"; B.store.set("astro.sound", on ? "on" : "off"); B.haptic.tap(); syncMute();
@@ -136,9 +140,10 @@ export function createRoom2({ root, B, T, V, L, life, conn, onPick, onMenu, soun
   menu.addEventListener("click", () => { B.haptic.tap(); onMenu(); });
 
   /* the first visit: every object glows once, in turn, to show it is alive */
-  function firstPulse() {
+  function pulseAll(delay = 300) { if (lv.json) lv.json.hotspots.forEach((h, i) => setTimeout(() => { rim(h, true); setTimeout(() => rim(h, false), 650); }, delay + i * 140)); }
+  function firstPulse() {   // with the guide spirit's tour still to come, the glow waits for its last word ("touch anything that glows")
     if (B.store.get("astro.r2Seen") || !lv.json) return; B.store.set("astro.r2Seen", "1");
-    lv.json.hotspots.forEach((h, i) => setTimeout(() => { rim(h, true); setTimeout(() => rim(h, false), 650); }, 900 + i * 140));
+    if (!(ghost && B.store.get("astro.ghost") !== "off" && !B.store.get("astro.ghTour"))) pulseAll(900);
   }
 
   return {
@@ -146,16 +151,17 @@ export function createRoom2({ root, B, T, V, L, life, conn, onPick, onMenu, soun
     get visible() { return !rv.hidden; },
     /* instant: at once, no fade in (under a scene that fades out over it: nothing behind the room is ever seen) */
     show({ instant } = {}) {
-      if (!rv.hidden) return; rv.hidden = false; lv.show(); syncMute(); creatures(true);
+      if (!rv.hidden) return; rv.hidden = false; lv.show(); syncMute(); creatures(true); if (ghost) lv.ready.then(() => { if (!rv.hidden) ghost.start(); });
       if (instant) { rv.style.transition = "none"; rv.classList.add("on"); void rv.offsetWidth; rv.style.transition = ""; }
       else requestAnimationFrame(() => rv.classList.add("on"));
       if (last) { const h = last, p = aim(h); last = null; busy = true; lv.dolly(p.x, p.y, -1, 1050, SCENES.has(h.station) ? 0 : 1).then(() => { busy = false; }); }
       else lv.ready.then(firstPulse);
     },
-    hide() { rv.classList.remove("on", "out"); rv.hidden = true; lv.hide(); creatures(false); },
+    hide() { rv.classList.remove("on", "out"); rv.hidden = true; lv.hide(); creatures(false); if (ghost) ghost.stop(); },
+    get ghost() { return ghost; },
     setNew() {},   // no badges on the painting: what is new today glows when the room is first touched
-    setLife(level) { lv.setLife(level); },
+    setLife(level) { lv.setLife(level); if (ghost) ghost.setLife(level); },
     tap(id) { const h = lv.json && lv.json.hotspots.find((x) => x.id === id); if (h) tap(h); },   // scripts and tests
-    dispose() { creatures(false); lv.dispose(); rv.remove(); },
+    dispose() { creatures(false); if (ghost) ghost.dispose(); lv.dispose(); rv.remove(); },
   };
 }

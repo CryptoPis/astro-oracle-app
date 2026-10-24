@@ -106,8 +106,10 @@ export async function start(B) {
   const conn = BG.connection(navigator.connection);
   const lifeLevel = () => B.reduced || conn === "save" || ["weak", "slowBefore", "noWebgl", "slow", "lost"].includes(liteWhy)
     ? "static" : html.dataset.ctier === "full" ? "full" : "lite";
-  const roomP = Promise.all([load("room2"), load("living")])
-    .then(([RV, L]) => RV.createRoom2({ root, B, T, V, L, life: lifeLevel(), conn, onPick: pickFromRoom, onMenu: () => openCompass(), sound }))
+  /* the guide spirit (ghost.js) lives in the room only, and shows itself only when nothing else is over the room */
+  const canGhost = () => state.room && !state.tarot && !state.sphere && !state.panel && !state.stage && !state.compass && !state.intro && !B.S.sheetOpen && !B.S.onboarding;
+  const roomP = Promise.all([load("room2"), load("living"), load("ghost")])
+    .then(([RV, L, G]) => RV.createRoom2({ root, B, T, V, L, G, life: lifeLevel(), conn, onPick: pickFromRoom, onMenu: () => openCompass(), sound, canGhost }))
     .catch((e) => { console.warn("room view", e); return null; });
   let rview = null, engineWarm = false;
 
@@ -508,7 +510,8 @@ export async function start(B) {
   new MutationObserver(texts).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
 
   texts(); syncBack(); B.S.syncBack = syncBack;
-  if (!B.store.get("astro.chIntro")) setTimeout(showIntro, 700);
+  // the first visit: in Room v2 the guide spirit shows the way (ghost.js); the old intro only without it
+  if (!B.store.get("astro.chIntro")) roomP.then((r) => { if (r) B.store.set("astro.chIntro", "1"); else setTimeout(showIntro, 700); });
   const day = B.todayKey();
   if (engine.room && engine.room.birthday && B.store.get("astro.chBday") !== day) { B.store.set("astro.chBday", day); setTimeout(() => B.toast(T("birthday")), 1600); }
 

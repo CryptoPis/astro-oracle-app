@@ -123,9 +123,11 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
     wipe() { hiss({ dur: .14, freq: 1400, q: .6, gain: .05, type: "lowpass" }); },
     reveal() { [79, 83, 86, 91].forEach((n, i) => bell(NOTE(n), { gain: .04, at: i * .13, dur: 3.2 })); },
     chime() { bell(NOTE(86), { gain: .05, dur: 4.2, wet: .85 }); bell(NOTE(93), { gain: .028, at: .14, dur: 3.6, wet: .9 }); },   // the answer, in the glass
+    boo() { tone(560, { dur: .62, gain: .05, type: "triangle", glide: .62, attack: .07, wet: .55 }); tone(842, { dur: .5, gain: .016, glide: .62, attack: .08, wet: .6 });   // the guide spirit: a soft, falling "oo" (above 250 Hz)
+      hiss({ dur: .5, freq: 700, type: "lowpass", q: .6, gain: .05, sweep: [[1, 380]], attack: .08, wet: .4 }); },
     breath() { hiss({ dur: 1.2, freq: 500, type: "lowpass", q: .5, gain: .08, sweep: [[.5, 1400], [1, 400]], attack: .5, wet: .5 }); },
   };
-  const GAP = { wipe: 90, whoosh: 280, tap: 60, coin: 200, raven: 4000, purr: 3000 };
+  const GAP = { wipe: 90, whoosh: 280, tap: 60, coin: 200, raven: 4000, purr: 3000, boo: 700 };
   function duck(ms = 2600) { ducked = true; levels(.25); clearTimeout(unduck); unduck = setTimeout(() => { ducked = false; levels(1.6); }, ms); }
   function playBuffer(buf, { gain = 1, rate = 1, pan = 0 } = {}) {
     const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = rate; g.gain.value = gain; s.connect(g);

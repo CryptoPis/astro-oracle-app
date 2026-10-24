@@ -139,7 +139,7 @@ def overlays_over_sheets(page, tier):
 
 
 def deep_tarot(page, cdp):
-    """Three full tarot rituals (hold, cut, pile, pull, server draw, flips, the scroll) then back: the ritual is HTML over
+    """Three full tarot rituals (choice, hold, server draw, the big reveal, the scroll) then back: the ritual is HTML over
     its own living painting, so no GPU object may grow, and leaving the table must leave no drawn card behind."""
     from scripts.chamber_videos import tarot_flow
     base = heap(page, cdp)
@@ -149,7 +149,7 @@ def deep_tarot(page, cdp):
             page.evaluate("window.__astro.back()")
             page.wait_for_timeout(1400)
     page.wait_for_timeout(600)
-    low = page.evaluate("document.querySelectorAll('.t2-card.slot, .t2-card.flipped').length + (window.__chamber.state.tarot ? 100 : 0)")   # drawn cards left behind
+    low = page.evaluate("document.querySelectorAll('.t2-card.slot, .t2-card.laid, .t2-card.gone, .t2-big.in').length + (window.__chamber.state.tarot ? 100 : 0)")   # drawn cards left behind
     after = heap(page, cdp)
     ok = after["textures"] <= base["textures"] and after["geometries"] <= base["geometries"]
     return ok, base, after, low
