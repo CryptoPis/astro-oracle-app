@@ -173,8 +173,8 @@ export async function start(B) {
   }
 
   /* ── the Room: in, out ── */
-  function showRoom() {   // no plaque() here: it may run before the magic layer exists
-    if (!rview) return; state.room = true; root.classList.add("room-on"); rview.show(); $("#chRoomBtn").hidden = false; syncBack();
+  function showRoom(o) {   // no plaque() here: it may run before the magic layer exists
+    if (!rview) return; state.room = true; root.classList.add("room-on"); rview.show(o); $("#chRoomBtn").hidden = false; syncBack();
   }
   function leaveRoom() { if (!state.room) return; state.room = false; root.classList.remove("room-on"); rview.hide(); engine.pause(false); syncBack(); }
   function rest() { if (engineWarm && state.room && !state.panel) engine.pause(true); }   // the engine sleeps under the Room
@@ -189,7 +189,7 @@ export async function start(B) {
   /* a tap in the Room: the camera walks into the object (room2.js), then its station opens as from the compass; the
      tarot table opens the tarot ritual */
   function pickFromRoom(id) {
-    if (id === "tarot") { state.room = false; root.classList.remove("room-on"); openTarot(); return; }
+    if (id === "tarot") return openTarot();   // the Room stays under her scene until it has faded in
     if (id !== "profile") { state.room = false; root.classList.remove("room-on"); engine.pause(false); }
     open(id);
   }
@@ -197,6 +197,9 @@ export async function start(B) {
   /* ── the tarot ritual (tarot2.js): its own living scene over everything; Back closes its scroll, then walks back
      out into the Room ── */
   let tarot2 = null, tarotP = null;
+  /* made while the Room idles (its poster decoded, its video buffering, hidden): a tap on the table crossfades straight
+     into it */
+  if (rview) rview.ready.then((ok) => { if (ok) setTimeout(() => tarotScene().catch(() => { tarotP = null; }), 1800); });
   function tarotScene() {
     if (!tarotP) tarotP = Promise.all([load("tarot2"), load("living")])
       .then(([M, L]) => (tarot2 = M.createTarot2({ root, B, T, V, L, life: lifeLevel(), conn, sound, onClose: () => closeTarot() })));
@@ -206,17 +209,18 @@ export async function start(B) {
     if (state.tarot) return; state.tarot = true;
     closeCompass(); if (B.S.sheetOpen && B.Sheet) B.Sheet.close();
     if (state.panel || state.stage || engine.focused) await closeAll();
-    if (state.room) { state.room = false; root.classList.remove("room-on"); rview.hide(); }   // chosen from the list over the Room
     B.store.set("astro.chSeen.tarot", B.todayKey());
     engine.pause(true); syncBack();
     try { const t = await tarotScene(); if (state.tarot) await t.show(); }
-    catch (e) { console.warn("tarot scene", e); state.tarot = false; if (rview) showRoom(); else engine.pause(false); }
-    syncBack();
+    catch (e) { console.warn("tarot scene", e); state.tarot = false; if (rview) showRoom(); else engine.pause(false); syncBack(); return false; }
+    /* the Room (tapped, or under the list) goes only now: under her scene's fade only the Room is ever seen */
+    if (state.room) { state.room = false; root.classList.remove("room-on"); rview.hide(); }
+    syncBack(); return true;
   }
   async function closeTarot(toRoom = true) {
     if (!state.tarot) return; state.tarot = false; syncBack();
     const hid = tarot2 ? tarot2.hide() : null;
-    if (toRoom && rview) showRoom(); else engine.pause(false);
+    if (toRoom && rview) showRoom({ instant: true }); else engine.pause(false);   // under her fading scene, at once
     await hid; rest(); syncBack();
   }
   function dropRoom() {   // the painting failed after all: the room as before

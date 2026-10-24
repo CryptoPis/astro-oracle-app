@@ -4,6 +4,7 @@
     python -m scripts.chamber_videos                 # every scene -> dist/motion/chamber/*.webm
     python -m scripts.chamber_videos tour tarot      # only some scenes
     python -m scripts.chamber_videos room2           # Room v2: idle room, tap the table, the ritual -> dist/motion/room2/
+                                                     # (+ room2-transition: the walk into Medea's scene, checked frame by frame)
     python -m scripts.chamber_videos --shots         # screenshots of every station -> dist/screens/chamber/
 
 Swipes are real pointer drags, so inertia and the settle are what a finger produces.
@@ -88,42 +89,48 @@ def center(page, sel, fy=.5):
     return b["x"] + b["width"] / 2, b["y"] + b["height"] * fy
 
 
-def tarot_flow(page, three, shot=None, opened=False):
+def tarot_flow(page, three, shot=None, opened=False, hint=None):
     """The tarot ritual (tarot2.js) by hand: a choice on the table, the question, the deck held, a swipe to cut, a pile, the fan, the
-    flips, the scroll. `shot(name)` (optional) takes a screenshot at each step."""
+    flips, a touch on a turned card, the scroll. `shot(name)` (optional) takes a screenshot at each step; `hint(name)` (optional)
+    waits for the ghost hand at each step first (the first rituals) and takes its screenshot."""
     shot = shot or (lambda n: None)
+    hint = hint or (lambda n: None)
     st = lambda: page.evaluate("window.__chamber.tarot2 ? window.__chamber.tarot2.state : null")
     if not opened:
         page.evaluate("window.__chamber.open('tarot')")
     page.wait_for_function("window.__chamber.tarot2 && window.__chamber.tarot2.state === 'choose'", timeout=20000)
-    page.wait_for_timeout(2600); shot("choose")
+    page.wait_for_timeout(2600); hint("choose"); shot("choose")
     page.click(f".t2-choice[data-v={'three' if three else 'daily'}]")
     page.wait_for_timeout(1000)
     if three:
-        page.fill(".t2-q", "რა მელის ამ თვეში?"); page.wait_for_timeout(700); shot("ask")
+        hint("ask"); page.fill(".t2-q", "რა მელის ამ თვეში?"); page.wait_for_timeout(700); shot("ask")
     x, y = center(page, ".t2-deck")
+    if three:   # a press too short: "not yet", and the hand shows the hold
+        page.mouse.move(x, y); page.mouse.down(); page.wait_for_timeout(250); page.mouse.up(); hint("hold")
     page.mouse.move(x, y); page.mouse.down(); page.wait_for_timeout(800); shot("hold"); page.wait_for_timeout(1100); page.mouse.up()
     page.wait_for_function("window.__chamber.tarot2.state === 'cut'", timeout=5000)
-    page.wait_for_timeout(1300)
+    page.wait_for_timeout(1300); hint("swipe")
     drag(page, (x - 40, y), (x + 50, y), steps=12)                           # a swipe across the deck: three piles
     page.wait_for_function("window.__chamber.tarot2.state === 'piles'", timeout=5000)
-    page.wait_for_timeout(1400); shot("piles")
+    page.wait_for_timeout(1400); hint("pile"); shot("piles")
     page.click(".t2-pile[data-k='2']")
     page.wait_for_function("window.__chamber.tarot2.state === 'fan'", timeout=5000)
-    page.wait_for_timeout(1500); shot("fan")
+    page.wait_for_timeout(1500); hint("draw"); shot("fan")
     for k in range(3 if three else 1):
         free = page.evaluate("[...document.querySelectorAll('.t2-card:not(.slot)')].map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height * .3]; })")
         cx, cy = free[len(free) // 2 + (k - 1) * 5]
         drag(page, (cx, cy), (cx, cy - 70), steps=10)                         # pulled up out of the fan
         page.wait_for_timeout(900)
     page.wait_for_function("window.__chamber.tarot2.state === 'flip'", timeout=15000)   # the server draws, the cards shimmer
-    page.wait_for_timeout(1500); shot("drawn")
+    page.wait_for_timeout(1500); hint("flip"); shot("drawn")
     for k, c in enumerate(page.locator(".t2-card.slot").all()):
         c.click(); page.wait_for_timeout(1300)
         if k == 0 and three:   # a turned card lifts toward the viewer, a second tap lays it back (one card: the scroll comes)
             c.click(); page.wait_for_timeout(1100); shot("lifted")
             c.dispatch_event("click"); page.wait_for_timeout(900)
     shot("flipped")
+    page.wait_for_function("window.__chamber.tarot2.state === 'read'", timeout=5000)
+    hint("read"); page.locator(".t2-card.slot.flipped").first.click()       # a touch on a turned card: her reading
     page.wait_for_function("document.querySelector('.t2-scroll.on')", timeout=8000)
     page.wait_for_timeout(2800); shot("scroll")
     page.evaluate("document.querySelector('.t2-scroll').scrollTo({ top: 420, behavior: 'smooth' })")
@@ -143,8 +150,42 @@ def scene_room2(page):
       const p = r.toScreen(h.x + h.w * .55, h.y + h.h * .35); return [p.x, p.y]; })()""")
     tap(page, x, y)                                                           # a real tap on the table: it glows, the camera walks in
     page.wait_for_timeout(700); shot("dolly")
-    tarot_flow(page, three=True, shot=shot, opened=True)
+    def hint(name):   # the ghost hand, mid-gesture
+        page.wait_for_selector(".t2-hint.on", timeout=8000)
+        page.wait_for_function("+getComputedStyle(document.querySelector('.t2-hand')).opacity > .95", timeout=8000, polling="raf")
+        page.wait_for_timeout(250); shot("hint-" + name)
+    tarot_flow(page, three=True, shot=shot, opened=True, hint=hint)
     back(page); page.wait_for_timeout(900); back(page); page.wait_for_timeout(1800); shot("back-in-room")
+
+
+TX_WATCH = r"""(() => { window.__tx = []; const t0 = performance.now(); const f = (now) => {
+  const r = document.getElementById('chRoom'), t = document.getElementById('chTarot'), op = (n) => (n && !n.hidden ? +getComputedStyle(n).opacity : 0);
+  const veil = r && r.querySelector('.lv-veil'), base = t && t.querySelector('.lv-base'), plate = t && t.querySelector('.lv-plate');
+  window.__tx.push({ ms: Math.round(now - t0), room: op(r), tarot: op(t), veil: veil ? +getComputedStyle(veil).opacity : 0,
+    video: !!(base && base.classList.contains('on')), poster: plate ? plate.currentSrc.replace(/^.*chamber\//, '').replace(/\?.*$/, '') : '' });
+  if (now - t0 < 2600) requestAnimationFrame(f); }; requestAnimationFrame(f); })()"""
+
+
+def scene_room2_transition(page):
+    """Room v2: the room idle (Medea's scene made under it meanwhile), a tap on the tarot table, the walk in. Every frame of the way the
+    Room or her scene covers the screen whole (nothing behind them, no old plate, no black), her poster is her own; saved beside the video."""
+    import json
+    page.wait_for_function("window.__chamber.roomView && window.__chamber.state.room", timeout=20000)
+    page.wait_for_function("window.__chamber.tarot2 && window.__chamber.tarot2.living.json", timeout=20000)   # preloaded while the room idles
+    page.wait_for_timeout(2500)
+    x, y = page.evaluate("""(() => { const r = window.__chamber.roomView.living, h = r.json.hotspots.find((h) => h.id === 'tarot');
+      const p = r.toScreen(h.x + h.w * .55, h.y + h.h * .35); return [p.x, p.y]; })()""")
+    page.evaluate(TX_WATCH)
+    tap(page, x, y)
+    page.wait_for_timeout(2900)
+    tx = page.evaluate("window.__tx")
+    bad = [f for f in tx if f["room"] < .999 and f["tarot"] < .999]
+    dark = max(f["veil"] for f in tx)
+    posters = sorted({f["poster"] for f in tx if f["tarot"] > 0})
+    out = DIST / "motion" / "room2" / "room2-transition.json"; out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({"frames": len(tx), "uncovered": bad, "veil_max": dark, "posters": posters, "log": tx}, indent=1), encoding="utf-8")
+    print(f"transition: {len(tx)} frames, uncovered {len(bad)}, veil max {dark:.2f}, posters {posters}, video at {next((f['ms'] for f in tx if f['video'] and f['tarot'] > 0), None)} ms")
+    page.wait_for_timeout(1500)
 
 
 def scene_tarot(page):
@@ -338,7 +379,8 @@ SCENES = {"chamber-tour": (scene_tour, {"intro": True}), "chamber-horoscope": (s
           "chamber-book": (scene_dream, {}), "chamber-astrolabe": (scene_num, {}), "chamber-scroll": (scene_chart, {}),
           "chamber-flame": (scene_advisor, {}), "chamber-tarot": (scene_tarot, {}),
           "chamber-tarot-reversed": (scene_tarot_reversed, {"query": "&rev=tower"}), "chamber-sphere": (scene_sphere, {}),
-          "chamber-gift": (scene_gift, {}), "room2": (scene_room2, {"out": "room2"})}
+          "chamber-gift": (scene_gift, {}), "room2": (scene_room2, {"out": "room2"}),
+          "room2-transition": (scene_room2_transition, {"out": "room2"})}
 
 
 def make_context(browser, opts, tmp=None):

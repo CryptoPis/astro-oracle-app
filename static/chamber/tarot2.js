@@ -13,13 +13,18 @@
      wait    the server draws (POST /api/tarot/draw, the same call and the same daily-card rule as before)
      flip    tap each card: it turns over and rises, a breath of light; tap a turned card: it lifts toward you, its name
              under it (HTML: the new deck's images carry no text), again: back
+     read    all turned: a touch on a turned card unrolls her reading (by itself after 9 s)
    The cards lie still: nothing floats or breathes (the scene's camera stays put too: living.js `camera: false`); a card
    moves only under a finger, lifted a little over a soft shadow. Faces: the new deck (static/img/tarot2/, deck.json,
    scripts/tarot_deck_assets.py) where it has the card, else the old face aged (dark antique: muted, sepia-gold, a
    vignette, a worn-gold frame, paper grain). The back, on every card (the choices, the deck, the fan, the
    drawn cards before they turn): the new deck's back.webp, else the app's ornate back.
      read    her reading unrolls on an aged parchment scroll from the bottom; a reward glints softly
-   Back: the scroll closes first, then the scene (main.js walks back into the room). */
+   Back: the scroll closes first, then the scene (main.js walks back into the room).
+   The way: during the first 3 rituals a ghost hand (gold line art, a soft glow) shows each step's gesture on its object,
+   2-3 words under it; after that only when a step is left untouched for 5 s; any touch hides it at once. Five small
+   moons at the top (new to full) fill as the steps are done: question, shuffle, cut, draw, reveal (a long press names
+   one). Her lines are whispers: short phrases, one line at a time, two at most. */
 
 const ICON = {
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>',
@@ -73,6 +78,7 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
   const pileZones = PILES.map((u, k) => { const b = el("button", "t2-pile"); b.type = "button"; b.dataset.k = k; b.style.setProperty("--u", u); b.addEventListener("click", () => takePile(k)); plane.append(b); return b; });
   Promise.resolve(B.DECK2).then((d) => { const src = (d && d.back) || B.BACK_IMG; B.preload && B.preload([src]); backImgs.forEach((i) => { i.src = src; }); });
   const qIn = el("textarea", "t2-q"); qIn.maxLength = 300; qIn.rows = 3; const quill = el("span", "t2-quill"); quill.innerHTML = ICON.quill; parch.append(quill, qIn);
+  qIn.addEventListener("input", () => { hideHint(); hintLater(5000); }); qIn.addEventListener("blur", () => hintLater());
 
   /* ── the plane's size follows the painting's box ── */
   let PW = 400, PH = 300, CW = 70, CH = 104;
@@ -113,14 +119,80 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
     deckZone.style.width = CW * 2.6 + "px"; deckZone.style.height = CH * 1.6 + "px";
   }
 
-  /* ── her voice: a short line rising like smoke ── */
-  let sayT = 0;
+  /* ── her voice: a whisper. Short phrases (the text's "|"), one line at a time, each from a blur into focus; two lines
+     at most (the older fades before a third); a new word from her clears the old first; she falls silent after a while ── */
+  let sayT = [], sayGen = 0;
   function speak(key, vars) {
-    const text = T(key, vars); clearTimeout(sayT); say.classList.remove("on");
-    sayT = setTimeout(() => { say.replaceChildren(...text.split(" ").map((w, i) => { const s = el("span", null, w); s.style.animationDelay = `${i * 70}ms`; return s; }));
-      void say.offsetWidth; say.classList.add("on"); }, say.textContent ? 360 : 0);
+    const lines = T(key, vars).split("|").map((x) => x.trim()).filter(Boolean), g = ++sayGen, old = [...say.children];
+    sayT.forEach(clearTimeout); sayT = []; old.forEach((n) => n.classList.add("off"));
+    const at = (ms, f) => sayT.push(setTimeout(() => { if (g === sayGen) f(); }, ms));
+    let t = old.length ? 520 : 0;
+    at(t, () => old.forEach((n) => n.remove()));
+    lines.forEach((text, i) => {
+      if (i >= 2) { at(t, () => { const n = say.querySelector(".t2-line:not(.off)"); if (n) n.classList.add("off"); }); t += 560; }
+      at(t, () => say.append(el("span", "t2-line", text))); t += 1500;
+    });
+    at(t + 4200, () => [...say.children].forEach((n) => n.classList.add("off")));
   }
-  function setState(s) { state = s; t2.dataset.state = s; layoutCards(); }
+  function setState(s) { state = s; t2.dataset.state = s; layoutCards(); moonsTo(s); hideHint(); hintLater(); }
+
+  /* ── the moons: the ritual's five steps, new moon to full, filled as each is done ── */
+  const STEPS = ["ask", "hold", "cut", "draw", "flip"], DONE = { choose: 0, ask: 0, hold: 1, cut: 2, piles: 2, deck2: 2, fan: 3, wait: 4, flip: 4, read: 5 };
+  const moons = el("div", "t2-moons"); moons.setAttribute("aria-hidden", "true"); t2.append(moons);
+  STEPS.forEach((k, i) => {   // the lit part of phase i/4: the right limb, back along the terminator (a crescent bulges out, a gibbous in)
+    const f = i / 4, rx = (9 * Math.abs(1 - 2 * f)).toFixed(2), m = el("i", "t2-moon"); m.dataset.k = k;
+    const lit = f === 1 ? '<circle class="l" cx="12" cy="12" r="9"/>' : f ? `<path class="l" d="M12 3A9 9 0 0 1 12 21A${rx} 9 0 0 ${f < .5 ? 0 : 1} 12 3Z"/>` : "";
+    m.innerHTML = `<svg viewBox="0 0 24 24"><circle class="o" cx="12" cy="12" r="9"/>${lit}</svg>`; moons.append(m);
+  });
+  function moonsTo(s) { const n = DONE[s] || 0; [...moons.children].forEach((m, i) => m.classList.toggle("done", i < n)); }
+  let moonT = 0;
+  moons.addEventListener("pointerdown", (e) => { const m = e.target.closest(".t2-moon"); if (!m) return; clearTimeout(moonT);
+    moonT = setTimeout(() => { B.haptic.tap(); showTip(m, T("t2_s_" + m.dataset.k), true); }, 480); });
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) moons.addEventListener(ev, () => { clearTimeout(moonT); hideTip(1400); });
+  moons.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  /* ── the ghost hand: it shows the step's gesture on its object (a tap, a press held while a ring fills, a swipe, a pull),
+     its words under it; three rounds, then it rests. The first 3 rituals: at each step; then only after 5 s untouched ── */
+  const RITUALS = "astro.t2Rituals", teaching = () => (+B.store.get(RITUALS) || 0) < 3;
+  const hint = el("div", "t2-hint"), hand = el("i", "t2-hand"), hcap = el("p", "t2-hcap"); hint.setAttribute("aria-hidden", "true");
+  hand.innerHTML = '<b class="t2-hdot"></b><svg class="t2-hring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/></svg>'
+    + '<svg class="t2-hsvg" viewBox="0 0 64 80"><path d="M16 44V11a6 6 0 0 1 12 0v21c0-3 2.4-5 5-5s5 2 5 5v2c0-3 2.4-5 5-5s5 2 5 5v3c0-2.6 2.1-4.5 4.5-4.5S57 34.4 57 37v15c0 10.5-7.5 19-18.5 19h-5c-6.5 0-10.5-2.5-14.5-8L5.5 49c-1.9-2.7-1.3-6.2 1.3-7.7s6-.8 7.8 1.7z"/><path class="t2-hk" d="M28 32v6M38 34v5M48 37v4"/></svg>';
+  hint.append(hand, hcap); t2.append(hint);
+  const HINT = {   // per step: the gesture, the object(s) it is shown on in turn, the words
+    choose: () => ({ g: "tap", at: [choices[0], choices[1]], k: "t2_h_choose" }),
+    ask: () => ({ g: "tap", at: [parch, deckZone], k: "t2_h_ask" }),   // write, or skip: touch the deck
+    hold: () => ({ g: "hold", at: [deckZone], k: "t2_h_hold" }),
+    cut: () => ({ g: "swipe", at: [deckZone], k: "t2_h_swipe" }),
+    piles: () => ({ g: "tap", at: [pileZones[1]], k: "t2_h_pile" }),
+    fan: () => { const free = order.filter((c) => c.slot < 0), n = need() - picked.length;
+      return n > 0 && free.length && { g: "pull", at: [free[free.length >> 1].el], k: n === 1 ? "t2_h_draw1" : "t2_h_drawN", v: { n }, fy: .3 }; },
+    flip: () => { const c = picked.find((x) => !x.flipped); return c && { g: "tap", at: [c.el], k: "t2_h_flip" }; },
+    read: () => { const c = picked.find((x) => x.flipped); return c && !scroll.classList.contains("on") && { g: "tap", at: [c.el], k: "t2_h_read" }; },
+  };
+  let hintT = 0, hintOn = null, finger = false;
+  function hintLater(ms) {
+    clearTimeout(hintT); if (t2.hidden || !HINT[state]) return;
+    hintT = setTimeout(showHint, ms != null ? ms : teaching() ? 1500 : 5000);
+  }
+  function showHint() {
+    const h = !t2.hidden && HINT[state] && HINT[state]();
+    if (!h || finger || document.activeElement === qIn || scroll.classList.contains("on")) return;
+    hintOn = { ...h, n: 0 }; hcap.textContent = T(h.k, h.v); hint.classList.add("on"); demo();
+  }
+  function demo() {   // one gesture on the next object; on its end, the next; after three rounds the hand rests
+    const h = hintOn; if (!h) return;
+    if (h.n >= h.at.length * 3) { hideHint(); return hintLater(5000); }
+    const node = h.at[h.n++ % h.at.length], r = node.getBoundingClientRect(), R = t2.getBoundingClientRect();
+    const x = r.left + r.width / 2 - R.left, y = r.top + r.height * (h.fy || .5) - R.top, cy = y + 66 > R.height - 26 ? r.top - R.top - 30 : y + 66;   // no room under it: over the object
+    Object.assign(hand.style, { left: x + "px", top: y + "px" }); Object.assign(hcap.style, { left: x + "px", top: cy + "px" });
+    hand.className = "t2-hand"; void hand.offsetWidth; hand.className = "t2-hand g-" + h.g;
+  }
+  hand.addEventListener("animationend", (e) => { if (e.target === hand) demo(); });
+  function hideHint() { clearTimeout(hintT); hintOn = null; hint.classList.remove("on"); hand.className = "t2-hand"; }
+  /* any touch: the hand goes at once; it may come back once the finger has left and the step still waits */
+  t2.addEventListener("pointerdown", () => { finger = true; hideHint(); }, true);
+  for (const ev of ["pointerup", "pointercancel"]) t2.addEventListener(ev, () => { finger = false; hintLater(teaching() ? 3000 : 5000); }, true);
+  t2.addEventListener("keydown", () => { hideHint(); hintLater(5000); }, true);
 
   /* ── a) choose ── */
   function choose(v) {
@@ -132,7 +204,7 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
   /* ── c) hold the deck: shuffle while held ── */
   let holdAt = 0, holdSnd = null, tickT = 0, dz = null;
   function holdStart(e) {
-    if (state === "ask") { parch.classList.remove("on"); setState("hold"); }
+    if (state === "ask") { if (document.activeElement === qIn) qIn.blur(); parch.classList.remove("on"); setState("hold"); }   // the keyboard goes when the deck is taken
     if (state !== "hold") return;
     holdAt = performance.now(); t2.classList.add("riffle"); holdSnd = sound ? sound.hold("shuffle") : null;
     const tick = () => { try { B.tg.HapticFeedback.selectionChanged(); } catch {} ring.style.setProperty("--p", Math.min(1, (held + performance.now() - holdAt) / HOLD_NEED));
@@ -170,13 +242,14 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
     c.el.addEventListener("pointermove", (e) => { if (drag && drag.c === c && drag.y - e.clientY > 24 && !drag.moved) { drag.moved = true; pull(c); } });
     const end = () => { if (drag && drag.c === c) { c.el.classList.remove("lift"); if (!drag.moved) pull(c); drag = null; } };
     c.el.addEventListener("pointerup", end); c.el.addEventListener("pointercancel", () => { c.el.classList.remove("lift"); drag = null; });
-    c.el.addEventListener("click", () => { if ((state === "flip" || state === "read") && c.slot >= 0) { if (c.flipped) lift(c); else flip(c); } });
+    c.el.addEventListener("click", () => { if ((state === "flip" || state === "read") && c.slot >= 0) {
+      if (state === "read" && c.flipped && !scroll.classList.contains("on")) read(); else if (c.flipped) lift(c); else flip(c); } });
     c.el.addEventListener("keydown", (e) => { if (e.key !== "Enter" && e.key !== " ") return; e.preventDefault(); if (state === "fan") pull(c); else if (state === "flip") flip(c); });
   });
   function pull(c) {
     if (state !== "fan" || c.slot >= 0 || picked.length >= need()) return;
     c.el.classList.remove("lift"); c.el.classList.add("slot"); c.slot = picked.length; picked.push(c); B.haptic.tap(); play("pick"); layoutCards();
-    if (picked.length === need()) draw();
+    if (picked.length === need()) draw(); else hintLater();
   }
   /* ── the server draws ── */
   async function draw() {
@@ -204,8 +277,12 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
   function flip(c) {
     if (c.flipped || !c.card) return; c.flipped = true; c.el.classList.add("flipped"); B.haptic.flip(); play("flip"); setTimeout(() => play("breath"), 160);
     const b = c.el.getBoundingClientRect(), p = lv.toArt(b.left + b.width / 2, b.top + b.height / 2); flashes.push({ x: p.x, y: p.y, at: performance.now() });
-    if (picked.every((x) => x.flipped)) { setState("read"); setTimeout(() => { if (state === "read") { speak("t2_read"); openScroll(); } }, B.reduced ? 0 : 2300); }
+    if (picked.every((x) => x.flipped)) { setState("read"); readT = setTimeout(read, 9000); }
+    else hintLater();
   }
+  /* all turned: a touch on a turned card (or 9 s) unrolls the reading */
+  let readT = 0;
+  function read() { clearTimeout(readT); if (state !== "read" || scroll.classList.contains("on")) return; B.haptic.tap(); speak("t2_read"); openScroll(); }
   /* a turned card lifts toward the viewer (it faces you, larger, over the table); a second tap lays it back */
   function lift(c) {
     if (!c.flipped) return; const up = !c.el.classList.contains("up");
@@ -223,12 +300,13 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
     if (n > 0) { const gl = el("span", "t2-glint", `+${n}`); gl.setAttribute("aria-label", `+${n} $AST`); ink.prepend(gl); }
     scroll.replaceChildren(ink); scroll.scrollTop = 0;
     scroll.classList.add("on"); play("page"); setTimeout(() => ink.classList.add("on"), 450);
+    hideHint(); B.store.set(RITUALS, String((+B.store.get(RITUALS) || 0) + 1));   // a ritual completed
   }
   function closeScroll() { if (!scroll.classList.contains("on")) return false; scroll.classList.remove("on"); play("page"); return true; }
 
   /* ── reset: back to the choice ── */
   function reset() {
-    gen++; reading = null; picked = []; held = 0; holdAt = 0; t2.classList.remove("riffle", "waiting");
+    gen++; reading = null; picked = []; held = 0; holdAt = 0; clearTimeout(readT); t2.classList.remove("riffle", "waiting");
     for (const c of cards) { c.slot = -1; c.flipped = false; c.card = null; c.pile = 1; c.el.tabIndex = -1; c.el.classList.remove("flipped", "rev", "lift", "slot", "up"); c.img.removeAttribute("src"); }
     order = cards.slice().sort(() => Math.random() - .5);
     choices.forEach((b) => b.classList.remove("chosen")); parch.classList.remove("on"); ring.style.setProperty("--p", 0); hideTip();
@@ -259,18 +337,19 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
 
   return {
     el: t2, ready: lv.ready, setTexts, living: lv,
-    get state() { return state; }, get open() { return !t2.hidden; },
+    get state() { return state; }, get open() { return !t2.hidden; }, get hint() { return hintOn && hintOn.k; },
     async show() {
       if (!t2.hidden) return; t2.hidden = false; lv.show(); await lv.ready; place();
       if (sound && sound.setScene) sound.setScene("tarot");
       if (state === "off") { reset(); speak("t2_hello"); setTimeout(() => { if (state === "choose") speak("t2_choose"); }, 2800); }
-      requestAnimationFrame(() => t2.classList.add("on"));
+      await new Promise((r) => requestAnimationFrame(() => { t2.classList.add("on"); setTimeout(r, B.reduced ? 0 : 440); }));   // in, over the room
+      hintLater();
     },
     /* Back: the scroll first; false = nothing left to close here */
     back() { return closeScroll(); },
     async hide() {
       if (t2.hidden) return; t2.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
-      if (holdAt) holdEnd(false); scroll.classList.remove("on"); hideTip();
+      if (holdAt) holdEnd(false); scroll.classList.remove("on"); hideTip(); hideHint();
       await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); t2.hidden = true; lv.hide();
       if (state === "read" || state === "flip" || state === "wait") reset();   // a fresh table next time
     },

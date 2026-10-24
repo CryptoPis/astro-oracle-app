@@ -199,9 +199,9 @@ export function createLiving({ B, V, name, life, host, conn = "ok", veils = [], 
   }
 
   /* ── the dolly ── */
-  let dol = { p: 0, x: .5, y: .5 };
-  function dolly(x, y, dir, ms = 1050) {
-    dol.x = x; dol.y = y;
+  let dol = { p: 0, x: .5, y: .5, v: 1 };
+  function dolly(x, y, dir, ms = 1050, veil = 1) {   // veil: how dark the end of the walk goes (0: none, the next scene crossfades over it)
+    dol.x = x; dol.y = y; dol.v = veil;
     if (B.reduced || life === "static") ms = Math.min(ms, 260);
     const from = dol.p, to = dir > 0 ? 1 : 0, t1 = performance.now();
     return new Promise((res) => {
@@ -233,7 +233,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", veils = [], 
     place(cv, fxg, ox, oy, fxg === "plate" ? -tx * A * par.plate : 0, fxg === "plate" ? -ty * A * par.plate * ky : 0);
     if (vig) vig.style.opacity = ext.style.opacity = String(1 - dol.p);
     groups.fg.style.opacity = String(1 - Math.min(1, dol.p * 1.6));
-    veil.style.opacity = String(Math.max(0, (dol.p - .55) / .45));
+    veil.style.opacity = String(dol.v * Math.max(0, (dol.p - .55) / .45));
     for (const f of ticks) f(t, now);
     if (!g2 || !J) return;
     // the light

@@ -189,7 +189,7 @@ def test_room_ui_is_minimal_and_names_are_html():
 def test_back_goes_tarot_scroll_then_room_and_a_missing_painting_falls_back():
     main = (CH / "main.js").read_text(encoding="utf-8")
     assert "if (state.tarot) { if (!(tarot2 && tarot2.back())) closeTarot(); return true; }" in main
-    assert 'if (id === "tarot") return openTarot();' in main and 'if (id === "tarot") { state.room = false;' in main
+    assert 'if (id === "tarot") return openTarot();' in main and main.count('if (id === "tarot") return openTarot();') == 2
     assert "if (rview && !state.room && !state.panel && !state.stage && !engine.focused) { goRoom(); return true; }" in main
     assert "const show = state.tarot || state.panel" in main
     assert "if (r === false) { rview.dispose(); rview = null; }" in main and "function dropRoom()" in main
@@ -219,8 +219,8 @@ def test_room2_texts_in_three_languages():
         keys[lang] = dict(re.findall(r'((?:t2|obj)_\w+|sound(?:On|Off)): "([^"]+)"', src[i:j]))
     assert keys["ka"].keys() == keys["en"].keys() == keys["ru"].keys() and len(keys["en"]) >= 27
     used = set(re.findall(r'"((?:t2|obj)_\w+)"', (CH / "tarot2.js").read_text(encoding="utf-8") + (CH / "room2.js").read_text(encoding="utf-8")))
-    used |= {f"t2_whisper{i}" for i in (1, 2, 3)} | {"obj_cat", "obj_raven"}
-    assert used - {"t2_whisper"} <= set(keys["en"]), used - set(keys["en"])
+    used |= {f"t2_whisper{i}" for i in (1, 2, 3)} | {"obj_cat", "obj_raven"} | {f"t2_s_{k}" for k in ("ask", "hold", "cut", "draw", "flip")}
+    assert used - {"t2_whisper", "t2_s_"} <= set(keys["en"]), used - set(keys["en"])
     assert all(re.search("[Ⴀ-ჿ]", v) for v in keys["ka"].values()) and all(re.search("[Ѐ-ӿ]", v) for v in keys["ru"].values())
 
 
@@ -260,8 +260,46 @@ def test_tarot_choice_lies_on_the_table():
     assert 'showTip(b, T(v === "three" ? "t2_three" : "t2_one"))' in t and "480)" in t   # a long press names it
     assert '.t2[data-state="choose"] .t2-choice .t2-bk { animation: t2-call 1.8s var(--ease) 1.2s both; }' in css   # a glow, once
     src = (CH / "stations.js").read_text(encoding="utf-8")
-    for line in ('t2_choose: "ერთი კარტი, თუ სამი?"', 't2_choose: "One card, or three?"', 't2_choose: "Одна карта — или три?"'):
+    for line in ('t2_choose: "ერთი კარტი,|თუ სამი?"', 't2_choose: "One card,|or three?"', 't2_choose: "Одна карта —|или три?"'):
         assert line in src
+
+
+def test_room_walks_straight_into_medea():
+    """The table's tap: the walk never goes dark, her scene (made while the room idled) fades in over the zoomed room, the room goes
+    only once she is there; back, the room is there at once under her fading scene: nothing behind them is ever seen"""
+    room = (CH / "room2.js").read_text(encoding="utf-8")
+    main = (CH / "main.js").read_text(encoding="utf-8")
+    liv = (CH / "living.js").read_text(encoding="utf-8")
+    t = (CH / "tarot2.js").read_text(encoding="utf-8")
+    assert 'if (h.station === "tarot") return into(h);' in room and "lv.dolly(x, y, 1, 1050, 0)" in room and "const ok = await onPick(h.station)" in room
+    assert "function dolly(x, y, dir, ms = 1050, veil = 1)" in liv and "dol.v * Math.max(0, (dol.p - .55) / .45)" in liv
+    assert 'if (id === "tarot") return openTarot();' in main and "setTimeout(() => tarotScene()" in main
+    assert main.index("if (state.tarot) await t.show();") < main.index('if (state.room) { state.room = false; root.classList.remove("room-on"); rview.hide(); }')
+    assert "showRoom({ instant: true })" in main and 'rv.style.transition = "none"' in room
+    assert 'setTimeout(r, B.reduced ? 0 : 440)' in t   # show() resolves once she has faded in
+
+
+def test_tarot_hints_moons_and_whispers():
+    t = (CH / "tarot2.js").read_text(encoding="utf-8")
+    css = (CH / "chamber.css").read_text(encoding="utf-8")
+    src = (CH / "stations.js").read_text(encoding="utf-8")
+    for st in ("choose", "ask", "hold", "cut", "piles", "fan", "flip", "read"):   # a ghost hand for every step
+        assert f"    {st}: () =>" in t, st
+    for g in ("tap", "hold", "swipe", "pull"):
+        assert f'g: "{g}"' in t and f".t2-hand.g-{g} {{" in css
+    assert '"astro.t2Rituals", teaching = () => (+B.store.get(RITUALS) || 0) < 3' in t and "teaching() ? 1500 : 5000" in t
+    assert 't2.addEventListener("pointerdown", () => { finger = true; hideHint(); }, true);' in t   # any touch hides it at once
+    assert "h.at.length * 3" in t and "infinite" not in css[css.index(".t2-hint {"):css.index(".t2 .lv-plate")]   # it rests
+    assert 'STEPS = ["ask", "hold", "cut", "draw", "flip"]' in t and 'T("t2_s_" + m.dataset.k)' in t   # five moons, a long press names one
+    assert 'T(key, vars).split("|")' in t and 'say.querySelector(".t2-line:not(.off)")' in t   # line by line, two at most
+    assert "font: italic 400 .8rem/1.4 var(--oracle)" in css and "@keyframes t2-line { from { opacity: 0; filter: blur(6px)" in css
+    words = {"ka": ["აირჩიე", "ჩაწერე ან გამოტოვე", "დააჭირე და გეჭიროს", "გაასრიალე", "აირჩიე ნაწილი", "ამოიღე {n} კარტი", "გადმოაბრუნე", "შეეხე, რომ წაიკითხო"],
+             "en": ["Choose", "Write or skip", "Press and hold", "Swipe", "Pick a pile", "Draw 1 card", "Turn it over", "Touch to read"],
+             "ru": ["Выбери", "Напиши или пропусти", "Нажми и держи", "Проведи", "Выбери стопку", "Вытяни 1 карту", "Переверни", "Коснись, чтобы прочитать"]}
+    for lang, ws in words.items():
+        i = src.index(f"\n  {lang}: {{"); block = src[i:src.index("\n  },", i)]
+        for w in ws:
+            assert f'"{w}"' in block, (lang, w)
 
 
 def test_tarot_deck_dark_antique_and_new_deck_support():

@@ -101,10 +101,22 @@ export function createRoom2({ root, B, T, V, L, life, conn, onPick, onMenu, soun
   async function pick(h) {
     busy = true; last = h; B.haptic.tap(); rim(h, true); if (sound) sound.play("whoosh");
     await new Promise((r) => setTimeout(r, B.reduced ? 0 : 220));
+    if (h.station === "tarot") return into(h);
     await lv.dolly(h.x + h.w / 2, h.y + h.h / 2, 1);
     rim(h, false); onPick(h.station);
     rv.classList.add("out");
     setTimeout(() => { rv.classList.remove("on", "out"); rv.hidden = true; lv.hide(); creatures(false); busy = false; }, B.reduced ? 0 : 380);
+  }
+
+  /* the tarot table: the walk never goes dark; over its second half Medea's scene (made while the room idled: main.js)
+     crossfades in over the zoomed table, so nothing else is ever seen between the two. The room goes only once she is
+     there (onPick's promise); if she cannot come, the camera walks back out */
+  async function into(h) {
+    const x = h.x + h.w / 2, y = h.y + h.h / 2, walk = lv.dolly(x, y, 1, 1050, 0);
+    await new Promise((r) => setTimeout(r, B.reduced ? 0 : 520));
+    const ok = await onPick(h.station); await walk; rim(h, false);
+    if (ok === false) { last = null; await lv.dolly(x, y, -1, 1050, 0); busy = false; return; }
+    rv.classList.remove("on", "out"); rv.hidden = true; lv.hide(); creatures(false); busy = false;
   }
 
   /* the hidden buttons (screen readers, keyboards, the scripts) */
@@ -130,10 +142,12 @@ export function createRoom2({ root, B, T, V, L, life, conn, onPick, onMenu, soun
   return {
     el: rv, ready: lv.ready, setTexts, layout: () => lv.layout(), living: lv,
     get visible() { return !rv.hidden; },
-    show() {
+    /* instant: at once, no fade in (under a scene that fades out over it: nothing behind the room is ever seen) */
+    show({ instant } = {}) {
       if (!rv.hidden) return; rv.hidden = false; lv.show(); syncMute(); creatures(true);
-      requestAnimationFrame(() => rv.classList.add("on"));
-      if (last) { const h = last; last = null; busy = true; lv.dolly(h.x + h.w / 2, h.y + h.h / 2, -1).then(() => { busy = false; }); }
+      if (instant) { rv.style.transition = "none"; rv.classList.add("on"); void rv.offsetWidth; rv.style.transition = ""; }
+      else requestAnimationFrame(() => rv.classList.add("on"));
+      if (last) { const h = last; last = null; busy = true; lv.dolly(h.x + h.w / 2, h.y + h.h / 2, -1, 1050, h.station === "tarot" ? 0 : 1).then(() => { busy = false; }); }
       else lv.ready.then(firstPulse);
     },
     hide() { rv.classList.remove("on", "out"); rv.hidden = true; lv.hide(); creatures(false); },
