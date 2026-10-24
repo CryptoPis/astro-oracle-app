@@ -348,6 +348,15 @@ export async function start(B) {
   document.addEventListener("astro:sound", (e) => { if (e.detail) unlock(); else if (soundMod) soundMod.disable(); });
   document.addEventListener("astro:mix", () => { if (soundMod) { const m = mix(); soundMod.setMusic(m.music); soundMod.setSfx(m.sfx); } });
   document.addEventListener("astro:reward", () => sound.play("coin"));
+  /* ?debug=sound: a small panel with the context, the buses, the loops and every file's state (a phone test) */
+  try { if (/(^|&)debug=sound(&|$)/.test(location.search.slice(1)) || /debug=sound/.test(location.hash)) {
+    const pre = el("pre", "ch-sdebug"); pre.setAttribute("aria-hidden", "true"); document.body.append(pre);
+    setInterval(() => {
+      const d = soundMod ? soundMod.debug() : { ctx: actx ? actx.state : "none (waiting for the first touch)" };
+      pre.textContent = `v ${V}  sound ${B.store.get("astro.sound") || "on"}  music ${B.store.get("astro.music") || "on"}  sfx ${B.store.get("astro.sfx") || "on"}\n` +
+        Object.entries(d).map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : v}`).join("\n");
+    }, 500);
+  } } catch {}
   /* a soft tap for the room's own buttons (a station's object has its own sound) */
   root.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.closest(".ch-item, .rv-hs") && b.id !== "chPlaque") sound.play("tap"); });
   scroller.addEventListener("click", (e) => { if (e.target.closest(".seg button, .ch-tabs button, #chPClose")) sound.play("tap"); });

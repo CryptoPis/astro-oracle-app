@@ -47,7 +47,6 @@ const TX = {
     /* Room v2: the creatures, the sound icon, the tarot reader's voice and the ritual's things */
     obj_cat: "შავი კატა",
     obj_raven: "ყორანი",
-    obj_shelf: "საიდუმლოებათა თაროები",
     soundOn: "ხმის ჩართვა",
     soundOff: "ხმის გამორთვა",
     t2_hello: "მოხვედი. სანთლებმა მითხრეს, რომ მოხვიდოდი.",
@@ -97,7 +96,6 @@ const TX = {
     /* Room v2: the creatures, the sound icon, the tarot reader's voice and the ritual's things */
     obj_cat: "The black cat",
     obj_raven: "The raven",
-    obj_shelf: "The shelves of secrets",
     soundOn: "Turn the sound on",
     soundOff: "Turn the sound off",
     t2_hello: "You came. The candles said you would.",
@@ -147,7 +145,6 @@ const TX = {
     /* Room v2: the creatures, the sound icon, the tarot reader's voice and the ritual's things */
     obj_cat: "Чёрная кошка",
     obj_raven: "Ворон",
-    obj_shelf: "Полки тайн",
     soundOn: "Включить звук",
     soundOff: "Выключить звук",
     t2_hello: "Ты здесь. Свечи шептали, что ты придёшь.",

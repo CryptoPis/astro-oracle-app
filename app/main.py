@@ -98,6 +98,10 @@ async def security_headers(request: Request, call_next):
     elif path.startswith("/static/img/"):
         # art never changes under the same name: let phones keep it for a week
         response.headers["Cache-Control"] = "public, max-age=604800, stale-while-revalidate=86400"
+    elif path.startswith("/static/chamber/") and path.endswith((".js", ".css", ".json")):
+        # the room's code and data: always revalidated (an ETag check), so a phone never runs a stale module even
+        # when a URL lost its ?v= content hash
+        response.headers["Cache-Control"] = "no-cache"
     return response
 
 

@@ -8,18 +8,20 @@
    - Data Saver / 2G: nothing is downloaded; only the synthesised effects play.
    - The page hidden (visibilitychange, Telegram's deactivated): everything fades out and the context sleeps; back
      (visible, Telegram's activated, or the next touch if the WebView still holds it): resumed, faded in.
-   - Ducking: the music and the ambience step down under a reading's reveal and the chest's chime. */
+   - Ducking: the music and the ambience step down under a reading's reveal and the chest's chime.
+   - debug(): what every file and bus is doing (main.js shows it with ?debug=sound). The files carry the chamber's
+     content hash (?v=), so a phone never keeps an old recording. */
 
 const BUS = { music: .34, amb: .55, sfx: .62 }, DUCK = .4;
 const SCENES = { room: { fire: .55, rain: .38 }, tarot: { fire: .4, rain: .62 } };
 
 export function createSound({ ctx, B, conn = "ok", files = {} }) {
-  const now = () => ctx.currentTime, url = (f) => new URL(`./audio/${f}`, import.meta.url).href;
+  const now = () => ctx.currentTime, url = (f) => new URL(`./audio/${f}${new URL(import.meta.url).search}`, import.meta.url).href;
   const master = ctx.createGain(), music = ctx.createGain(), amb = ctx.createGain(), sfx = ctx.createGain();
   for (const g of [master, music, amb, sfx]) g.gain.value = 0;
   music.connect(master); amb.connect(master); sfx.connect(master); master.connect(ctx.destination);
   let on = false, musicOn = true, sfxOn = true, ducked = false, unduck = 0, hidden = document.hidden, scene = "room", gustT = 0;
-  const lastAt = {}, buffers = new Map(), loops = new Map(), lanes = { fire: ctx.createGain(), rain: ctx.createGain() };
+  const lastAt = {}, buffers = new Map(), status = {}, played = [], loops = new Map(), lanes = { fire: ctx.createGain(), rain: ctx.createGain() };
   for (const g of Object.values(lanes)) { g.gain.value = 0; g.connect(amb); }
 
   function ramp(param, to, s) { const t = now(); param.cancelScheduledValues(t); param.setValueAtTime(param.value, t); param.linearRampToValueAtTime(to, t + Math.max(.01, s)); }
@@ -34,8 +36,12 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
   function decode(name) {
     if (buffers.has(name)) return buffers.get(name);
     const m = meta(name);
+    status[name] = !m ? "no file" : conn === "save" ? "skipped (Data Saver)" : "loading";
     const p = !m || conn === "save" ? Promise.resolve(null)
-      : fetch(url(m.file)).then((r) => (r.ok ? r.arrayBuffer() : null)).then((a) => (a ? new Promise((res, rej) => ctx.decodeAudioData(a, res, rej)) : null)).catch(() => null);
+      : fetch(url(m.file)).then((r) => { if (!r.ok) throw new Error("http " + r.status); return r.arrayBuffer(); })
+        .then((a) => new Promise((res, rej) => ctx.decodeAudioData(a, res, (e) => rej(e || new Error("decode")))))
+        .then((b) => { status[name] = `ok ${b.duration.toFixed(1)}s`; return b; })
+        .catch((e) => { status[name] = "error: " + ((e && e.message) || e); return null; });
     buffers.set(name, p); return p;
   }
   /* a gapless loop: an AAC decoder may keep its priming silence at the head, so the loop starts at the first sound */
@@ -157,6 +163,7 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
     async play(name, opts) {
       if (!on || !sfxOn) return; const t = performance.now(); if (GAP[name] && t - (lastAt[name] || 0) < GAP[name]) return; lastAt[name] = t;
       if (name === "reveal" || name === "chest") duck();
+      played.unshift(name); played.length = Math.min(played.length, 5);
       try { const b = meta(name) ? await decode(name) : null; if (b) { playBuffer(b, opts); return; } if (SYN[name]) SYN[name](); } catch {}
     },
     /* a held sound (the deck shuffled while held): loops until stop() */
@@ -167,5 +174,10 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
       return { stop() { dead = true; if (src) { ramp(g.gain, 0, .15); const s = src; setTimeout(() => { try { s.stop(); } catch {} }, 200); } } };
     },
     names: [...Object.keys(SYN), "raven", "purr"],
+    debug() {
+      const g = (n) => n.gain.value.toFixed(2);
+      return { ctx: ctx.state, on, musicOn, sfxOn, hidden, scene, conn, buses: { master: g(master), music: g(music), amb: g(amb), sfx: g(sfx), fire: g(lanes.fire), rain: g(lanes.rain) },
+        loops: Object.fromEntries([...loops].map(([k, v]) => [k, v ? "playing " + g(v.g) : "starting"])), files: { ...status }, played: [...played] };
+    },
   };
 }

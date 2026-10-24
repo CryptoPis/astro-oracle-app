@@ -53,7 +53,7 @@ and `static/chamber/audio/`. Only processed copies enter the repository; the ori
 
 | what | where | source | licence |
 |---|---|---|---|
-| The room: plate + 12 depth layers (alpha WebP), hit map, flames/stars/eyes data | `static/chamber/room2/room/`, `room.json` | `room2-full.png`, `room2-empty.png` (the project's own generated art; layers cut by differencing + GrabCut) | own |
+| The room: a seamless video loop (WebM VP9 + MP4 H.264, muted) + its first frame as the poster; tap areas, glow shapes, flames/eyes data | `static/chamber/room2/room/`, `room.json` | `video2/room2-loop.mp4.mp4` (the project's own AI-animated room, made with Dreamina; its marks cropped off, audio dropped) | own |
 | The tarot table: plate + the reader + the raven | `static/chamber/room2/tarot/`, `tarot.json` | `tarot2-full.png`, `tarot2-empty.png` (the project's own generated art) | own |
 
 ### Sound (Pixabay; every file under the Pixabay Content License, https://pixabay.com/service/license-summary/)

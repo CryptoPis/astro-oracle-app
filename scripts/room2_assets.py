@@ -1,18 +1,19 @@
 """Room v2 (the witch's tower room and the tarot ritual): layers, light, sound and video loops from the art references.
     %LOCALAPPDATA%\\astro-tools\\Scripts\\python -m scripts.room2_assets              # everything
-    %LOCALAPPDATA%\\astro-tools\\Scripts\\python -m scripts.room2_assets images       # or: audio, video
+    %LOCALAPPDATA%\\astro-tools\\Scripts\\python -m scripts.room2_assets room         # or: roommap, images, audio, video
 Build time only, in a separate tool environment (never an app dependency):
     python -m venv %LOCALAPPDATA%\\astro-tools && %LOCALAPPDATA%\\astro-tools\\Scripts\\pip install numpy pillow opencv-python-headless imageio-ffmpeg
 The originals stay outside the repository (../art-reference, override with ASTRO_ART). Outputs (static/chamber/room2/):
-- room/plate.webp (+ plate-lq.webp for the first paint) and one alpha WebP per object, cut by differencing the "full"
-  painting against the "empty" one inside a hand-set box, refined with GrabCut, eroded a pixel and feathered (the layer's
-  colours are the full painting's own, kept inside the object: no halo). The plate is the empty painting under and
-  around the objects and the full painting elsewhere, so the room at rest is the full painting.
-- tarot/plate.webp, woman.webp, raven.webp, the same way.
-- room.json / tarot.json: each layer's box and depth group, the tap areas (hotspots, from the cut layers) and a tiny hit
-  map (hit.png: the object under each point, nearest first), the candle flames (small bright warm blobs), the dome's
-  stars, the cat's eyes, the moon and the crystal ball (positions in the painting's 0..1 units).
-- audio (static/chamber/audio/): AAC .m4a, loudness-normalised; the music and the ambience loops seamless (the seam is
+- room/room.webm (VP9) + room.mp4 (H.264): the room, an AI-animated loop (video2/room2-loop.mp4.mp4): no sound, its
+  marks cropped off (5% of every side, then back to 720 x 1280), the last 0.7 s crossfaded into the first frames (a
+  seamless loop), each under 3 MB; room/plate.webp (+ plate-lq.webp): its first frame, the poster.
+- room.json: the tap areas (ROOM_HOT: boxes set by hand over the first frame, never overlapping, with their glow's
+  shape), the candle flames (small bright warm blobs: the light flickers round them), the cat's eyes, the moon, the ball.
+- tarot/plate.webp (+ plate-lq.webp) and one alpha WebP per object (the woman, the raven), cut by differencing the
+  "full" painting against the "empty" one inside a hand-set box, refined with GrabCut, eroded a pixel and feathered.
+  tarot.json: each layer's box and depth group, the tap areas, a tiny hit map (hit.png), the flames and the moon.
+- audio (static/chamber/audio/): AAC .m4a, loudness-normalised as a phone's speaker plays it (above 250 Hz; the rumble
+  under the drone, the fire and the purr cut); the music and the ambience loops seamless (the seam is
   crossfaded), the music 90-150 s; audio.json lists them. Video (static/chamber/room2/video/): short seamless loops on
   black, VP9 WebM + H.264 MP4, muted, under 600 KB each. Sources and licences: docs/ASSETS.md.
 """
@@ -32,32 +33,28 @@ OUT = ROOT / "static" / "chamber" / "room2"
 AUDIO = ROOT / "static" / "chamber" / "audio"
 GROUPS = ("far", "mid", "near", "fg")   # depth: the plate is behind "far"
 
-# the objects: a box around each (x0, y0, x1, y1 in the painting's units) and its depth group; `station` = what a tap opens
-ROOM = {
-    "aura": dict(box=(.235, .21, .435, .51), group="far"),      # the mirror
-    "raven": dict(box=(.735, .08, .905, .175), group="mid", station=None),
-    "cat": dict(box=(.055, .29, .185, .385), group="mid", station=None),
-    "num": dict(box=(.755, .185, .975, .375), group="mid"),     # the armillary sphere
-    "dream": dict(box=(.68, .36, .995, .625), group="mid",      # the book on its lectern
-                  bg=[(.66, .485, .765, .64), (.875, .485, 1, .64)]),
-    "sphere": dict(box=(.415, .395, .635, .66), group="mid",    # the crystal ball on its pedestal
-                   fg=[(.47, .53, .595, .56), (.495, .56, .57, .64)]),
-    "tarot": dict(box=(.025, .545, .505, .845), group="near",   # the tarot table (not the door's ring, not the floor at its right)
-                  bg=[(.051, .62, .09, .78), (.425, .655, .52, .85)]),
-    "advisor": dict(box=(.515, .685, .645, .895), group="near"),  # the black candle
-    "coffee": dict(box=(.795, .615, .99, .705), group="near"),  # the coffee cup
-    "gift": dict(box=(.695, .695, .995, .995), group="near"),   # the chest
-    "chart": dict(box=(0, .765, .535, 1), group="fg",           # the scroll table (not the tablecloth's fringe behind it)
-                  bg=[(.25, .765, .52, .835), (.12, .765, .25, .79)]),
+# the room's tap areas, set by hand over the video loop's first frame (room/plate.webp): id -> (box (x0, y0, x1, y1 in
+# the frame's 0..1 units, never overlapping), the station a tap opens (None: a creature), the rim glow's shape: an
+# "ellipse" in the box or a polygon in the box's own 0..1 units)
+ARCH = [(0, .2), (.18, .05), (.5, 0), (.82, .05), (1, .2), (1, 1), (0, 1)]
+ROOM_HOT = {
+    "horo": ((.27, 0, .76, .11), "horo", "ellipse"),                     # the star dome
+    "raven": ((.77, .045, .97, .13), None, "ellipse"),
+    "moon": ((0, .10, .16, .27), "moon", ARCH),                          # the moon window (the cat sits on its sill)
+    "cat": ((0, .27, .15, .37), None, "ellipse"),
+    "aura": ((.20, .17, .43, .51), "aura", ARCH),                        # the mirror
+    "num": ((.80, .165, 1, .345), "num", "ellipse"),                     # the armillary sphere
+    "dream": ((.72, .35, 1, .50), "dream", [(0, .3), (.15, .08), (1, 0), (1, .55), (.2, .8), (0, .75)]),   # the book on its lectern
+    "sphere": ((.43, .40, .65, .69), "sphere", [(.5, 0), (.85, .1), (.97, .4), (.8, .9), (.5, 1), (.2, .9), (.03, .4), (.15, .1)]),   # the crystal ball on its pedestal
+    "tarot": ((0, .56, .42, .82), "tarot", "ellipse"),                   # the tarot table
+    "coffee": ((.82, .645, 1, .725), "coffee", "ellipse"),               # the coffee cup
+    "advisor": ((.53, .72, .65, .94), "advisor", "ellipse"),             # the black candle
+    "gift": ((.73, .735, 1, 1), "gift", [(.04, .02), (1, 0), (1, 1), (0, 1)]),   # the chest
+    "chart": ((0, .835, .48, 1), "chart", "ellipse"),                    # the scroll on its table
 }
-# objects painted in both pictures (part of the plate): a tap area only
-ROOM_RECTS = {
-    "horo": (.30, 0, .80, .115),     # the star dome
-    "moon": (.04, .14, .20, .36),    # the moon window
-    "shelf": (.50, .235, .70, .43),  # the shelves (open the list of practices)
-}
-# the door frame's edges: the nearest layer, cut by hand (both pictures have them)
-DOOR = ((0, .052), (.962, 1))
+# flames the detector misses (the black candle's, in its dark surround; the one cut by the left edge)
+ROOM_FLAMES = [dict(x=.590, y=.734, s=.016), dict(x=.021, y=.5, s=.012)]
+ROOM_EYES = [dict(x=.1203, y=.2958, r=.0016), dict(x=.1359, y=.2958, r=.0016)]   # the cat's eyes (pale gold: set by hand)
 TAROT = {   # in a group, the first listed claims its pixels first
     "raven": dict(box=(.705, .06, .945, .225), group="mid", station=None),
     "woman": dict(box=(.165, .105, .975, .625), group="mid", station=None, fg=[(.20, .34, .30, .49)]),
@@ -123,13 +120,6 @@ def cut(full, empty, box, claimed, fg=(), bg=()):
     return out
 
 
-def door_alpha(W, H):
-    a = np.zeros((H, W), np.float32)
-    for x0, x1 in DOOR:
-        a[:, int(x0 * W):int(round(x1 * W))] = 1
-    return cv2.GaussianBlur(a, (0, 0), 2.5)
-
-
 def save_webp(arr, path, q=80, alpha=None):
     path.parent.mkdir(parents=True, exist_ok=True)
     rgb = np.clip(arr, 0, 255).astype(np.uint8)
@@ -149,11 +139,11 @@ def r4(v):
     return round(float(v), 4)
 
 
-def flames(full, W, H, skip=()):
+def flames(full, W, H, skip=(), hot=(245, 215, 225), warm=85):
     """Candle flames: a small white-hot core (taller than wide) in a warm halo; gilt glints are too small or too cold.
     (x, y) = the flame's heart, s = its core's height in the painting's units (the visible flame is about twice that)."""
     r, g = full[..., 0], full[..., 1]
-    core = ((r > 245) & (g > 215) & (full.mean(2) > 225)).astype(np.uint8)
+    core = ((r > hot[0]) & (g > hot[1]) & (full.mean(2) > hot[2])).astype(np.uint8)
     n, lab, st, cen = cv2.connectedComponentsWithStats(core, 8)
     out = []
     for i in range(1, n):
@@ -161,7 +151,7 @@ def flames(full, W, H, skip=()):
         if area < 8 or area > 400 or h < 5 or h < .7 * w:
             continue
         ring = full[max(0, y - 8):y + h + 8, max(0, x - 8):x + w + 8].reshape(-1, 3).mean(0)
-        if ring[0] - ring[2] < 85:
+        if ring[0] - ring[2] < warm:
             continue
         cx, cy = cen[i]
         if any(s[0] <= cx / W <= s[2] and s[1] <= cy / H <= s[3] for s in skip):
@@ -175,19 +165,6 @@ def flames(full, W, H, skip=()):
     return merged[:24]
 
 
-def stars(full, W, H, box):
-    x0, y0, x1, y1 = px(box, W, H)
-    c = full[y0:y1, x0:x1]
-    lum = c.mean(2)
-    loc = lum - cv2.GaussianBlur(lum, (0, 0), 3)
-    pts = (loc > 30) & (lum > 120) & (c[..., 2] >= c[..., 0] - 10)
-    n, lab, st, cen = cv2.connectedComponentsWithStats(pts.astype(np.uint8), 8)
-    out = [dict(x=r4((x0 + cx) / W), y=r4((y0 + cy) / H), b=r4(min(1, lum[int(cy), int(cx)] / 255)))
-           for (cx, cy), s in zip(cen[1:], st[1:]) if s[4] <= 12]
-    out.sort(key=lambda s: -s["b"])
-    return out[:48]
-
-
 def blobs(full, W, H, box, test, k=1):
     x0, y0, x1, y1 = px(box, W, H)
     c = full[y0:y1, x0:x1]
@@ -197,21 +174,18 @@ def blobs(full, W, H, box, test, k=1):
     return [dict(x=r4((x0 + cen[i][0]) / W), y=r4((y0 + cen[i][1]) / H), r=r4(np.sqrt(st[i][4] / np.pi) / W)) for i in idx]
 
 
-def build_scene(name, full_f, empty_f, objs, rects=None, door=False):
+def build_scene(name, full_f, empty_f, objs):
     full, empty = load(full_f), load(empty_f)
     H, W = full.shape[:2]
     out = OUT / name
     order = sorted(objs, key=lambda k: -GROUPS.index(objs[k]["group"]))   # nearest first (stable): it claims its pixels
     claimed = np.zeros((H, W), np.float32)
     alphas = {}
-    if door:
-        alphas["door"] = door_alpha(W, H)
-        claimed = np.maximum(claimed, alphas["door"])
     for k in order:
         alphas[k] = cut(full, empty, objs[k]["box"], claimed, objs[k].get("fg", ()), objs[k].get("bg", ()))
         claimed = np.maximum(claimed, alphas[k])
     # the plate: the empty painting under and around the objects, the full one elsewhere
-    objs_only = np.max([a for k, a in alphas.items() if k != "door"], axis=0)
+    objs_only = np.max(list(alphas.values()), axis=0)
     band = cv2.GaussianBlur(cv2.dilate((objs_only > .02).astype(np.uint8), np.ones((13, 13), np.uint8)).astype(np.float32), (0, 0), 3)
     plate = full * (1 - band[..., None]) + empty * band[..., None]
     sizes = {"plate.webp": save_webp(plate, out / "plate.webp", 80)}
@@ -221,26 +195,17 @@ def build_scene(name, full_f, empty_f, objs, rects=None, door=False):
         x0, y0, x1, y1 = bbox(a, W, H)
         f = f"{k}.webp"
         sizes[f] = save_webp(full[y0:y1, x0:x1], out / f, 82, a[y0:y1, x0:x1])
-        layers.append(dict(id=k, file=f, group="fg" if k == "door" else objs[k]["group"],
+        layers.append(dict(id=k, file=f, group=objs[k]["group"],
                            x=r4(x0 / W), y=r4(y0 / H), w=r4((x1 - x0) / W), h=r4((y1 - y0) / H)))
     layers.sort(key=lambda l: GROUPS.index(l["group"]))
-    # the tap areas: the cut layers' boxes, plus the objects painted into the plate
-    hot = [dict(id=k, x=l["x"], y=l["y"], w=l["w"], h=l["h"], layer=k, station=objs[k].get("station", k))
-           for l in layers for k in [l["id"]] if k in objs]
-    for k, (x0, y0, x1, y1) in (rects or {}).items():
-        hot.append(dict(id=k, x=x0, y=y0, w=r4(x1 - x0), h=r4(y1 - y0), layer=None, station="compass" if k == "shelf" else k))
-    # the hit map: which object is under each point (index + 1, x 16: robust to any gamma; the plate's rects first, then the layers far to near), a little
-    # grown so a finger finds a thin object
+    # the tap areas: the cut layers' boxes
+    hot = [dict(id=l["id"], x=l["x"], y=l["y"], w=l["w"], h=l["h"], layer=l["id"], station=objs[l["id"]].get("station", l["id"]))
+           for l in layers]
+    # the hit map: which object is under each point (index + 1, x 16: robust to any gamma; far to near), a little grown
+    # so a finger finds a thin object
     S = 4   # one hit pixel = 4 painting pixels
     hit = np.zeros((H // S, W // S), np.uint8)
-    for i, h in enumerate(hot):
-        if h["layer"] is None:
-            x0, y0, x1, y1 = px((h["x"], h["y"], h["x"] + h["w"], h["y"] + h["h"]), W // S, H // S)
-            hit[y0:y1, x0:x1] = (i + 1) * 16
-    for l in layers:
-        if l["id"] not in objs:
-            continue
-        i = next(j for j, h in enumerate(hot) if h["id"] == l["id"])
+    for i, l in enumerate(layers):
         a = cv2.resize(alphas[l["id"]], (W // S, H // S), interpolation=cv2.INTER_AREA) > .25
         a = cv2.dilate(a.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
         hit[a] = (i + 1) * 16
@@ -250,19 +215,6 @@ def build_scene(name, full_f, empty_f, objs, rects=None, door=False):
 
 def images():
     OUT.mkdir(parents=True, exist_ok=True)
-    room, full, sizes, alphas = build_scene("room", "room2-full.png", "room2-empty.png", ROOM, ROOM_RECTS, door=True)
-    W, H = room["size"]
-    fl = flames(full, W, H, skip=[(.30, 0, .80, .12), (.04, .14, .20, .29)])   # not the dome's stars, not the moon
-    for f in fl:   # which layer carries the flame (it moves with it)
-        f["layer"] = next((l["id"] for l in reversed(room["layers"]) if l["id"] != "door" and alphas[l["id"]][int(f["y"] * H), int(f["x"] * W)] > .5), None)
-    room["flames"] = fl
-    room["stars"] = stars(full, W, H, (.40, 0, .66, .10))
-    room["eyes"] = sorted(blobs(full, W, H, (.12, .305, .175, .33), lambda r, g, b: (r > 140) & (g > 100) & (b < 90), 2), key=lambda e: e["x"])   # in the cat's head
-    room["moon"] = blobs(full, W, H, ROOM_RECTS["moon"], lambda r, g, b: (r > 200) & (g > 200) & (b > 200), 1)[0]
-    room["ball"] = blobs(full, W, H, ROOM["sphere"]["box"], lambda r, g, b: (b > 140) & (r > 90) & (g < 150) & (b - g > 40), 1)[0]
-    (OUT / "room.json").write_text(json.dumps(room, separators=(",", ":")), encoding="utf-8")
-    print("room", {k: f"{v // 1024} KB" for k, v in sizes.items()}, "flames", len(fl), "stars", len(room["stars"]), "eyes", room["eyes"])
-
     tarot, full, sizes, alphas = build_scene("tarot", "tarot2-full.png", "tarot2-empty.png", TAROT)
     W, H = tarot["size"]
     fl = flames(full, W, H)
@@ -313,9 +265,20 @@ def rms_db(x):
     return 20 * np.log10(np.sqrt(np.mean(x ** 2)) + 1e-9)
 
 
+SPEAKER_HZ = 250   # a phone's speaker plays next to nothing below this
+
+
+def speaker_db(x):
+    """RMS of what a phone's speaker plays (above SPEAKER_HZ). Plain RMS is ruled by the sub-bass: a dark drone or a
+    fire's rumble measured "loud" yet came out of a phone silent, and only the rain was heard."""
+    X = np.fft.rfft(x, axis=0)
+    X[np.fft.rfftfreq(len(x), 1 / SR) < SPEAKER_HZ] = 0
+    return rms_db(np.fft.irfft(X, len(x), axis=0))
+
+
 def level(x, target_db, peak=.89):
-    """Loudness to `target_db` RMS (the long, steady files) with a soft ceiling on the peaks."""
-    g = 10 ** ((target_db - rms_db(x)) / 20)
+    """Loudness to `target_db` as a phone's speaker plays it (the long, steady files), with a soft ceiling on the peaks."""
+    g = 10 ** ((target_db - speaker_db(x)) / 20)
     y = x * g
     p = np.abs(y).max()
     if p > peak:
@@ -350,14 +313,17 @@ AUDIO_FILES = {
     "sfx-shuffle": ("freesound_community-riffle-card-shuffle-104313.mp3", 1, 96, None, 2.4, "loop"),
     "sfx-flip": ("freesound_community-flipcard-91468.mp3", 1, 96, None, .9, "shot"),
 }
-TARGET = {"music": -21, "amb-fire": -27, "amb-rain": -29, "amb-wind": -26}
+TARGET = {"music": -25, "amb-fire": -29, "amb-rain": -32, "amb-wind": -28, "sfx-purr": -24}   # dB above SPEAKER_HZ (speaker_db)
+# the rumble under the dark drone, the fire and the purr: cut (headphones keep some bass), so the peaks leave room to
+# lift what a phone can play
+TAME = "highpass=f=55:poles=2,lowshelf=f=180:g=-10"
 
 
 def audio():
     AUDIO.mkdir(parents=True, exist_ok=True)
     meta, total = {}, 0
     for name, (src, ch, kbps, start, dur, kind) in AUDIO_FILES.items():
-        whole = decode(A_SRC / src, ch)
+        whole = decode(A_SRC / src, ch, filt=TAME if name in ("music", "amb-fire", "sfx-purr") else None)
         if start is None:   # the loudest stretch (the caw, the gust, the riffle)
             start = max(0, loudest(whole, dur) - .05)
         fade = {"music": 6, "amb-fire": 2, "amb-rain": 2, "sfx-purr": .8, "sfx-shuffle": .35}.get(name, 0)
@@ -372,7 +338,7 @@ def audio():
         f = AUDIO / f"{name}.m4a"
         total += encode(x, f, kbps)
         meta[name] = dict(file=f.name, dur=round(len(x) / SR, 3), loop=kind == "loop")
-        print(f"{name}: {src} @{start:.1f}s {len(x) / SR:.1f}s {f.stat().st_size // 1024} KB")
+        print(f"{name}: {src} @{start:.1f}s {len(x) / SR:.1f}s {f.stat().st_size // 1024} KB, {rms_db(x):.1f} dB, speaker {speaker_db(x):.1f} dB, peak {np.abs(x).max():.2f}")
     for old in AUDIO.glob("*"):
         if old.suffix in (".mp3", ".ogg") or (old.suffix == ".m4a" and old.stem not in meta):
             old.unlink()
@@ -424,14 +390,16 @@ def grade(fr, name):
     return np.clip((fr - lo) * gain, 0, 255)
 
 
-def write(frames, size, path, codec, q):
+def write(frames, size, path, codec, q, fps=24, gop=None):
     import imageio_ffmpeg
     W, H = size
     if codec == "vp9":
         params = ["-c:v", "libvpx-vp9", "-b:v", "0", "-crf", str(q), "-row-mt", "1", "-deadline", "good", "-cpu-used", "2", "-an"]
     else:
         params = ["-c:v", "libx264", "-crf", str(q), "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an"]
-    w = imageio_ffmpeg.write_frames(str(path), (W, H), fps=24, codec=None, quality=None, macro_block_size=2,
+    if gop:
+        params += ["-g", str(gop)]
+    w = imageio_ffmpeg.write_frames(str(path), (W, H), fps=fps, codec=None, quality=None, macro_block_size=2,
                                     output_params=params, pix_fmt_out="yuv420p")
     w.send(None)
     for f in frames:
@@ -465,11 +433,98 @@ def video():
     (OUT / "video.json").write_text(json.dumps(meta, separators=(",", ":")), encoding="utf-8")
 
 
+# ───────────────────────── the room: the living painting (one AI-animated video loop) ─────────────────────────
+ROOM_SRC = ART / "video2" / "room2-loop.mp4.mp4"
+# the marks: "AI" in the top-left corner, "Dreamina AI" in the bottom-right one (each within 4% of its edge). The same
+# fraction comes off every side (the picture keeps its shape), then it is scaled back to 720 x 1280
+ROOM_CROP = .05
+ROOM_SIZE = (720, 1280)
+ROOM_FPS = 24        # the source's real frame rate (121 distinct frames in 5 s, stamped 60): more would only repeat
+ROOM_FADE = .7       # the last 0.7 s crossfades into the first frames: a seamless loop
+MAX_ROOM_VIDEO = 3 * 1024 * 1024
+
+
+def room_frames():
+    import imageio_ffmpeg
+    c = ROOM_CROP
+    vf = f"crop=iw*{1 - 2 * c}:ih*{1 - 2 * c}:iw*{c}:ih*{c},scale={ROOM_SIZE[0]}:{ROOM_SIZE[1]}:flags=lanczos,fps={ROOM_FPS}"
+    gen = imageio_ffmpeg.read_frames(str(ROOM_SRC), output_params=["-vf", vf, "-an"])
+    meta = next(gen)
+    W, H = meta["size"]
+    return np.stack([np.frombuffer(f, np.uint8).reshape(H, W, 3) for f in gen])
+
+
+def seam(a, b):
+    return float(np.abs(a.astype(np.float32) - b.astype(np.float32)).mean())
+
+
+def room_video():
+    out = OUT / "room"
+    out.mkdir(parents=True, exist_ok=True)
+    fr = room_frames()
+    N, F = len(fr), int(round(ROOM_FADE * ROOM_FPS))
+    step = np.mean([seam(fr[i], fr[i + 1]) for i in range(0, N - 1, 6)])
+    print(f"room: {N} frames at {ROOM_FPS} fps; first/last differ by {seam(fr[0], fr[-1]):.2f} (a frame step: {step:.2f})")
+    n = N - F
+    loopd = fr[:n].copy()
+    for i in range(F):   # the tail crossfades into the head
+        t = (i + .5) / F
+        loopd[i] = np.clip(fr[i].astype(np.float32) * t + fr[n + i].astype(np.float32) * (1 - t) + .5, 0, 255).astype(np.uint8)
+    print(f"room: the loop's seam (last -> first) differs by {seam(loopd[-1], loopd[0]):.2f}")
+    sizes = {}
+    for codec, ext, qs in (("vp9", "webm", (34, 38, 42, 46, 50)), ("h264", "mp4", (23, 26, 29, 32))):
+        for q in qs:
+            sizes[ext] = write(loopd, ROOM_SIZE, out / f"room.{ext}", codec, q, fps=ROOM_FPS, gop=ROOM_FPS)
+            if sizes[ext] <= MAX_ROOM_VIDEO:
+                break
+        print(f"room.{ext}: q {q}, {sizes[ext] // 1024} KB")
+    # the poster: the loop's first frame (the first paint, and the whole room when the video cannot play)
+    first = loopd[0].astype(np.float32)
+    save_webp(first, out / "plate.webp", 82)
+    Image.fromarray(loopd[0]).resize((48, round(48 * ROOM_SIZE[1] / ROOM_SIZE[0])), Image.LANCZOS).save(out / "plate-lq.webp", "WEBP", quality=50)
+    for old in out.glob("*"):   # the old cut-out layers (the still painting) no longer match the video
+        if old.name not in ("plate.webp", "plate-lq.webp", "room.webm", "room.mp4"):
+            old.unlink()
+    return dict(file="room", w=ROOM_SIZE[0], h=ROOM_SIZE[1], fps=ROOM_FPS, dur=round(n / ROOM_FPS, 3))
+
+
+def room_map(vid=None):
+    """room.json from the poster: the tap areas (hand-set over the first frame), their glow shapes, the candle flames
+    (small bright warm blobs: the light flickers round them), the cat's eyes, the moon and the crystal ball."""
+    full = load_any(OUT / "room" / "plate.webp")
+    H, W = full.shape[:2]
+    old = json.loads((OUT / "room.json").read_text(encoding="utf-8")) if (OUT / "room.json").exists() else {}
+    hot = []
+    for k, (box, station, shape) in ROOM_HOT.items():
+        x0, y0, x1, y1 = box
+        hot.append(dict(id=k, x=x0, y=y0, w=r4(x1 - x0), h=r4(y1 - y0), station=station, shape=shape))
+    # a video frame is softer than a painting: its white-hot cores are a little cooler
+    skip = [ROOM_HOT[k][0] for k in ("horo", "moon", "coffee")] + [(.05, .58, .35, .64)]   # the stars, the moon, the cup, the cards
+    fl = flames(full, W, H, skip=skip, hot=(232, 190, 200), warm=60) + ROOM_FLAMES
+    for f in fl:
+        f["s"] = min(f["s"], .02)
+    room = dict(size=[W, H], plate="plate.webp", lq="plate-lq.webp", video=vid or old.get("video"), layers=[], hotspots=hot, flames=fl)
+    room["eyes"] = ROOM_EYES
+    room["moon"] = blobs(full, W, H, ROOM_HOT["moon"][0], lambda r, g, b: (r > 200) & (g > 200) & (b > 190), 1)[0]
+    room["ball"] = blobs(full, W, H, ROOM_HOT["sphere"][0], lambda r, g, b: (b > 140) & (r > 90) & (g < 150) & (b - g > 40), 1)[0]
+    (OUT / "room.json").write_text(json.dumps(room, separators=(",", ":")), encoding="utf-8")
+    print("room: flames", len(fl), "eyes", room["eyes"], "moon", room["moon"], "ball", room["ball"])
+
+
+def load_any(path):
+    return np.asarray(Image.open(path).convert("RGB")).astype(np.float32)
+
+
+def room():
+    room_map(room_video())
+
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    what = sys.argv[1:] or ["images", "audio", "video"]
+    what = sys.argv[1:] or ["room", "images", "audio", "video"]
     for w in what:
-        {"images": images, "audio": audio, "video": video}[w]()
+        {"room": room, "roommap": room_map, "images": images, "audio": audio, "video": video}[w]()
 
 
 if __name__ == "__main__":
