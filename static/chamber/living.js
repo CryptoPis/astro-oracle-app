@@ -18,7 +18,12 @@
    inline, looped) over its first frame (plate.webp, the poster). The whole frame moves with the tilt (a little
    overscaled), the dolly zooms into the point, the light pools flicker on its candles (no flame sprites: the video's
    own flames burn). FULL only and never on Data Saver or reduced motion; until it plays (or if it never may) the
-   poster is the room. The tap areas are boxes (json hotspots), no hit map. */
+   poster is the room. The tap areas are boxes (json hotspots), no hit map.
+   Its framing, on every phone: fitted to the screen's WIDTH (under 2.5% of it ever off screen: the cat and the moon
+   window stay whole: 1.5% spare for the look around), the height left over above and below filled by its own edges mirrored, blurred and darkened
+   (one small static canvas from the poster, over the picture, fading into it across the seam) under a vignette, so no
+   band and no edge shows. The "look around" (tilt or drift) is
+   horizontal only and never wider than the margin: it never shows an edge. The poster has the very same frame. */
 
 const PAR = { plate: -.15, far: 0, mid: .45, near: .85, fg: 1.35 };     // parallax per depth (x the amplitude)
 const DOL = { plate: 1, far: 1.1, mid: 1.38, near: 1.85, fg: 3.4 };     // how fast each depth grows in the dolly
@@ -72,6 +77,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", veils = [] }
   host.append(root);
 
   let J = null, IW = 941, IH = 1672, box = { ax: 0, ay: 0, aw: 1, ah: 1 }, hit = null, base = null, par = PAR, dolk = DOL, fxg = "mid";
+  let ext = null, vig = null, vA = 0;   // a video scene: the extension above and below, the vignette, the drift's reach
   const imgs = new Map(), flameVids = [], draws = [], ticks = [];
   let dpr = 1, g2 = null, flames = [], motes = [], running = false, raf = 0, t0 = performance.now(), visible = false;
   const S = { light: sprite([[0, "rgba(255,176,92,.9)"], [.25, "rgba(255,140,60,.38)"], [1, "rgba(255,120,40,0)"]]),
@@ -83,7 +89,8 @@ export function createLiving({ B, V, name, life, host, conn = "ok", veils = [] }
   /* ── the scene's data and layers ── */
   const ready = fetch(url(`${name}.json`)).then((r) => r.json()).then(async (j) => {
     J = j; [IW, IH] = j.size;
-    if (j.video) { par = { ...PAR, ...VPAR }; dolk = { ...DOL, ...VDOL }; fxg = "plate"; }
+    if (j.video) { par = { ...PAR, ...VPAR }; dolk = { ...DOL, ...VDOL }; fxg = "plate";
+      root.classList.add("lv-video"); ext = el("canvas", "lv-ext"); vig = el("div", "lv-vig"); art.after(ext, vig); }
     for (const l of j.layers) {
       const i = el("img", "lv-layer"); i.alt = ""; i.decoding = "async"; i.draggable = false; i.dataset.id = l.id;
       Object.assign(i.style, { left: l.x * 100 + "%", top: l.y * 100 + "%", width: l.w * 100 + "%", height: l.h * 100 + "%" });
@@ -99,7 +106,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", veils = [] }
     setLife(life, true);
     layout();
     await (plate.decode ? plate.decode() : new Promise((res, rej) => { plate.onload = res; plate.onerror = rej; }));
-    art.classList.add("loaded");
+    art.classList.add("loaded"); drawExt();
     return true;
   }).catch((e) => { console.warn("living painting", name, e); return false; });
 
@@ -108,14 +115,31 @@ export function createLiving({ B, V, name, life, host, conn = "ok", veils = [] }
     const W = root.clientWidth, H = root.clientHeight; if (!W || !H) return;
     let s = Math.max(W / IW, H / IH);
     if (1 - W / (IW * s) > .22 || 1 - H / (IH * s) > .22) s = Math.min(W / IW, H / IH);
-    s *= J && J.video ? 1.06 : 1.03;   // the margin the tilt moves in
-    // a video scene keeps its edges' objects (the cat and the moon window, the raven): never more than 14% of its width
-    // off screen; a tall phone then gets a thin band of the blurred backdrop above and below
-    if (J && J.video) s = Math.min(s, W / (IW * .86));
+    s *= 1.03;   // the margin the tilt moves in
+    if (J && J.video) s = Math.min(W / IW, H / IH * 1.1) * 1.015;   // the width, 1.5% spare (a screen wider than the video: its height)
     const aw = IW * s, ah = IH * s; box = { ax: (W - aw) / 2, ay: (H - ah) / 2, aw, ah, W, H };
+    vA = Math.max(0, Math.min(aw * .009, (aw - W) / 2 - aw * .0027));   // the drift's reach: inside the margin, the breath too
     Object.assign(art.style, { left: box.ax + "px", top: box.ay + "px", width: aw + "px", height: ah + "px" });
     dpr = Math.min(devicePixelRatio || 1, root.dataset.life === "full" ? 1.5 : 1);
     cv.width = Math.round(aw * dpr); cv.height = Math.round(ah * dpr); g2 = cv.getContext("2d");
+    drawExt();
+  }
+  /* above and below a width-fitted video: the picture mirrored at its edges (the edge row meets the picture), blurred
+     and darkened by CSS; drawn over the picture, its mask opaque on the extensions and fading out a little way into the
+     picture, so the seam melts. Under the sides of a screen wider than the video: the poster, cover */
+  function drawExt() {
+    if (!ext || !plate.naturalWidth || !box.W) return;
+    const { W, H, ax, ay, aw, ah } = box, k = .25, c = ext.getContext("2d"), top = Math.max(0, ay), bot = Math.max(0, H - ay - ah), r = IH / ah;
+    const o = 16;   // drawn past the screen's edges: the blur never fades them
+    ext.width = Math.ceil((W + 2 * o) * k); ext.height = Math.ceil((H + 2 * o) * k); c.setTransform(k, 0, 0, k, o * k, o * k);
+    const cs = Math.max(W / IW, H / IH) * 1.1; c.drawImage(plate, (W - IW * cs) / 2, (H - IH * cs) / 2, IW * cs, IH * cs);
+    c.drawImage(plate, ax, ay, aw, ah);
+    if (top) { c.save(); c.translate(0, ay); c.scale(1, -1); c.drawImage(plate, 0, 0, IW, Math.min(IH, (top + 8) * r), ax, 0, aw, Math.min(ah, top + 8)); c.restore(); }
+    if (bot) { c.save(); c.translate(0, ay + ah); c.scale(1, -1); const h = Math.min(ah, bot + 8); c.drawImage(plate, 0, IH - h * r, IW, h * r, ax, -h, aw, h); c.restore(); }
+    const f = Math.max(24, ah * .05), m = `linear-gradient(to bottom, #000 0, #000 ${top + o}px, transparent ${top + o + f}px, transparent ${H + o - bot - f}px, #000 ${H + o - bot}px, #000 100%)`;
+    ext.style.webkitMaskImage = ext.style.maskImage = top || bot ? m : "linear-gradient(transparent, transparent)";
+    const P = "7,5,12";   // the vignette: darker toward the screen's ends, a little at the sides
+    vig.style.background = `linear-gradient(to bottom, rgba(${P},.62) 0, rgba(${P},.12) ${top}px, rgba(${P},0) ${top + f}px, rgba(${P},0) ${H - bot - f}px, rgba(${P},.12) ${H - bot}px, rgba(${P},.62) ${H}px), radial-gradient(ellipse at 50% 50%, rgba(${P},0) 60%, rgba(${P},.32))`;
   }
   addEventListener("resize", layout);
 
@@ -201,12 +225,13 @@ export function createLiving({ B, V, name, life, host, conn = "ok", veils = [] }
     const dx = live ? gx : Math.sin(t * .21) * .55 + Math.sin(t * .077) * .35, dy = live ? gy : Math.sin(t * .17 + 1) * .35;
     const still = life === "static" || B.reduced;
     tx += ((still ? 0 : dx) - tx) * (live ? .12 : .04); ty += ((still ? 0 : dy) - ty) * (live ? .12 : .04);
-    const A = aw * .012, br = still ? 0 : Math.sin(t * Math.PI * 2 / 9.5);
-    art.style.transform = `scale(${(1 + .006 * br).toFixed(4)})`;
+    const A = J && J.video ? vA : aw * .012, ky = J && J.video ? 0 : .6, br = still ? 0 : Math.sin(t * Math.PI * 2 / 9.5);
+    art.style.transform = `scale(${(1 + (J && J.video ? .005 : .006) * br).toFixed(4)})`;
     const ox = dol.x * aw, oy = dol.y * ah;
-    for (const g of ["plate", ...GROUPS]) place(groups[g], g, ox, oy, -tx * A * par[g], -ty * A * par[g] * .6);
-    for (const c of carriers) place(c.el, c.g, ox, oy, -tx * A * par[c.g], -ty * A * par[c.g] * .6);
-    place(cv, fxg, ox, oy, fxg === "plate" ? -tx * A * par.plate : 0, fxg === "plate" ? -ty * A * par.plate * .6 : 0);
+    for (const g of ["plate", ...GROUPS]) place(groups[g], g, ox, oy, -tx * A * par[g], -ty * A * par[g] * ky);
+    for (const c of carriers) place(c.el, c.g, ox, oy, -tx * A * par[c.g], -ty * A * par[c.g] * ky);
+    place(cv, fxg, ox, oy, fxg === "plate" ? -tx * A * par.plate : 0, fxg === "plate" ? -ty * A * par.plate * ky : 0);
+    if (vig) vig.style.opacity = ext.style.opacity = String(1 - dol.p);
     groups.fg.style.opacity = String(1 - Math.min(1, dol.p * 1.6));
     veil.style.opacity = String(Math.max(0, (dol.p - .55) / .45));
     for (const f of ticks) f(t, now);

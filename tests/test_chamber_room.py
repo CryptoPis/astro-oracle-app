@@ -120,6 +120,21 @@ def test_the_room_video_falls_back_to_its_poster():
     assert ".lv-base { position: absolute;" in css and "opacity: 0;" in css and ".lv-base.on { opacity: 1; }" in css
 
 
+def test_the_room_video_fits_the_width_and_extends_seamlessly():
+    living = (CH / "living.js").read_text(encoding="utf-8")
+    # fitted to the screen's width with 1.5% spare (never the sides cropped like a cover), the poster in the same frame
+    assert "if (J && J.video) s = Math.min(W / IW, H / IH * 1.1) * 1.015;" in living
+    # the look around: horizontal only, never wider than the spare margin (minus the breath)
+    assert "vA = Math.max(0, Math.min(aw * .009, (aw - W) / 2 - aw * .0027));" in living
+    assert "const A = J && J.video ? vA : aw * .012, ky = J && J.video ? 0 : .6" in living
+    # above and below: its own edges mirrored, blurred (CSS), masked to melt into the picture, under a vignette
+    assert "function drawExt()" in living and "c.scale(1, -1)" in living and "ext.style.maskImage" in living and "vig.style.background" in living
+    css = (CH / "chamber.css").read_text(encoding="utf-8")
+    assert ".lv-ext {" in css and "filter: blur(" in css and ".lv-vig {" in css
+    # the tap areas, the glows and the dolly all live in the art box (the real video rectangle)
+    assert "toArt(cx, cy) { const r = root.getBoundingClientRect(); return { x: (cx - r.left - box.ax) / box.aw" in living
+
+
 def test_sound_is_versioned_heard_on_a_phone_and_debuggable():
     snd = (CH / "sound.js").read_text(encoding="utf-8")
     assert "url = (f) => new URL(`./audio/${f}${new URL(import.meta.url).search}`, import.meta.url).href;" in snd
