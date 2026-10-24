@@ -4,20 +4,31 @@
    the room. Its candlelight is real: no light drawn over it. She speaks in short lines that rise like smoke (i18n, no
    text boxes) in the dark window at her side (tarot.json `say`), never over her face.
    Everything happens on the velvet, in perspective (a CSS 3D plane matched to the video's table: tarot.json `table`):
-     choose  two engraved tokens: the card of the day, or three cards
+     choose  "One card, or three?": on the velvet, left of the deck one face-down card, right of it three slightly
+             fanned; a faint gold glow passes once over each; tap one (a long press names it)
      ask     (three cards) an optional question on a small parchment that slides out
      hold    press and hold the deck: the cards riffle, the shuffle sounds while held, the phone ticks
      cut     swipe the deck into three piles (a tap cuts too), then tap one
      fan     the cards spread in a fan; tap or drag up one card (or three): they slide to their places
      wait    the server draws (POST /api/tarot/draw, the same call and the same daily-card rule as before)
-     flip    tap each card: it turns over and rises, a breath of light; tap a turned card: it lifts toward you, again: back
+     flip    tap each card: it turns over and rises, a breath of light; tap a turned card: it lifts toward you, its name
+             under it (HTML: the new deck's images carry no text), again: back
+   The cards lie still: nothing floats or breathes (the scene's camera stays put too: living.js `camera: false`); a card
+   moves only under a finger, lifted a little over a soft shadow. Faces: the new deck (static/img/tarot2/, deck.json,
+   scripts/tarot_deck_assets.py) where it has the card, else the old face aged (dark antique: muted, sepia-gold, a
+   vignette, a worn-gold frame, paper grain). The back: the new deck's, else black with a fine gold engraved border and
+   a small gold crescent, drawn here.
      read    her reading unrolls on an aged parchment scroll from the bottom; a reward glints softly
    Back: the scroll closes first, then the scene (main.js walks back into the room). */
 
 const ICON = {
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>',
-  one: '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" class="rim"/><circle cx="50" cy="50" r="39" class="ring"/><rect x="38" y="28" width="24" height="44" rx="3" class="glyph"/><path d="M50 40l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" class="star"/></svg>',
-  three: '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" class="rim"/><circle cx="50" cy="50" r="39" class="ring"/><rect x="21" y="33" width="17" height="32" rx="2.5" class="glyph" transform="rotate(-12 29 49)"/><rect x="41.5" y="30" width="17" height="34" rx="2.5" class="glyph"/><rect x="62" y="33" width="17" height="32" rx="2.5" class="glyph" transform="rotate(12 71 49)"/></svg>',
+  /* the card back until the new deck brings its own: black, a fine engraved gold border, a small gold crescent */
+  back: '<svg viewBox="0 0 68 100" aria-hidden="true"><rect width="68" height="100" rx="4" fill="#0a0808"/>'
+    + '<g fill="none" stroke="#b08a46"><rect x="3.4" y="3.4" width="61.2" height="93.2" rx="2.6" stroke-width=".8"/><rect x="5.4" y="5.4" width="57.2" height="89.2" rx="1.6" stroke-width=".35" stroke-dasharray="1.2 .9"/>'
+    + '<path d="M5.4 12.4l7-7M62.6 12.4l-7-7M5.4 87.6l7 7M62.6 87.6l-7 7" stroke-width=".4"/><circle cx="34" cy="50" r="14.5" stroke-width=".35"/><circle cx="34" cy="50" r="16.2" stroke-width=".2"/>'
+    + '<path d="M34 30v4.5M34 65.5V70M14 50h4.5M49.5 50H54" stroke-width=".35"/></g>'
+    + '<path d="M33.15 41.04A9 9 0 1 0 42.47 53.03A7.6 7.6 0 1 1 33.15 41.04Z" fill="#c9a45a"/><g fill="#c9a45a"><circle cx="34" cy="24" r=".7"/><circle cx="34" cy="76" r=".7"/></g></svg>',
   quill: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M19.5 4.5c-6 1-10 5.5-11.5 12l-1.5 3M8 16.5c3.5-.5 6.5-3 8-6.5"/></svg>',
 };
 const N = 22, HOLD_NEED = 1500, PILES = [.32, .5, .68], SLOT_V = .8;
@@ -27,25 +38,46 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
   const el = B.el, play = (n, o) => sound && sound.play(n, o);
   const t2 = el("div", "t2"); t2.id = "chTarot"; t2.hidden = true; t2.setAttribute("role", "dialog"); t2.setAttribute("aria-modal", "true");
   root.append(t2);
-  const lv = L.createLiving({ B, V, name: "tarot", life, host: t2, conn });   // no veils: the video lives
+  const lv = L.createLiving({ B, V, name: "tarot", life, host: t2, conn, camera: false });   // no veils: the video lives; no drift: the cards lie still on its table
   const touch = el("div", "t2-touch"), stage = el("div", "t2-stage"), persp = el("div", "t2-persp"), plane = el("div", "t2-plane");
   const say = el("p", "t2-say"), back = el("button", "t2-back"), scroll = el("section", "t2-scroll"), parch = el("div", "t2-ask");
   back.type = "button"; back.innerHTML = ICON.back; say.setAttribute("aria-live", "polite");
   persp.append(plane); stage.append(persp); t2.append(touch, stage, say, parch, scroll, back);
 
-  /* ── the table's things: two tokens, 22 cards (one deck, piles, fan and slots by turns), a ring for the hold ── */
-  const tokens = ["daily", "three"].map((v, i) => { const b = el("button", "t2-token"); b.type = "button"; b.dataset.v = v; b.innerHTML = ICON[i ? "three" : "one"];
-    b.style.setProperty("--u", i ? .64 : .36); b.addEventListener("click", () => choose(v)); plane.append(b); return b; });
+  /* ── the table's things: the two choices (face-down cards), 22 cards (one deck, piles, fan and slots by turns), a ring for the hold ── */
+  const backNode = () => { const b = el("span", "t2-bk"); b.innerHTML = ICON.back; return b; };
+  const tip = el("p", "t2-tip"); tip.setAttribute("aria-hidden", "true"); t2.append(tip);
+  let tipT = 0;
+  function showTip(node, text, below) {   // a name in HTML by a thing on the table, in the screen's plane
+    clearTimeout(tipT); tip.textContent = text; const r = node.getBoundingClientRect(), H = t2.clientHeight;
+    const y = below && r.bottom + 44 < H ? r.bottom + 8 : Math.max(8, r.top - 40);
+    Object.assign(tip.style, { left: r.left + r.width / 2 + "px", top: y + "px" }); tip.classList.add("on");
+  }
+  function hideTip(ms = 0) { clearTimeout(tipT); tipT = setTimeout(() => tip.classList.remove("on"), ms); }
+  let press = null;
+  const choices = ["daily", "three"].map((v) => {
+    const b = el("button", "t2-choice"); b.type = "button"; b.dataset.v = v;
+    for (let k = 0; k < (v === "three" ? 3 : 1); k++) { const m = el("span", "t2-cb"); m.style.setProperty("--k", v === "three" ? k - 1 : 0); m.append(backNode()); b.append(m); }
+    b.addEventListener("pointerdown", () => { clearTimeout(press && press.t);   // a long press names it; a tap chooses
+      press = { b, long: false, t: setTimeout(() => { press.long = true; B.haptic.tap(); showTip(b, T(v === "three" ? "t2_three" : "t2_one")); }, 480) }; });
+    const up = () => { if (press && press.b === b) { clearTimeout(press.t); if (press.long) hideTip(1400); } };
+    b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up); b.addEventListener("pointerleave", up);
+    b.addEventListener("click", () => { const long = press && press.b === b && press.long; press = null; if (!long) choose(v); });
+    b.addEventListener("contextmenu", (e) => e.preventDefault());
+    plane.append(b); return b;
+  });
   const ring = el("i", "t2-ring"); ring.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/></svg>'; plane.append(ring);
   const cards = Array.from({ length: N }, (_, i) => {
     const c = el("button", "t2-card"); c.type = "button"; c.tabIndex = -1; c.dataset.i = i;
-    const cin = el("span", "t2-cin"), bk = el("img", "t2-bk"), face = el("span", "t2-face"), fi = el("img");
-    bk.src = B.BACK_IMG; bk.alt = ""; bk.draggable = fi.draggable = false; fi.alt = ""; face.append(fi); cin.append(bk, face); c.append(cin); plane.append(c);
+    const cin = el("span", "t2-cin"), face = el("span", "t2-face"), fi = el("img");
+    fi.draggable = false; fi.alt = ""; face.append(fi); cin.append(backNode(), face); c.append(cin); plane.append(c);
     cin.style.setProperty("--d", (i % 2 ? 1 : -1) * (.6 + (i % 5) * .1)); cin.style.animationDelay = `${-(i % 6) * 47}ms`;
-    return { el: c, cin, img: fi, i, pile: 1, slot: -1, flipped: false, card: null };
+    return { el: c, cin, face, img: fi, i, pile: 1, slot: -1, flipped: false, card: null };
   });
   const deckZone = el("button", "t2-deck"); deckZone.type = "button"; plane.append(deckZone);   // the deck's own touch area (hold, swipe)
   const pileZones = PILES.map((u, k) => { const b = el("button", "t2-pile"); b.type = "button"; b.dataset.k = k; b.style.setProperty("--u", u); b.addEventListener("click", () => takePile(k)); plane.append(b); return b; });
+  Promise.resolve(B.DECK2).then((d) => { if (!d || !d.back) return;   // the new deck's own back
+    t2.querySelectorAll(".t2-bk").forEach((n) => { const i = el("img"); i.src = d.back; i.alt = ""; i.draggable = false; n.replaceChildren(i); }); });
   const qIn = el("textarea", "t2-q"); qIn.maxLength = 300; qIn.rows = 3; const quill = el("span", "t2-quill"); quill.innerHTML = ICON.quill; parch.append(quill, qIn);
 
   /* ── the plane's size follows the painting's box ── */
@@ -81,6 +113,7 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
       if (state === "wait" || state === "flip" || state === "read") return put(c, .5, .14, 0, k * .3, instant);   // the rest of the deck, far
       put(c, DECK.u, DECK.v - k * .0012, (k % 3 - 1) * .6, k * .5, instant);   // the deck: its edges show its thickness
     });
+    choices.forEach((b, k) => { b.style.transform = `translate3d(${(DECK.u + (k ? .235 : -.215)) * PW - CW / 2}px, ${DECK.v * PH - CH / 2}px, 1px)`; });   // one at the deck's left, three at its right
     ring.style.transform = `translate3d(${DECK.u * PW}px, ${DECK.v * PH}px, 1px)`;
     deckZone.style.transform = `translate3d(${DECK.u * PW - CW * 1.3}px, ${DECK.v * PH - CH * .8}px, 12px)`;
     deckZone.style.width = CW * 2.6 + "px"; deckZone.style.height = CH * 1.6 + "px";
@@ -97,8 +130,8 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
 
   /* ── a) choose ── */
   function choose(v) {
-    if (state !== "choose") return; spread = v; B.S.spread = v; B.haptic.tap(); play("pick");
-    tokens.forEach((t) => t.classList.toggle("chosen", t.dataset.v === v));
+    if (state !== "choose") return; spread = v; B.S.spread = v; B.haptic.tap(); play("pick"); hideTip();
+    choices.forEach((b) => b.classList.toggle("chosen", b.dataset.v === v));
     if (v === "three") { setState("ask"); parch.classList.add("on"); speak("t2_ask"); }
     else { setState("hold"); speak("t2_hold"); }
   }
@@ -158,9 +191,10 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
       const q = qIn.value.trim();
       const [r] = await Promise.all([B.api("POST", "/api/tarot/draw", { spread, question: spread === "three" && q ? q : null }), new Promise((res) => setTimeout(res, 900))]);
       if (g !== gen) return;
-      reading = r; B.store.set("astro.chSeen.tarot", B.todayKey());
+      reading = r; B.store.set("astro.chSeen.tarot", B.todayKey()); await B.DECK2;   // the new deck's faces, where it has them
       await Promise.all(r.cards.map((card, k) => new Promise((res) => { const c = picked[k]; if (!c) return res();
-        c.card = card; c.el.classList.toggle("rev", !!card.reversed); const src = B.TAROT_IMG[card.id]; if (!src) return res();
+        c.card = card; c.el.classList.toggle("rev", !!card.reversed); const src = B.TAROT_IMG[card.id];
+        c.face.classList.toggle("aged", !(src && src.includes("/tarot2/"))); if (!src) return res();
         c.img.onload = c.img.onerror = () => res(); c.img.src = src; })));
       t2.classList.remove("waiting"); setState("flip"); speak(r.repeated ? "t2_again" : "t2_flip");
       picked.forEach((c) => { c.el.tabIndex = 0; });
@@ -182,6 +216,7 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
   function lift(c) {
     if (!c.flipped) return; const up = !c.el.classList.contains("up");
     picked.forEach((x) => x.el.classList.remove("up")); c.el.classList.toggle("up", up); B.haptic.tap(); play(up ? "pick" : "wipe");
+    hideTip(); if (up) tipT = setTimeout(() => { if (c.el.classList.contains("up")) showTip(c.face, B.cardName(c.card.id), true); }, B.reduced ? 0 : 700);   // its name, once it stands
   }
   /* ── g) the reading on a scroll ── */
   function openScroll() {
@@ -197,12 +232,12 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
   }
   function closeScroll() { if (!scroll.classList.contains("on")) return false; scroll.classList.remove("on"); play("page"); return true; }
 
-  /* ── reset: back to the tokens ── */
+  /* ── reset: back to the choice ── */
   function reset() {
     gen++; reading = null; picked = []; held = 0; holdAt = 0; t2.classList.remove("riffle", "waiting");
     for (const c of cards) { c.slot = -1; c.flipped = false; c.card = null; c.pile = 1; c.el.tabIndex = -1; c.el.classList.remove("flipped", "rev", "lift", "slot", "up"); c.img.removeAttribute("src"); }
     order = cards.slice().sort(() => Math.random() - .5);
-    tokens.forEach((t) => t.classList.remove("chosen")); parch.classList.remove("on"); ring.style.setProperty("--p", 0);
+    choices.forEach((b) => b.classList.remove("chosen")); parch.classList.remove("on"); ring.style.setProperty("--p", 0); hideTip();
     setState("choose"); speak("t2_choose");
   }
 
@@ -222,7 +257,7 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
 
   function setTexts() {
     t2.setAttribute("aria-label", T("t2_name")); back.setAttribute("aria-label", T("toRoom")); qIn.placeholder = T("t2_qPh"); qIn.setAttribute("aria-label", T("t2_qPh"));
-    tokens[0].setAttribute("aria-label", T("t2_one")); tokens[1].setAttribute("aria-label", T("t2_three"));
+    choices[0].setAttribute("aria-label", T("t2_one")); choices[1].setAttribute("aria-label", T("t2_three"));
     deckZone.setAttribute("aria-label", T("t2_deck")); pileZones.forEach((b, k) => b.setAttribute("aria-label", T("t2_pileN", { n: k + 1 })));
     cards.forEach((c, k) => c.el.setAttribute("aria-label", T("t2_cardN", { n: k + 1 })));
   }
@@ -241,7 +276,7 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
     back() { return closeScroll(); },
     async hide() {
       if (t2.hidden) return; t2.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
-      if (holdAt) holdEnd(false); scroll.classList.remove("on");
+      if (holdAt) holdEnd(false); scroll.classList.remove("on"); hideTip();
       await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); t2.hidden = true; lv.hide();
       if (state === "read" || state === "flip" || state === "wait") reset();   // a fresh table next time
     },

@@ -10,7 +10,7 @@ The originals stay outside the repository (../art-reference, override with ASTRO
 - room.json: the tap areas (ROOM_HOT: boxes set by hand over the first frame, never overlapping, with their glow's
   shape), the candle flames (small bright warm blobs: the light flickers round them), the cat's eyes, the moon, the ball.
 - tarot/tarot.webm + .mp4 + plate.webp, the same way from the tarot loop (video2/tarot2-loop.mp4.mp4: Medea at her table,
-  400 x 736 scaled up to 720 wide); tarot.json: her tap areas, the zone of her spoken lines, the velvet's plane (the
+  400 x 736 scaled up to 720 wide), but as a ping-pong (forward, then back, eased at both turns: her pose never jumps); tarot.json: her tap areas, the zone of her spoken lines, the velvet's plane (the
   cards lie on it in perspective) and the deck's place.
 - audio (static/chamber/audio/): AAC .m4a, loudness-normalised as a phone's speaker plays it (above 250 Hz; the rumble
   under the drone, the fire and the purr cut); the music and the ambience loops seamless (the seam is
@@ -318,16 +318,18 @@ def video():
 
 # ───────────────────────── the room: the living painting (one AI-animated video loop) ─────────────────────────
 # the scenes' videos (AI-animated loops): name -> source, ffmpeg filters (to 720 wide, its shape kept), the crossfade (s),
-# the size cap per file
+# the size cap per file, the loop: "pingpong" (forward, then back; the default: an AI clip's last frame never matches its
+# first, and a crossfade between two poses still reads as a jump) or "crossfade" (only for a clip that ends where it began)
 # - the room: its marks are "AI" in the top-left corner and "Dreamina AI" in the bottom-right one, each within 4% of its
 #   edge: 5% comes off the top, the bottom and the right, nothing off the left (the moon window and the cat stay whole)
 # - the tarot table (Medea): 400 x 736, no mark: scaled up (lanczos, a light unsharp, a fine film grain over the
 #   upscale's smoothness)
 SCENE_VIDEOS = {
-    "room": (ART / "video2" / "room2-loop.mp4.mp4", "crop=iw*.95:ih*.9:0:ih*.05,scale=720:-2:flags=lanczos", .7, 3 * 1024 * 1024),
-    "tarot": (ART / "video2" / "tarot2-loop.mp4.mp4", "scale=720:-2:flags=lanczos,unsharp=5:5:.55:5:5:0,noise=c0s=3:c0f=t", .8, int(2.5 * 1024 * 1024)),
+    "room": (ART / "video2" / "room2-loop.mp4.mp4", "crop=iw*.95:ih*.9:0:ih*.05,scale=720:-2:flags=lanczos", .7, 3 * 1024 * 1024, "crossfade"),
+    "tarot": (ART / "video2" / "tarot2-loop.mp4.mp4", "scale=720:-2:flags=lanczos,unsharp=5:5:.55:5:5:0,noise=c0s=3:c0f=t", .8, int(2.5 * 1024 * 1024), "pingpong"),
 }
 SCENE_FPS = 24   # both sources' real frame rate (the room's 121 distinct frames in 5 s are stamped 60): more would only repeat
+TURN_EASE = 4    # pingpong: frames over which the playhead slows to a stop at each end, and sets off again
 
 
 def scene_frames(src, vf):
@@ -342,23 +344,46 @@ def seam(a, b):
     return float(np.abs(a.astype(np.float32) - b.astype(np.float32)).mean())
 
 
+def crossfade(fr, F):
+    """A loop of len(fr) - F frames: the tail crossfades into the head."""
+    n = len(fr) - F
+    loopd = fr[:n].copy()
+    for i in range(F):
+        t = (i + .5) / F
+        loopd[i] = np.clip(fr[i].astype(np.float32) * t + fr[n + i].astype(np.float32) * (1 - t) + .5, 0, 255).astype(np.uint8)
+    return loopd
+
+
+def pingpong(fr, E=TURN_EASE):
+    """Forward, then back: no seam at all (each turn is the same frame). The playhead's speed ramps linearly from 1 to 0
+    over the last E frames before a turn and back up over the first E after it, so the motion settles and sets off
+    rather than bouncing. Fractional times blend their two neighbours. One way: E ramping up + the middle + E ramping
+    down covers the clip's D = N - 1 steps in L = D + E frames; the loop is 2L frames."""
+    N = len(fr); D = N - 1; L = D + E
+    v = np.ones(L); r = (np.arange(E) + .5) / E; v[:E] = r; v[-E:] = r[::-1]
+    t = np.concatenate([[0.], np.cumsum(v)[:-1]])   # t[0] = 0 ... t[L-1] = D - v[-1]: the turn frame itself is t = D
+    times = np.concatenate([t, D - t])
+    out = np.empty((len(times),) + fr.shape[1:], np.uint8)
+    for k, x in enumerate(times):
+        i = min(int(x), D - 1); a = x - i
+        out[k] = fr[i] if a < 1e-3 else np.clip(fr[i].astype(np.float32) * (1 - a) + fr[i + 1].astype(np.float32) * a + .5, 0, 255).astype(np.uint8)
+    return out
+
+
 def scene_video(name):
-    """name/name.webm (VP9) + .mp4 (H.264), muted, a seamless loop (the tail crossfades into the head), under the cap;
+    """name/name.webm (VP9) + .mp4 (H.264), muted, a seamless loop (pingpong or crossfade, SCENE_VIDEOS), under the cap;
     name/plate.webp (+ plate-lq.webp): the loop's first frame, the poster (the first paint, and the whole scene when the
     video cannot play). The scene's old files (cut-out layers, hit map) go: they no longer match the video."""
-    src, vf, fade, cap = SCENE_VIDEOS[name]
+    src, vf, fade, cap, mode = SCENE_VIDEOS[name]
     out = OUT / name
     out.mkdir(parents=True, exist_ok=True)
     fr, size = scene_frames(src, vf)
     N, F = len(fr), int(round(fade * SCENE_FPS))
     step = np.mean([seam(fr[i], fr[i + 1]) for i in range(0, N - 1, 6)])
     print(f"{name}: {N} frames {size} at {SCENE_FPS} fps; first/last differ by {seam(fr[0], fr[-1]):.2f} (a frame step: {step:.2f})")
-    n = N - F
-    loopd = fr[:n].copy()
-    for i in range(F):   # the tail crossfades into the head
-        t = (i + .5) / F
-        loopd[i] = np.clip(fr[i].astype(np.float32) * t + fr[n + i].astype(np.float32) * (1 - t) + .5, 0, 255).astype(np.uint8)
-    print(f"{name}: the loop's seam (last -> first) differs by {seam(loopd[-1], loopd[0]):.2f}")
+    loopd = pingpong(fr) if mode == "pingpong" else crossfade(fr, F)
+    n = len(loopd)
+    print(f"{name}: {mode} loop of {n} frames; its seam (last -> first) differs by {seam(loopd[-1], loopd[0]):.2f}")
     sizes = {}
     for codec, ext, qs in (("vp9", "webm", (34, 38, 42, 46, 50)), ("h264", "mp4", (23, 26, 29, 32))):
         for q in qs:
@@ -371,7 +396,7 @@ def scene_video(name):
     for old in out.glob("*"):
         if old.name not in ("plate.webp", "plate-lq.webp", f"{name}.webm", f"{name}.mp4"):
             old.unlink()
-    return dict(file=name, w=size[0], h=size[1], fps=SCENE_FPS, dur=round(n / SCENE_FPS, 3))
+    return dict(file=name, w=size[0], h=size[1], fps=SCENE_FPS, dur=round(n / SCENE_FPS, 3), loop=mode)
 
 
 def room_video():

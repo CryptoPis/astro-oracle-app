@@ -59,7 +59,7 @@ export function tilt(B, onTilt) {
   return () => stop();
 }
 
-export function createLiving({ B, V, name, life, host, conn = "ok", veils = [] }) {
+export function createLiving({ B, V, name, life, host, conn = "ok", veils = [], camera = true }) {   // camera: false = no drift, no breath (things laid over the scene stay put on it)
   const el = B.el, url = (f) => new URL(`./room2/${f}?v=${V}`, import.meta.url).href;
   const root = el("div", "lv"); root.dataset.life = life; root.setAttribute("aria-hidden", "true");
   const bgImg = el("img", "lv-bg"), art = el("div", "lv-art"), lq = el("img", "lv-lq"), plate = el("img", "lv-plate");
@@ -223,9 +223,9 @@ export function createLiving({ B, V, name, life, host, conn = "ok", veils = [] }
     // the hand's tilt when it speaks (eased), else the drift; the camera breathes
     const live = life === "full" && now - gyroAt < 1500;
     const dx = live ? gx : Math.sin(t * .21) * .55 + Math.sin(t * .077) * .35, dy = live ? gy : Math.sin(t * .17 + 1) * .35;
-    const still = life === "static" || B.reduced;
-    tx += ((still ? 0 : dx) - tx) * (live ? .12 : .04); ty += ((still ? 0 : dy) - ty) * (live ? .12 : .04);
-    const A = J && J.video ? vA : aw * .012, ky = J && J.video ? 0 : .6, br = still ? 0 : Math.sin(t * Math.PI * 2 / 9.5);
+    const still = life === "static" || B.reduced, fixed = still || !camera;
+    tx += ((fixed ? 0 : dx) - tx) * (live ? .12 : .04); ty += ((fixed ? 0 : dy) - ty) * (live ? .12 : .04);
+    const A = J && J.video ? vA : aw * .012, ky = J && J.video ? 0 : .6, br = fixed ? 0 : Math.sin(t * Math.PI * 2 / 9.5);
     art.style.transform = `scale(${(1 + (J && J.video ? .005 : .006) * br).toFixed(4)})`;
     const ox = dol.x * aw, oy = dol.y * ah;
     for (const g of ["plate", ...GROUPS]) place(groups[g], g, ox, oy, -tx * A * par[g], -ty * A * par[g] * ky);

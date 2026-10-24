@@ -1419,6 +1419,14 @@ const TAROT_IMG = {
   sun: "static/img/tarot/sun.webp", judgement: "static/img/tarot/judgement.webp", world: "static/img/tarot/world.webp"
 };
 
+/* the new deck (scripts/tarot_deck_assets.py -> static/img/tarot2/, deck.json lists what it holds): each card it has
+   replaces the old face everywhere; its back, the tarot table's (Room v2) */
+const DECK2_DIR = "static/img/tarot2/";   // built up, never a literal image path: the preview build inlines those
+const DECK2 = fetch(DECK2_DIR + "deck.json").then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => {
+  for (const id of (d && d.cards) || []) if (TAROT_IMG[id]) TAROT_IMG[id] = `${DECK2_DIR}${id}.webp`;
+  return { cards: (d && d.cards) || [], back: d && d.back ? DECK2_DIR + "back.webp" : null };
+});
+
 function imgNode(src) { const i = el("img"); i.src = src; i.alt = ""; i.decoding = "async"; i.onerror = () => { i.replaceWith(el("span")); }; return i; }
 const paintBacks = (root = document) => root.querySelectorAll("[data-back]").forEach((n) => { n.replaceChildren(imgNode(BACK_IMG)); });
 function fillFace(face, c) {
@@ -2868,7 +2876,7 @@ async function boot() {
 /* Everything the room's module may use: it renders the room and reuses these views, readings and API calls */
 function bridge() {
   return { S, t, api, go, el, $, store, haptic, toast, rewardToast, setCoins, showError, errText, reduced, tg, PERF, applyI18n, GIFT,
-    ARCANA, ARC, cardName, cardTitle, TAROT_IMG, BACK_IMG, preload, practiceArt, planetArt, planetSvg, zodiacArt, drawMoon, moonNow,
+    ARCANA, ARC, cardName, cardTitle, TAROT_IMG, BACK_IMG, DECK2, preload, practiceArt, planetArt, planetSvg, zodiacArt, drawMoon, moonNow,
     MOON_NAMES, sname, g, SIGNS, CONST, ELEMENT, ELEMENT_COLOR, DAY_RULER, PLANET_TINT, PLANET_IDS, pname, fmtDate, signOf, lifePath, loading, wait,
     renderTarotText, renderGift, claimGift, openPlanet, starburst, sparkle, Sheet, ink, shareButton, fetchHoro, openHoro, todayKey };
 }

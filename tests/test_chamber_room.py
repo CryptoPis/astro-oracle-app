@@ -33,7 +33,7 @@ def test_both_scenes_are_video_loops_over_their_posters():
         j = scene(name)
         assert j["size"] == size and j["layers"] == [] and "hit" not in j, name
         v = j["video"]
-        assert v["file"] == name and [v["w"], v["h"]] == size and v["fps"] <= 30 and 3 < v["dur"] < 7
+        assert v["file"] == name and [v["w"], v["h"]] == size and v["fps"] <= 30 and 3 < v["dur"] < (13 if v.get("loop") == "pingpong" else 7)
         for ext in ("webm", "mp4"):
             f = R2 / name / f"{name}.{ext}"
             assert f.exists() and 100_000 < f.stat().st_size <= cap, f
@@ -55,7 +55,7 @@ def test_the_tarot_table_is_set_over_the_video():
     assert .8 < t["front"] < .95 and 70 <= t["tilt"] <= 85 and t["persp"] >= 2 and 0 < t["oy"] < .5
     assert 0 < d["u"] < 1 and 0 < d["v"] < 1
     tar = (CH / "tarot2.js").read_text(encoding="utf-8")
-    assert 'L.createLiving({ B, V, name: "tarot", life, host: t2, conn });' in tar   # no veils
+    assert 'L.createLiving({ B, V, name: "tarot", life, host: t2, conn, camera: false });' in tar   # no veils, no drift
     assert "if (J.table) PLANE = { ...PLANE, ...J.table }; if (J.deck) DECK = { ...DECK, ...J.deck };" in tar
     assert "t2-warm" not in tar and "t2-veil" not in tar and "lv.imgs.get(" not in tar   # the cut-out layers' life is gone
     assert "if (c.flipped) lift(c); else flip(c);" in tar and 'c.el.classList.toggle("up", up)' in tar   # a turned card lifts, and back
@@ -233,3 +233,51 @@ def test_modules_load_in_node():
         r = subprocess.run([node, "--input-type=module", "-e", js], capture_output=True, text=True, timeout=30)
         assert r.returncode == 0, r.stderr
         assert {"living": "createLiving", "room2": "createRoom2", "tarot2": "createTarot2", "sound": "createSound"}[m] in r.stdout
+
+
+def test_tarot_loop_is_a_pingpong_and_the_cards_lie_still():
+    src = (ROOT / "scripts" / "room2_assets.py").read_text(encoding="utf-8")
+    assert '"pingpong"),' in src and '"crossfade"),' in src and "def pingpong(fr, E=TURN_EASE):" in src and "TURN_EASE = 4" in src
+    vid = json.loads((CH / "room2" / "tarot.json").read_text(encoding="utf-8"))["video"]
+    assert vid["loop"] == "pingpong" and vid["dur"] > 8   # forward and back: twice the clip
+    for ext in ("webm", "mp4"):
+        assert (CH / "room2" / "tarot" / f"tarot.{ext}").stat().st_size <= 2.5 * 1024 * 1024
+    liv = (CH / "living.js").read_text(encoding="utf-8")
+    assert 'camera = true }' in liv and "fixed = still || !camera" in liv and "br = fixed ? 0" in liv
+    css = (CH / "chamber.css").read_text(encoding="utf-8")
+    t2css = css[css.index("/* ── the tarot ritual (tarot2.js)"):]
+    # nothing on the table moves by itself: the only endless animation is the riffle, while the deck is held
+    assert re.findall(r"\.t2[^{]*\{[^}]*infinite", t2css) == [".t2.riffle .t2-card .t2-cin { animation: t2-riffle 260ms ease-in-out infinite"]
+    assert ".t2-card.lift .t2-bk { box-shadow:" in css
+
+
+def test_tarot_choice_lies_on_the_table():
+    t = (CH / "tarot2.js").read_text(encoding="utf-8")
+    css = (CH / "chamber.css").read_text(encoding="utf-8")
+    assert "t2-token" not in t and "t2-token" not in css and "ICON.one" not in t and "ICON.three" not in t and '"one":' not in t   # no gold tokens
+    assert 'el("button", "t2-choice")' in t and 'v === "three" ? 3 : 1' in t   # one face-down card, three fanned
+    assert "(DECK.u + (k ? .235 : -.215)) * PW" in t   # left of the deck the one, right of it the three
+    assert 'showTip(b, T(v === "three" ? "t2_three" : "t2_one"))' in t and "480)" in t   # a long press names it
+    assert '.t2[data-state="choose"] .t2-choice .t2-bk { animation: t2-call 1.8s var(--ease) 1.2s both; }' in css   # a glow, once
+    src = (CH / "stations.js").read_text(encoding="utf-8")
+    for line in ('t2_choose: "ერთი კარტი, თუ სამი?"', 't2_choose: "One card, or three?"', 't2_choose: "Одна карта — или три?"'):
+        assert line in src
+
+
+def test_tarot_deck_dark_antique_and_new_deck_support():
+    t = (CH / "tarot2.js").read_text(encoding="utf-8")
+    css = (CH / "chamber.css").read_text(encoding="utf-8")
+    assert "B.BACK_IMG" not in t and 'viewBox="0 0 68 100"' in t and "#c9a45a" in t   # the back is drawn: black, gold, a crescent
+    assert 'c.face.classList.toggle("aged", !(src && src.includes("/tarot2/")))' in t
+    assert ".t2-face.aged img { filter: saturate(.45) sepia(" in css and "feTurbulence" in css[css.index(".t2-face.aged::after"):]
+    assert "showTip(c.face, B.cardName(c.card.id), true)" in t   # the name in HTML when a card is lifted
+    app = (ROOT / "frontend" / "app.html").read_text(encoding="utf-8")
+    assert 'DECK2_DIR = "static/img/tarot2/"' in app and 'fetch(DECK2_DIR + "deck.json")' in app and "TAROT_IMG[id] = `${DECK2_DIR}${id}.webp`" in app and "BACK_IMG, DECK2," in app
+    deck = json.loads((ROOT / "static" / "img" / "tarot2" / "deck.json").read_text(encoding="utf-8"))
+    names = ["back"] + deck["cards"]
+    for n in names[0 if deck["back"] else 1:]:
+        f = ROOT / "static" / "img" / "tarot2" / f"{n}.webp"
+        assert f.exists() and f.stat().st_size <= 100 * 1024, n
+    script = (ROOT / "scripts" / "tarot_deck_assets.py").read_text(encoding="utf-8")
+    assert "SIZE = (600, 1000)" in script and "CAP = 90 * 1024" in script and '"wheel_of_fortune"' in script and '"hanged_man"' in script
+

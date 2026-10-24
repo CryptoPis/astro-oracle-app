@@ -89,7 +89,7 @@ def center(page, sel, fy=.5):
 
 
 def tarot_flow(page, three, shot=None, opened=False):
-    """The tarot ritual (tarot2.js) by hand: a token, the question, the deck held, a swipe to cut, a pile, the fan, the
+    """The tarot ritual (tarot2.js) by hand: a choice on the table, the question, the deck held, a swipe to cut, a pile, the fan, the
     flips, the scroll. `shot(name)` (optional) takes a screenshot at each step."""
     shot = shot or (lambda n: None)
     st = lambda: page.evaluate("window.__chamber.tarot2 ? window.__chamber.tarot2.state : null")
@@ -97,7 +97,7 @@ def tarot_flow(page, three, shot=None, opened=False):
         page.evaluate("window.__chamber.open('tarot')")
     page.wait_for_function("window.__chamber.tarot2 && window.__chamber.tarot2.state === 'choose'", timeout=20000)
     page.wait_for_timeout(2600); shot("choose")
-    page.click(f".t2-token[data-v={'three' if three else 'daily'}]")
+    page.click(f".t2-choice[data-v={'three' if three else 'daily'}]")
     page.wait_for_timeout(1000)
     if three:
         page.fill(".t2-q", "რა მელის ამ თვეში?"); page.wait_for_timeout(700); shot("ask")
