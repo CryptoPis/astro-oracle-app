@@ -46,9 +46,45 @@ The third-party CC0 chest (Poly Haven "Treasure Chest") was removed with its fil
 | Life atlases (depth + region masks per plate, 486 x 270 lossless WebP) | `static/chamber/scene/*-life.webp` | built from the same plates by `scripts/scene_assets.py`; depth by Depth Anything V2 Small (Apache-2.0, run at build time only, the model is never shipped or committed: `scripts/depth_model.py`) | own |
 | Station videos and "after" stills (optional, none yet) | `static/chamber/video/` | to be made by the project from its own plates (see `docs/ASSET_REQUESTS.md`) | own |
 
+## Room v2: the living tower room and the tarot ritual
+
+Built by `scripts/room2_assets.py` (run in a separate tool environment, see its docstring) into `static/chamber/room2/`
+and `static/chamber/audio/`. Only processed copies enter the repository; the originals stay in `D:\AST\art-reference`.
+
+| what | where | source | licence |
+|---|---|---|---|
+| The room: plate + 12 depth layers (alpha WebP), hit map, flames/stars/eyes data | `static/chamber/room2/room/`, `room.json` | `room2-full.png`, `room2-empty.png` (the project's own generated art; layers cut by differencing + GrabCut) | own |
+| The tarot table: plate + the reader + the raven | `static/chamber/room2/tarot/`, `tarot.json` | `tarot2-full.png`, `tarot2-empty.png` (the project's own generated art) | own |
+
+### Sound (Pixabay; every file under the Pixabay Content License, https://pixabay.com/service/license-summary/)
+
+| runtime file | role | source file (Pixabay, uploader in the name) | licence |
+|---|---|---|---|
+| `audio/music.m4a` | the music loop (102 s, seamless) | `gregoryallenbrown-creeping-dark-ambience-189391.mp3` | Pixabay Content License |
+| `audio/amb-fire.m4a` | fire crackle loop (always low) | `capaholiczsfx-crackle-fireplace-campfire-402289.mp3` | Pixabay Content License |
+| `audio/amb-rain.m4a` | rain on the window loop | `freesound_community-rain-on-window-29606.mp3` | Pixabay Content License |
+| `audio/amb-wind.m4a` | an occasional gust of wind | `liecio-howling-wind-109590.mp3` | Pixabay Content License |
+| `audio/sfx-raven.m4a` | the raven's caw | `freesound_community-ravenflyby-77929.mp3` | Pixabay Content License |
+| `audio/sfx-purr.m4a` | the cat's purr | `universfield-purring-cat-156459.mp3` | Pixabay Content License |
+| `audio/sfx-shuffle.m4a` | the deck riffled while held | `freesound_community-riffle-card-shuffle-104313.mp3` | Pixabay Content License |
+| `audio/sfx-flip.m4a` | a card turned over | `freesound_community-flipcard-91468.mp3` | Pixabay Content License |
+| (not used) | other music candidates | `freesound_community-dark-city-alone-24800.mp3`, `freesound_community-mystic-forest-ambient-23812.mp3` | Pixabay Content License |
+
+### Video overlays (Pixabay; Pixabay Content License; classified by sampling their frames)
+
+| runtime file (`room2/video/`, WebM VP9 + MP4 H.264, muted) | what it is | source file | licence |
+|---|---|---|---|
+| `flame.*` | candle flame (cropped to the flame, on black) | `43424-436041748_medium.mp4` | Pixabay Content License |
+| `smoke.*` | smoke | `247797_medium.mp4` | Pixabay Content License |
+| `fog.*` | low rolling fog | `36098-410587726_medium.mp4` | Pixabay Content License |
+| `clouds.*` | dark clouds (crossing the moon) | `2106-154902020_medium.mp4` | Pixabay Content License |
+| `dust.*` | dust particles | `7955-205810628_medium.mp4` | Pixabay Content License |
+| (not used) | dust again; dense fog not on black | `7957-205810637_medium.mp4`, `9552-220312331_medium.mp4` | Pixabay Content License |
+| (never used) | iStock paid previews, not licensed | `istockphoto-*.mp4` | — |
+
 ## Sound
 
 | what | where | source | licence |
 |---|---|---|---|
-| Ambient music (generative: drone, pads, bells, harp) and every effect (tap, station whoosh, shuffle, pick, flip, page, candle, crystal shimmer, chest + chime, coin, wipe, reveal) | `static/chamber/sound.js` | synthesised at run time with the Web Audio API by the project's own code (no audio file shipped yet) | own |
-| Recorded music loop / effects (optional, none yet) | `static/chamber/audio/` listed in `audio.json` by `scripts/audio_assets.py` | to be added from CC0 or Pixabay-licence sources only; record each file here: name, author, source page, licence | CC0 / Pixabay |
+| The effects without a recorded file (tap, station whoosh, pick, page, candle, crystal shimmer, chest + chime, coin, wipe, reveal, breath) | `static/chamber/sound.js` | synthesised at run time with the Web Audio API by the project's own code (no generated music any more) | own |
+| Recorded music, ambience and effects | `static/chamber/audio/` listed in `audio.json` by `scripts/room2_assets.py` (checked by `scripts/audio_assets.py`) | see "Room v2" above | Pixabay |

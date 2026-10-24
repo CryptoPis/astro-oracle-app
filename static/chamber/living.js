@@ -1,0 +1,249 @@
+/* A living painting (Room v2: the tower room and the tarot table). The painting is cut into depth layers
+   (scripts/room2_assets.py: the plate, then far / mid / near / fg), plain <img>s moved by CSS transforms only (no
+   per-pixel depth warping):
+   - parallax: the phone's tilt (Telegram's DeviceOrientation, else the browser's deviceorientation) moves each depth by
+     its own amount; without a gyroscope (or on LITE) a slow idle drift does. The camera breathes (a slow scale).
+   - light: one canvas over the layers, screen-blended: a real flame (a short video loop on black) on every detected
+     candle, each with its own start, speed, size and mirror; a warm pool of light round each flame that flickers with
+     it; dust motes lit by the nearest flames; the dome's stars twinkle; glows pulse (the crystal ball). Scenes add their
+     own drawing (onDraw) and DOM life (onTick).
+   - veils: fog, smoke, dust and clouds, video loops on black, screen-blended (FULL only, never on Data Saver).
+   - a tap: hitAt() reads a tiny map of which object is under each point (nearest first).
+   - the dolly: dolly(x, y, 1) "walks" into a point: the layers scale about it at different speeds (the near ones
+     faster, the door frame flies past), then a black veil; dolly(x, y, -1) walks back out.
+   life: "full" (everything), "lite" (6 flames, no gyro, no video veils), "static" (reduced motion, Data Saver, weak
+   phones: the still painting, only the light breathes, nothing downloaded beyond the images). Everything pauses
+   while the page or the scene is hidden. */
+
+const PAR = { plate: -.15, far: 0, mid: .45, near: .85, fg: 1.35 };     // parallax per depth (x the amplitude)
+const DOL = { plate: 1, far: 1.1, mid: 1.38, near: 1.85, fg: 3.4 };     // how fast each depth grows in the dolly
+const GROUPS = ["far", "mid", "near", "fg"];
+const clamp = (v, a = -1, b = 1) => Math.max(a, Math.min(b, v));
+const ease = (p) => p * p * (3 - 2 * p);
+
+function sprite(stops, size = 128) {   // a radial light, drawn once and scaled
+  const c = document.createElement("canvas"); c.width = c.height = size; const g = c.getContext("2d"), r = size / 2;
+  const gr = g.createRadialGradient(r, r, 0, r, r, r); stops.forEach(([o, col]) => gr.addColorStop(o, col)); g.fillStyle = gr; g.fillRect(0, 0, size, size); return c;
+}
+
+/* the phone's tilt: Telegram's DeviceOrientation (Bot API 8.0, radians) or the browser's event (degrees). The rest
+   position follows the hand slowly, so holding the phone at any angle is the centre. */
+export function tilt(B, onTilt) {
+  const tg = B.tg; let base = null, stop = () => {};
+  const feed = (beta, gamma) => {
+    if (base == null) base = [beta, gamma];
+    base[0] += (beta - base[0]) * .01; base[1] += (gamma - base[1]) * .01;
+    onTilt(clamp((gamma - base[1]) / .3), clamp((beta - base[0]) / .3));
+  };
+  try {
+    if (tg && tg.DeviceOrientation && tg.isVersionAtLeast && tg.isVersionAtLeast("8.0") && tg.initData) {
+      const h = () => { const d = tg.DeviceOrientation; if (d.isStarted && d.beta != null) feed(d.beta, d.gamma); };
+      tg.onEvent("deviceOrientationChanged", h); tg.DeviceOrientation.start({ refresh_rate: 40 });
+      stop = () => { try { tg.DeviceOrientation.stop(); tg.offEvent("deviceOrientationChanged", h); } catch {} };
+    } else if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission !== "function") {
+      const h = (e) => { if (e.beta != null && e.gamma != null) feed(e.beta * Math.PI / 180, e.gamma * Math.PI / 180); };
+      addEventListener("deviceorientation", h); stop = () => removeEventListener("deviceorientation", h);
+    }
+  } catch {}
+  return () => stop();
+}
+
+export function createLiving({ B, V, name, life, host, conn = "ok", veils = [] }) {
+  const el = B.el, url = (f) => new URL(`./room2/${f}?v=${V}`, import.meta.url).href;
+  const root = el("div", "lv"); root.dataset.life = life; root.setAttribute("aria-hidden", "true");
+  const bgImg = el("img", "lv-bg"), art = el("div", "lv-art"), lq = el("img", "lv-lq"), plate = el("img", "lv-plate");
+  bgImg.alt = lq.alt = plate.alt = ""; plate.decoding = "async";
+  bgImg.src = lq.src = url(`${name}/plate-lq.webp`); plate.src = url(`${name}/plate.webp`);
+  const groups = { plate: el("div", "lv-g") };
+  groups.plate.append(lq, plate);
+  art.append(groups.plate);
+  for (const g of GROUPS) groups[g] = el("div", "lv-g");
+  const cv = el("canvas", "lv-fx"), veil = el("div", "lv-veil");
+  art.append(groups.far, groups.mid, groups.near);
+  const carriers = [];   // the video veils: a full-size carrier (it moves, it blends), a placed box inside, the video
+  art.append(cv, groups.fg);
+  root.append(bgImg, art, veil);
+  host.append(root);
+
+  let J = null, IW = 941, IH = 1672, box = { ax: 0, ay: 0, aw: 1, ah: 1 }, hit = null;
+  const imgs = new Map(), flameVids = [], draws = [], ticks = [];
+  let dpr = 1, g2 = null, flames = [], motes = [], running = false, raf = 0, t0 = performance.now(), visible = false;
+  const S = { light: sprite([[0, "rgba(255,176,92,.9)"], [.25, "rgba(255,140,60,.38)"], [1, "rgba(255,120,40,0)"]]),
+    violet: sprite([[0, "rgba(206,150,255,.85)"], [.4, "rgba(150,90,240,.3)"], [1, "rgba(120,60,220,0)"]]),
+    cold: sprite([[0, "rgba(220,230,255,.8)"], [.35, "rgba(170,190,255,.22)"], [1, "rgba(150,170,255,0)"]]),
+    dot: sprite([[0, "rgba(255,236,190,1)"], [.3, "rgba(255,214,150,.55)"], [1, "rgba(255,200,120,0)"]], 32),
+    star: sprite([[0, "rgba(255,255,255,1)"], [.18, "rgba(220,230,255,.75)"], [1, "rgba(200,210,255,0)"]], 32) };
+
+  /* ── the scene's data and layers ── */
+  const ready = fetch(url(`${name}.json`)).then((r) => r.json()).then(async (j) => {
+    J = j; [IW, IH] = j.size;
+    for (const l of j.layers) {
+      const i = el("img", "lv-layer"); i.alt = ""; i.decoding = "async"; i.draggable = false; i.dataset.id = l.id;
+      Object.assign(i.style, { left: l.x * 100 + "%", top: l.y * 100 + "%", width: l.w * 100 + "%", height: l.h * 100 + "%" });
+      i.src = url(`${name}/${l.file}`); groups[l.group].append(i); imgs.set(l.id, i);
+    }
+    hit = await new Promise((res) => {   // the hit map: one byte per 4x4 painting pixels, the object's index x 16
+      const im = new Image(); im.onload = () => { try { const c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
+        const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, im.width, im.height).data;
+        const a = new Uint8Array(im.width * im.height); for (let k = 0; k < a.length; k++) a[k] = Math.round(d[k * 4] / 16);
+        res({ w: im.width, h: im.height, a }); } catch { res(null); } };
+      im.onerror = () => res(null); im.src = url(`${name}/${j.hit.file}`);
+    });
+    setLife(life, true);
+    layout();
+    await (plate.decode ? plate.decode() : new Promise((res, rej) => { plate.onload = res; plate.onerror = rej; }));
+    art.classList.add("loaded");
+    return true;
+  }).catch((e) => { console.warn("living painting", name, e); return false; });
+
+  /* ── layout: cover the host (contain when cover would hide over a fifth: desktop, landscape), a little extra for the parallax ── */
+  function layout() {
+    const W = root.clientWidth, H = root.clientHeight; if (!W || !H) return;
+    let s = Math.max(W / IW, H / IH);
+    if (1 - W / (IW * s) > .22 || 1 - H / (IH * s) > .22) s = Math.min(W / IW, H / IH);
+    s *= 1.03;
+    const aw = IW * s, ah = IH * s; box = { ax: (W - aw) / 2, ay: (H - ah) / 2, aw, ah, W, H };
+    Object.assign(art.style, { left: box.ax + "px", top: box.ay + "px", width: aw + "px", height: ah + "px" });
+    dpr = Math.min(devicePixelRatio || 1, root.dataset.life === "full" ? 1.5 : 1);
+    cv.width = Math.round(aw * dpr); cv.height = Math.round(ah * dpr); g2 = cv.getContext("2d");
+  }
+  addEventListener("resize", layout);
+
+  /* ── life: flames, motes, veils ── */
+  function setLife(level, first) {
+    if (!first && root.dataset.life === level) return; root.dataset.life = level; life = level;
+    if (!J) return;
+    const all = (J.flames || []).slice().sort((a, b) => b.s - a.s);
+    flames = (level === "full" ? all : all.slice(0, 6)).map((f, i) => ({ ...f, ph: Math.random() * 100, sp: .8 + Math.random() * .5, sc: .85 + Math.random() * .35,
+      flip: Math.random() < .5, v: i % 2, k: 1, layer: f.layer, g: f.layer ? (J.layers.find((l) => l.id === f.layer) || {}).group || "plate" : "plate" }));
+    const n = level === "full" ? 34 : level === "lite" ? 10 : 0;
+    motes = Array.from({ length: n }, () => ({ x: .08 + Math.random() * .84, y: .2 + Math.random() * .75, ph: Math.random() * 6.3, sp: .004 + Math.random() * .006, r: .6 + Math.random() * 1.2 }));
+    // the flame loops: two players with their own start and speed (FULL, LITE); none when still
+    flameVids.splice(0).forEach((v) => v.remove());
+    if (level !== "static" && conn !== "save") for (let k = 0; k < 2; k++) {
+      const v = video("flame"); v.className = "lv-src"; v.playbackRate = k ? 1.17 : .86; root.append(v); flameVids.push(v);
+      v.addEventListener("loadedmetadata", () => { try { v.currentTime = Math.random() * (v.duration || 3); } catch {} }, { once: true });
+    }
+    carriers.splice(0).forEach((c) => c.el.remove());
+    if (level === "full" && conn !== "save") for (const vl of veils) addVeil(vl);
+    if (running) playVideos(true);
+  }
+  function video(n) {
+    const v = document.createElement("video"); v.muted = true; v.loop = true; v.playsInline = true; v.preload = "auto"; v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
+    v.disableRemotePlayback = true;
+    const w = document.createElement("source"); w.src = url(`video/${n}.webm`); w.type = 'video/webm; codecs="vp9"';
+    const m = document.createElement("source"); m.src = url(`video/${n}.mp4`); m.type = "video/mp4";
+    v.append(w, m); return v;
+  }
+  /* a veil: { n: video, g: depth, rect: [x, y, w, h] (painting units), op: opacity, cls: extra class (masks, drift) } */
+  function addVeil(vl) {
+    const c = el("div", "lv-car " + (vl.cls || "")), b = el("div", "lv-vbox"), v = video(vl.n);
+    const [x, y, w, h] = vl.rect; Object.assign(b.style, { left: x * 100 + "%", top: y * 100 + "%", width: w * 100 + "%", height: h * 100 + "%" });
+    c.style.opacity = vl.op; v.className = "lv-vid"; if (vl.rate) v.playbackRate = vl.rate;
+    b.append(v); c.append(b); (vl.g === "fg" ? groups.fg : cv).before(c);
+    carriers.push({ el: c, g: vl.g || "mid", v });
+  }
+  function playVideos(on) {
+    for (const v of [...flameVids, ...carriers.map((c) => c.v)]) { if (on) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } else v.pause(); }
+  }
+
+  /* ── the tilt: the gyroscope when it speaks, else a slow drift ── */
+  let tx = 0, ty = 0, gx = 0, gy = 0, gyroAt = -1e9, untilt = null;
+  function gyro(on) {
+    if (on && !untilt && life === "full") untilt = tilt(B, (x, y) => { gx = x; gy = y; gyroAt = performance.now(); });
+    if (!on && untilt) { untilt(); untilt = null; }
+  }
+
+  /* ── the dolly ── */
+  let dol = { p: 0, x: .5, y: .5 };
+  function dolly(x, y, dir, ms = 1050) {
+    dol.x = x; dol.y = y;
+    if (B.reduced || life === "static") ms = Math.min(ms, 260);
+    const from = dol.p, to = dir > 0 ? 1 : 0, t1 = performance.now();
+    return new Promise((res) => {
+      const step = () => { const k = Math.min(1, (performance.now() - t1) / ms); dol.p = from + (to - from) * (dir > 0 ? k * k * k * (k * (6 * k - 15) + 10) : ease(k));
+        if (!running) frame(performance.now()); if (k < 1) requestAnimationFrame(step); else res(); };
+      requestAnimationFrame(step);
+    });
+  }
+  function place(node, g, ox, oy, px, py) {
+    const p = dol.p, k = 1 + (DOL[g] - 1) * p * p * 1.6 + p * .6;
+    const cx = (box.W / 2 - box.ax - ox) * p * .9, cy = (box.H / 2 - box.ay - oy) * p * .9;
+    node.style.transformOrigin = `${ox}px ${oy}px`;
+    node.style.transform = `translate3d(${(px + cx).toFixed(2)}px, ${(py + cy).toFixed(2)}px, 0) scale(${k.toFixed(4)})`;
+  }
+
+  /* ── the frame ── */
+  function frame(now) {
+    const t = (now - t0) / 1000, { aw, ah } = box;
+    // the hand's tilt when it speaks (eased), else the drift; the camera breathes
+    const live = life === "full" && now - gyroAt < 1500;
+    const dx = live ? gx : Math.sin(t * .21) * .55 + Math.sin(t * .077) * .35, dy = live ? gy : Math.sin(t * .17 + 1) * .35;
+    const still = life === "static" || B.reduced;
+    tx += ((still ? 0 : dx) - tx) * (live ? .12 : .04); ty += ((still ? 0 : dy) - ty) * (live ? .12 : .04);
+    const A = aw * .012, br = still ? 0 : Math.sin(t * Math.PI * 2 / 9.5);
+    art.style.transform = `scale(${(1 + .006 * br).toFixed(4)})`;
+    const ox = dol.x * aw, oy = dol.y * ah;
+    for (const g of ["plate", ...GROUPS]) place(groups[g], g, ox, oy, -tx * A * PAR[g], -ty * A * PAR[g] * .6);
+    for (const c of carriers) place(c.el, c.g, ox, oy, -tx * A * PAR[c.g], -ty * A * PAR[c.g] * .6);
+    place(cv, "mid", ox, oy, 0, 0);
+    groups.fg.style.opacity = String(1 - Math.min(1, dol.p * 1.6));
+    veil.style.opacity = String(Math.max(0, (dol.p - .55) / .45));
+    for (const f of ticks) f(t, now);
+    if (!g2 || !J) return;
+    // the light
+    const c = g2; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, aw, ah); c.globalCompositeOperation = "lighter";
+    const off = (g) => [-tx * A * PAR[g], -ty * A * PAR[g] * .6];   // a flame rides on its layer
+    for (const f of flames) {
+      f.k = 1 + (still ? .05 * Math.sin(t * .9 + f.ph) : .09 * Math.sin(t * 7.3 * f.sp + f.ph) + .06 * Math.sin(t * 13.7 * f.sp + f.ph * 2) + .04 * Math.sin(t * 2.1 + f.ph));
+      const [ox2, oy2] = off(f.g), x = f.x * aw + ox2, y = f.y * ah + oy2, R = Math.max(26, f.s * ah * 9) * (.92 + .12 * f.k);
+      c.globalAlpha = clamp(.2 * f.k, 0, .4); c.drawImage(S.light, x - R, y - R * 1.15, R * 2, R * 2);
+    }
+    if (!still) for (const f of flames) {
+      const v = flameVids[f.v]; if (!v || v.readyState < 2) continue;
+      const [ox2, oy2] = off(f.g), h = Math.max(9, f.s * ah * 3.1) * f.sc * (.94 + .08 * f.k), w = h * .66;
+      c.globalAlpha = .78; c.save(); c.translate(f.x * aw + ox2, f.y * ah + oy2 + h * .14); if (f.flip) c.scale(-1, 1);
+      c.drawImage(v, -w / 2, -h * .62, w, h); c.restore();
+    }
+    for (const m of motes) {   // dust in the candlelight
+      m.y -= m.sp * .016; m.x += Math.sin(t * .4 + m.ph) * .00012; if (m.y < .12) { m.y = .95; m.x = .08 + Math.random() * .84; }
+      let L = 0; for (const f of flames) { const d2 = (f.x - m.x) ** 2 + ((f.y - m.y) * IH / IW) ** 2; L += f.s * 9 / (d2 * 140 + .04); }
+      c.globalAlpha = clamp(L * .55, 0, .85) * (.6 + .4 * Math.sin(t * 1.3 + m.ph)); const r = m.r * aw / 380;
+      c.drawImage(S.dot, m.x * aw - r * 2, m.y * ah - r * 2, r * 4, r * 4);
+    }
+    if (J.stars && !still) for (let i = 0; i < J.stars.length; i++) {   // the dome's stars
+      const s = J.stars[i], w = Math.pow(Math.max(0, Math.sin(t * (.6 + (i % 7) * .13) + i * 1.7)), 6);
+      if (w < .02) continue; const r = (2.2 + 3 * w) * aw / 470;
+      const [ox2, oy2] = off("plate"); c.globalAlpha = w * (.5 + .5 * s.b); c.drawImage(S.star, s.x * aw + ox2 - r, s.y * ah + oy2 - r, r * 2, r * 2);
+    }
+    for (const f of draws) f(c, t, { aw, ah, off, S, still, flames });
+    c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+  }
+  function loop(now) { if (!running) return; frame(now); raf = requestAnimationFrame(loop); }
+  function run(on) {
+    on = on && visible && !document.hidden;
+    if (on === running) return; running = on;
+    if (on) { raf = requestAnimationFrame(loop); playVideos(true); gyro(true); }
+    else { cancelAnimationFrame(raf); playVideos(false); gyro(false); }
+  }
+  const onVis = () => run(true);
+  document.addEventListener("visibilitychange", onVis);
+  try { if (B.tg && B.tg.onEvent) { B.tg.onEvent("deactivated", () => run(false)); B.tg.onEvent("activated", onVis); } } catch {}
+
+  return {
+    el: root, ready, layout, setLife, dolly, imgs, groups,
+    get json() { return J; }, get box() { return box; }, get life() { return life; }, get flames() { return flames; },
+    get dollied() { return dol.p > .5; },
+    onDraw(f) { draws.push(f); }, onTick(f) { ticks.push(f); },
+    /* the painting's units under a screen point, and the object there (nearest first) */
+    toArt(cx, cy) { const r = root.getBoundingClientRect(); return { x: (cx - r.left - box.ax) / box.aw, y: (cy - r.top - box.ay) / box.ah }; },
+    toScreen(x, y) { const r = root.getBoundingClientRect(); return { x: r.left + box.ax + x * box.aw, y: r.top + box.ay + y * box.ah }; },
+    hitAt(x, y) {
+      if (!hit || !J || x < 0 || y < 0 || x >= 1 || y >= 1) return null;
+      const i = hit.a[Math.floor(y * hit.h) * hit.w + Math.floor(x * hit.w)] - 1; return i >= 0 ? J.hotspots[i] || null : null;
+    },
+    show() { visible = true; layout(); run(true); },
+    hide() { visible = false; run(false); },
+    dispose() { run(false); removeEventListener("resize", layout); document.removeEventListener("visibilitychange", onVis); flameVids.forEach((v) => v.remove()); root.remove(); },
+  };
+}

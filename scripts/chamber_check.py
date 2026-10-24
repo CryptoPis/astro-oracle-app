@@ -62,7 +62,7 @@ def smoke(page, cdp, tier, errors):
             page.wait_for_timeout(350)
             page.click(f"#chList .ch-item[data-id='{sid}']")
             page.wait_for_timeout(1700)
-            opened = page.evaluate("document.getElementById('scroller').classList.contains('ch-open') || !!window.__chamber.state.stage")
+            opened = page.evaluate("document.getElementById('scroller').classList.contains('ch-open') || !!window.__chamber.state.stage || window.__chamber.state.tarot")
             if not opened:
                 fails.append(f"{tier}: {sid} did not open")
             page.evaluate("window.__astro.back()")
@@ -70,20 +70,17 @@ def smoke(page, cdp, tier, errors):
             if page.evaluate("!!window.__chamber.state.stage"):     # a stage: the first back closed its panel only
                 page.evaluate("window.__astro.back()")
                 page.wait_for_timeout(1300)
-            closed = page.evaluate("!document.getElementById('scroller').classList.contains('ch-open') && !window.__chamber.engine.focused")
+            closed = page.evaluate("!document.getElementById('scroller').classList.contains('ch-open') && !window.__chamber.engine.focused && !window.__chamber.state.tarot")
             if not closed:
                 fails.append(f"{tier}: {sid} did not close with back")
         if rnd == 0:
-            if tier == "full":   # jumping from one stage straight to another must end the first one
+            if tier == "full":   # jumping from the tarot ritual straight to another station must end the ritual
                 page.evaluate("window.__chamber.open('tarot')")
                 page.wait_for_timeout(2500)
-                page.evaluate("window.__chamber.compass()")
-                page.wait_for_timeout(400)
-                page.click("#chList .ch-item[data-id='sphere']")
+                page.evaluate("window.__chamber.open('sphere')")
                 page.wait_for_timeout(2600)
-                hud = page.evaluate("[...document.querySelectorAll('#chHud > *')].map((n) => n.className).join(' ')")
-                if "ch-seg" in hud or "ch-q" not in hud or page.evaluate("document.querySelectorAll('.ch-answer').length") != 1:
-                    fails.append(f"{tier}: the tarot stage survived a jump to the sphere ({hud})")
+                if page.evaluate("window.__chamber.state.tarot || !document.getElementById('chTarot').hidden") or not page.evaluate("!!window.__chamber.state.stage"):
+                    fails.append(f"{tier}: the tarot ritual survived a jump to the sphere")
                 page.evaluate("window.__astro.back()")
                 page.wait_for_timeout(1500)
             before = heap(page, cdp)   # after a warm-up: every object has been drawn once (GPU uploads are lazy)
@@ -133,18 +130,17 @@ def overlays_over_sheets(page, tier):
 
 
 def deep_tarot(page, cdp):
-    """Three full tarot draws (shuffle, pull, server draw, flips, reading) then back: the cards are HTML over the painting
-    (Phase 2.5), so no GPU object may grow, and leaving the table must take every card element with it."""
+    """Three full tarot rituals (hold, cut, pile, pull, server draw, flips, the scroll) then back: the ritual is HTML over
+    its own living painting, so no GPU object may grow, and leaving the table must leave no drawn card behind."""
     from scripts.chamber_videos import tarot_flow
     base = heap(page, cdp)
     for k in range(3):
         tarot_flow(page, three=k % 2 == 0)
-        for _ in range(2):                                          # the reading panel, then the table
+        for _ in range(2):                                          # the scroll, then the table
             page.evaluate("window.__astro.back()")
             page.wait_for_timeout(1400)
-    page.evaluate("window.__chamber.close()")
-    page.wait_for_timeout(1400)
-    low = page.evaluate("document.querySelectorAll('.tt-card').length")   # cards left behind after the table closed
+    page.wait_for_timeout(600)
+    low = page.evaluate("document.querySelectorAll('.t2-card.slot, .t2-card.flipped').length + (window.__chamber.state.tarot ? 100 : 0)")   # drawn cards left behind
     after = heap(page, cdp)
     ok = after["textures"] <= base["textures"] and after["geometries"] <= base["geometries"]
     return ok, base, after, low

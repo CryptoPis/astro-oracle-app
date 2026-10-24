@@ -227,11 +227,15 @@ def test_zodiac_arch_bands_never_meet():
 
 
 def test_sound_mixer():
-    """Music (quiet) and effects on by default, each with its own switch; the context is unlocked inside the first touch;
-    files only when listed and never on Data Saver / 2G; the music fades when the app is hidden and ducks under reveals."""
+    """One AudioContext, unlocked inside the first touch and never closed; music, ambience and effects each on their bus;
+    recorded loops decoded into buffers and looped gaplessly (no media element, no generated music); nothing fetched on
+    Data Saver / 2G; hidden: fade out, back (visible, Telegram's activated, the next touch): resumed and faded in."""
     snd = (CH / "sound.js").read_text(encoding="utf-8")
-    assert "const MUSIC = .25, SFX = .5" in snd and 'conn !== "save"' in snd
-    assert '"visibilitychange"' in snd and 'onEvent("deactivated"' in snd and 'if (name === "reveal" || name === "chest") duck();' in snd
+    assert "const BUS = { music: .34, amb: .55, sfx: .62 }" in snd and 'conn === "save"' in snd
+    assert "createMediaElementSource" not in snd and "new Audio(" not in snd and "CHORDS" not in snd and ".close()" not in snd
+    assert "src.loop = true" in snd and "decodeAudioData" in snd and "loopSpan(" in snd
+    assert '"visibilitychange"' in snd and 'onEvent("deactivated"' in snd and 'onEvent("activated"' in snd and 'addEventListener("pointerdown", wake, true)' in snd
+    assert 'if (name === "reveal" || name === "chest") duck();' in snd
     for name in ("tap", "whoosh", "shuffle", "flip", "page", "candle", "shimmer", "chest", "coin", "reveal"):
         assert f"    {name}() {{" in snd, name
     main = (CH / "main.js").read_text(encoding="utf-8")
@@ -243,6 +247,7 @@ def test_sound_mixer():
     assert 'new CustomEvent("astro:reward"' in app
     import json
     m = json.loads((CH / "audio" / "audio.json").read_text(encoding="utf-8"))
-    assert set(m) >= {"music", "sfx"}
-    for f in list((m["music"] or {}).values()) + list(m["sfx"].values()):
-        assert (CH / "audio" / f).exists(), f
+    assert set(m) >= {"music", "amb", "sfx"} and set(m["amb"]) == {"fire", "rain", "wind"}
+    for e in [m["music"], *m["amb"].values(), *m["sfx"].values()]:
+        assert (CH / "audio" / e["file"]).exists() and e["file"].endswith(".m4a"), e
+    assert m["music"]["loop"] and m["amb"]["fire"]["loop"] and m["amb"]["rain"]["loop"]

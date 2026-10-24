@@ -3,6 +3,7 @@
     python -m scripts.build_frontend
     python -m scripts.chamber_videos                 # every scene -> dist/motion/chamber/*.webm
     python -m scripts.chamber_videos tour tarot      # only some scenes
+    python -m scripts.chamber_videos room2           # Room v2: idle room, tap the table, the ritual -> dist/motion/room2/
     python -m scripts.chamber_videos --shots         # screenshots of every station -> dist/screens/chamber/
 
 Swipes are real pointer drags, so inertia and the settle are what a finger produces.
@@ -18,6 +19,7 @@ from scripts.devserver import DIST, serve
 
 OUT = DIST / "motion" / "chamber"
 SHOTS = DIST / "screens" / "chamber"
+SHOTS2 = DIST / "motion" / "room2" / "shots"
 VP = {"width": 390, "height": 844}
 
 
@@ -81,32 +83,65 @@ def drag(page, a, b, steps=16):
     page.mouse.up()
 
 
-def tarot_flow(page, three):
-    page.evaluate("window.__chamber.open('tarot')")
-    page.wait_for_timeout(2600)
-    page.click(f".ch-hud .seg button[data-v='{'three' if three else 'daily'}']")   # the spread is remembered: always say which
-    page.wait_for_timeout(300)
+def center(page, sel, fy=.5):
+    b = page.locator(sel).first.bounding_box()
+    return b["x"] + b["width"] / 2, b["y"] + b["height"] * fy
+
+
+def tarot_flow(page, three, shot=None, opened=False):
+    """The tarot ritual (tarot2.js) by hand: a token, the question, the deck held, a swipe to cut, a pile, the fan, the
+    flips, the scroll. `shot(name)` (optional) takes a screenshot at each step."""
+    shot = shot or (lambda n: None)
+    st = lambda: page.evaluate("window.__chamber.tarot2 ? window.__chamber.tarot2.state : null")
+    if not opened:
+        page.evaluate("window.__chamber.open('tarot')")
+    page.wait_for_function("window.__chamber.tarot2 && window.__chamber.tarot2.state === 'choose'", timeout=20000)
+    page.wait_for_timeout(2600); shot("choose")
+    page.click(f".t2-token[data-v={'three' if three else 'daily'}]")
+    page.wait_for_timeout(1000)
     if three:
+        page.fill(".t2-q", "რა მელის ამ თვეში?"); page.wait_for_timeout(700); shot("ask")
+    x, y = center(page, ".t2-deck")
+    page.mouse.move(x, y); page.mouse.down(); page.wait_for_timeout(800); shot("hold"); page.wait_for_timeout(1100); page.mouse.up()
+    page.wait_for_function("window.__chamber.tarot2.state === 'cut'", timeout=5000)
+    page.wait_for_timeout(1300)
+    drag(page, (x - 40, y), (x + 50, y), steps=12)                           # a swipe across the deck: three piles
+    page.wait_for_function("window.__chamber.tarot2.state === 'piles'", timeout=5000)
+    page.wait_for_timeout(1400); shot("piles")
+    page.click(".t2-pile[data-k='2']")
+    page.wait_for_function("window.__chamber.tarot2.state === 'fan'", timeout=5000)
+    page.wait_for_timeout(1500); shot("fan")
+    for k in range(3 if three else 1):
+        free = page.evaluate("[...document.querySelectorAll('.t2-card:not(.slot)')].map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height * .3]; })")
+        cx, cy = free[len(free) // 2 + (k - 1) * 5]
+        drag(page, (cx, cy), (cx, cy - 70), steps=10)                         # pulled up out of the fan
         page.wait_for_timeout(900)
-        page.fill(".ch-q", "რა მელის ამ თვეში?")
-        page.wait_for_timeout(600)
-    d = dbg(page)["deck"]
-    drag(page, (d["x"] - 90, d["y"]), (d["x"] + 90, d["y"]))      # a swipe across the deck: the riffle
-    page.wait_for_function("(() => { const d = window.__chamber.state.stage.debug(); return d.mode === 'fan' && !d.busy && d.fan.length; })()", timeout=15000)
-    page.wait_for_timeout(900)                                    # the fan settles
-    for _ in range(3 if three else 1):
-        fan = dbg(page)["fan"]
-        c = fan[len(fan) // 2]
-        drag(page, (c["x"], c["y"]), (c["x"], c["y"] - 150), steps=18)
-        page.wait_for_timeout(1300)
-    page.wait_for_function("window.__chamber.state.stage.debug().mode === 'flip'", timeout=15000)   # the server draws, the cards shimmer
-    page.wait_for_timeout(600)
-    for s in dbg(page)["slots"]:
-        drag(page, (s["x"], s["y"] + 30), (s["x"], s["y"] - 60), steps=14)   # turned over by hand
-        page.wait_for_timeout(1500)
-    page.wait_for_timeout(4200)
-    page.evaluate("document.getElementById('scroller').scrollTo({ top: 520, behavior: 'smooth' })")
-    page.wait_for_timeout(2600)
+    page.wait_for_function("window.__chamber.tarot2.state === 'flip'", timeout=15000)   # the server draws, the cards shimmer
+    page.wait_for_timeout(1500); shot("drawn")
+    for c in page.locator(".t2-card.slot").all():
+        c.click(); page.wait_for_timeout(1300)
+    shot("flipped")
+    page.wait_for_function("document.querySelector('.t2-scroll.on')", timeout=8000)
+    page.wait_for_timeout(2800); shot("scroll")
+    page.evaluate("document.querySelector('.t2-scroll').scrollTo({ top: 420, behavior: 'smooth' })")
+    page.wait_for_timeout(2200)
+
+
+def scene_room2(page):
+    """Room v2: the room idle for 6 s, a tap on the tarot table, the walk in, then the whole ritual (three cards)."""
+    SHOTS2.mkdir(parents=True, exist_ok=True)
+    n = [0]
+    def shot(name):
+        n[0] += 1; page.screenshot(path=str(SHOTS2 / f"{n[0]:02d}-{name}.png"))
+    page.wait_for_function("window.__chamber.roomView && window.__chamber.state.room", timeout=20000)
+    page.wait_for_timeout(1500); shot("room")
+    page.wait_for_timeout(4500)
+    x, y = page.evaluate("""(() => { const r = window.__chamber.roomView.living, h = r.json.hotspots.find((h) => h.id === 'tarot');
+      const p = r.toScreen(h.x + h.w * .55, h.y + h.h * .35); return [p.x, p.y]; })()""")
+    tap(page, x, y)                                                           # a real tap on the table: it glows, the camera walks in
+    page.wait_for_timeout(700); shot("dolly")
+    tarot_flow(page, three=True, shot=shot, opened=True)
+    back(page); page.wait_for_timeout(900); back(page); page.wait_for_timeout(1800); shot("back-in-room")
 
 
 def scene_tarot(page):
@@ -274,11 +309,7 @@ def scene_full(page):
     page.wait_for_timeout(1500)
     swipe(page, -170); page.wait_for_timeout(1300)
     swipe(page, 170); page.wait_for_timeout(1300)
-    open_and_wait(page, "tarot", 2200)                                 # the card of the day, by hand
-    d = dbg(page)["deck"]; drag(page, (d["x"] - 90, d["y"]), (d["x"] + 90, d["y"])); page.wait_for_timeout(2300)
-    c = dbg(page)["fan"][4]; drag(page, (c["x"], c["y"]), (c["x"], c["y"] - 150), steps=14); page.wait_for_timeout(2600)
-    for sl in dbg(page)["slots"]: drag(page, (sl["x"], sl["y"] + 30), (sl["x"], sl["y"] - 60), steps=12); page.wait_for_timeout(2600)
-    scroll_panel(page, 300, 1500)
+    tarot_flow(page, three=False)                                      # the card of the day, by hand
     back(page); page.wait_for_timeout(700); back(page); page.wait_for_timeout(1500)
     open_and_wait(page, "sphere", 2000)                                # the ball: wipe the mist
     b = dbg(page)["ball"]; page.mouse.move(b["x"] - 50, b["y"]); page.mouse.down()
@@ -304,7 +335,7 @@ SCENES = {"chamber-tour": (scene_tour, {"intro": True}), "chamber-horoscope": (s
           "chamber-book": (scene_dream, {}), "chamber-astrolabe": (scene_num, {}), "chamber-scroll": (scene_chart, {}),
           "chamber-flame": (scene_advisor, {}), "chamber-tarot": (scene_tarot, {}),
           "chamber-tarot-reversed": (scene_tarot_reversed, {"query": "&rev=tower"}), "chamber-sphere": (scene_sphere, {}),
-          "chamber-gift": (scene_gift, {})}
+          "chamber-gift": (scene_gift, {}), "room2": (scene_room2, {"out": "room2"})}
 
 
 def make_context(browser, opts, tmp=None):
@@ -339,7 +370,8 @@ def main():
                 scene(page)
                 video = page.video.path()
                 ctx.close()
-                dest = OUT / f"{name}.webm"
+                dest = (DIST / "motion" / opts["out"] / f"{name}.webm") if opts.get("out") else OUT / f"{name}.webm"
+                dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(video, dest)
                 print(f"{dest.relative_to(DIST.parent)}: {dest.stat().st_size // 1024} KB")
             shutil.rmtree(tmp, ignore_errors=True)

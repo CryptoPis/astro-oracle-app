@@ -91,17 +91,27 @@ export async function start(B) {
   const me = $("#chMe"), u0 = B.S.user || {};
   if (u0.photo_url) { const i = el("img"); i.src = u0.photo_url; i.alt = ""; me.append(i); } else me.textContent = (u0.first_name || "✦").slice(0, 1);
 
-  /* ── the Room (the start screen): the painting of the whole room, its objects open the stations. Made before the 3D
-     engine so the painting downloads alongside it; if it cannot load, the room starts at a station as before ── */
-  const lifeLevel = () => B.reduced || BG.connection(navigator.connection) === "save" || ["weak", "slowBefore", "noWebgl", "slow", "lost"].includes(liteWhy)
+  /* sound (sound.js): on by default, quiet; Profile switches it off, or the music or the effects alone. The audio context
+     is made and resumed INSIDE the first touch (iOS and Android WebViews keep a context made later, after an await,
+     suspended), with a silent buffer played to unlock it, and never closed; the module itself loads after. The Room and
+     the tarot ritual hold this proxy from the start */
+  let soundMod = null, actx = null, soundLoading = null, sceneNow = "room";
+  const sound = { play(n, o) { if (soundMod) soundMod.play(n, o); }, hold(n) { return soundMod ? soundMod.hold(n) : { stop() {} }; },
+    setScene(s) { sceneNow = s; if (soundMod) soundMod.setScene(s); } };
+
+  /* ── the Room (the start screen, room2.js): the living painting of the tower room, its objects open the stations.
+     Made before the 3D engine so the painting downloads alongside it; if it cannot load, the room starts at a station
+     as before ── */
+  const conn = BG.connection(navigator.connection);
+  const lifeLevel = () => B.reduced || conn === "save" || ["weak", "slowBefore", "noWebgl", "slow", "lost"].includes(liteWhy)
     ? "static" : html.dataset.ctier === "full" ? "full" : "lite";
-  const roomP = Promise.all([load("roomview"), load("room-hotspots")])
-    .then(([RV, H]) => RV.createRoomView({ root, B, T, V, H, life: lifeLevel(), onPick: pickFromRoom }))
+  const roomP = Promise.all([load("room2"), load("living")])
+    .then(([RV, L]) => RV.createRoom2({ root, B, T, V, L, life: lifeLevel(), conn, onPick: pickFromRoom, onMenu: () => openCompass(), sound }))
     .catch((e) => { console.warn("room view", e); return null; });
   let rview = null, engineWarm = false;
 
   /* ── engine ── */
-  const state = { station: null, panel: false, compass: false, intro: false, busy: 0, opening: false, room: false };
+  const state = { station: null, panel: false, compass: false, intro: false, busy: 0, opening: false, room: false, tarot: false };
   let engine = null;
   const ctx = {
     STATIONS, STEP, host: $("#chStage"), forced: !!choice.forced,
@@ -159,7 +169,7 @@ export async function start(B) {
     if (engine.tier !== "full") return; console.warn("chamber: switching to the light version", why);
     if (why === "slow") B.store.set("astro.chSlow", V);   // High and Medium were both too slow: remembered for this build only
     liteWhy = why; const old = engine; html.dataset.ctier = "lite"; engine = await makeEngine("lite"); old.dispose(); if (zodiac) { zodiac.dispose(); zodiac = null; } refreshNew(); plaque();
-    if (rview) rview.setLife(lifeLevel()); rest();
+    if (rview) rview.setLife(lifeLevel()); if (tarot2) tarot2.setLife(lifeLevel()); rest();
   }
 
   /* ── the Room: in, out ── */
@@ -176,10 +186,38 @@ export async function start(B) {
     if (state.panel || state.stage || engine.focused) await closeAll();
     rest();
   }
-  /* a tap in the Room: the Room zooms toward the object and fades (roomview.js), the station opens as from the compass */
+  /* a tap in the Room: the camera walks into the object (room2.js), then its station opens as from the compass; the
+     tarot table opens the tarot ritual */
   function pickFromRoom(id) {
+    if (id === "tarot") { state.room = false; root.classList.remove("room-on"); openTarot(); return; }
     if (id !== "profile") { state.room = false; root.classList.remove("room-on"); engine.pause(false); }
     open(id);
+  }
+
+  /* ── the tarot ritual (tarot2.js): its own living scene over everything; Back closes its scroll, then walks back
+     out into the Room ── */
+  let tarot2 = null, tarotP = null;
+  function tarotScene() {
+    if (!tarotP) tarotP = Promise.all([load("tarot2"), load("living")])
+      .then(([M, L]) => (tarot2 = M.createTarot2({ root, B, T, V, L, life: lifeLevel(), conn, sound, onClose: () => closeTarot() })));
+    return tarotP;
+  }
+  async function openTarot() {
+    if (state.tarot) return; state.tarot = true;
+    closeCompass(); if (B.S.sheetOpen && B.Sheet) B.Sheet.close();
+    if (state.panel || state.stage || engine.focused) await closeAll();
+    if (state.room) { state.room = false; root.classList.remove("room-on"); rview.hide(); }   // chosen from the list over the Room
+    B.store.set("astro.chSeen.tarot", B.todayKey());
+    engine.pause(true); syncBack();
+    try { const t = await tarotScene(); if (state.tarot) await t.show(); }
+    catch (e) { console.warn("tarot scene", e); state.tarot = false; if (rview) showRoom(); else engine.pause(false); }
+    syncBack();
+  }
+  async function closeTarot(toRoom = true) {
+    if (!state.tarot) return; state.tarot = false; syncBack();
+    const hid = tarot2 ? tarot2.hide() : null;
+    if (toRoom && rview) showRoom(); else engine.pause(false);
+    await hid; rest(); syncBack();
   }
   function dropRoom() {   // the painting failed after all: the room as before
     if (!rview) return; const was = state.room; rview.dispose(); rview = null; state.room = false;
@@ -217,6 +255,7 @@ export async function start(B) {
       b.append(seal, art, txt, price, dot); b.addEventListener("click", () => { closeCompass(); open(s.id); }); return b; }));
     plaque(); refreshNew();
     if (zodiac) zodiac.setTexts(B.SIGNS.map((s) => `${B.g(s)} ${B.sname(s)}`));
+    if (tarot2) tarot2.setTexts();
   }
 
   /* ── "something new today" glow ── */
@@ -270,23 +309,19 @@ export async function start(B) {
   B.S.onBack = () => {
     if (state.compass) { closeCompass(); return true; }
     if (state.intro) { endIntro(); return true; }
+    if (state.tarot) { if (!(tarot2 && tarot2.back())) closeTarot(); return true; }
     // panel -> station (the app's go("home") closes it) -> the Room; never out of the app before the Room
     if (rview && !state.room && !state.panel && !state.stage && !engine.focused) { goRoom(); return true; }
     if (!state.panel && !engine.focused && engine.up) { engine.lookUp(false); return true; }
     return false;   // the app then calls go("home"), which closes everything
   };
   function syncBack() {
-    const show = state.panel || state.compass || (!state.room && (!!engine.focused || engine.up || !!rview));
+    const show = state.tarot || state.panel || state.compass || (!state.room && (!!engine.focused || engine.up || !!rview));
     try { if (show) tg.BackButton.show(); else tg.BackButton.hide(); } catch {}
   }
 
   /* ── interactive stages (FULL): the object itself is the interface; the panel comes for the reading ── */
   const STAGES = { tarot: "stage-tarot", sphere: "stage-sphere", gift: "stage-gift", horo: "stage-horo", moon: "stage-moon", coffee: "stage-coffee" };
-  /* sound (sound.js): on by default, quiet; Profile switches it off, or the music or the effects alone. The audio context
-     is made and resumed INSIDE the first touch (iOS and Android WebViews keep a context made later, after an await,
-     suspended), with a silent buffer played to unlock it; the module itself loads after */
-  let soundMod = null, actx = null, soundLoading = null;
-  const sound = { play(n) { if (soundMod) soundMod.play(n); } };
   const mix = () => ({ music: B.store.get("astro.music") !== "off", sfx: B.store.get("astro.sfx") !== "off" });
   function unlock() {
     if (B.store.get("astro.sound") === "off") return;
@@ -304,6 +339,7 @@ export async function start(B) {
       const [mod, BG, files] = await Promise.all([load("sound"), load("budget"),
         fetch(new URL(`./audio/audio.json?v=${V}`, import.meta.url).href).then((r) => r.json()).catch(() => ({}))]);
       soundMod = mod.createSound({ ctx: actx, B, conn: BG.connection(navigator.connection), files });
+      if (sceneNow !== "room") soundMod.setScene(sceneNow, .1);
     })();
     await soundLoading; await soundMod.enable(mix());
   }
@@ -336,6 +372,8 @@ export async function start(B) {
   /* ── opening a station ── */
   async function open(id) {
     if (state.opening) return; const s = byId(id); if (!s) return;
+    if (id === "tarot") return openTarot();   // the ritual replaces the table's stage and panel
+    if (state.tarot) closeTarot(false);
     state.opening = true; B.haptic.tap(); sound.play(OPEN_FX[id] || "pick");
     oneSheet("station");   // one sheet at a time: the list of practices and a bottom sheet close first
     if (id !== "profile") leaveRoom();   // e.g. chosen from the compass over the Room (the profile opens over the Room)
@@ -356,7 +394,7 @@ export async function start(B) {
 
   /* the room is covered: a panel, a stage, the list of practices, the first-visit card, a bottom sheet or the birth-date
      sheet. Then the room's own overlays (the dome's labels, a stage's chips and glyphs) never show over or through it */
-  function covered() { return state.room || state.panel || !!state.stage || state.compass || state.intro || !!B.S.sheetOpen || !!B.S.onboarding; }
+  function covered() { return state.room || state.tarot || state.panel || !!state.stage || state.compass || state.intro || !!B.S.sheetOpen || !!B.S.onboarding; }
 
   /* ── compass (direct access, also for screen readers) ── */
   /* only one sheet is ever open: the list of practices, a station's panel (or stage) and a bottom sheet (a planet) close
@@ -434,7 +472,7 @@ export async function start(B) {
 
   // scripts (demo only) can drive the chamber
   if (B.S.demo) window.__chamber = { open, close: () => B.go("home"), turn: (i) => engine.turnTo(i), up: (on) => engine.lookUp(on), get engine() { return engine; },
-    compass: () => openCompass(), room: () => goRoom(), get roomView() { return rview; }, state, tier: () => engine.tier, why: () => liteWhy, STATIONS, get sound() { return soundMod; }, get audio() { return actx; } };
+    compass: () => openCompass(), room: () => goRoom(), get roomView() { return rview; }, get tarot2() { return tarot2; }, tarotScene, state, tier: () => engine.tier, why: () => liteWhy, STATIONS, get sound() { return soundMod; }, get audio() { return actx; } };
   performance.mark("chamber-ready");
   return { tier: engine.tier };
 }

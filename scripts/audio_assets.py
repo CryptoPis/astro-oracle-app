@@ -1,11 +1,8 @@
-"""Lists the recorded sound of Astro Room (static/chamber/audio/) in audio.json, and checks the budget.
-
+"""Checks the recorded sound of Astro Room (static/chamber/audio/) against audio.json and the budget.
     python -m scripts.audio_assets
-
-Files (see docs/ASSET_REQUESTS.md; sources and licences in docs/ASSETS.md, CC0 or Pixabay licence only):
-- ambient.ogg (Opus, ~96 kbps) and ambient.m4a (AAC fallback): the music loop, 60-120 s, seamless;
-- sfx-<name>.mp3, one per effect (<= 30 KB each), name one of: tap, whoosh, shuffle, pick, flip, page, candle, shimmer,
-  chest, coin, wipe, reveal. An effect without a file is synthesised by static/chamber/sound.js.
+The files and audio.json are made by scripts/room2_assets.py (AAC .m4a: the music loop, the ambience loops - fire, rain -
+the wind's gusts and the recorded effects; sources and licences in docs/ASSETS.md, Pixabay licence only). Effects that are
+not listed are synthesised by static/chamber/sound.js. Exit code 1 when a listed file is missing or the budget is broken.
 """
 import json
 import sys
@@ -13,36 +10,39 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 AUDIO = ROOT / "static" / "chamber" / "audio"
-NAMES = ("tap", "whoosh", "shuffle", "pick", "flip", "page", "candle", "shimmer", "chest", "coin", "wipe", "reveal")
-SFX_MAX = 30 * 1024
-MUSIC_MAX = 1600 * 1024   # 120 s at ~96 kbps
+TOTAL_MAX = 3 * 1024 * 1024        # the whole slice's sound
+MUSIC_SECONDS = (90, 150)
 
 
-def build() -> dict:
-    music = {k: f.name for k, f in (("ogg", AUDIO / "ambient.ogg"), ("m4a", AUDIO / "ambient.m4a")) if f.exists()}
-    sfx = {n: f"sfx-{n}.mp3" for n in NAMES if (AUDIO / f"sfx-{n}.mp3").exists()}
-    return {"note": "written by scripts/audio_assets.py: the recorded music loop and effects present in this folder"
-                    " (any missing one is synthesised by the room)", "music": music or None, "sfx": sfx}
+def entries(m: dict) -> list[tuple[str, dict]]:
+    return [("music", m["music"])] + [(f"amb-{k}", v) for k, v in m.get("amb", {}).items()] + [(f"sfx-{k}", v) for k, v in m.get("sfx", {}).items()]
 
 
 def problems(m: dict) -> list[str]:
-    out = []
-    for f in (m["music"] or {}).values():
-        if (AUDIO / f).stat().st_size > MUSIC_MAX:
-            out.append(f"{f} is over {MUSIC_MAX // 1024} KB")
-    for f in m["sfx"].values():
-        if (AUDIO / f).stat().st_size > SFX_MAX:
-            out.append(f"{f} is over {SFX_MAX // 1024} KB")
+    out, total = [], 0
+    for name, e in entries(m):
+        f = AUDIO / e["file"]
+        if not f.exists():
+            out.append(f"{name}: {e['file']} is missing")
+            continue
+        total += f.stat().st_size
+    if total > TOTAL_MAX:
+        out.append(f"the sound is {total // 1024} KB, over {TOTAL_MAX // 1024} KB")
+    if not MUSIC_SECONDS[0] <= m["music"]["dur"] <= MUSIC_SECONDS[1]:
+        out.append(f"the music loop is {m['music']['dur']} s")
     return out
 
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
-    m = build()
-    (AUDIO / "audio.json").write_text(json.dumps(m, indent=1) + "\n", "utf-8")
-    print(f"music: {m['music']}, effects: {sorted(m['sfx'])}")
-    for p in problems(m):
-        print("TOO BIG:", p)
+    m = json.loads((AUDIO / "audio.json").read_text(encoding="utf-8"))
+    for name, e in entries(m):
+        f = AUDIO / e["file"]
+        print(f"{name}: {e['file']} {e['dur']} s{' loop' if e.get('loop') else ''} {f.stat().st_size // 1024 if f.exists() else '-'} KB")
+    bad = problems(m)
+    for p in bad:
+        print("PROBLEM:", p)
+    sys.exit(1 if bad else 0)
 
 
 if __name__ == "__main__":
