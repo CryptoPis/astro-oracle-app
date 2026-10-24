@@ -16,19 +16,13 @@
    The cards lie still: nothing floats or breathes (the scene's camera stays put too: living.js `camera: false`); a card
    moves only under a finger, lifted a little over a soft shadow. Faces: the new deck (static/img/tarot2/, deck.json,
    scripts/tarot_deck_assets.py) where it has the card, else the old face aged (dark antique: muted, sepia-gold, a
-   vignette, a worn-gold frame, paper grain). The back: the new deck's, else black with a fine gold engraved border and
-   a small gold crescent, drawn here.
+   vignette, a worn-gold frame, paper grain). The back, on every card (the choices, the deck, the fan, the
+   drawn cards before they turn): the new deck's back.webp, else the app's ornate back.
      read    her reading unrolls on an aged parchment scroll from the bottom; a reward glints softly
    Back: the scroll closes first, then the scene (main.js walks back into the room). */
 
 const ICON = {
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>',
-  /* the card back until the new deck brings its own: black, a fine engraved gold border, a small gold crescent */
-  back: '<svg viewBox="0 0 68 100" aria-hidden="true"><rect width="68" height="100" rx="4" fill="#0a0808"/>'
-    + '<g fill="none" stroke="#b08a46"><rect x="3.4" y="3.4" width="61.2" height="93.2" rx="2.6" stroke-width=".8"/><rect x="5.4" y="5.4" width="57.2" height="89.2" rx="1.6" stroke-width=".35" stroke-dasharray="1.2 .9"/>'
-    + '<path d="M5.4 12.4l7-7M62.6 12.4l-7-7M5.4 87.6l7 7M62.6 87.6l-7 7" stroke-width=".4"/><circle cx="34" cy="50" r="14.5" stroke-width=".35"/><circle cx="34" cy="50" r="16.2" stroke-width=".2"/>'
-    + '<path d="M34 30v4.5M34 65.5V70M14 50h4.5M49.5 50H54" stroke-width=".35"/></g>'
-    + '<path d="M33.15 41.04A9 9 0 1 0 42.47 53.03A7.6 7.6 0 1 1 33.15 41.04Z" fill="#c9a45a"/><g fill="#c9a45a"><circle cx="34" cy="24" r=".7"/><circle cx="34" cy="76" r=".7"/></g></svg>',
   quill: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M19.5 4.5c-6 1-10 5.5-11.5 12l-1.5 3M8 16.5c3.5-.5 6.5-3 8-6.5"/></svg>',
 };
 const N = 22, HOLD_NEED = 1500, PILES = [.32, .5, .68], SLOT_V = .8;
@@ -45,7 +39,8 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
   persp.append(plane); stage.append(persp); t2.append(touch, stage, say, parch, scroll, back);
 
   /* ── the table's things: the two choices (face-down cards), 22 cards (one deck, piles, fan and slots by turns), a ring for the hold ── */
-  const backNode = () => { const b = el("span", "t2-bk"); b.innerHTML = ICON.back; return b; };
+  const backImgs = [];   // every back is the deck's own image: the new deck's (deck.json), else the app's ornate back
+  const backNode = () => { const b = el("span", "t2-bk"), i = el("img"); i.alt = ""; i.draggable = false; i.decoding = "async"; b.append(i); backImgs.push(i); return b; };
   const tip = el("p", "t2-tip"); tip.setAttribute("aria-hidden", "true"); t2.append(tip);
   let tipT = 0;
   function showTip(node, text, below) {   // a name in HTML by a thing on the table, in the screen's plane
@@ -76,8 +71,7 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
   });
   const deckZone = el("button", "t2-deck"); deckZone.type = "button"; plane.append(deckZone);   // the deck's own touch area (hold, swipe)
   const pileZones = PILES.map((u, k) => { const b = el("button", "t2-pile"); b.type = "button"; b.dataset.k = k; b.style.setProperty("--u", u); b.addEventListener("click", () => takePile(k)); plane.append(b); return b; });
-  Promise.resolve(B.DECK2).then((d) => { if (!d || !d.back) return;   // the new deck's own back
-    t2.querySelectorAll(".t2-bk").forEach((n) => { const i = el("img"); i.src = d.back; i.alt = ""; i.draggable = false; n.replaceChildren(i); }); });
+  Promise.resolve(B.DECK2).then((d) => { const src = (d && d.back) || B.BACK_IMG; B.preload && B.preload([src]); backImgs.forEach((i) => { i.src = src; }); });
   const qIn = el("textarea", "t2-q"); qIn.maxLength = 300; qIn.rows = 3; const quill = el("span", "t2-quill"); quill.innerHTML = ICON.quill; parch.append(quill, qIn);
 
   /* ── the plane's size follows the painting's box ── */

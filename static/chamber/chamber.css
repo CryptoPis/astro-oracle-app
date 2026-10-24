@@ -466,7 +466,7 @@ html #scroller { border-top-color: rgba(226,189,106,.62); box-shadow: 0 -24px 70
 .t2-cin { position: absolute; inset: 0; transform-style: preserve-3d; transform-origin: 50% 100%; transition: transform 900ms var(--ease); }
 .t2-bk, .t2-face { position: absolute; inset: 0; width: 100%; height: 100%; -webkit-backface-visibility: hidden; backface-visibility: hidden; border-radius: 6%; box-shadow: 0 2px 5px rgba(0,0,0,.65); }
 .t2-face { transform: rotateY(180deg); overflow: hidden; background: #1a1020; }
-.t2-face img, .t2-bk img, .t2-bk svg { display: block; width: 100%; height: 100%; object-fit: cover; }
+.t2-face img, .t2-bk img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .t2-bk { overflow: hidden; background: #0a0808; }
 /* an old face, aged until the new deck brings its own: muted, a sepia-gold grade, a dark vignette, a worn-gold frame, paper grain */
 .t2-face.aged img { filter: saturate(.45) sepia(.42) brightness(.78) contrast(1.08); }

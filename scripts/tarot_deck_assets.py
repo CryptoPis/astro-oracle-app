@@ -31,7 +31,7 @@ CAP = 90 * 1024
 def convert(src, dest):
     im = Image.open(src).convert("RGB")
     im.thumbnail(SIZE, Image.LANCZOS)   # fitted inside, never upscaled
-    for q in (86, 80, 74, 68, 62, 56, 50):
+    for q in (86, 80, 74, 68, 62, 56, 50, 44, 38):
         im.save(dest, "WEBP", quality=q, method=6)
         if dest.stat().st_size <= CAP:
             break

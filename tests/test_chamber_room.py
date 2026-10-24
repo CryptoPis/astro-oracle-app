@@ -267,7 +267,8 @@ def test_tarot_choice_lies_on_the_table():
 def test_tarot_deck_dark_antique_and_new_deck_support():
     t = (CH / "tarot2.js").read_text(encoding="utf-8")
     css = (CH / "chamber.css").read_text(encoding="utf-8")
-    assert "B.BACK_IMG" not in t and 'viewBox="0 0 68 100"' in t and "#c9a45a" in t   # the back is drawn: black, gold, a crescent
+    assert 'viewBox="0 0 68 100"' not in t and "const src = (d && d.back) || B.BACK_IMG;" in t   # every back is the deck's image, never drawn
+    assert t.count("backNode()") == 2 and ".t2-bk svg" not in css   # one back node for the choices and the 22 cards (deck, fan, slots)
     assert 'c.face.classList.toggle("aged", !(src && src.includes("/tarot2/")))' in t
     assert ".t2-face.aged img { filter: saturate(.45) sepia(" in css and "feTurbulence" in css[css.index(".t2-face.aged::after"):]
     assert "showTip(c.face, B.cardName(c.card.id), true)" in t   # the name in HTML when a card is lifted
