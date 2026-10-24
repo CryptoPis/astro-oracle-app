@@ -118,8 +118,11 @@ def tarot_flow(page, three, shot=None, opened=False):
         page.wait_for_timeout(900)
     page.wait_for_function("window.__chamber.tarot2.state === 'flip'", timeout=15000)   # the server draws, the cards shimmer
     page.wait_for_timeout(1500); shot("drawn")
-    for c in page.locator(".t2-card.slot").all():
+    for k, c in enumerate(page.locator(".t2-card.slot").all()):
         c.click(); page.wait_for_timeout(1300)
+        if k == 0 and three:   # a turned card lifts toward the viewer, a second tap lays it back (one card: the scroll comes)
+            c.click(); page.wait_for_timeout(1100); shot("lifted")
+            c.dispatch_event("click"); page.wait_for_timeout(900)
     shot("flipped")
     page.wait_for_function("document.querySelector('.t2-scroll.on')", timeout=8000)
     page.wait_for_timeout(2800); shot("scroll")

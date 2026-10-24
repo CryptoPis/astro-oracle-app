@@ -28,35 +28,63 @@ def inside(p, h):
     return x0 < p["x"] < x1 and y0 < p["y"] < y1
 
 
-def test_tarot_layers_exist_and_sit_inside_the_painting():
+def test_both_scenes_are_video_loops_over_their_posters():
+    for name, size, cap in (("room", [720, 1212], 3 * 1024 * 1024), ("tarot", [720, 1324], 2.5 * 1024 * 1024)):
+        j = scene(name)
+        assert j["size"] == size and j["layers"] == [] and "hit" not in j, name
+        v = j["video"]
+        assert v["file"] == name and [v["w"], v["h"]] == size and v["fps"] <= 30 and 3 < v["dur"] < 7
+        for ext in ("webm", "mp4"):
+            f = R2 / name / f"{name}.{ext}"
+            assert f.exists() and 100_000 < f.stat().st_size <= cap, f
+        with Image.open(R2 / name / j["plate"]) as im:   # the poster: the loop's first frame
+            assert list(im.size) == size and im.mode == "RGB"
+        assert (R2 / name / j["lq"]).stat().st_size < 4000
+        # the old cut-out layers (the still paintings) are gone: they no longer match the videos
+        assert sorted(f.name for f in (R2 / name).iterdir()) == sorted(["plate-lq.webp", "plate.webp", f"{name}.mp4", f"{name}.webm"])
+
+
+def test_the_tarot_table_is_set_over_the_video():
     j = scene("tarot")
-    W, H = j["size"]
-    with Image.open(R2 / "tarot" / j["plate"]) as im:
-        assert im.size == (W, H) and im.mode == "RGB"
-    assert (R2 / "tarot" / j["lq"]).stat().st_size < 4000
-    assert {l["id"] for l in j["layers"]} == {"woman", "raven"}
-    groups = [l["group"] for l in j["layers"]]
-    assert groups == sorted(groups, key=("far", "mid", "near", "fg").index)   # drawn back to front
-    for l in j["layers"]:
-        assert 0 <= l["x"] and 0 <= l["y"] and l["x"] + l["w"] <= 1.0001 and l["y"] + l["h"] <= 1.0001, l
-        with Image.open(R2 / "tarot" / l["file"]) as im:
-            assert im.mode == "RGBA" and abs(im.width - l["w"] * W) <= 1 and abs(im.height - l["h"] * H) <= 1, l
-            assert im.getchannel("A").getextrema()[1] >= 250   # a real cut, never empty
+    hot = {h["id"]: h for h in j["hotspots"]}
+    assert set(hot) == {"woman", "raven"} and all(h["station"] is None for h in hot.values())
+    assert j["flames"] == []   # no light pools drawn over her: the video's candlelight is real
+    say, face = j["say"], (.45, .62)   # her face spans x .45-.62 of the frame: her lines never cover it
+    assert say["x"] + say["w"] <= face[0] and say["y"] < .2
+    t, d = j["table"], j["deck"]
+    assert .8 < t["front"] < .95 and 70 <= t["tilt"] <= 85 and t["persp"] >= 2 and 0 < t["oy"] < .5
+    assert 0 < d["u"] < 1 and 0 < d["v"] < 1
+    tar = (CH / "tarot2.js").read_text(encoding="utf-8")
+    assert 'L.createLiving({ B, V, name: "tarot", life, host: t2, conn });' in tar   # no veils
+    assert "if (J.table) PLANE = { ...PLANE, ...J.table }; if (J.deck) DECK = { ...DECK, ...J.deck };" in tar
+    assert "t2-warm" not in tar and "t2-veil" not in tar and "lv.imgs.get(" not in tar   # the cut-out layers' life is gone
+    assert "if (c.flipped) lift(c); else flip(c);" in tar and 'c.el.classList.toggle("up", up)' in tar   # a turned card lifts, and back
+    css = (CH / "chamber.css").read_text(encoding="utf-8")
+    assert "t2-warm" not in css and ".t2-card.flipped.up .t2-cin {" in css
+    sc = css[css.index(".t2-scroll {"):css.index(".t2-scroll.on {")]
+    assert "box-shadow" not in sc and "feTurbulence" in sc and "mask:" in sc and "#3b2412" in sc   # aged parchment, torn edges, brown ink
+    assert ".t2-scroll .chip { display: inline; padding: 0; border: 0; border-radius: 0; background: none;" in css   # no pills
 
 
-def test_the_room_is_a_video_loop_over_its_poster():
-    j = scene("room")
-    assert j["size"] == [720, 1280] and j["layers"] == [] and "hit" not in j
-    v = j["video"]
-    assert v["file"] == "room" and (v["w"], v["h"]) == (720, 1280) and v["fps"] <= 30 and 3 < v["dur"] < 6
-    for ext in ("webm", "mp4"):
-        f = R2 / "room" / f"room.{ext}"
-        assert f.exists() and 100_000 < f.stat().st_size <= 3 * 1024 * 1024, f
-    with Image.open(R2 / "room" / j["plate"]) as im:   # the poster: the loop's first frame
-        assert im.size == (720, 1280) and im.mode == "RGB"
-    assert (R2 / "room" / j["lq"]).stat().st_size < 4000
-    # the old cut-out layers (the still painting) are gone: they no longer match the video
-    assert sorted(f.name for f in (R2 / "room").iterdir()) == ["plate-lq.webp", "plate.webp", "room.mp4", "room.webm"]
+def test_medea_is_named_in_three_languages():
+    src = (CH / "stations.js").read_text(encoding="utf-8")
+    for name in ("მედეა", "Medea", "Медея"):
+        assert f't2_name: "{name}"' in src
+    assert "I am Medea" in src and "მე მედეა ვარ" in src and "Я — Медея" in src
+    assert 't2.setAttribute("aria-label", T("t2_name"))' in (CH / "tarot2.js").read_text(encoding="utf-8")
+
+
+def test_the_rain_is_soft_and_the_music_present():
+    src = (ROOT / "scripts" / "room2_assets.py").read_text(encoding="utf-8")
+    t = dict(re.findall(r'"(music|amb-fire|amb-rain)": (-\d+)', src[src.index("TARGET = {"):]))
+    assert int(t["amb-rain"]) <= int(t["amb-fire"]) - 10 and int(t["music"]) >= int(t["amb-fire"]) + 5
+
+
+def test_the_room_crop_keeps_its_left_edge():
+    src = (ROOT / "scripts" / "room2_assets.py").read_text(encoding="utf-8")
+    assert '"crop=iw*.95:ih*.9:0:ih*.05,scale=720:-2:flags=lanczos"' in src   # 5% off the top, bottom and right; none off the left
+    hot = {h["id"]: h for h in scene("room")["hotspots"]}
+    assert hot["moon"]["x"] == 0 and hot["cat"]["x"] == 0
 
 
 def test_hotspots_are_valid_and_never_overlap():
@@ -77,25 +105,23 @@ def test_hotspots_are_valid_and_never_overlap():
 
 
 def test_flames_and_creatures_are_in_the_painting():
-    room, tarot = scene("room"), scene("tarot")
+    room = scene("room")
     hot = {h["id"]: h for h in room["hotspots"]}
-    assert len(room["flames"]) >= 12 and len(tarot["flames"]) >= 6
-    for f in room["flames"] + tarot["flames"]:
+    assert len(room["flames"]) >= 12
+    for f in room["flames"]:
         assert 0 < f["x"] < 1 and 0 < f["y"] < 1 and 0 < f["s"] < .05
     assert any(inside(f, hot["advisor"]) for f in room["flames"])   # the black candle burns
     assert not any(inside(f, hot[k]) for f in room["flames"] for k in ("horo", "moon", "coffee"))   # not a star, the moon, the cup
-    layers = {l["id"] for l in tarot["layers"]}
-    assert all(f["layer"] in layers | {None} for f in tarot["flames"])
     assert len(room["eyes"]) == 2 and all(inside(e, hot["cat"]) for e in room["eyes"])
     assert inside(room["ball"], hot["sphere"]) and inside(room["moon"], hot["moon"])
 
 
 def test_the_slice_downloads_under_5_mb_and_the_originals_stay_outside():
     images = sum(f.stat().st_size for f in R2.rglob("*") if f.suffix in (".webp", ".png", ".json"))
-    videos = {ext: sum(f.stat().st_size for f in (R2 / "video").glob(f"*.{ext}")) + (R2 / "room" / f"room.{ext}").stat().st_size for ext in ("webm", "mp4")}
+    room = max((R2 / "room" / f"room.{ext}").stat().st_size for ext in ("webm", "mp4"))
     audio = sum(f.stat().st_size for f in (CH / "audio").glob("*.m4a"))
     assert images < 900_000 and audio < 3 * 1024 * 1024
-    assert images + max(videos.values()) + audio < 5 * 1024 * 1024
+    assert images + room + audio < 5 * 1024 * 1024   # the first visit: the room (the tarot table's loop comes when it opens)
     meta = json.loads((R2 / "video.json").read_text(encoding="utf-8"))
     assert set(meta) == {"flame", "smoke", "fog", "clouds", "dust"}
     for n in meta:
@@ -106,7 +132,7 @@ def test_the_slice_downloads_under_5_mb_and_the_originals_stay_outside():
     src = (ROOT / "scripts" / "room2_assets.py").read_text(encoding="utf-8")
     videos_block = src[src.index("VIDEOS = {"):src.index("MAX_VIDEO")]
     assert "istockphoto" not in videos_block.split("# inspected")[0]   # paid previews are never used
-    originals = ("room2-full.png", "room2-empty.png", "tarot2-full.png", "tarot2-empty.png", "room2-loop.mp4.mp4")
+    originals = ("room2-full.png", "room2-empty.png", "tarot2-full.png", "tarot2-empty.png", "room2-loop.mp4.mp4", "tarot2-loop.mp4.mp4")
     assert not [p for n in originals for p in ROOT.rglob(n)]   # the originals never enter the repo
     assert "Pixabay" in (ROOT / "docs" / "ASSETS.md").read_text(encoding="utf-8")
 

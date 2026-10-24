@@ -53,8 +53,8 @@ and `static/chamber/audio/`. Only processed copies enter the repository; the ori
 
 | what | where | source | licence |
 |---|---|---|---|
-| The room: a seamless video loop (WebM VP9 + MP4 H.264, muted) + its first frame as the poster; tap areas, glow shapes, flames/eyes data | `static/chamber/room2/room/`, `room.json` | `video2/room2-loop.mp4.mp4` (the project's own AI-animated room, made with Dreamina; its marks cropped off, audio dropped) | own |
-| The tarot table: plate + the reader + the raven | `static/chamber/room2/tarot/`, `tarot.json` | `tarot2-full.png`, `tarot2-empty.png` (the project's own generated art) | own |
+| The room: a seamless video loop (WebM VP9 + MP4 H.264, muted) + its first frame as the poster; tap areas, glow shapes, flames/eyes data | `static/chamber/room2/room/`, `room.json` | `video2/room2-loop.mp4.mp4` (the project's own AI-animated room, made with Dreamina; its marks cropped off (top, bottom, right), audio dropped) | own |
+| The tarot table (Medea): a seamless video loop (WebM VP9 + MP4 H.264, muted) + its first frame as the poster; tap areas, her lines' zone, the velvet's plane | `static/chamber/room2/tarot/`, `tarot.json` | `video2/tarot2-loop.mp4.mp4` (the project's own AI-animated scene; audio dropped, scaled up to 720 wide) | own |
 
 ### Sound (Pixabay; every file under the Pixabay Content License, https://pixabay.com/service/license-summary/)
 

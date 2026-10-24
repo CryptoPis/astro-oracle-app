@@ -1,15 +1,17 @@
-/* The tarot ritual (Room v2): across the table sits the veiled reader, a raven on the shelf behind her. The scene lives
-   (living.js): candles, their light, smoke and a low fog; she breathes, the candlelight flickers on her, her veil barely
-   stirs; the raven turns its head now and then. She speaks in short lines that rise like smoke (i18n, no text boxes).
-   Everything happens on the velvet, in perspective (a CSS 3D plane matched to the photo's table):
+/* The tarot ritual (Room v2): across the table sits Medea, the hostess, veiled, a raven on the shelf behind her. The
+   scene lives (living.js): an AI-animated seamless video loop (room2/tarot/tarot.webm|mp4 over its first frame, the
+   poster; LITE, Data Saver, reduced motion or a refused autoplay: the poster alone), fitted to the screen's width like
+   the room. Its candlelight is real: no light drawn over it. She speaks in short lines that rise like smoke (i18n, no
+   text boxes) in the dark window at her side (tarot.json `say`), never over her face.
+   Everything happens on the velvet, in perspective (a CSS 3D plane matched to the video's table: tarot.json `table`):
      choose  two engraved tokens: the card of the day, or three cards
      ask     (three cards) an optional question on a small parchment that slides out
      hold    press and hold the deck: the cards riffle, the shuffle sounds while held, the phone ticks
      cut     swipe the deck into three piles (a tap cuts too), then tap one
      fan     the cards spread in a fan; tap or drag up one card (or three): they slide to their places
      wait    the server draws (POST /api/tarot/draw, the same call and the same daily-card rule as before)
-     flip    tap each card: it turns over and rises, a breath of light
-     read    her reading unrolls on a parchment scroll from the bottom; a reward glints softly
+     flip    tap each card: it turns over and rises, a breath of light; tap a turned card: it lifts toward you, again: back
+     read    her reading unrolls on an aged parchment scroll from the bottom; a reward glints softly
    Back: the scroll closes first, then the scene (main.js walks back into the room). */
 
 const ICON = {
@@ -18,18 +20,14 @@ const ICON = {
   three: '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" class="rim"/><circle cx="50" cy="50" r="39" class="ring"/><rect x="21" y="33" width="17" height="32" rx="2.5" class="glyph" transform="rotate(-12 29 49)"/><rect x="41.5" y="30" width="17" height="34" rx="2.5" class="glyph"/><rect x="62" y="33" width="17" height="32" rx="2.5" class="glyph" transform="rotate(12 71 49)"/></svg>',
   quill: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M19.5 4.5c-6 1-10 5.5-11.5 12l-1.5 3M8 16.5c3.5-.5 6.5-3 8-6.5"/></svg>',
 };
-const N = 22, HOLD_NEED = 1500, PLANE = { tilt: 75, h: .75, w: 1.5, persp: 1.25 };   // the eye at 45 % of the painting: the far edge falls on the velvet's back edge
-const DECK = { u: .5, v: .44 }, PILES = [.3, .5, .7], SLOT_V = .8;
+const N = 22, HOLD_NEED = 1500, PILES = [.32, .5, .68], SLOT_V = .8;
+let PLANE = { front: .875, tilt: 80, h: .857, w: 1.5, persp: 3, oy: .4 }, DECK = { u: .5, v: .45 };   // tarot.json's, once read
 
 export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
   const el = B.el, play = (n, o) => sound && sound.play(n, o);
   const t2 = el("div", "t2"); t2.id = "chTarot"; t2.hidden = true; t2.setAttribute("role", "dialog"); t2.setAttribute("aria-modal", "true");
   root.append(t2);
-  const veils = [
-    { n: "smoke", g: "mid", rect: [0, .26, .5, .34], op: .24, cls: "lv-soft" },     // over the tall candles
-    { n: "fog", g: "near", rect: [0, .64, 1, .36], op: .16, cls: "lv-low lv-drift" },
-  ];
-  const lv = L.createLiving({ B, V, name: "tarot", life, host: t2, conn, veils });
+  const lv = L.createLiving({ B, V, name: "tarot", life, host: t2, conn });   // no veils: the video lives
   const touch = el("div", "t2-touch"), stage = el("div", "t2-stage"), persp = el("div", "t2-persp"), plane = el("div", "t2-plane");
   const say = el("p", "t2-say"), back = el("button", "t2-back"), scroll = el("section", "t2-scroll"), parch = el("div", "t2-ask");
   back.type = "button"; back.innerHTML = ICON.back; say.setAttribute("aria-live", "polite");
@@ -55,12 +53,13 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
   function place() {
     const b = lv.box; if (!b.aw) return;
     Object.assign(stage.style, { left: b.ax + "px", top: b.ay + "px", width: b.aw + "px", height: b.ah + "px" });
-    persp.style.perspective = b.aw * PLANE.persp + "px";
-    PW = b.aw * PLANE.w; PH = b.ah * PLANE.h; CW = b.aw * .2; CH = CW * 1.47;
-    Object.assign(plane.style, { width: PW + "px", height: PH + "px", left: (b.aw - PW) / 2 + "px", transform: `rotateX(${PLANE.tilt}deg)` });
-    for (const [k, v] of [["--cw", CW], ["--ch", CH], ["--pw", PW], ["--ph", PH]]) t2.style.setProperty(k, v + "px");
-    const W = t2.clientWidth;
-    Object.assign(say.style, { left: Math.max(16, b.ax + b.aw * .05) + "px", top: b.ay + b.ah * .17 + "px", width: Math.min(W - 32, b.aw * .4) + "px" });
+    persp.style.perspective = b.aw * PLANE.persp + "px"; persp.style.perspectiveOrigin = `50% ${PLANE.oy * 100}%`;
+    PW = b.aw * PLANE.w; PH = b.ah * PLANE.h; CW = b.aw * .26; CH = CW * 1.47;   // the near edge on the velvet's front edge
+    Object.assign(plane.style, { width: PW + "px", height: PH + "px", left: (b.aw - PW) / 2 + "px", bottom: b.ah * (1 - PLANE.front) + "px", transform: `rotateX(${PLANE.tilt}deg)` });
+    for (const [k, v] of [["--cw", CW], ["--ch", CH], ["--pw", PW], ["--ph", PH], ["--tilt", PLANE.tilt]]) t2.style.setProperty(k, k === "--tilt" ? v + "deg" : v + "px");
+    t2.style.setProperty("--dv", DECK.v);
+    const W = t2.clientWidth, z = (lv.json && lv.json.say) || { x: .05, y: .06, w: .36 };   // her lines: never over her face
+    Object.assign(say.style, { left: Math.max(16, b.ax + b.aw * z.x) + "px", top: Math.max(b.ay + b.ah * z.y, 64) + "px", width: Math.min(W - 32, b.aw * z.w) + "px" });
     layoutCards(true);
   }
   addEventListener("resize", () => { if (!t2.hidden) requestAnimationFrame(place); });
@@ -144,7 +143,7 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
     c.el.addEventListener("pointermove", (e) => { if (drag && drag.c === c && drag.y - e.clientY > 24 && !drag.moved) { drag.moved = true; pull(c); } });
     const end = () => { if (drag && drag.c === c) { c.el.classList.remove("lift"); if (!drag.moved) pull(c); drag = null; } };
     c.el.addEventListener("pointerup", end); c.el.addEventListener("pointercancel", () => { c.el.classList.remove("lift"); drag = null; });
-    c.el.addEventListener("click", () => { if (state === "flip" && c.slot >= 0) flip(c); });
+    c.el.addEventListener("click", () => { if ((state === "flip" || state === "read") && c.slot >= 0) { if (c.flipped) lift(c); else flip(c); } });
     c.el.addEventListener("keydown", (e) => { if (e.key !== "Enter" && e.key !== " ") return; e.preventDefault(); if (state === "fan") pull(c); else if (state === "flip") flip(c); });
   });
   function pull(c) {
@@ -179,6 +178,11 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
     const b = c.el.getBoundingClientRect(), p = lv.toArt(b.left + b.width / 2, b.top + b.height / 2); flashes.push({ x: p.x, y: p.y, at: performance.now() });
     if (picked.every((x) => x.flipped)) { setState("read"); setTimeout(() => { if (state === "read") { speak("t2_read"); openScroll(); } }, B.reduced ? 0 : 2300); }
   }
+  /* a turned card lifts toward the viewer (it faces you, larger, over the table); a second tap lays it back */
+  function lift(c) {
+    if (!c.flipped) return; const up = !c.el.classList.contains("up");
+    picked.forEach((x) => x.el.classList.remove("up")); c.el.classList.toggle("up", up); B.haptic.tap(); play(up ? "pick" : "wipe");
+  }
   /* ── g) the reading on a scroll ── */
   function openScroll() {
     if (!reading) return;
@@ -188,7 +192,7 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
     row.append(again); ink.append(row);
     const n = reading.reward && reading.reward.coins_earned;
     if (n > 0) { const gl = el("span", "t2-glint", `+${n}`); gl.setAttribute("aria-label", `+${n} $AST`); ink.prepend(gl); }
-    scroll.replaceChildren(el("i", "t2-roll"), ink, el("i", "t2-roll low")); scroll.scrollTop = 0;
+    scroll.replaceChildren(ink); scroll.scrollTop = 0;
     scroll.classList.add("on"); play("page"); setTimeout(() => ink.classList.add("on"), 450);
   }
   function closeScroll() { if (!scroll.classList.contains("on")) return false; scroll.classList.remove("on"); play("page"); return true; }
@@ -196,41 +200,28 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
   /* ── reset: back to the tokens ── */
   function reset() {
     gen++; reading = null; picked = []; held = 0; holdAt = 0; t2.classList.remove("riffle", "waiting");
-    for (const c of cards) { c.slot = -1; c.flipped = false; c.card = null; c.pile = 1; c.el.tabIndex = -1; c.el.classList.remove("flipped", "rev", "lift", "slot"); c.img.removeAttribute("src"); }
+    for (const c of cards) { c.slot = -1; c.flipped = false; c.card = null; c.pile = 1; c.el.tabIndex = -1; c.el.classList.remove("flipped", "rev", "lift", "slot", "up"); c.img.removeAttribute("src"); }
     order = cards.slice().sort(() => Math.random() - .5);
     tokens.forEach((t) => t.classList.remove("chosen")); parch.classList.remove("on"); ring.style.setProperty("--p", 0);
     setState("choose"); speak("t2_choose");
   }
 
-  /* ── she and the raven ── */
-  let ravenT = 0, warm = null, head = null;
+  /* ── Medea and the raven: the video's own; a tap on her, a whisper; on the raven, a caw ── */
   lv.ready.then((ok) => {
-    if (!ok) return; const w = lv.imgs.get("woman"), r = lv.imgs.get("raven");
-    if (w) { w.classList.add("t2-woman");
-      const veil = w.cloneNode(); veil.className = "lv-layer t2-veil"; w.after(veil);   // her hood and veil, barely stirring
-      warm = el("i", "t2-warm"); warm.style.cssText = w.style.cssText; warm.style.setProperty("--m", `url("${w.src}")`); veil.after(warm); }
-    if (r) { head = r.cloneNode(); head.className = "lv-layer t2-rhead"; r.after(head); }
-    lv.onTick(() => {   // the candlelight on her follows the candles at her left
-      if (!warm) return; const f = lv.flames.slice(0, 4); if (!f.length) return;
-      warm.style.opacity = (.32 + f.reduce((a, x) => a + (x.k - 1), 0) / f.length * 2.2).toFixed(3);
-    });
+    if (!ok) return; const J = lv.json;
+    if (J.table) PLANE = { ...PLANE, ...J.table }; if (J.deck) DECK = { ...DECK, ...J.deck };
     place();
   });
-  function ravenTurn() { if (!head) return; head.classList.remove("turn"); void head.offsetWidth; head.classList.add("turn"); }
-  function creatures(on) {
-    clearTimeout(ravenT); if (!on || lv.life === "static") return;
-    const next = () => { ravenT = setTimeout(() => { ravenTurn(); next(); }, 6000 + Math.random() * 9000); }; next();
-  }
   let whisper = 0;
   touch.addEventListener("click", (e) => {
     const p = lv.toArt(e.clientX, e.clientY), h = lv.hitAt(p.x, p.y); if (!h) return;
     if (h.id === "woman") { speak("t2_whisper" + (whisper++ % 3 + 1)); play("breath"); }
-    if (h.id === "raven") { ravenTurn(); play("raven", { gain: .5, pan: .5 }); }
+    if (h.id === "raven") play("raven", { gain: .5, pan: .5 });
   });
   back.addEventListener("click", () => { B.haptic.tap(); if (!closeScroll()) onClose(); });
 
   function setTexts() {
-    back.setAttribute("aria-label", T("toRoom")); qIn.placeholder = T("t2_qPh"); qIn.setAttribute("aria-label", T("t2_qPh"));
+    t2.setAttribute("aria-label", T("t2_name")); back.setAttribute("aria-label", T("toRoom")); qIn.placeholder = T("t2_qPh"); qIn.setAttribute("aria-label", T("t2_qPh"));
     tokens[0].setAttribute("aria-label", T("t2_one")); tokens[1].setAttribute("aria-label", T("t2_three"));
     deckZone.setAttribute("aria-label", T("t2_deck")); pileZones.forEach((b, k) => b.setAttribute("aria-label", T("t2_pileN", { n: k + 1 })));
     cards.forEach((c, k) => c.el.setAttribute("aria-label", T("t2_cardN", { n: k + 1 })));
@@ -241,7 +232,7 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
     el: t2, ready: lv.ready, setTexts, living: lv,
     get state() { return state; }, get open() { return !t2.hidden; },
     async show() {
-      if (!t2.hidden) return; t2.hidden = false; lv.show(); await lv.ready; place(); creatures(true);
+      if (!t2.hidden) return; t2.hidden = false; lv.show(); await lv.ready; place();
       if (sound && sound.setScene) sound.setScene("tarot");
       if (state === "off") { reset(); speak("t2_hello"); setTimeout(() => { if (state === "choose") speak("t2_choose"); }, 2800); }
       requestAnimationFrame(() => t2.classList.add("on"));
@@ -249,12 +240,12 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
     /* Back: the scroll first; false = nothing left to close here */
     back() { return closeScroll(); },
     async hide() {
-      if (t2.hidden) return; t2.classList.remove("on"); creatures(false); if (sound && sound.setScene) sound.setScene("room");
+      if (t2.hidden) return; t2.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
       if (holdAt) holdEnd(false); scroll.classList.remove("on");
       await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); t2.hidden = true; lv.hide();
       if (state === "read" || state === "flip" || state === "wait") reset();   // a fresh table next time
     },
     setLife(level) { lv.setLife(level); },
-    dispose() { creatures(false); lv.dispose(); t2.remove(); },
+    dispose() { lv.dispose(); t2.remove(); },
   };
 }
