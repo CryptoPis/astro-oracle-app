@@ -13,7 +13,7 @@
      content hash (?v=), so a phone never keeps an old recording. */
 
 const BUS = { music: .34, amb: .55, sfx: .62 }, DUCK = .4;
-const SCENES = { room: { fire: .55, rain: .38 }, tarot: { fire: .4, rain: .62 } };
+const SCENES = { room: { fire: .55, rain: .38 }, tarot: { fire: .4, rain: .62 }, sphere: { fire: .32, rain: .5 } };
 
 export function createSound({ ctx, B, conn = "ok", files = {} }) {
   const now = () => ctx.currentTime, url = (f) => new URL(`./audio/${f}${new URL(import.meta.url).search}`, import.meta.url).href;
@@ -122,6 +122,7 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
     coin() { [[96, 0], [100, .07], [103, .16]].forEach(([n, at]) => bell(NOTE(n), { gain: .035, at, dur: 1.4, wet: .4 })); },
     wipe() { hiss({ dur: .14, freq: 1400, q: .6, gain: .05, type: "lowpass" }); },
     reveal() { [79, 83, 86, 91].forEach((n, i) => bell(NOTE(n), { gain: .04, at: i * .13, dur: 3.2 })); },
+    chime() { bell(NOTE(86), { gain: .05, dur: 4.2, wet: .85 }); bell(NOTE(93), { gain: .028, at: .14, dur: 3.6, wet: .9 }); },   // the answer, in the glass
     breath() { hiss({ dur: 1.2, freq: 500, type: "lowpass", q: .5, gain: .08, sweep: [[.5, 1400], [1, 400]], attack: .5, wet: .5 }); },
   };
   const GAP = { wipe: 90, whoosh: 280, tap: 60, coin: 200, raven: 4000, purr: 3000 };
@@ -172,6 +173,23 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
       if (on && sfxOn) decode(name).then((b) => { if (!b || dead) { if (!b && !dead && SYN[name]) SYN[name](); return; }
         src = ctx.createBufferSource(); g = ctx.createGain(); src.buffer = b; src.loop = true; g.gain.value = 0; src.connect(g); g.connect(sfx); src.start(); ramp(g.gain, 1, .08); });
       return { stop() { dead = true; if (src) { ramp(g.gain, 0, .15); const s = src; setTimeout(() => { try { s.stop(); } catch {} }, 200); } } };
+    },
+    /* the crystal ball's hum while the hands are on it: a low chord (its body above 250 Hz: a phone's speaker plays it) and
+       a breath of noise, through the effects bus; set(p) swells it, brighter, as the ring fills; stop() fades it */
+    hum() {
+      if (!on || !sfxOn) return { set() {}, stop() {} };
+      const out = ctx.createGain(), lp = ctx.createBiquadFilter(), t = now(); out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(.05, t + .5);
+      lp.type = "lowpass"; lp.frequency.value = 520; lp.Q.value = .8; lp.connect(out); out.connect(sfx);
+      const w = ctx.createGain(); w.gain.value = .35; out.connect(w); w.connect(verbIn);
+      const oscs = [[220, "sine", .5], [330.6, "triangle", .32], [441.2, "sine", .26], [659, "sine", .1]].map(([f, type, a]) => {
+        const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = f; g.gain.value = a; o.connect(g); g.connect(lp); o.start(t); return o; });
+      const n = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), ng = ctx.createGain(); n.buffer = noise; n.loop = true; bp.type = "bandpass"; bp.frequency.value = 700; bp.Q.value = 1.4;
+      ng.gain.value = .25; n.connect(bp); bp.connect(ng); ng.connect(lp); n.start(t);
+      let dead = false;
+      return {
+        set(p) { if (dead) return; ramp(out.gain, .05 + .11 * p, .15); ramp(lp.frequency, 520 + 1500 * p, .15); oscs.forEach((o, i) => ramp(o.frequency, [220, 330.6, 441.2, 659][i] * (1 + .03 * p), .2)); },
+        stop() { if (dead) return; dead = true; ramp(out.gain, 0, .5); setTimeout(() => { oscs.forEach((o) => { try { o.stop(); } catch {} }); try { n.stop(); } catch {} out.disconnect(); }, 650); },
+      };
     },
     names: [...Object.keys(SYN), "raven", "purr"],
     debug() {

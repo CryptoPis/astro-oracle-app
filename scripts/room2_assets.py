@@ -1,6 +1,6 @@
 """Room v2 (the witch's tower room and the tarot ritual): layers, light, sound and video loops from the art references.
     %LOCALAPPDATA%\\astro-tools\\Scripts\\python -m scripts.room2_assets              # everything
-    %LOCALAPPDATA%\\astro-tools\\Scripts\\python -m scripts.room2_assets room         # or: roommap, tarot, audio, video
+    %LOCALAPPDATA%\\astro-tools\\Scripts\\python -m scripts.room2_assets room         # or: roommap, tarot, sphere, audio, video
 Build time only, in a separate tool environment (never an app dependency):
     python -m venv %LOCALAPPDATA%\\astro-tools && %LOCALAPPDATA%\\astro-tools\\Scripts\\pip install numpy pillow opencv-python-headless imageio-ffmpeg
 The originals stay outside the repository (../art-reference, override with ASTRO_ART). Outputs (static/chamber/room2/):
@@ -12,6 +12,8 @@ The originals stay outside the repository (../art-reference, override with ASTRO
 - tarot/tarot.webm + .mp4 + plate.webp, the same way from the tarot loop (video2/tarot2-loop.mp4.mp4: Medea at her table,
   400 x 736 scaled up to 720 wide), but as a ping-pong (forward, then back, eased at both turns: her pose never jumps); tarot.json: her tap areas, the zone of her spoken lines, the velvet's plane (the
   cards lie on it in perspective) and the deck's place.
+- sphere/sphere.webm + .mp4 + plate.webp, the same way (a ping-pong) from the crystal ball loop (video2/sphere-loop.mp4.mp4:
+  Medea behind the glowing ball); sphere.json: her tap areas, the zone of her lines, the ball's circle, the advice's place.
 - audio (static/chamber/audio/): AAC .m4a, loudness-normalised as a phone's speaker plays it (above 250 Hz; the rumble
   under the drone, the fire and the purr cut); the music and the ambience loops seamless (the seam is
   crossfaded), the music 90-150 s; audio.json lists them. Video (static/chamber/room2/video/): short seamless loops on
@@ -324,9 +326,11 @@ def video():
 #   edge: 5% comes off the top, the bottom and the right, nothing off the left (the moon window and the cat stay whole)
 # - the tarot table (Medea): 400 x 736, no mark: scaled up (lanczos, a light unsharp, a fine film grain over the
 #   upscale's smoothness)
+# - the crystal ball (Medea, Google Veo): 720 x 1280 already, no mark; its sound track is dropped (every scene is muted)
 SCENE_VIDEOS = {
     "room": (ART / "video2" / "room2-loop.mp4.mp4", "crop=iw*.95:ih*.9:0:ih*.05,scale=720:-2:flags=lanczos", .7, 3 * 1024 * 1024, "crossfade"),
     "tarot": (ART / "video2" / "tarot2-loop.mp4.mp4", "scale=720:-2:flags=lanczos,unsharp=5:5:.55:5:5:0,noise=c0s=3:c0f=t", .8, int(2.5 * 1024 * 1024), "pingpong"),
+    "sphere": (ART / "video2" / "sphere-loop.mp4.mp4", "scale=720:-2:flags=lanczos", .8, int(2.5 * 1024 * 1024), "pingpong"),
 }
 SCENE_FPS = 24   # both sources' real frame rate (the room's 121 distinct frames in 5 s are stamped 60): more would only repeat
 TURN_EASE = 4    # pingpong: frames over which the playhead slows to a stop at each end, and sets off again
@@ -454,12 +458,28 @@ def tarot():
     print("tarot.json", j["size"])
 
 
+# the crystal ball (Medea behind it), set by hand over its loop's first frame (sphere/plate.webp, 0..1 units of the frame)
+SPHERE_HOT = {"woman": (.21, .20, .78, .50), "raven": (.79, .10, .97, .20)}   # a tap: she whispers; the raven caws
+SPHERE_SAY = dict(x=.03, y=.21, w=.33)    # her lines: the window at her right (our left), under the moon, never over her hood
+SPHERE_BALL = dict(x=.507, y=.652, r=.178)   # the glass (x 235-495, y 714-958 px of 720 x 1280); r in frame widths
+SPHERE_ANSWER = dict(y=.855, w=.74)       # under the ball and its stand: the advice's parchment (top edge, width)
+
+
+def sphere():
+    vid = scene_video("sphere")
+    W, H = vid["w"], vid["h"]
+    hot = [dict(id=k, x=b[0], y=b[1], w=r4(b[2] - b[0]), h=r4(b[3] - b[1]), station=None) for k, b in SPHERE_HOT.items()]
+    j = dict(size=[W, H], plate="plate.webp", lq="plate-lq.webp", video=vid, layers=[], hotspots=hot, flames=[],   # its candles are real
+             say=SPHERE_SAY, ball=SPHERE_BALL, answer=SPHERE_ANSWER)
+    (OUT / "sphere.json").write_text(json.dumps(j, separators=(",", ":")), encoding="utf-8")
+    print("sphere.json", j["size"])
+
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    what = sys.argv[1:] or ["room", "tarot", "audio", "video"]
+    what = sys.argv[1:] or ["room", "tarot", "sphere", "audio", "video"]
     for w in what:
-        {"room": room, "roommap": room_map, "tarot": tarot, "audio": audio, "video": video}[w]()
+        {"room": room, "roommap": room_map, "tarot": tarot, "sphere": sphere, "audio": audio, "video": video}[w]()
 
 
 if __name__ == "__main__":

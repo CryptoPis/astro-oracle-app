@@ -55,6 +55,7 @@ and `static/chamber/audio/`. Only processed copies enter the repository; the ori
 |---|---|---|---|
 | The room: a seamless video loop (WebM VP9 + MP4 H.264, muted) + its first frame as the poster; tap areas, glow shapes, flames/eyes data | `static/chamber/room2/room/`, `room.json` | `video2/room2-loop.mp4.mp4` (the project's own AI-animated room, made with Dreamina; its marks cropped off (top, bottom, right), audio dropped) | own |
 | The tarot table (Medea): a seamless video loop (WebM VP9 + MP4 H.264, muted) + its first frame as the poster; tap areas, her lines' zone, the velvet's plane | `static/chamber/room2/tarot/`, `tarot.json` | `video2/tarot2-loop.mp4.mp4` (the project's own AI-animated scene; audio dropped, scaled up to 720 wide) | own |
+| The crystal ball (Medea): a ping-pong video loop (WebM VP9 + MP4 H.264, muted) + its first frame as the poster; tap areas, her lines' zone, the ball's circle, the advice's place | `static/chamber/room2/sphere/`, `sphere.json` | `video2/sphere-loop.mp4.mp4` (the project's own AI-animated scene, made with Google Veo, 720 x 1280, no mark; audio dropped) | own |
 
 ### Sound (Pixabay; every file under the Pixabay Content License, https://pixabay.com/service/license-summary/)
 

@@ -29,11 +29,11 @@ def inside(p, h):
 
 
 def test_both_scenes_are_video_loops_over_their_posters():
-    for name, size, cap in (("room", [720, 1212], 3 * 1024 * 1024), ("tarot", [720, 1324], 2.5 * 1024 * 1024)):
+    for name, size, cap in (("room", [720, 1212], 3 * 1024 * 1024), ("tarot", [720, 1324], 2.5 * 1024 * 1024), ("sphere", [720, 1280], 2.5 * 1024 * 1024)):
         j = scene(name)
         assert j["size"] == size and j["layers"] == [] and "hit" not in j, name
         v = j["video"]
-        assert v["file"] == name and [v["w"], v["h"]] == size and v["fps"] <= 30 and 3 < v["dur"] < (13 if v.get("loop") == "pingpong" else 7)
+        assert v["file"] == name and [v["w"], v["h"]] == size and v["fps"] <= 30 and 3 < v["dur"] < (17 if v.get("loop") == "pingpong" else 7)
         for ext in ("webm", "mp4"):
             f = R2 / name / f"{name}.{ext}"
             assert f.exists() and 100_000 < f.stat().st_size <= cap, f
@@ -132,7 +132,7 @@ def test_the_slice_downloads_under_5_mb_and_the_originals_stay_outside():
     src = (ROOT / "scripts" / "room2_assets.py").read_text(encoding="utf-8")
     videos_block = src[src.index("VIDEOS = {"):src.index("MAX_VIDEO")]
     assert "istockphoto" not in videos_block.split("# inspected")[0]   # paid previews are never used
-    originals = ("room2-full.png", "room2-empty.png", "tarot2-full.png", "tarot2-empty.png", "room2-loop.mp4.mp4", "tarot2-loop.mp4.mp4")
+    originals = ("room2-full.png", "room2-empty.png", "tarot2-full.png", "tarot2-empty.png", "room2-loop.mp4.mp4", "tarot2-loop.mp4.mp4", "sphere-loop.mp4.mp4")
     assert not [p for n in originals for p in ROOT.rglob(n)]   # the originals never enter the repo
     assert "Pixabay" in (ROOT / "docs" / "ASSETS.md").read_text(encoding="utf-8")
 
@@ -191,7 +191,7 @@ def test_back_goes_tarot_scroll_then_room_and_a_missing_painting_falls_back():
     assert "if (state.tarot) { if (!(tarot2 && tarot2.back())) closeTarot(); return true; }" in main
     assert 'if (id === "tarot") return openTarot();' in main and main.count('if (id === "tarot") return openTarot();') == 2
     assert "if (rview && !state.room && !state.panel && !state.stage && !engine.focused) { goRoom(); return true; }" in main
-    assert "const show = state.tarot || state.panel" in main
+    assert "const show = state.tarot || state.sphere || state.panel" in main
     assert "if (r === false) { rview.dispose(); rview = null; }" in main and "function dropRoom()" in main
     assert '.catch((e) => { console.warn("room view", e); return null; })' in main
     assert 'conn === "save"' in main and '"static"' in main   # Data Saver, weak phones and reduced motion: the still painting
@@ -216,11 +216,12 @@ def test_room2_texts_in_three_languages():
     for lang in ("ka", "en", "ru"):
         i = src.index(f"\n  {lang}: {{")
         j = src.index("\n  },", i)
-        keys[lang] = dict(re.findall(r'((?:t2|obj)_\w+|sound(?:On|Off)): "([^"]+)"', src[i:j]))
-    assert keys["ka"].keys() == keys["en"].keys() == keys["ru"].keys() and len(keys["en"]) >= 27
-    used = set(re.findall(r'"((?:t2|obj)_\w+)"', (CH / "tarot2.js").read_text(encoding="utf-8") + (CH / "room2.js").read_text(encoding="utf-8")))
+        keys[lang] = dict(re.findall(r'((?:t2|s2|obj)_\w+|sound(?:On|Off)): "([^"]+)"', src[i:j]))
+    assert keys["ka"].keys() == keys["en"].keys() == keys["ru"].keys() and len(keys["en"]) >= 27 + 24
+    used = set(re.findall(r'"((?:t2|s2|obj)_\w+)"', "".join((CH / f).read_text(encoding="utf-8") for f in ("tarot2.js", "room2.js", "sphere2.js"))))
     used |= {f"t2_whisper{i}" for i in (1, 2, 3)} | {"obj_cat", "obj_raven"} | {f"t2_s_{k}" for k in ("ask", "hold", "cut", "draw", "flip")}
-    assert used - {"t2_whisper", "t2_s_"} <= set(keys["en"]), used - set(keys["en"])
+    used |= {f"s2_whisper{i}" for i in (1, 2, 3)} | {f"s2_s_{k}" for k in ("ask", "hold", "answer")} | {f"s2_t_{k}" for k in ("yes", "wait", "no")}
+    assert used - {"t2_whisper", "t2_s_", "s2_whisper", "s2_s_", "s2_t_"} <= set(keys["en"]), used - set(keys["en"])
     assert all(re.search("[Ⴀ-ჿ]", v) for v in keys["ka"].values()) and all(re.search("[Ѐ-ӿ]", v) for v in keys["ru"].values())
 
 
@@ -228,11 +229,11 @@ def test_modules_load_in_node():
     node = shutil.which("node")
     if not node:
         return
-    for m in ("living", "room2", "tarot2", "sound"):
+    for m in ("living", "room2", "tarot2", "sphere2", "sound"):
         js = f"import({json.dumps((CH / f'{m}.js').as_uri())}).then((x) => console.log(Object.keys(x).join(',')))"
         r = subprocess.run([node, "--input-type=module", "-e", js], capture_output=True, text=True, timeout=30)
         assert r.returncode == 0, r.stderr
-        assert {"living": "createLiving", "room2": "createRoom2", "tarot2": "createTarot2", "sound": "createSound"}[m] in r.stdout
+        assert {"living": "createLiving", "room2": "createRoom2", "tarot2": "createTarot2", "sphere2": "createSphere2", "sound": "createSound"}[m] in r.stdout
 
 
 def test_tarot_loop_is_a_pingpong_and_the_cards_lie_still():
@@ -271,7 +272,7 @@ def test_room_walks_straight_into_medea():
     main = (CH / "main.js").read_text(encoding="utf-8")
     liv = (CH / "living.js").read_text(encoding="utf-8")
     t = (CH / "tarot2.js").read_text(encoding="utf-8")
-    assert 'if (h.station === "tarot") return into(h);' in room and "lv.dolly(x, y, 1, 1050, 0)" in room and "const ok = await onPick(h.station)" in room
+    assert "if (SCENES.has(h.station)) return into(h);" in room and "lv.dolly(x, y, 1, 1050, 0)" in room and "const ok = await onPick(h.station)" in room
     assert "function dolly(x, y, dir, ms = 1050, veil = 1)" in liv and "dol.v * Math.max(0, (dol.p - .55) / .45)" in liv
     assert 'if (id === "tarot") return openTarot();' in main and "setTimeout(() => tarotScene()" in main
     assert main.index("if (state.tarot) await t.show();") < main.index('if (state.room) { state.room = false; root.classList.remove("room-on"); rview.hide(); }')
@@ -319,4 +320,49 @@ def test_tarot_deck_dark_antique_and_new_deck_support():
         assert f.exists() and f.stat().st_size <= 100 * 1024, n
     script = (ROOT / "scripts" / "tarot_deck_assets.py").read_text(encoding="utf-8")
     assert "SIZE = (600, 1000)" in script and "CAP = 90 * 1024" in script and '"wheel_of_fortune"' in script and '"hanged_man"' in script
+
+
+def test_the_crystal_ball_is_set_over_its_video():
+    j = scene("sphere")
+    assert j["video"]["loop"] == "pingpong" and j["flames"] == []   # its candles are real; first and last frames differ
+    b, hot = j["ball"], {h["id"]: h for h in j["hotspots"]}
+    assert abs(b["x"] - .507) < .02 and abs(b["y"] - .652) < .02 and .15 < b["r"] < .2   # the glass, measured on the first frame
+    assert set(hot) == {"woman", "raven"} and not inside({"x": b["x"], "y": b["y"]}, hot["woman"])   # the glass is its own button
+    assert box(hot["raven"])[1] < box(hot["woman"])[1] and box(hot["raven"])[3] <= box(hot["woman"])[1] + .001   # never overlapping
+    say = j["say"]; face = (.40, .27, .62, .45)   # her lines: in the window beside her, never over her hood or face
+    assert say["x"] + say["w"] <= face[0] and say["y"] > .19 and j["answer"]["y"] > b["y"] + b["r"] * 720 / 1280 + .02   # the advice under the glass
+    src = (ROOT / "scripts" / "room2_assets.py").read_text(encoding="utf-8")
+    assert '"sphere": (ART / "video2" / "sphere-loop.mp4.mp4", "scale=720:-2:flags=lanczos", .8, int(2.5 * 1024 * 1024), "pingpong")' in src
+    assert '"-an"' in src   # every scene is muted: the source's sound track is dropped
+
+
+def test_the_room_walks_into_the_ball():
+    room = (CH / "room2.js").read_text(encoding="utf-8")
+    main = (CH / "main.js").read_text(encoding="utf-8")
+    assert 'const SCENES = new Set(["tarot", "sphere"]);' in room and "if (SCENES.has(h.station)) return into(h);" in room
+    assert 'h.station === "sphere" && lv.json.ball ? lv.json.ball' in room   # the walk aims at the glass itself
+    assert 'if (id === "sphere") return openSphere();' in main and main.count('return openSphere();') == 2   # from the room and from the list
+    assert main.index("if (state.sphere) await s.show();") < main.index('if (state.room) { state.room = false; root.classList.remove("room-on"); rview.hide(); }   // only now')
+    assert "setTimeout(() => sphereScene().catch(() => { sphereP = null; }), 3400)" in main   # made while the room idles
+    assert "if (state.sphere) { closeSphere(); return true; }" in main and "state.tarot || state.sphere || state.panel" in main
+    assert "if (state.tarot) closeTarot(false); if (state.sphere) closeSphere(false);" in main
+
+
+def test_the_sphere_ritual_states_limit_and_sound():
+    s = (CH / "sphere2.js").read_text(encoding="utf-8")
+    css = (CH / "chamber.css").read_text(encoding="utf-8")
+    snd = (CH / "sound.js").read_text(encoding="utf-8")
+    assert 'L.createLiving({ B, V, name: "sphere", life, host: s2, conn, camera: false });' in s
+    assert 'const STEPS = ["ask", "hold", "answer"], DONE = { ask: 0, hold: 1, reveal: 2, limit: 2, answer: 3 };' in s   # three moons
+    for st in ("ask", "hold", "reveal", "answer", "limit"):
+        assert f'setState("{st}")' in s, st
+    assert 'B.api("POST", "/api/sphere", { question })' in s and 'e.code === "daily_quota"' in s and 'B.store.set("astro.s2Limit", B.todayKey())' in s
+    assert "fingers.size >= 2 ? 1.5 : 1" in s and "orb.setPointerCapture(e.pointerId)" in s   # one finger or two
+    assert "c.clip()" in s and "spin += dt * (.18 + 4.2 * energy * energy)" in s   # the mist turns inside the glass, faster as it warms
+    assert 'play("chime")' in s and "sound.hum()" in s and "hum.set(p)" in s
+    assert 'yes: ["255,226,160", "255,176,70"]' in s and '.s2-ans[data-tone="no"] { color: #ffe4e4; --g1: rgba(230,60,70,.9)' in css
+    assert 'g: "hold", at: [orb], k: "s2_h_hold"' in s and 'g: "tap", at: [parch], k: "s2_h_ask"' in s   # the ghost hand
+    assert ".s2.dim .s2-dim { opacity: 1; }" in css and "@keyframes s2-rise" in css
+    assert "sphere: { fire: .32, rain: .5 }" in snd and "chime() {" in snd and "hum() {" in snd
+    assert "if (!on || !sfxOn) return { set() {}, stop() {} };" in snd   # the effects switch silences the hum
 

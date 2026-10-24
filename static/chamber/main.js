@@ -97,6 +97,7 @@ export async function start(B) {
      the tarot ritual hold this proxy from the start */
   let soundMod = null, actx = null, soundLoading = null, sceneNow = "room";
   const sound = { play(n, o) { if (soundMod) soundMod.play(n, o); }, hold(n) { return soundMod ? soundMod.hold(n) : { stop() {} }; },
+    hum() { return soundMod ? soundMod.hum() : { set() {}, stop() {} }; },
     setScene(s) { sceneNow = s; if (soundMod) soundMod.setScene(s); } };
 
   /* ── the Room (the start screen, room2.js): the living painting of the tower room, its objects open the stations.
@@ -111,7 +112,7 @@ export async function start(B) {
   let rview = null, engineWarm = false;
 
   /* ── engine ── */
-  const state = { station: null, panel: false, compass: false, intro: false, busy: 0, opening: false, room: false, tarot: false };
+  const state = { station: null, panel: false, compass: false, intro: false, busy: 0, opening: false, room: false, tarot: false, sphere: false };
   let engine = null;
   const ctx = {
     STATIONS, STEP, host: $("#chStage"), forced: !!choice.forced,
@@ -169,7 +170,7 @@ export async function start(B) {
     if (engine.tier !== "full") return; console.warn("chamber: switching to the light version", why);
     if (why === "slow") B.store.set("astro.chSlow", V);   // High and Medium were both too slow: remembered for this build only
     liteWhy = why; const old = engine; html.dataset.ctier = "lite"; engine = await makeEngine("lite"); old.dispose(); if (zodiac) { zodiac.dispose(); zodiac = null; } refreshNew(); plaque();
-    if (rview) rview.setLife(lifeLevel()); if (tarot2) tarot2.setLife(lifeLevel()); rest();
+    if (rview) rview.setLife(lifeLevel()); if (tarot2) tarot2.setLife(lifeLevel()); if (sphere2) sphere2.setLife(lifeLevel()); rest();
   }
 
   /* ── the Room: in, out ── */
@@ -190,6 +191,7 @@ export async function start(B) {
      tarot table opens the tarot ritual */
   function pickFromRoom(id) {
     if (id === "tarot") return openTarot();   // the Room stays under her scene until it has faded in
+    if (id === "sphere") return openSphere();
     if (id !== "profile") { state.room = false; root.classList.remove("room-on"); engine.pause(false); }
     open(id);
   }
@@ -206,7 +208,7 @@ export async function start(B) {
     return tarotP;
   }
   async function openTarot() {
-    if (state.tarot) return; state.tarot = true;
+    if (state.tarot) return; if (state.sphere) closeSphere(false); state.tarot = true;
     closeCompass(); if (B.S.sheetOpen && B.Sheet) B.Sheet.close();
     if (state.panel || state.stage || engine.focused) await closeAll();
     B.store.set("astro.chSeen.tarot", B.todayKey());
@@ -221,6 +223,31 @@ export async function start(B) {
     if (!state.tarot) return; state.tarot = false; syncBack();
     const hid = tarot2 ? tarot2.hide() : null;
     if (toRoom && rview) showRoom({ instant: true }); else engine.pause(false);   // under her fading scene, at once
+    await hid; rest(); syncBack();
+  }
+  /* ── the crystal ball (sphere2.js): Medea's second scene, the same way: made while the Room idles (after hers at the
+     table), a tap on the ball walks in and crossfades straight into it; Back walks back out into the Room ── */
+  let sphere2 = null, sphereP = null;
+  if (rview) rview.ready.then((ok) => { if (ok) setTimeout(() => sphereScene().catch(() => { sphereP = null; }), 3400); });
+  function sphereScene() {
+    if (!sphereP) sphereP = Promise.all([load("sphere2"), load("living")])
+      .then(([M, L]) => (sphere2 = M.createSphere2({ root, B, T, V, L, life: lifeLevel(), conn, sound, onClose: () => closeSphere() })));
+    return sphereP;
+  }
+  async function openSphere() {
+    if (state.sphere) return; if (state.tarot) closeTarot(false); state.sphere = true;
+    closeCompass(); if (B.S.sheetOpen && B.Sheet) B.Sheet.close();
+    if (state.panel || state.stage || engine.focused) await closeAll();
+    engine.pause(true); syncBack();
+    try { const s = await sphereScene(); if (state.sphere) await s.show(); }
+    catch (e) { console.warn("sphere scene", e); state.sphere = false; if (rview) showRoom(); else engine.pause(false); syncBack(); return false; }
+    if (state.room) { state.room = false; root.classList.remove("room-on"); rview.hide(); }   // only now: under its fade only the Room is seen
+    syncBack(); return true;
+  }
+  async function closeSphere(toRoom = true) {
+    if (!state.sphere) return; state.sphere = false; syncBack();
+    const hid = sphere2 ? sphere2.hide() : null;
+    if (toRoom && rview) showRoom({ instant: true }); else engine.pause(false);
     await hid; rest(); syncBack();
   }
   function dropRoom() {   // the painting failed after all: the room as before
@@ -259,7 +286,7 @@ export async function start(B) {
       b.append(seal, art, txt, price, dot); b.addEventListener("click", () => { closeCompass(); open(s.id); }); return b; }));
     plaque(); refreshNew();
     if (zodiac) zodiac.setTexts(B.SIGNS.map((s) => `${B.g(s)} ${B.sname(s)}`));
-    if (tarot2) tarot2.setTexts();
+    if (tarot2) tarot2.setTexts(); if (sphere2) sphere2.setTexts();
   }
 
   /* ── "something new today" glow ── */
@@ -314,13 +341,14 @@ export async function start(B) {
     if (state.compass) { closeCompass(); return true; }
     if (state.intro) { endIntro(); return true; }
     if (state.tarot) { if (!(tarot2 && tarot2.back())) closeTarot(); return true; }
+    if (state.sphere) { closeSphere(); return true; }
     // panel -> station (the app's go("home") closes it) -> the Room; never out of the app before the Room
     if (rview && !state.room && !state.panel && !state.stage && !engine.focused) { goRoom(); return true; }
     if (!state.panel && !engine.focused && engine.up) { engine.lookUp(false); return true; }
     return false;   // the app then calls go("home"), which closes everything
   };
   function syncBack() {
-    const show = state.tarot || state.panel || state.compass || (!state.room && (!!engine.focused || engine.up || !!rview));
+    const show = state.tarot || state.sphere || state.panel || state.compass || (!state.room && (!!engine.focused || engine.up || !!rview));
     try { if (show) tg.BackButton.show(); else tg.BackButton.hide(); } catch {}
   }
 
@@ -386,7 +414,8 @@ export async function start(B) {
   async function open(id) {
     if (state.opening) return; const s = byId(id); if (!s) return;
     if (id === "tarot") return openTarot();   // the ritual replaces the table's stage and panel
-    if (state.tarot) closeTarot(false);
+    if (id === "sphere") return openSphere();   // so does Medea's ball
+    if (state.tarot) closeTarot(false); if (state.sphere) closeSphere(false);
     state.opening = true; B.haptic.tap(); sound.play(OPEN_FX[id] || "pick");
     oneSheet("station");   // one sheet at a time: the list of practices and a bottom sheet close first
     if (id !== "profile") leaveRoom();   // e.g. chosen from the compass over the Room (the profile opens over the Room)
@@ -407,7 +436,7 @@ export async function start(B) {
 
   /* the room is covered: a panel, a stage, the list of practices, the first-visit card, a bottom sheet or the birth-date
      sheet. Then the room's own overlays (the dome's labels, a stage's chips and glyphs) never show over or through it */
-  function covered() { return state.room || state.tarot || state.panel || !!state.stage || state.compass || state.intro || !!B.S.sheetOpen || !!B.S.onboarding; }
+  function covered() { return state.room || state.tarot || state.sphere || state.panel || !!state.stage || state.compass || state.intro || !!B.S.sheetOpen || !!B.S.onboarding; }
 
   /* ── compass (direct access, also for screen readers) ── */
   /* only one sheet is ever open: the list of practices, a station's panel (or stage) and a bottom sheet (a planet) close
@@ -485,7 +514,7 @@ export async function start(B) {
 
   // scripts (demo only) can drive the chamber
   if (B.S.demo) window.__chamber = { open, close: () => B.go("home"), turn: (i) => engine.turnTo(i), up: (on) => engine.lookUp(on), get engine() { return engine; },
-    compass: () => openCompass(), room: () => goRoom(), get roomView() { return rview; }, get tarot2() { return tarot2; }, tarotScene, state, tier: () => engine.tier, why: () => liteWhy, STATIONS, get sound() { return soundMod; }, get audio() { return actx; } };
+    compass: () => openCompass(), room: () => goRoom(), get roomView() { return rview; }, get tarot2() { return tarot2; }, tarotScene, get sphere2() { return sphere2; }, sphereScene, state, tier: () => engine.tier, why: () => liteWhy, STATIONS, get sound() { return soundMod; }, get audio() { return actx; } };
   performance.mark("chamber-ready");
   return { tier: engine.tier };
 }

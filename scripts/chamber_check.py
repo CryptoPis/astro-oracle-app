@@ -62,7 +62,7 @@ def smoke(page, cdp, tier, errors):
             page.wait_for_timeout(350)
             page.click(f"#chList .ch-item[data-id='{sid}']")
             page.wait_for_timeout(1700)
-            opened = page.evaluate("document.getElementById('scroller').classList.contains('ch-open') || !!window.__chamber.state.stage || window.__chamber.state.tarot")
+            opened = page.evaluate("document.getElementById('scroller').classList.contains('ch-open') || !!window.__chamber.state.stage || window.__chamber.state.tarot || window.__chamber.state.sphere")
             if not opened:
                 fails.append(f"{tier}: {sid} did not open")
             page.evaluate("window.__astro.back()")
@@ -70,19 +70,28 @@ def smoke(page, cdp, tier, errors):
             if page.evaluate("!!window.__chamber.state.stage"):     # a stage: the first back closed its panel only
                 page.evaluate("window.__astro.back()")
                 page.wait_for_timeout(1300)
-            closed = page.evaluate("!document.getElementById('scroller').classList.contains('ch-open') && !window.__chamber.engine.focused && !window.__chamber.state.tarot")
+            closed = page.evaluate("!document.getElementById('scroller').classList.contains('ch-open') && !window.__chamber.engine.focused && !window.__chamber.state.tarot && !window.__chamber.state.sphere")
             if not closed:
                 fails.append(f"{tier}: {sid} did not close with back")
         if rnd == 0:
-            if tier == "full":   # jumping from the tarot ritual straight to another station must end the ritual
+            if tier == "full":   # jumping from the tarot ritual straight to Medea's ball must end the ritual; then one whole ball ritual
+                from scripts.chamber_videos import sphere_flow
                 page.evaluate("window.__chamber.open('tarot')")
                 page.wait_for_timeout(2500)
                 page.evaluate("window.__chamber.open('sphere')")
                 page.wait_for_timeout(2600)
-                if page.evaluate("window.__chamber.state.tarot || !document.getElementById('chTarot').hidden") or not page.evaluate("!!window.__chamber.state.stage"):
+                if page.evaluate("window.__chamber.state.tarot || !document.getElementById('chTarot').hidden") or not page.evaluate("window.__chamber.state.sphere"):
                     fails.append(f"{tier}: the tarot ritual survived a jump to the sphere")
+                try:
+                    sphere_flow(page, opened=True)
+                    if not page.evaluate("document.querySelector('.s2-ans').textContent.length > 3 && document.querySelector('.s2-adv').classList.contains('on')"):
+                        fails.append(f"{tier}: the ball gave no answer")
+                except Exception as e:   # noqa: BLE001 - a timeout fails the check, not the script
+                    fails.append(f"{tier}: the ball ritual stalled: {e}")
                 page.evaluate("window.__astro.back()")
                 page.wait_for_timeout(1500)
+                if page.evaluate("window.__chamber.state.sphere || !document.getElementById('chSphere').hidden"):
+                    fails.append(f"{tier}: back did not leave the ball")
             before = heap(page, cdp)   # after a warm-up: every object has been drawn once (GPU uploads are lazy)
     after = heap(page, cdp)
     grow = (after["heap"] - before["heap"]) / max(1, before["heap"])

@@ -4,7 +4,8 @@
     python -m scripts.chamber_videos                 # every scene -> dist/motion/chamber/*.webm
     python -m scripts.chamber_videos tour tarot      # only some scenes
     python -m scripts.chamber_videos room2           # Room v2: idle room, tap the table, the ritual -> dist/motion/room2/
-                                                     # (+ room2-transition: the walk into Medea's scene, checked frame by frame)
+                                                     # (+ room2-transition: the walk into Medea's scene, checked frame by frame;
+                                                     #  room2-sphere: a tap on the crystal ball, the walk into the glass, its ritual)
     python -m scripts.chamber_videos --shots         # screenshots of every station -> dist/screens/chamber/
 
 Swipes are real pointer drags, so inertia and the settle are what a finger produces.
@@ -166,6 +167,37 @@ TX_WATCH = r"""(() => { window.__tx = []; const t0 = performance.now(); const f 
   if (now - t0 < 2600) requestAnimationFrame(f); }; requestAnimationFrame(f); })()"""
 
 
+def scene_room2_sphere(page):
+    """Room v2: the room idle, a real tap on the crystal ball, the walk into the glass (every frame covered by the room or
+    her scene: saved beside the video), then one whole ritual at Medea's ball, the ghost hand caught mid-gesture."""
+    import json
+    n = [0]
+    def shot(name):
+        n[0] += 1; page.screenshot(path=str(SHOTS2 / f"sphere-{n[0]:02d}-{name}.png"))
+    SHOTS2.mkdir(parents=True, exist_ok=True)
+    page.wait_for_function("window.__chamber.roomView && window.__chamber.state.room", timeout=20000)
+    page.wait_for_function("window.__chamber.sphere2 && window.__chamber.sphere2.living.json", timeout=20000)   # made while the room idles
+    page.wait_for_timeout(2500)
+    x, y = page.evaluate("""(() => { const r = window.__chamber.roomView.living, b = r.json.ball, p = r.toScreen(b.x, b.y); return [p.x, p.y]; })()""")
+    page.evaluate(TX_WATCH.replace("'chTarot'", "'chSphere'"))
+    tap(page, x, y)                                                       # the ball glows, the camera walks into the glass
+    page.wait_for_timeout(700); shot("dolly")
+    page.wait_for_timeout(2200)
+    tx = page.evaluate("window.__tx")
+    bad = [f for f in tx if f["room"] < .999 and f["tarot"] < .999]       # "tarot": the scene's opacity (here: the ball's)
+    posters = sorted({f["poster"] for f in tx if f["tarot"] > 0}); dark = max(f["veil"] for f in tx)
+    out = DIST / "motion" / "room2" / "room2-sphere-transition.json"; out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({"frames": len(tx), "uncovered": bad, "veil_max": dark, "posters": posters, "log": tx}, indent=1), encoding="utf-8")
+    print(f"sphere transition: {len(tx)} frames, uncovered {len(bad)}, veil max {dark:.2f}, posters {posters}")
+    def hint(name):   # the ghost hand, mid-gesture
+        page.wait_for_selector("#chSphere .t2-hint.on", timeout=8000)
+        page.wait_for_function("+getComputedStyle(document.querySelector('#chSphere .t2-hand')).opacity > .95", timeout=8000, polling="raf")
+        page.wait_for_timeout(250); shot("hint-" + name)
+    sphere_flow(page, opened=True, shot=shot, hint=hint)
+    page.wait_for_timeout(8000); shot("again-hint")                       # untouched: the hand shows the touch that asks again
+    back(page); page.wait_for_timeout(1800); shot("back-in-room")
+
+
 def scene_room2_transition(page):
     """Room v2: the room idle (Medea's scene made under it meanwhile), a tap on the tarot table, the walk in. Every frame of the way the
     Room or her scene covers the screen whole (nothing behind them, no old plate, no black), her poster is her own; saved beside the video."""
@@ -188,6 +220,36 @@ def scene_room2_transition(page):
     page.wait_for_timeout(1500)
 
 
+def sphere_flow(page, opened=False, shot=None, hint=None, question="ხვალ გამიმართლებს?"):
+    """Medea's crystal ball (sphere2.js) by hand: the question on the parchment, the hands held on the glass until the ring
+    is full (the mist swirls, the hum swells), let go: the flash, the answer rising, her line, the advice unrolling."""
+    shot = shot or (lambda name: None)
+    if not opened:
+        page.evaluate("window.__chamber.open('sphere')")
+    page.wait_for_function("window.__chamber.sphere2 && window.__chamber.sphere2.state === 'ask'", timeout=20000)
+    page.wait_for_timeout(900)
+    if hint:
+        hint("ask")
+    shot("ask")
+    page.click(".s2-ask .t2-q")
+    page.keyboard.type(question, delay=45)
+    page.wait_for_timeout(500); shot("question")
+    page.click(".s2-keep")
+    page.wait_for_function("window.__chamber.sphere2.state === 'hold'", timeout=5000)
+    if hint:
+        hint("hold")
+    b = page.evaluate("window.__chamber.sphere2.ball")
+    page.mouse.move(b["x"] + 6, b["y"] + 10); page.mouse.down()           # the hands on the glass
+    page.wait_for_timeout(1300); shot("hands")
+    page.wait_for_function("document.querySelector('.s2-orb').classList.contains('full')", timeout=6000)
+    page.wait_for_timeout(400); shot("ring-full")
+    page.mouse.up()                                                       # let go: the flash
+    page.wait_for_timeout(260); shot("flash")
+    page.wait_for_function("window.__chamber.sphere2.state === 'answer'", timeout=10000)
+    page.wait_for_timeout(1800); shot("answer")
+    page.wait_for_timeout(1500)
+
+
 def scene_tarot(page):
     tarot_flow(page, three=True)
 
@@ -197,21 +259,7 @@ def scene_tarot_reversed(page):
 
 
 def scene_sphere(page):
-    page.evaluate("window.__chamber.open('sphere')")
-    page.wait_for_function("window.__chamber.state.stage && window.__chamber.state.stage.debug")
-    page.wait_for_timeout(1400)
-    page.fill(".ch-q", "გამიმართლებს ხვალ?")
-    page.wait_for_timeout(900)
-    b = dbg(page)["ball"]
-    page.mouse.move(b["x"] - 50, b["y"] - 30)
-    page.mouse.down()
-    import math
-    for i in range(70):                                            # a finger wiping round and round
-        a = i / 6
-        page.mouse.move(b["x"] + math.cos(a) * 55, b["y"] + math.sin(a) * 40)
-        page.wait_for_timeout(22)
-    page.mouse.up()
-    page.wait_for_timeout(6500)
+    sphere_flow(page)
 
 
 def scene_gift(page):
@@ -355,10 +403,7 @@ def scene_full(page):
     swipe(page, 170); page.wait_for_timeout(1300)
     tarot_flow(page, three=False)                                      # the card of the day, by hand
     back(page); page.wait_for_timeout(700); back(page); page.wait_for_timeout(1500)
-    open_and_wait(page, "sphere", 2000)                                # the ball: wipe the mist
-    b = dbg(page)["ball"]; page.mouse.move(b["x"] - 50, b["y"]); page.mouse.down()
-    for i in range(55): a = i / 6; page.mouse.move(b["x"] + math.cos(a) * 55, b["y"] + math.sin(a) * 40); page.wait_for_timeout(20)
-    page.mouse.up(); page.wait_for_timeout(4200)
+    sphere_flow(page)                                                  # Medea's ball: the hands on the glass
     back(page); page.wait_for_timeout(1500)
     swipe(page, 0, -220); page.wait_for_timeout(1800)                  # the dome: the real sky, then the chart
     page.evaluate("window.__chamber.open('horo')")
@@ -380,7 +425,7 @@ SCENES = {"chamber-tour": (scene_tour, {"intro": True}), "chamber-horoscope": (s
           "chamber-flame": (scene_advisor, {}), "chamber-tarot": (scene_tarot, {}),
           "chamber-tarot-reversed": (scene_tarot_reversed, {"query": "&rev=tower"}), "chamber-sphere": (scene_sphere, {}),
           "chamber-gift": (scene_gift, {}), "room2": (scene_room2, {"out": "room2"}),
-          "room2-transition": (scene_room2_transition, {"out": "room2"})}
+          "room2-transition": (scene_room2_transition, {"out": "room2"}), "room2-sphere": (scene_room2_sphere, {"out": "room2"})}
 
 
 def make_context(browser, opts, tmp=None):
