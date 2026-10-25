@@ -93,7 +93,7 @@ def moon_phase(lang: str = "en", now: datetime | None = None) -> dict:
     elif p < 0.79: code, icon = "last_quarter", "🌗"
     else: code, icon = "waning_crescent", "🌘"
     return {"code": code, "icon": icon, "name": MOON_PHASE_NAMES[code].get(lang, MOON_PHASE_NAMES[code]["en"]),
-            "age_days": round(age, 1), "illumination": round((1 - abs(1 - 2 * p)) * 100)}
+            "age_days": round(age, 1), "illumination": round((1 - abs(1 - 2 * p)) * 100), "waxing": p < 0.5}
 
 
 def lucky_numbers(user_id: int, day: date, count: int = 3) -> list[int]:

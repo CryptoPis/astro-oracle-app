@@ -217,6 +217,41 @@ def test_the_moon_window_shows_tonight_and_its_ritual():
     assert set(json.loads((CH / "kb.json").read_text(encoding="utf-8"))["moon"]) >= {"full_moon", "new_moon", "first_quarter", "last_quarter"}
 
 
+def test_the_moon_picture_is_tonights_phase():
+    """The server's phase for fixed dates, and the moon drawing (moon2.js moonShape / moonShadePath) fed the same phase:
+    the same kind, lit on the right while waxing (the dark side left), the terminator's half-width |1 - 2f|."""
+    from datetime import datetime, timezone
+
+    from app.core.astro import moon_phase
+    want = {"2026-10-25T12:00": ("full_moon", 95, True), "2026-10-26T12:00": ("full_moon", 99, False),
+            "2026-10-12T12:00": ("new_moon", 7, True), "2026-10-18T12:00": ("first_quarter", 47, True),
+            "2026-11-01T12:00": ("waning_gibbous", 58, False)}
+    phases = {}
+    for d, (code, illum, waxing) in want.items():
+        m = moon_phase("en", datetime.fromisoformat(d).replace(tzinfo=timezone.utc))
+        assert (m["code"], m["illumination"], m["waxing"]) == (code, illum, waxing), (d, m)
+        phases[d] = m
+    m2 = (CH / "moon2.js").read_text(encoding="utf-8")
+    assert "shade(B.moonNow())" in m2 and "shade(m);" in m2 and "MOON_ICON(sh)" in m2   # first frame, then the server's phase
+    node = shutil.which("node")
+    if not node:
+        return
+    js = (f"import({json.dumps((CH / 'moon2.js').as_uri())}).then((x) => {{ const P = {json.dumps(phases)}; const o = {{}};"
+          " for (const k in P) { const sh = x.moonShape(P[k]); o[k] = { ...sh, d: x.moonShadePath(sh) }; }"
+          " o.nocode = x.moonShape({ illumination: 20, age_days: 25 }); console.log(JSON.stringify(o)); })")
+    r = subprocess.run([node, "--input-type=module", "-e", js], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    got = json.loads(r.stdout)
+    kinds = {"full_moon": "full", "new_moon": "new", "first_quarter": "quarter", "waning_gibbous": "gibbous"}
+    for d, (code, illum, waxing) in want.items():
+        g = got[d]
+        assert g["kind"] == kinds[code] and g["waxing"] is waxing and abs(g["f"] - illum / 100) < 1e-9, (d, g)
+        assert g["d"].startswith("M0 -1L0 -1.5L" + ("-1.5" if waxing else "1.5")), g["d"]   # the dark limb
+        assert f"A{abs(1 - 2 * illum / 100):.3f} 1 0 0 " in g["d"], g["d"]                     # the terminator
+    assert got["2026-10-25T12:00"]["d"].endswith("0 0 1 0 -1Z")      # waxing gibbous side: the shadow a thin sliver on the left
+    assert got["nocode"] == {"f": 0.2, "waxing": False, "kind": "crescent"}
+
+
 def test_the_mirror_shows_the_colours_in_its_glass():
     a = (CH / "aura2.js").read_text(encoding="utf-8")
     assert 'B.api("POST", "/api/vision/aura", fd)' in a and "blob = null;   // used once, then dropped" in a

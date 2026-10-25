@@ -564,7 +564,10 @@ STATIONS2 = {
                   book=dict(x=.3, y=.54, w=.66, h=.18)),
     # the full moon over the castle; the black cat on the sill
     "moon": dict(hot={"woman": (.47, .17, .9, .95), "cat": (.17, .43, .35, .66)}, say=dict(x=.03, y=.06, w=.3),
-                 moon=dict(x=.356, y=.184, r=.062), sky=dict(x=.355, y=.3)),   # the phase's name under the moon, clear of her hair
+                 moon=dict(x=.356, y=.184, r=.062), sky=dict(x=.355, y=.3),    # the phase's name under the moon, clear of her hair
+                 # the painted moon's pan through the video ([time s, dx, dy], painting units; measured on its frames
+                 # by matching the poster's moon): tonight's shadow and the glow follow it
+                 track=[[0.0, 0.0, 0.0], [0.5, 0.0021, 0.0], [1.0, 0.0062, 0.0], [1.5, 0.0105, 0.0], [2.0, 0.0147, 0.0], [2.5, 0.0196, 0.0], [3.0, 0.0246, 0.0], [3.5, 0.029, 0.0], [4.0, 0.0335, 0.0006], [4.5, 0.0373, 0.0008], [5.0, 0.0409, 0.0008], [5.25, 0.0417, 0.0008], [5.5, 0.0409, 0.0008], [6.0, 0.0373, 0.0008], [6.5, 0.0335, 0.0003], [7.0, 0.029, 0.0], [7.5, 0.0246, 0.0], [8.0, 0.0196, 0.0], [8.5, 0.0147, 0.0], [9.0, 0.0105, 0.0], [9.5, 0.0062, 0.0], [10.0, 0.0024, 0.0], [10.5, 0.0, 0.0]]),
     # the mirror's glass (arched at its top), her coloured silhouette inside it
     "aura": dict(hot={"woman": (.12, .24, .5, .95), "raven": (.74, 0, .92, .08)}, say=dict(x=.03, y=.06, w=.3),
                  glass=dict(x=.545, y=.15, w=.4, h=.665)),
