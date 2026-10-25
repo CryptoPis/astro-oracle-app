@@ -32,9 +32,7 @@ async def apply_referral(session: AsyncSession, invitee: User, inviter_id: int |
         return False
     invitee.referred_by = inviter_id
     session.add(Referral(invitee_id=invitee.telegram_id, inviter_id=inviter_id))
-    await session.flush()
-    await economy.credit(session, inviter_id, economy.REFERRAL_REWARD_INVITER, "referral_inviter")
-    await economy.credit(session, invitee.telegram_id, economy.REFERRAL_REWARD_NEW, "referral_new")
+    await session.flush()   # paid later, when the friend finishes a first reading (economy.pay_referral)
     return True
 
 

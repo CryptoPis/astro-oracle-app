@@ -6,6 +6,7 @@ from app.core import astro
 from app.db import get_session
 from app.models import User
 from app.security import InitData, current_user, require_init_data
+from app.api.wallet import wallet
 from app.services import economy
 from app.services.users import profile_payload, upsert_user
 
@@ -24,10 +25,7 @@ async def verify(init: InitData = Depends(require_init_data),
         raise HTTPException(status.HTTP_403_FORBIDDEN, "account blocked")
     return {"ok": True, **flags, "user": await profile_payload(session, user),
             "moon": astro.moon_phase(user.lang),
-            "economy": {"daily_reward": economy.DAILY_LOGIN_REWARD,
-                        "streak_rewards": economy.STREAK_REWARDS,
-                        "action_rewards": economy.COIN_REWARDS,
-                        "action_limits": economy.REWARD_LIMITS}}
+            "economy": {**await wallet(session, user), "streak_rewards": economy.STREAK_REWARDS}}
 
 
 @user_router.get("/profile")

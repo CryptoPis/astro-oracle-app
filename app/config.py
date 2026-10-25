@@ -72,6 +72,12 @@ class Settings(BaseSettings):
 
     cors_origins: Annotated[list[str], NoDecode] = []
 
+    # The paid economy's kill switch: false = every reading is free (no charge, no 402), nothing else changes.
+    economy_charging: bool = True
+    # The channel of the "join the channel" quest, e.g. @medea_room (empty = no such quest). The bot must be an
+    # admin there to check membership.
+    quest_channel: str = ""
+
     bot_enabled: bool = True          # false = API only (tests, frontend dev)
     # internal = APScheduler inside the app; external = an outside cron (cron-job.org) calls /cron/morning;
     # off = no morning push.

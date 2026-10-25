@@ -12,7 +12,7 @@
    Moons: open, reward. */
 
 const HOLD_NEED = 1600;
-const BONUS = { 3: 100, 7: 300, 30: 1000 };   // the server's STREAK_REWARDS when the economy has not come yet
+const BONUS = { 3: 10, 7: 25, 30: 75 };   // the server's STREAK_REWARDS when the economy has not come yet
 const CANDLE = (lit, mark) => `<svg viewBox="0 0 20 40" aria-hidden="true">${lit ? '<path class="fl" d="M10 3c2.6 3.4 3.4 6 3.4 8a3.4 3.4 0 0 1-6.8 0c0-2 .8-4.6 3.4-8z"/><circle class="gl" cx="10" cy="11" r="8"/>' : '<path class="wk" d="M10 13.5v-3"/>'}`
   + `<rect class="wx" x="6" y="14" width="8" height="21" rx="1.2"/>${mark ? '<path class="mk" d="M10 37.2l.9 1.5 1.7.1-1.3 1.1.4 1.6L10 40.6l-1.7.9.4-1.6-1.3-1.1 1.7-.1z"/>' : ""}</svg>`;
 

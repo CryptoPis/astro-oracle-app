@@ -17,9 +17,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.ai.provider import AIError
-from app.api import dreams, horoscope, kundli, practices, practices2, share, sky, tarot, user
+from app.api import dreams, horoscope, kundli, practices, practices2, share, sky, tarot, user, wallet
 from app.config import get_settings
 from app.db import init_models, ping
+from app.services import economy
 
 settings = get_settings()
 logging.basicConfig(level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -111,7 +112,19 @@ async def ai_error_handler(_: Request, exc: AIError):
         "code": "ai_unavailable", "message": "The stars are clouded right now. Please try again in a moment."}})
 
 
-for r in (user.auth_router, user.user_router, horoscope.router, tarot.router, dreams.router, practices.router, practices2.router, kundli.router, sky.router, share.router):
+@app.exception_handler(economy.NotEnoughCoins)
+async def not_enough_coins_handler(_: Request, exc: economy.NotEnoughCoins):
+    return JSONResponse(status_code=402, content={"detail": {
+        "code": "not_enough_coins", "item": exc.item, "price": exc.price, "balance": exc.balance,
+        "missing": exc.price - exc.balance, "message": "Not enough coins for this reading."}})
+
+
+@app.exception_handler(economy.InProgress)
+async def in_progress_handler(_: Request, exc: economy.InProgress):
+    return JSONResponse(status_code=409, content={"detail": {"code": "in_progress", "message": "Already reading this."}})
+
+
+for r in (user.auth_router, user.user_router, horoscope.router, tarot.router, dreams.router, practices.router, practices2.router, kundli.router, sky.router, share.router, wallet.router):
     app.include_router(r)
 
 

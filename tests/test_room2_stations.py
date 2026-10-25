@@ -139,9 +139,9 @@ def test_the_chest_gives_once_a_day():
     assert "u.streak_freeze = { ready: u.streak_freeze.ready && !w.freeze_used, saving: false }" in g   # the frost candle, as claimGift
     assert 'steps: ["open", "reward"]' in g and "const DONE = { closed: 0, open: 1, reward: 2, tired: 2 };" in g
     assert "Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)" in g          # the server's day ends at midnight UTC
-    assert "const BONUS = { 3: 100, 7: 300, 30: 1000 };" in g
+    assert "const BONUS = { 3: 10, 7: 25, 30: 75 };" in g
     eco = (ROOT / "app" / "services" / "economy.py").read_text(encoding="utf-8")
-    assert "STREAK_REWARDS = {3: 100, 7: 300, 30: 1000}" in eco
+    assert "STREAK_REWARDS = {3: 10, 7: 25, 30: 75}" in eco
     assert 'S.oops(e || new Error("gift"), () => S.speak("g2_hold"))' in g                         # any other error: her kind word, try again
     assert "c.rect(x0 - w * .02, y0 - h * 1.1, w * 1.04, h * 2.1); c.clip();" in g                 # the light stays on the chest
 

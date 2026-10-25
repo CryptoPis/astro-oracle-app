@@ -114,4 +114,7 @@ class Referral(Base):
 
     invitee_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.telegram_id"), primary_key=True)
     inviter_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.telegram_id"), index=True)
+    # False until the friend finishes a first reading, then both are paid (economy.pay_referral). Rows from before
+    # this rule were paid at join, so the column is added to old tables with DEFAULT TRUE (db.ADDED_COLUMNS).
+    rewarded: Mapped[bool] = mapped_column(default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

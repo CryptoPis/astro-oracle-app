@@ -38,36 +38,38 @@ async def horoscope(period: Period = "day", sign: str | None = Query(None, descr
 
     # Own sign + birth date: a personal reading from the real transits to this person's natal chart, cached by its
     # transit signature (shared with anyone whose top transits match). A new text costs one slot of the daily AI
-    # cap; if the cap is reached or the AI fails, the shared sign text is shown instead.
-    personal = False
+    # cap; if the cap is reached or the AI fails, the shared sign text is shown instead (and nothing is charged).
+    # The own sign's day is free; week and month are paid once per period (the stored Reading), re-opening is free.
+    # Other signs' horoscopes are the shared sign texts: always free.
+    personal, charge = False, None
     if own:
-        plan = content.personal_plan(await natal_of(session, user), sign, period, day, user.lang)
-        cached = await content.is_cached(session, "horoscope_personal", plan["key"])
-        allowed = cached or await economy.consume_ai_quota(session, user.telegram_id, "horoscope")
-        await session.commit()   # also when the cap was hit: never keep a write transaction open during an AI call
-        if allowed:
-            try:
-                data, from_cache = await content.get_personal_horoscope(session, plan)
-                personal = True
-            except AIError:
-                log.warning("personal horoscope: AI unavailable, using the sign text")
-                if not cached:
-                    await economy.release_counter(session, user.telegram_id, "ai:horoscope")
-                    await session.commit()
+        start = economy.period_start(period, day)
+        owned = await economy.owns(session, user.telegram_id, "horoscope", period, start)
+        async with economy.bill(session, user.telegram_id, f"horoscope_{period}", owned=owned) as b:
+            plan = content.personal_plan(await natal_of(session, user), sign, period, day, user.lang)
+            cached = await content.is_cached(session, "horoscope_personal", plan["key"])
+            allowed = cached or await economy.consume_ai_quota(session, user.telegram_id, "horoscope")
+            await session.commit()   # also when the cap was hit: never keep a write transaction open during an AI call
+            if allowed:
+                try:
+                    data, from_cache = await content.get_personal_horoscope(session, plan)
+                    personal = True
+                    b.ok()
+                except AIError:
+                    log.warning("personal horoscope: AI unavailable, using the sign text")
+                    if not cached:
+                        await economy.release_counter(session, user.telegram_id, "ai:horoscope")
+                        await session.commit()
+        if personal and not owned:
+            session.add(Reading(user_id=user.telegram_id, kind="horoscope", variant=period, day=start,
+                                payload={"sign": sign, **data}))
+        await session.commit()
+        charge = b.receipt
     if not personal:
         data, from_cache = await content.get_horoscope(session, sign, period, user.lang, day)
 
-    # Coins only for reading your OWN sign, once per period.
-    reward = None
-    if own:
-        reward = await economy.grant_action_reward(session, user.telegram_id, f"horoscope_{period}")
-        if reward["coins_earned"]:
-            session.add(Reading(user_id=user.telegram_id, kind="horoscope", variant=period, day=day,
-                                payload={"sign": sign, **data}))
-        await session.commit()
-
     return {"sign": sign_info(sign, user.lang), "period": period, "is_own_sign": own, "personal": personal,
-            "horoscope": data, "moon": astro.moon_phase(user.lang), "reward": reward}
+            "horoscope": data, "moon": astro.moon_phase(user.lang), "charge": charge}
 
 
 @router.get("/horoscope/chart")

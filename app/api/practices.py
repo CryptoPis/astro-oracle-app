@@ -9,7 +9,7 @@ from app.ai.provider import get_ai
 from app.core import astro
 from app.core import sphere as sphere_core
 from app.db import get_session
-from app.models import User
+from app.models import Reading, User
 from app.security import current_user
 from app.services import economy
 from app.services.content import cached_ai
@@ -35,12 +35,18 @@ async def numerology(user: User = Depends(current_user), session: AsyncSession =
         return (await get_ai().complete_json(system, prompt, P.PersonalYearAI, fast=True, max_tokens=400)).model_dump()
 
     # Shared by everyone with the same number and language: 12 numbers x 3 languages in total.
-    reading, _ = await cached_ai(session, "numerology", f"lp:{lp}:{lang}", gen_lp)
-    year_reading, _ = await cached_ai(session, "pyear", f"py:{py}:{year}:{lang}", gen_py)
-    reward = await economy.grant_action_reward(session, user.telegram_id, "numerology")
+    # Paid once per life path number; re-opening it (any year, any language) is free.
+    owned = await economy.owns(session, user.telegram_id, "numerology", str(lp))
+    async with economy.bill(session, user.telegram_id, "numerology", owned=owned) as b:
+        reading, _ = await cached_ai(session, "numerology", f"lp:{lp}:{lang}", gen_lp)
+        year_reading, _ = await cached_ai(session, "pyear", f"py:{py}:{year}:{lang}", gen_py)
+        b.ok()
+    if not owned:
+        session.add(Reading(user_id=user.telegram_id, kind="numerology", variant=str(lp), day=economy.today_utc(),
+                            payload={"personal_year": py, "year": year}))
     await session.commit()
     return {"life_path": lp, "is_master": lp in (11, 22, 33), "personal_year": py, "year": year,
-            "reading": reading, "year_reading": year_reading, "reward": reward}
+            "reading": reading, "year_reading": year_reading, "charge": b.receipt}
 
 
 
@@ -53,7 +59,8 @@ class SphereRequest(BaseModel):
 async def sphere(body: SphereRequest, user: User = Depends(current_user), session: AsyncSession = Depends(get_session)):
     if not await economy.bump_counter(session, user.telegram_id, "use:sphere", 50):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, {"code": "daily_quota"})
-    result = sphere_core.ask(user.lang, body.question)   # hand-written answer + topic advice, no AI call
-    reward = await economy.grant_action_reward(session, user.telegram_id, "sphere")
+    async with economy.bill(session, user.telegram_id, "sphere") as b:   # one free a day, then a price
+        result = sphere_core.ask(user.lang, body.question)   # hand-written answer + topic advice, no AI call
+        b.ok()
     await session.commit()
-    return {**result, "question": body.question, "reward": reward}
+    return {**result, "question": body.question, "charge": b.receipt}

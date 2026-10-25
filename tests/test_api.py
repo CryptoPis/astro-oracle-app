@@ -66,11 +66,11 @@ def test_rejects_missing_tampered_expired(client):
 
 def test_verify_and_referral(client):
     r = client.post("/api/auth/verify", headers=auth(100)).json()
-    assert r["is_new"] and r["user"]["coins"] == 250 and r["user"]["lang"] == "ka"
+    assert r["is_new"] and r["user"]["coins"] == 100 and r["user"]["lang"] == "ka"
     assert r["user"]["needs_onboarding"] is True
     r2 = client.post("/api/auth/verify", headers=auth(200, start_param="ref_100")).json()
-    assert r2["referral_applied"] and r2["user"]["coins"] == 350
-    assert client.get("/api/user/profile", headers=auth(100)).json()["user"]["coins"] == 500
+    assert r2["referral_applied"] and r2["user"]["coins"] == 100   # the invite pays after the friend's first reading
+    assert client.get("/api/user/profile", headers=auth(100)).json()["user"]["coins"] == 100
     # a second verify must not pay the referral again
     assert client.post("/api/auth/verify", headers=auth(200, start_param="ref_100")).json()["is_new"] is False
 
@@ -83,18 +83,18 @@ def test_profile_update(client):
 
 def test_daily_reward_once(client):
     r = client.post("/api/user/daily-reward", headers=auth(100))
-    assert r.status_code == 200 and r.json()["reward"]["streak"] == 1 and r.json()["reward"]["coins_earned"] == 50
+    assert r.status_code == 200 and r.json()["reward"]["streak"] == 1 and 10 <= r.json()["reward"]["coins_earned"] <= 25
     assert client.post("/api/user/daily-reward", headers=auth(100)).status_code == 409
 
 
 def test_horoscope_reward_and_cache(client):
     r = client.get("/api/horoscope?period=day", headers=auth(100)).json()
-    assert r["sign"]["id"] == "Leo" and r["is_own_sign"] and r["reward"]["coins_earned"] == 20
+    assert r["sign"]["id"] == "Leo" and r["is_own_sign"] and r["charge"]["charged"] == 0   # the own day: free
     assert len(r["horoscope"]["sections"]) == 4
     r2 = client.get("/api/horoscope?period=day", headers=auth(100)).json()
-    assert r2["reward"]["coins_earned"] == 0
+    assert r2["charge"]["charged"] == 0
     other = client.get("/api/horoscope?period=week&sign=pisces", headers=auth(100)).json()
-    assert other["sign"]["id"] == "Pisces" and other["reward"] is None
+    assert other["sign"]["id"] == "Pisces" and other["charge"] is None   # other signs: free shared texts
     assert client.get("/api/horoscope?sign=Nope", headers=auth(100)).status_code == 400
     assert client.get("/api/horoscope", headers=auth(200)).status_code == 400  # no birth date
 
@@ -102,9 +102,11 @@ def test_horoscope_reward_and_cache(client):
 def test_tarot(client):
     d1 = client.post("/api/tarot/draw", headers=auth(100), json={"spread": "daily"}).json()
     d2 = client.post("/api/tarot/draw", headers=auth(100), json={"spread": "daily"}).json()
-    assert d1["cards"][0]["id"] == d2["cards"][0]["id"] and d2["repeated"] and d1["reward"]["coins_earned"] == 50
+    assert d1["cards"][0]["id"] == d2["cards"][0]["id"] and d2["repeated"] and d1["charge"]["charged"] == 0
     assert d1["cards"][0]["image_url"].startswith("https://astro.test/static/img/tarot/")
+    fund(100, 1000)
     t = client.post("/api/tarot/draw", headers=auth(100), json={"spread": "three", "question": "Career?"}).json()
+    assert t["charge"]["charged"] == 15
     assert [c["position"] for c in t["cards"]] == ["past", "present", "future"]
     assert len({c["id"] for c in t["cards"]}) == 3
     assert len(client.get("/api/tarot/history", headers=auth(100)).json()["items"]) == 2
@@ -120,7 +122,7 @@ def test_tarot(client):
 
 def test_dreams(client):
     r = client.post("/api/dreams/analyze", headers=auth(100), json={"text": "I was flying over a silver river"}).json()
-    assert r["saved"] and r["analysis"]["symbols"] and r["reward"]["coins_earned"] == 50
+    assert r["saved"] and r["analysis"]["symbols"] and r["charge"]["charged"] == 20
     j = client.get("/api/dreams", headers=auth(100)).json()
     assert j["total"] == 1
     assert client.delete(f"/api/dreams/{r['id']}", headers=auth(200)).status_code == 404  # not owner
@@ -154,14 +156,15 @@ def test_numerology(client):
     assert client.get("/api/numerology", headers=auth(200)).json()["detail"]["code"] == "needs_birth_date"
     r = client.get("/api/numerology", headers=auth(100)).json()
     assert r["life_path"] == 33 and r["is_master"] and 1 <= r["personal_year"] <= 9
-    assert r["reading"]["strengths"] and r["year_reading"]["theme"] and r["reward"]["coins_earned"] == 35
-    assert client.get("/api/numerology", headers=auth(100)).json()["reward"]["coins_earned"] == 0
+    assert r["reading"]["strengths"] and r["year_reading"]["theme"] and r["charge"]["charged"] == 20
+    again = client.get("/api/numerology", headers=auth(100)).json()["charge"]   # re-opening a paid reading: free
+    assert again["charged"] == 0 and again["owned"]
 
 
 def test_sphere(client):
-    earned = [client.post("/api/sphere", headers=auth(100), json={"question": "Will it work?"}).json() for _ in range(6)]
-    assert all(e["tone"] in ("yes", "wait", "no") and e["answer"] for e in earned)
-    assert [e["reward"]["coins_earned"] for e in earned] == [25] * 5 + [0]
+    asked = [client.post("/api/sphere", headers=auth(100), json={"question": "Will it work?"}).json() for _ in range(3)]
+    assert all(e["tone"] in ("yes", "wait", "no") and e["answer"] for e in asked)
+    assert [e["charge"]["charged"] for e in asked] == [0, 5, 5] and asked[0]["charge"]["free"]
 
 
 def test_personal_year():
@@ -178,8 +181,8 @@ def _png(color=(120, 80, 200)) -> bytes:
 
 def test_moon_ritual(client):
     r = client.get("/api/moon/ritual", headers=auth(100)).json()
-    assert r["moon"]["code"] and len(r["ritual"]["steps"]) >= 3 and r["reward"]["coins_earned"] == 70
-    assert client.get("/api/moon/ritual", headers=auth(100)).json()["reward"]["coins_earned"] == 0
+    assert r["moon"]["code"] and len(r["ritual"]["steps"]) >= 3 and r["charge"]["charged"] == 0
+    assert client.get("/api/moon/ritual", headers=auth(100)).json()["charge"]["charged"] == 0
 
 
 def test_compatibility(client):
@@ -187,22 +190,24 @@ def test_compatibility(client):
     assert compat_percent("Aries", "Leo") > compat_percent("Aries", "Cancer")
     r = client.post("/api/compatibility", headers=auth(100), json={"partner_birth_date": "1992-03-25", "partner_name": "Nino"}).json()
     assert r["you"]["id"] == "Leo" and r["partner"]["id"] == "Aries" and r["partner"]["name"] == "Nino"
-    assert 35 <= r["percent"] <= 97 and len(r["reading"]["areas"]) == 4 and r["reward"]["coins_earned"] == 100
+    assert 35 <= r["percent"] <= 97 and len(r["reading"]["areas"]) == 4 and r["charge"]["charged"] == 25
+    same = client.post("/api/compatibility", headers=auth(100), json={"partner_birth_date": "1992-03-25"}).json()
+    assert same["charge"]["charged"] == 0 and same["charge"]["owned"]   # the same partner again: free
     assert client.post("/api/compatibility", headers=auth(200), json={"partner_birth_date": "1992-03-25"}).status_code == 400
 
 
 def test_advisor(client):
     r = client.post("/api/advisor", headers=auth(100), json={"message": "What awaits me in love?",
           "history": [{"role": "user", "text": "Hi"}, {"role": "assistant", "text": "Hello"}]}).json()
-    assert r["answer"] and r["follow_ups"] and r["reward"]["coins_earned"] == 50 and r["messages_left"] == 14
+    assert r["answer"] and r["follow_ups"] and r["charge"]["free"] and r["charge"]["free_left"] == 0 and r["messages_left"] == 14
     assert client.post("/api/advisor", headers=auth(100), json={"message": "x"}).status_code == 422
 
 
 def test_vision(client, monkeypatch):
     r = client.post("/api/vision/aura", headers=auth(100), files={"file": ("me.png", _png(), "image/png")}).json()
-    assert r["reading"]["colors"][0]["hex"].startswith("#") and r["reward"]["coins_earned"] == 60
+    assert r["reading"]["colors"][0]["hex"].startswith("#") and r["charge"]["charged"] == 30
     c = client.post("/api/vision/coffee", headers=auth(100), files={"file": ("cup.png", _png(), "image/png")}).json()
-    assert c["reading"]["symbols"] and c["reward"]["coins_earned"] == 50
+    assert c["reading"]["symbols"] and c["charge"]["charged"] == 30
     bad = client.post("/api/vision/aura", headers=auth(100), files={"file": ("x.png", b"not an image", "image/png")})
     assert bad.status_code == 422 and bad.json()["detail"]["code"] == "bad_photo"
     assert client.post("/api/vision/palm", headers=auth(100), files={"file": ("x.png", _png(), "image/png")}).status_code == 422
@@ -214,6 +219,20 @@ def test_vision(client, monkeypatch):
     monkeypatch.setattr(provider, "_provider", NotACup())
     r2 = client.post("/api/vision/coffee", headers=auth(100), files={"file": ("dog.png", _png(), "image/png")})
     assert r2.status_code == 422 and r2.json()["detail"]["code"] == "bad_photo"
+
+
+def fund(uid: int, coins: int) -> None:
+    """Sets a test user's balance directly (readings cost coins now)."""
+    import asyncio
+
+    from sqlalchemy import text
+
+    from app.db import engine
+
+    async def q():
+        async with engine.begin() as conn:
+            await conn.execute(text("UPDATE users SET astro_coins=:c WHERE telegram_id=:u"), {"c": coins, "u": uid})
+    asyncio.run(q())
 
 
 def _coins_state(uid: int):
@@ -341,14 +360,16 @@ def test_kundli(client, monkeypatch):
     async def fake_geo(session, city):
         return Place("Tbilisi, Georgia", 41.72, 44.78, "Asia/Tbilisi") if city.lower() == "tbilisi" else None
     monkeypatch.setattr(K, "geocode", fake_geo)
+    fund(100, 1000)
     r = client.get("/api/kundli", headers=auth(100)).json()  # no time/place yet: no lagna
-    assert r["chart"]["ascendant"] is None and len(r["chart"]["planets"]) == 9 and r["reward"]["coins_earned"] == 100
+    assert r["chart"]["ascendant"] is None and len(r["chart"]["planets"]) == 9 and r["charge"]["charged"] == 60
+    assert client.get("/api/kundli", headers=auth(100)).json()["charge"]["charged"] == 0   # re-opening: free
     sun = next(p for p in r["chart"]["planets"] if p["id"] == "sun")
     assert sun["sign"] == "Cancer"  # sidereal sun on 15 Aug is in Cancer
     client.patch("/api/user/profile", headers=auth(100), json={"birth_time": "08:00", "birth_city": "Tbilisi"})
     r = client.get("/api/kundli", headers=auth(100)).json()
     assert r["chart"]["ascendant"]["sign"] == "Leo" and r["chart"]["place"]["tz"] == "Asia/Tbilisi"
-    assert all(p["house"] for p in r["chart"]["planets"]) and r["reward"]["coins_earned"] == 0
+    assert all(p["house"] for p in r["chart"]["planets"]) and r["charge"]["charged"] == 60   # new birth data: a new chart
     assert r["chart"]["ascendant"]["d9"] and all(p["d9"] for p in r["chart"]["planets"])
     d = r["chart"]["dasha"]
     assert len(d["mahadashas"]) == 9 and len(d["antardashas"]) == 9 and d["current"]["maha"] and d["current"]["antar"]
