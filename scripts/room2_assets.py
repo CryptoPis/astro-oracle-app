@@ -56,9 +56,12 @@ ROOM3_EYES = [dict(x=.1788, y=.3652, r=.0016), dict(x=.1917, y=.3658, r=.0016)]
 ROOM3_SKIP = [(.07, .57, .33, .61), (.76, .29, .84, .36)]   # the cards on the table; the armillary's gilt glint
 # set by hand: the ball's glass (the detector finds only its brightest swirl); the ghost's peeks (ghost.js): from behind
 # the ball, the cup and the table (each with a free stretch above it), up from the floor between the candle and the
-# chest, and in from both screen edges under the bench and the chest: a peek never covers another object
+# chest, and in from both screen edges under the bench and the chest: a peek never covers another object. The painted
+# raven (beam above the moon window) and cat (in the window) stay at least a raven's width from every place the guide
+# stands (scripts/ghost_spots.py): its perch at the table is the table's lower right, clear of the cat
 ROOM3_EXTRA = dict(ball=dict(x=.524, y=.491, r=.07),
-                   ghost=dict(peeks=["sphere", "coffee", "tarot", dict(x=.6, y=.985), dict(side="left", y=1.02), dict(side="right", y=1.02)]))
+                   ghost=dict(peeks=["sphere", "coffee", "tarot", dict(x=.6, y=.985), dict(side="left", y=1.02), dict(side="right", y=1.02)],
+                              perch=dict(tarot=dict(fx=.85, fy=.55))))
 ROOMS = {"room3": (ROOM3_HOT, ROOM3_FLAMES, ROOM3_EYES, ROOM3_SKIP)}
 
 

@@ -106,7 +106,8 @@ export function createGhost({ host, B, T, lv, sound, glow, canShow = () => true,
   const STEP_AT = { hi: "gift", tarot: "tarot", sphere: "sphere", gift: "gift", last: "gift" };
   function over(id) {   // above an object, its feet a little over the object's top
     const h = spot(id); if (!h) return { x: W() / 2, y: H() * .5 };
-    const p = screen(h, id === "gift" ? .45 : .5, id === "tarot" ? .1 : 0);
+    const o = (lv.json.ghost && lv.json.ghost.perch && lv.json.ghost.perch[id]) || {};   // the room's own spot on the object (fx, fy of its box)
+    const p = screen(h, o.fx != null ? o.fx : id === "gift" ? .45 : .5, o.fy != null ? o.fy : id === "tarot" ? .1 : 0);
     return { x: clampX(p.x), y: clampY(p.y + (id === "gift" ? 14 : 4)) };
   }
   async function tour() {

@@ -424,3 +424,13 @@ def test_ghost_guide_in_the_room():
         r = subprocess.run([node, "--input-type=module", "-e", js], capture_output=True, text=True, timeout=30)
         assert r.returncode == 0, r.stderr
         assert json.loads(r.stdout) == [False, True, True, True, False]
+
+
+def test_the_guide_keeps_away_from_the_painted_raven_and_cat():
+    """The painted raven (beam) and cat (window) are in room3's video: the guide's perch at the table is the room's own
+    (ghost.perch), set clear of the cat; the geometry itself is measured by scripts/ghost_spots.py."""
+    import json
+    j = json.loads((R2 / "room3.json").read_text(encoding="utf-8"))
+    assert j["ghost"]["perch"]["tarot"] == {"fx": .85, "fy": .55}
+    assert "ghost.perch" in (CH / "ghost.js").read_text(encoding="utf-8").replace("lv.json.ghost.perch", "ghost.perch")
+    assert {"raven", "cat"} <= {h["id"] for h in j["hotspots"]}
