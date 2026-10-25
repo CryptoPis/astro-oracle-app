@@ -143,3 +143,34 @@ def test_the_chest_gives_once_a_day():
     assert "STREAK_REWARDS = {3: 100, 7: 300, 30: 1000}" in eco
     assert 'S.oops(e || new Error("gift"), () => S.speak("g2_hold"))' in g                         # any other error: her kind word, try again
     assert "c.rect(x0 - w * .02, y0 - h * 1.1, w * 1.04, h * 2.1); c.clip();" in g                 # the light stays on the chest
+
+
+def test_the_cup_reads_the_grounds():
+    c = (CH / "coffee2.js").read_text(encoding="utf-8")
+    j = scene("coffee")
+    assert 0 < j["cup"]["r"] < .15 and abs(j["saucer"]["x"] - j["cup"]["x"]) < .05 and j["saucer"]["y"] > j["cup"]["y"]   # the cup on its saucer
+    assert 'B.api("POST", "/api/vision/coffee", fd)' in c and 'fd.append("file", blob, "photo.jpg")' in c
+    assert "blob = null;   // used once, then dropped" in c                                   # the photo is never kept
+    assert 'S.photoParch({ facing: "environment", shape: "cup", hint: "camHintCup"' in c       # the app's camera, its round guide
+    st = (CH / "station2.js").read_text(encoding="utf-8")
+    assert "await B.prepPhoto(file)" in st and "B.Cam.open({ facing, shape, hint, native, gallery })" in st   # prepared as the panel does
+    assert 'S.openScroll(B.coffeeView(r.reading)' in c and 'steps: ["photo", "grounds", "reading"]' in c
+    assert 'const fresh = ["bad_photo", "too_large"].includes(err.code)' in c                  # a bad photo: a new one; else the same again
+    app = (ROOT / "frontend" / "app.html").read_text(encoding="utf-8")
+    assert "prepPhoto, Cam, auraView, coffeeView, dreamBody, renderHoro" in app
+
+
+def test_every_coffee_symbol_has_an_ink_sketch():
+    node = shutil.which("node")
+    kb = json.loads((ROOT / "app" / "astro_kb" / "coffee.json").read_text(encoding="utf-8"))["symbols"]
+    built_kb = json.loads((CH / "kb.json").read_text(encoding="utf-8"))
+    assert set(built_kb["coffee"]) == set(kb)                                                 # build_frontend carries their names
+    if not node:
+        return
+    js = (f"import({json.dumps((CH / 'ink2.js').as_uri())}).then((m) => {{ const K = {json.dumps(built_kb['coffee'], ensure_ascii=False)};"
+          " const out = { missing: Object.keys(K).filter((k) => !m.SKETCH[k]), wrong: [] };"
+          " for (const [k, ns] of Object.entries(K)) for (const n of ns) { const f = m.sketchFor(n, K); if (f !== k) out.wrong.push([n, f, k]); }"
+          " out.phrase = m.sketchFor('a flying Bird', K); out.none = m.sketchFor('zzz', K); console.log(JSON.stringify(out)); })")
+    r = subprocess.run([node, "--input-type=module", "-e", js], capture_output=True, text=True, timeout=30, encoding="utf-8")
+    out = json.loads(r.stdout)
+    assert out["missing"] == [] and out["wrong"] == [] and out["phrase"] == "bird" and out["none"] is None

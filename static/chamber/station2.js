@@ -27,7 +27,7 @@ const HAND = '<b class="t2-hdot"></b><svg class="t2-hring" viewBox="0 0 100 100"
 /* an error, said by her: the app's error codes to her lines (x2_e_*) */
 const ERR = { ai_unavailable: "ai", daily_quota: "quota", bad_photo: "photo", too_large: "large", network: "net" };
 
-export function createStation({ root, B, T, V, L, life, conn, sound, onClose, name, px, steps, done, hints = () => null, creatures = {} }) {
+export function createStation({ root, B, T, V, L, life, conn, sound, onClose, name, px, steps, done, hints = () => null, creatures = {}, errs = {} }) {
   const el = B.el, play = (n, o) => sound && sound.play(n, o);
   const host = el("div", `x2 x2-${name}`); host.id = "ch" + name[0].toUpperCase() + name.slice(1) + "2"; host.hidden = true;
   host.setAttribute("role", "dialog"); host.setAttribute("aria-modal", "true"); root.append(host);
@@ -142,11 +142,38 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
   scrap.addEventListener("click", () => { B.haptic.tap(); const f = retryFn; calmError(); if (f) f(); });
   function oops(e, retry) {
     const k = ERR[e && e.code] || (e && e.status === 401 ? "auth" : "gen");
-    speak("x2_e_" + k); try { B.haptic.err(); } catch {}
+    speak(errs[k] || "x2_e_" + k); try { B.haptic.err(); } catch {}
     retryFn = retry || null; scrap.textContent = T("x2_retry"); scrap.classList.toggle("on", !!retry);
     return k;
   }
   function calmError() { retryFn = null; scrap.classList.remove("on"); }
+
+  /* ── a photo (the cup, the face): a parchment with a camera and a gallery, their names under them, the privacy line.
+     The app's own way (B.Cam: the live camera with its guide where it can, else the phone's camera; B.prepPhoto: upright,
+     at most 1280 px, JPEG); onBlob gets the photo, used once and dropped ── */
+  function photoParch({ facing, shape, hint, cam = "camera", onBlob }) {
+    const p = el("div", "x2-parch x2-photo"), row = el("div", "x2-picks"), note = el("p", "x2-note");
+    const take = el("button", "x2-pick"), gal = el("button", "x2-pick"), camIn = el("input"), galIn = el("input");
+    take.type = gal.type = "button"; take.innerHTML = ICON[cam] + "<span></span>"; gal.innerHTML = ICON.gallery + "<span></span>";
+    for (const i of [camIn, galIn]) { i.type = "file"; i.accept = "image/*"; i.hidden = true; }
+    camIn.setAttribute("capture", facing);
+    row.append(take, gal); p.append(row, note, camIn, galIn); host.append(p);
+    let busy = false;
+    async function accept(file) {
+      if (busy) return; busy = true;
+      try { const b = await B.prepPhoto(file); onBlob(b); } catch { oops({ code: "bad_photo" }); }
+      busy = false;
+    }
+    const native = () => camIn.click(), gallery = () => galIn.click();
+    take.addEventListener("click", async () => { B.haptic.tap(); calmError();
+      if (!B.Cam || !B.Cam.supported()) return native();
+      const shot = await B.Cam.open({ facing, shape, hint, native, gallery }); if (shot) accept(shot); });
+    gal.addEventListener("click", () => { B.haptic.tap(); calmError(); gallery(); });
+    for (const i of [camIn, galIn]) i.addEventListener("change", () => { const f = i.files && i.files[0]; i.value = ""; if (f) accept(f); });
+    return { el: p, take, gal,
+      setTexts() { take.lastChild.textContent = T(px + "_cam"); gal.lastChild.textContent = T(px + "_gal"); take.setAttribute("aria-label", T(px + "_cam"));
+        gal.setAttribute("aria-label", T(px + "_gal")); note.textContent = T("photoPrivacy"); } };
+  }
 
   /* ── her, and the creatures: a tap on her, a whisper; the raven caws; the station's own creatures ── */
   let whisper = 0, lastWhisper = 0;
@@ -191,7 +218,7 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
 
   return {
     el: host, lv, layer, say, play, speak, hush, setState, get state() { return state; }, place, onPlace: (f) => placers.push(f), at, wpx, box,
-    showTip, hideTip, hintLater, hideHint, ritual, teaching, openScroll, closeScroll, onRolled: (f) => { onRolled = f; }, glint, oops, calmError, face, ICON,
+    showTip, hideTip, hintLater, hideHint, ritual, teaching, openScroll, closeScroll, onRolled: (f) => { onRolled = f; }, glint, oops, calmError, face, ICON, photoParch,
     get still() { return B.reduced || lv.life === "static"; },
   };
 }

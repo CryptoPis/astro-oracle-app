@@ -65,7 +65,38 @@ def gift_flow(page, sid, shot, hint):
     page.wait_for_timeout(1500)
 
 
-FLOWS = {"gift": gift_flow}
+def photo_file(sid):
+    """A JPEG to hand the gallery input (the demo's reading does not look at it): the station's own poster."""
+    from PIL import Image
+    out = ROOM2 / f"_{sid}.jpg"
+    if not out.exists():
+        out.parent.mkdir(parents=True, exist_ok=True)
+        Image.open(DIST.parent / "static" / "chamber" / "room2" / sid / "plate.webp").convert("RGB").save(out, "JPEG", quality=80)
+    return str(out)
+
+
+def give_photo(page, sid):
+    page.set_input_files(f"#{watch_id(sid)} .x2-photo input[type=file]:not([capture])", photo_file(sid))
+
+
+def coffee_flow(page, sid, shot, hint):
+    wait_state(page, sid, "photo")
+    page.wait_for_timeout(900)
+    hint and hint("photo")
+    shot("photo")
+    give_photo(page, sid)
+    wait_state(page, sid, "grounds", 5000)
+    page.wait_for_timeout(1500); shot("grounds")
+    wait_state(page, sid, "symbols", 12000)
+    page.wait_for_timeout(3000); shot("symbols")
+    wait_state(page, sid, "reading", 12000)
+    page.wait_for_timeout(1800); shot("reading")
+    back(page)                                  # Back: the scroll first; the sketches stay on the saucer
+    wait_state(page, sid, "done", 5000)
+    page.wait_for_timeout(1200); shot("done")
+
+
+FLOWS = {"gift": gift_flow, "coffee": coffee_flow}
 
 
 def watch_id(sid):

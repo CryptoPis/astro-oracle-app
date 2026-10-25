@@ -70,7 +70,11 @@ def chamber_kb() -> None:
     import json
     data = json.loads((ROOT / "app" / "astro_kb" / "moon.json").read_text(encoding="utf-8"))
     moon = {k: {lg: v[lg] for lg in ("ka", "en", "ru")} for k, v in data.items() if not k.startswith("_")}
-    out = json.dumps({"moon": moon}, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+    # the coffee grounds' symbols by their names in each language: the cup (coffee2.js) knows which ink sketch to draw
+    # for the shape the reading names
+    cof = json.loads((ROOT / "app" / "astro_kb" / "coffee.json").read_text(encoding="utf-8"))["symbols"]
+    coffee = {k: [v[lg][0] for lg in ("en", "ka", "ru")] for k, v in cof.items()}
+    out = json.dumps({"moon": moon, "coffee": coffee}, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     path = ROOT / "static" / "chamber" / "kb.json"
     if not path.exists() or path.read_text(encoding="utf-8") != out:
         path.write_text(out, encoding="utf-8")
