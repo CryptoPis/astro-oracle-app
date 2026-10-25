@@ -1,12 +1,13 @@
-"""The guide spirit's places against the painted raven and cat (dev tool, the demo build).
+"""The guide raven's places against the painted raven and cat (dev tool, the demo build).
 
     python -m scripts.build_frontend
     python -m scripts.ghost_spots           # 360x780 and 412x915, FULL: every peek of the room's list and every tour stop
 
 The room's painting already has a black raven (on the beam above the moon window) and a black cat (in the window): the
-guide must never look like a duplicate of them. Per place: the gap between what is seen of the guide and the painted
-raven's / cat's tap box (the boxes cover the animals, room3.json), in raven widths (the raven box's width in px).
-Exit code 1 if any gap is under one raven width.
+guide, a black raven too, must never crowd them. Per place: the gap between what is seen of the guide (its shown pose's
+own box) and the painted raven's / cat's tap box (the boxes cover the animals, room3.json), in guide-raven widths (the
+width of the guide's own perched sprite on that screen, ghost.unit). The guide is only ever in the room: the raven on
+the sphere scene's shelf is in a station, where the guide is never shown. Exit code 1 if any gap is under one raven width.
 """
 import sys
 
@@ -25,7 +26,7 @@ PROBE = """() => {
     const a = lv.toScreen(h.x, h.y), b = lv.toScreen(h.x + h.w, h.y + h.h);
     animals[h.id] = { x0: a.x, y0: a.y, x1: b.x, y1: b.y };
   }
-  return { animals, box: g.box };
+  return { animals, box: g.box, unit: g.unit };
 }"""
 
 
@@ -40,7 +41,7 @@ def check(browser, base, vp):
 
     def measure(page, label):
         m = page.evaluate(PROBE)
-        rw = m["animals"]["raven"]["x1"] - m["animals"]["raven"]["x0"]
+        rw = m["unit"]
         for name in ANIMALS:
             g = gap(m["box"], m["animals"][name]) / rw
             rows.append((label, name, round(g, 2)))
