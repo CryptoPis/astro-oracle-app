@@ -471,6 +471,6 @@ def test_the_guide_keeps_away_from_the_painted_raven_and_cat():
     scripts/ghost_spots.py."""
     import json
     j = json.loads((R2 / "room3.json").read_text(encoding="utf-8"))
-    assert j["ghost"]["perch"] == {"tarot": {"fx": 1, "fy": 0}, "sphere": {"fx": .85, "fy": 0}}   # feet on the objects' top edges, between the cat and the raven
+    assert j["ghost"]["perch"] == {"tarot": {"fx": .85, "fy": .55}, "sphere": {"fx": .85, "fy": 0}}   # the table's lower right, the ball's top right
     assert "ghost.perch" in (CH / "ghost.js").read_text(encoding="utf-8").replace("lv.json.ghost.perch", "ghost.perch")
     assert {"raven", "cat"} <= {h["id"] for h in j["hotspots"]}

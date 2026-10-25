@@ -193,6 +193,17 @@ export function createGhost({ host, B, T, V = "", lv, sound, glow, canShow = () 
      another object; else the first room's list */
   const PEEKS = () => (lv.json && lv.json.ghost && lv.json.ghost.peeks) || ["gift", "sphere", "tarot", "coffee", "left", "right"];
   const artY = (y) => { const p = lv.toScreen(.5, y), r = host.getBoundingClientRect(); return p.y - r.top; };
+  /* which way to face at a peek: toward the room's middle, unless its body would then lie over another object (its own is
+     the one it rises from behind): then the other way */
+  function faceFor(p, own) {
+    const b = SPR.poses.tilt, cw = can.offsetWidth, chh = can.offsetHeight, top = p.y - SPR.ay * chh + b[1] * chh, bottom = p.y;
+    const pref = p.x < W() / 2 ? 1 : -1, hots = (lv.json ? lv.json.hotspots : []).filter((h) => h.id !== own);
+    const hits = (dir) => {
+      const x0 = p.x + (dir > 0 ? b[0] - SPR.ax : SPR.ax - b[2]) * cw, x1 = x0 + (b[2] - b[0]) * cw;
+      return hots.some((h) => { const a = screen(h, 0, 0), c = screen(h, 1, 1); return a.x < x1 && c.x > x0 && a.y < bottom && c.y > top; });
+    };
+    return hits(pref) && !hits(-pref) ? -pref : pref;
+  }
   async function peek(pick) {
     const g = ++gen; mode = "peek"; lastPeek = performance.now(); await loadSprites(); if (g !== gen) return;
     const list = PEEKS(), where = pick != null && list[pick] != null ? list[pick] : list[Math.floor(Math.random() * list.length)];
@@ -205,7 +216,7 @@ export function createGhost({ host, B, T, V = "", lv, sound, glow, canShow = () 
       aim(null); face(L ? 1 : -1);
     } else {
       const p = typeof where === "object" ? (() => { const s = lv.toScreen(where.x, where.y), r = host.getBoundingClientRect(); return { x: clampX(s.x - r.left), y: s.y - r.top }; })() : over(where);
-      pos.classList.add("clipped"); sink(1, 1); setAt(p); face(p.x < W() / 2 ? 1 : -1); show(true);
+      pos.classList.add("clipped"); sink(1, 1); setAt(p); fit(); face(faceFor(p, typeof where === "string" ? where : null)); show(true);
       await wait(80); sink(.5, 900); await wait(950); if (g !== gen) return;
       aim(null);
     }

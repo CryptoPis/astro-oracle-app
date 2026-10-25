@@ -58,11 +58,12 @@ ROOM3_SKIP = [(.07, .57, .33, .61), (.76, .29, .84, .36)]   # the cards on the t
 # the ball, the cup and the table (each with a free stretch above it), up from the floor between the candle and the
 # chest, and in from both screen edges under the bench and the chest: a peek never covers another object. The painted
 # raven (beam above the moon window) and cat (in the window) stay at least a raven's width from every place the guide
-# stands, in units of the guide raven's own width (scripts/ghost_spots.py): its perches (feet on the objects' top edges) are the table's
-# right end, clear of the cat, and the ball's right side, between the cat and the raven
+# stands, in units of the guide raven's own width (scripts/ghost_spots.py): its perches are the table's lower right (above the table the
+# mirror and the ball are in the way, the cat too close; the raven's tap box is cut off over any object, ghost.js trim()) and the
+# ball's top right, between the cat and the raven
 ROOM3_EXTRA = dict(ball=dict(x=.524, y=.491, r=.07),
                    ghost=dict(peeks=["sphere", "coffee", "tarot", dict(x=.6, y=.985), dict(side="left", y=1.02), dict(side="right", y=1.02)],
-                              perch=dict(tarot=dict(fx=1, fy=0), sphere=dict(fx=.85, fy=0))))
+                              perch=dict(tarot=dict(fx=.85, fy=.55), sphere=dict(fx=.85, fy=0))))
 ROOMS = {"room3": (ROOM3_HOT, ROOM3_FLAMES, ROOM3_EYES, ROOM3_SKIP)}
 
 
