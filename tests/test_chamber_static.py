@@ -127,3 +127,23 @@ def test_sound_mixer():
     for e in [m["music"], *m["amb"].values(), *m["sfx"].values()]:
         assert (CH / "audio" / e["file"]).exists() and e["file"].endswith(".m4a"), e
     assert m["music"]["loop"] and m["amb"]["fire"]["loop"] and m["amb"]["rain"]["loop"]
+
+def test_modulepreload_matches_the_boot_import_graph():
+    """static/index.html preloads exactly the chamber modules main.js loads before the room is ready (each level of
+    load() chains would cost a round trip), with the same ?v= hash the page imports main.js with."""
+    html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+    links = re.findall(r'<link rel="modulepreload" href="\./static/chamber/([\w-]+)\.js\?v=(\w+)">', html)
+    assert links, "no modulepreload links in static/index.html (run python -m scripts.build_frontend)"
+    version = re.search(r'CHAMBER_URL = "\./static/chamber/main\.js\?v=(\w+)"', html).group(1)
+    assert {v for _, v in links} == {version}
+    main = (CH / "main.js").read_text(encoding="utf-8")
+    boot = main[:main.index("/* ── the tarot ritual")]   # everything above runs at boot; the scenes below load lazily
+    graph = {"main"} | set(re.findall(r'\bload\("([\w-]+)"\)', boot))
+    # modules loaded at boot import nothing statically; a static import would join the graph
+    for name in graph - {"main"}:
+        assert not re.search(r'^\s*import\s[^(]', (CH / f"{name}.js").read_text(encoding="utf-8"), re.M), name
+    # the first-touch audio and the scenes (load() calls below the marker) are not preloaded
+    assert {n for n, _ in links} == graph, (sorted(n for n, _ in links), sorted(graph))
+    assert len(links) == len({n for n, _ in links})
+    for name, _ in links:
+        assert (CH / f"{name}.js").exists()

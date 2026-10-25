@@ -55,6 +55,16 @@ def chamber_version() -> str:
     return h.hexdigest()[:10]
 
 
+# The chamber modules the room needs before it is ready: main.js loads them with load() one level at a time, so each
+# level would cost a round trip. <link rel="modulepreload"> for them fetches the whole set in parallel from the page's
+# head (tests/test_chamber_static.py keeps this list equal to what main.js loads at boot).
+BOOT_MODULES = ("main", "budget", "stations", "room2", "living", "ghost", "magic")
+
+
+def modulepreload(version: str) -> str:
+    return "\n".join(f'<link rel="modulepreload" href="./static/chamber/{m}.js?v={version}">' for m in BOOT_MODULES)
+
+
 def copy_chamber_for_preview() -> None:
     """dist/preview.html loads the chamber from dist/static/... (the real app serves it from /static/)."""
     import shutil
@@ -82,7 +92,8 @@ def chamber_kb() -> None:
 
 def main() -> None:
     chamber_kb()
-    src = SRC.read_text(encoding="utf-8").replace("__CHV__", chamber_version())
+    version = chamber_version()
+    src = SRC.read_text(encoding="utf-8").replace("__CHV__", version).replace("<!--CHPRELOAD-->", modulepreload(version))
     head, body = src.split("<!--BODY-->", 1)
 
     (ROOT / "static" / "index.html").write_text(f"{HEAD}{head}</head>\n<body>{body}</body>\n</html>\n", encoding="utf-8")
