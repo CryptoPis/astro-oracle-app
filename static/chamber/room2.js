@@ -19,7 +19,7 @@ const ICON = {
 const NAME = (h) => (h.station ? "st_" + h.station : "obj_" + h.id);
 const SVG = "http://www.w3.org/2000/svg";
 const HOLD_MS = 520;
-const SCENES = new Set(["tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura"]);   // Medea's own scenes: the walk crossfades straight into them
+const SCENES = new Set(["tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura", "horo"]);   // Medea's own scenes: the walk crossfades straight into them
 
 export function createRoom2({ root, B, T, V, L, G, life, conn, onPick, onMenu, sound, canGhost = () => true }) {
   const el = B.el;

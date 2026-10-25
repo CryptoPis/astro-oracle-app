@@ -175,7 +175,22 @@ def aura_flow(page, sid, shot, hint):
     page.wait_for_timeout(1500); shot("done")
 
 
-FLOWS = {"gift": gift_flow, "coffee": coffee_flow, "advisor": advisor_flow, "dream": dream_flow, "moon": moon_flow, "aura": aura_flow}
+
+def horo_flow(page, sid, shot, hint):
+    wait_state(page, sid, "period")
+    hint and hint("period")
+    shot("period")
+    x, y = center(page, ".h2-star[data-p='week']"); tap(page, x, y)
+    wait_state(page, sid, "reading", 12000)
+    page.wait_for_timeout(2000); shot("reading")
+    page.evaluate("document.querySelector('#chHoro2 .x2-scroll').scrollTop = 520"); page.wait_for_timeout(500); shot("why")
+    back(page)                                   # the scroll closes: the ring again
+    wait_state(page, sid, "period", 5000)
+    x, y = center(page, ".h2-medal[data-sign='Libra']"); tap(page, x, y)   # another sign on the ring
+    page.wait_for_timeout(1600); shot("libra")
+
+
+FLOWS = {"gift": gift_flow, "coffee": coffee_flow, "advisor": advisor_flow, "dream": dream_flow, "moon": moon_flow, "aura": aura_flow, "horo": horo_flow}
 
 
 def watch_id(sid):

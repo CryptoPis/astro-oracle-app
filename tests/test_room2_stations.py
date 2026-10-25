@@ -225,3 +225,20 @@ def test_the_mirror_shows_the_colours_in_its_glass():
     j = scene("aura")
     g = j["glass"]
     assert .5 < g["x"] < .6 and g["x"] + g["w"] <= 1 and g["y"] + g["h"] < .9
+
+
+def test_the_dome_reads_the_sign_on_the_ring():
+    h = (CH / "horo2.js").read_text(encoding="utf-8")
+    assert "B.api(\"GET\", `/api/horoscope?period=${period}&sign=${sign}`)" in h and 'B.api("GET", "/api/sky")' in h
+    assert 'const PERIODS = ["day", "week", "month"];' in h and 'steps: ["period", "reading"]' in h
+    assert "B.renderHoro(out, r)" in h and "s.planet_of_day" in h and "s.retrograde" in h
+    app = (ROOT / "frontend" / "app.html").read_text(encoding="utf-8")
+    assert 'strip.querySelectorAll(".sign")' in app   # the app lets any sign be read: so does the ring
+    j = scene("horo")
+    assert set(j["signs"]) == {"aries", "taurus", "gemini", "cancer", "leo", "virgo", "libra", "scorpio", "sagittarius", "capricorn", "aquarius", "pisces"}
+    pts = list(j["signs"].values())
+    assert all(0 < x < 1 and 0 < y < .4 for x, y in pts)                                       # all on the ring, above her
+    assert min(((a[0] - b[0]) ** 2 + ((a[1] - b[1]) * 1276 / 720) ** 2) ** .5 for i, a in enumerate(pts) for b in pts[i + 1:]) > 2 * j["medal"] * .9   # one medallion each
+    assert len(j["stars"]) == 3 and j["sky"]["y"] < j["opening"]["y"] + j["opening"]["r"] * 720 / 1276   # the sky line in the opening
+    css = (CH / "chamber.css").read_text(encoding="utf-8")
+    assert ".x2-scroll .why span.wc { display: inline; padding: 0; border: 0;" in css               # the "why": small inked notes

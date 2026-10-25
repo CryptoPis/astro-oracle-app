@@ -528,8 +528,8 @@ STATIONS2 = {
                  glass=dict(x=.545, y=.15, w=.4, h=.665)),
     # the stone zodiac ring round the opening; six medallions are painted signs (aries, taurus, cancer, scorpio, libra,
     # sagittarius); the others take the next medallions in order (the moon phases' places): the sign's own glyph glows there
-    "horo": dict(hot={"woman": (.3, .4, .72, .95)}, say=dict(x=.03, y=.4, w=.3),
-                 sky=dict(x=.577, y=.255), opening=dict(x=.577, y=.125, r=.31), stars=[(.36, .37), (.5, .385), (.64, .37)],
+    "horo": dict(hot={"woman": (.3, .4, .72, .95)}, say=dict(x=.67, y=.4, w=.31),   # her lines at the right windows (the stars and the hand at the left)
+                 sky=dict(x=.577, y=.19), opening=dict(x=.577, y=.125, r=.31), stars=[(.36, .37), (.5, .385), (.64, .37)],
                  signs=dict(aries=(.208, .055), taurus=(.167, .129), gemini=(.194, .204), cancer=(.958, .114),
                             leo=(.25, .261), virgo=(.338, .303), libra=(.951, .188), scorpio=(.917, .031),
                             sagittarius=(.896, .263), capricorn=(.45, .335), aquarius=(.563, .339), pisces=(.669, .339)),
