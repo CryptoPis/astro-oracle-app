@@ -31,7 +31,7 @@ Before the room is ready the page makes 23 requests, 8 of them JS/CSS loaded thr
 2. **First load competes with itself.** The room video starts downloading in parallel with the room's poster and JS (`living.js`: `layout()` runs before `plate.decode()`). On Fast 3G, 198 KB of `room3.webm` arrives *before* the room is ready, and 8 modules arrive through a chain where every level costs one round trip (the tunnel makes each one longer). On top of that, 3–4 long tasks (~450 ms at 4x CPU) come from parsing/running the 270 KB `index.html` and `stations.js`.
 3. **Designed motion time.** A room tap = a 1.05 s walk-in plus a 0.44 s fade-in, and leaving has a 0.38 s fade-out. On a slow phone this reads as lag even when nothing is loading.
 
-## Fix list (not implemented)
+## Fix list (1, 2, 3, 4, 7 done on 2026-10-26, see "After"; 5 and 6 not done)
 
 | # | fix | expected gain |
 |---|---|---|
@@ -46,3 +46,20 @@ Before the room is ready the page makes 23 requests, 8 of them JS/CSS loaded thr
 **To measure the tunnel's share (owner, with the usual uvicorn + cloudflared running):**
 `curl -so NUL -w "%{time_starttransfer} %{time_total} %{speed_download}\n" -H "Range: bytes=0-" <URL>/static/chamber/room2/gift/gift.webm`
 Run it once with `http://127.0.0.1:8000` and once with the trycloudflare URL. Total time over the tunnel ÷ 2 MB is the upper bound on video speed the phone can get.
+
+## After fixes 1, 2, 3, 4, 7 (same method, `measure_stations`, cold cache, 4x CPU)
+
+**Video bytes.** 12 loops re-encoded at ~0.75 Mbit/s (VP9 CRF 40 two-pass, 4 s keyframes with the keyframe size capped, H.264 CRF 28; SSIM vs old 0.96-0.98, no banding/blocky smoke/lost glow in the frame check, nothing needed a higher bitrate). webm 25.1 -> 12.9 MB, mp4 24.7 -> 13.0 MB. Room 1.87 -> 1.02 MB; stations 1.8-2.5 -> 0.9-1.6 MB.
+
+| Fast 3G | before | after |
+|---|---|---|
+| room poster painted | 5.9 s | 4.8 s |
+| room ready (splash gone) | 6.5 s | 5.5 s |
+| room video's first frame | 6.5 s | 6.5 s |
+| room video bytes before ready | 198 KB | ~150 KB (starts after the poster is painted) |
+| station: tap -> interactive | 0.49-0.61 s | 0.52-0.59 s |
+| station: video first frame (via `open`) | 1.21-1.73 s (median 1.6) | 1.23-1.52 s (median 1.31) |
+| video KB needed for that frame | 100-171 | 97-135 |
+| station: real finger tap -> first frame (`--tap`) | 2.0-3.0 s (median 2.45; first-visit outlier 6.1) | 1.2-1.7 s (median 1.37; sphere 3.1) |
+
+Fast 4G: first frame 0.37-0.56 s (before 0.39-0.56); room ready 2.7 s (before 2.8). No network limit: room ready 2.1 s (before 2.2-2.5). The tap number is bound by the designed walk (fix 6, not touched). Repeat visits: 0 bytes (now also `Cache-Control: public, max-age=604800` on `?v=` media). The page's request chain for the 7 boot modules is now one parallel `modulepreload` set.
