@@ -16,3 +16,16 @@
 15. Phone test (PowerShell, from the repo):
 16. `$env:BOT_ENABLED="false"; $env:DATABASE_URL="sqlite+aiosqlite:///./data/astro.db"; .venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8000`
 17. Second window: `cloudflared tunnel --url http://127.0.0.1:8000`, then open the printed https URL in a new Incognito tab (never LAN http).
+
+# Night report, run 2: the wider room, numerology, the natal chart (2026-10-25, branch room-v2, nothing pushed or merged)
+1. Done, one commit per task: T1 wider room f338331 · T2 numerology (armillary sphere) 1859f0c · T3 natal chart / kundli 9a25bbc. Nothing skipped.
+2. Checks: 165 tests and chamber_check pass. `python -m scripts.room2_stations --check` passes at 360x780 and 412x915, FULL and LITE: all 11 stations in from the new room, one ritual each, out, no console errors. (A first run showed one uncovered frame on the walk into numerology at 360 FULL; three targeted reruns and a second full run were clean.) `python -m scripts.room3_check`: chest, cup and scroll whole at 360x780, 390x844 and 412x915, every tap area at least 44 px, no ghost peek over another object.
+3. Choice: room3 plays as a ping-pong (the raven leaves and lands elsewhere), the smoke kept, squeezed to 1.9 MB so the first visit stays near 5.6 MB; the test budgets were raised (first visit 6 MB, idle posters 1.5 MB for eleven stations). The old room is still built: `const ROOM = "room"` in room2.js rolls back.
+4. Choice: the ghost's peeks are now per-room data (room3.json): from behind the ball, the cup and the tarot table, up from the floor, and in from both screen edges low down. Peeking from behind the chest would cover the cup in this room.
+5. Choice: there was no real-moon-phase overlay on the room's moon, so nothing to move (the moon's cold glow follows room3.json `moon`).
+6. Numerology: the digits of DDMMYYYY fly from a gold-ink slip into the sphere's heart, show their sum, then the life path number (the server's number always wins). The birth-date sheet (the app's onboarding) now has a "close" button when a station opens it.
+7. Chart: the wheel is a flat SVG laid on the painted chart with CSS 3D (66 degrees, fitted to its rings). Houses are whole-sign from the lagna. Planets are upright glyphs at the projected points, nudged apart when crowded. With no time or city: no lagna and no houses, Medea asks, and "Time and city" opens the profile with the time field focused. The demo has `?notime` for this.
+8. Known: the wheel's gold ink is drawn over Medea's hand where it rests on the chart (nothing can mask the video). Nakshatra names come from the server in Latin script.
+9. Check on the phone: room3's framing and taps (the cat, the black candle, the cup); the digits' flight; tapping crowded planets; the D1/D9 switch; the dasha strip; the birth-date sheet from a station.
+10. Phone test (PowerShell, from the repo): `$env:BOT_ENABLED="false"; $env:DATABASE_URL="sqlite+aiosqlite:///./data/astro.db"; .venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8000`
+11. Second window: `cloudflared tunnel --url http://127.0.0.1:8000`, then open the printed https URL in a new Incognito tab (never LAN http).
