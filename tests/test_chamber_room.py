@@ -310,7 +310,7 @@ def test_tarot_hints_moons_and_whispers():
     assert "h.at.length * 3" in t and "infinite" not in css[css.index(".t2-hint {"):css.index(".t2 .lv-plate")]   # it rests
     assert 'STEPS = ["choose", "hold", "flip"]' in t and 'T("t2_s_" + m.dataset.k)' in t   # three moons: choose, shuffle, reveal
     assert 'T(key, vars).split("|")' in t and 'say.querySelector(".t2-line:not(.off)")' in t   # line by line, two at most
-    assert "font: italic 400 .8rem/1.4 var(--oracle)" in css and "@keyframes t2-line { from { opacity: 0; filter: blur(6px)" in css
+    assert "font: 400 1rem/1.36 var(--oracle)" in css and "@keyframes t2-line { from { opacity: 0; filter: blur(6px)" in css
     words = {"ka": ["აირჩიე", "დააჭირე და გეჭიროს", "გადაფურცლე კარტები", "შეეხე, რომ წაიკითხო"],
              "en": ["Choose", "Press and hold", "Swipe between cards", "Touch to read"],
              "ru": ["Выбери", "Нажми и держи", "Листай карты", "Коснись, чтобы прочитать"]}
