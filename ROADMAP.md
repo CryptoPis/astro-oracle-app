@@ -92,7 +92,7 @@
   tools and numbers were removed in the 2026-10-25 cleanup; git history keeps them).
 
 - Astro Room v2 (branch `room-v2`, not merged, not deployed; 2026-10-25): the start screen is a living video room
-  with the guide spirit (ghost.js) and every practice is one of Medea's scenes, entered by walking into its object
+  with the guide raven (ghost.js) and every practice is one of Medea's scenes, entered by walking into its object
   (the list of practices opens the same scene; the old panels for these are no longer reached from the room or the
   list): the tarot table, the crystal ball, the chest (daily gift, streak candles), the coffee cup (photo, ink
   symbols), the black candle (the astrologer), the dream book (journal), the moon window (ritual), the aura mirror

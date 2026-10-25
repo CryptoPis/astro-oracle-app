@@ -55,7 +55,7 @@ true italic). Measurements: `docs/CLEANUP_PLAN.md`. Tarot: full 22-card deck. Ar
 `docs/ART_PROMPTS.md`. Third-party assets and licences: `docs/ASSETS.md`.
 
 **Astro Room v2: the room is the only interface (branch `room-v2`).** A living video painting of Medea's tower room
-(room3: a muted ping-pong loop over its first frame; `room2.js` + `living.js`) with a guide spirit (`ghost.js`). Every
+(room3: a muted ping-pong loop over its first frame; `room2.js` + `living.js`) with a guide, Medea's raven (`ghost.js`). Every
 practice is one of Medea's scenes, entered by walking into its object: the tarot table (`tarot2.js`), the crystal ball
 (`sphere2.js`) and nine more on one shared frame (`station2.js`: the chest, the coffee cup, the black candle, the dream
 book, the moon window, the aura mirror, the star dome, the armillary sphere, the star chart). The list of practices
