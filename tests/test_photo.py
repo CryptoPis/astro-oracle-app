@@ -109,7 +109,7 @@ def test_photo_practices_offer_camera_and_gallery():
     flow = s[s.index("function setupPhoto(kind)"):s.index("function auraView(a)")]
     for k in ('t("takePhoto")', 't("fromGallery")', 't("retake")', 't("usePhoto")', 't("photoPrivacy")'):
         assert k in flow, k
-    assert 'face: ["user", "camHintFace"], palm: ["environment", "camHintPalm"]' in flow and 'cup: ["environment", "camHintCup"]' in flow
+    assert 'face: ["user", "camHintFace"] }' in flow and "palm" not in flow and 'cup: ["environment", "camHintCup"]' in flow
     assert 'camIn.setAttribute("capture", MODES[mode][0])' in flow   # the fallback opens the phone's camera, facing the right way
     assert "galIn" in flow and "galIn.setAttribute" not in flow       # the gallery never forces the camera
     assert "if (!Cam.supported()) return native();" in flow and "await prepPhoto(file)" in flow

@@ -216,6 +216,73 @@ def test_vision(client, monkeypatch):
     assert r2.status_code == 422 and r2.json()["detail"]["code"] == "bad_photo"
 
 
+def _coins_state(uid: int):
+    import asyncio
+
+    from sqlalchemy import text
+
+    from app.db import engine
+
+    async def q():
+        async with engine.connect() as conn:
+            bal = (await conn.execute(text("SELECT astro_coins FROM users WHERE telegram_id=:u"), {"u": uid})).scalar()
+            txs = (await conn.execute(text("SELECT COUNT(*) FROM coin_transactions WHERE user_id=:u"), {"u": uid})).scalar()
+            used = (await conn.execute(text("SELECT COALESCE(SUM(count),0) FROM action_counters "
+                                            "WHERE user_id=:u AND action='ai:vision'"), {"u": uid})).scalar()
+        return bal, txs, used
+    return asyncio.run(q())
+
+
+@pytest.mark.parametrize("kind,answer", [
+    ("aura", {"image_ok": True, "subject": "hand", "title": "x", "colors": [{"name": "Gold", "meaning": "m"}]}),
+    ("aura", {"image_ok": False, "subject": "body"}),
+    ("aura", {"image_ok": True, "subject": "screenshot", "colors": [{"name": "Gold", "meaning": "m"}]}),
+    ("aura", {"image_ok": True, "colors": [{"name": "Gold", "meaning": "m"}]}),   # no subject named: unclear
+    ("aura", {}),                                                                # empty answer: unclear
+    ("aura", {"image_ok": True, "subject": "face"}),                             # "ok" but no reading in it
+    ("coffee", {"image_ok": True, "subject": "empty_cup", "symbols": [{"symbol": "Bird", "meaning": "m"}]}),
+    ("coffee", {"image_ok": False, "subject": "grounds"}),
+    ("coffee", {}),
+    ("coffee", "error"),
+])
+def test_refused_photo_charges_nothing(client, monkeypatch, kind, answer):
+    """A refused photo (hand only, body without face, screenshot, empty cup, unclear or failed validator answer):
+    422/503, the coin balance is unchanged, no coin_transactions row is written, and the vision quota slot is returned."""
+    from app.ai import provider
+    from app.ai.provider import AIError
+
+    uid = 4242
+    assert client.get("/api/user/profile", headers=auth(uid)).status_code == 200
+    before = _coins_state(uid)
+
+    class Validator:
+        async def complete_json(self, system, user, schema, **k):
+            if answer == "error":
+                raise AIError("vision model down")
+            return schema.model_validate(answer)
+    monkeypatch.setattr(provider, "_provider", Validator())
+    r = client.post(f"/api/vision/{kind}", headers=auth(uid), files={"file": ("p.png", _png(), "image/png")})
+    assert r.status_code in (422, 503), r.text
+    if r.status_code == 422:
+        assert r.json()["detail"]["code"] == "bad_photo"
+    assert _coins_state(uid) == before
+
+
+def test_aura_accepts_only_a_face_and_coffee_only_grounds():
+    from app.ai import prompts as P
+    face = P.AuraAI.model_validate({"image_ok": True, "subject": "Face", "colors": [{"name": "Gold", "meaning": "m"}]})
+    hand = P.AuraAI.model_validate({"image_ok": True, "subject": "hand", "colors": [{"name": "Gold", "meaning": "m"}]})
+    cup = P.CoffeeAI.model_validate({"image_ok": True, "subject": "grounds", "symbols": [{"symbol": "Bird", "meaning": "m"}]})
+    empty = P.CoffeeAI.model_validate({"image_ok": True, "subject": "empty_cup", "symbols": [{"symbol": "Bird", "meaning": "m"}]})
+    assert P.photo_accepted("aura", face) and not P.photo_accepted("aura", hand)
+    assert P.photo_accepted("coffee", cup) and not P.photo_accepted("coffee", empty)
+    assert P.AuraAI().image_ok is False and P.CoffeeAI().image_ok is False   # fail closed by default
+    system, _ = P.aura_prompt("en")
+    assert '"face"' in system and "hand alone" in system
+    system, _ = P.coffee_prompt("en")
+    assert '"grounds"' in system and "empty" in system
+
+
 def test_vision_photo_is_used_once_and_never_stored(client, monkeypatch):
     """"The photo is used only for the reading and not stored": the model gets a re-encoded copy (JPEG, at most 1024 px,
     no EXIF: no location, no camera data), and afterwards nothing in the database holds the photo or any copy of it."""

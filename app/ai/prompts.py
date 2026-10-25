@@ -416,7 +416,9 @@ class AuraColor(BaseModel):
 
 
 class AuraAI(BaseModel):
-    image_ok: bool = True
+    # fail closed: a missing or unclear answer is a refusal (the reading needs a clearly visible human face)
+    image_ok: bool = False
+    subject: str = ""
     title: str = ""
     colors: list[AuraColor] = Field(default_factory=list, max_length=3)
     reading: str = ""
@@ -425,7 +427,8 @@ class AuraAI(BaseModel):
 
 
 AURA_SCHEMA = """{
-  "image_ok": true if the photo shows a person's face, upper body or hand; false otherwise,
+  "subject": what the photo mainly shows: "face" (a real human face, clearly visible), "hand", "body" (a person without a visible face), "object", "animal", "screenshot", "drawing" or "other",
+  "image_ok": true ONLY if subject is "face"; false for a hand alone, a body without a visible face, objects, animals, screenshots, drawings, or a face too dark, blurred or small to see,
   "title": "2-5 word name for this aura",
   "colors": [{"name": "color name", "hex": "#RRGGBB", "meaning": "1-2 sentences"}] (2-3 colors),
   "reading": "3-5 sentences: the energy field and emotional state",
@@ -448,7 +451,9 @@ class CoffeeSymbol(BaseModel):
 
 
 class CoffeeAI(BaseModel):
-    image_ok: bool = True
+    # fail closed, like AuraAI: the reading needs a cup or saucer with visible grounds
+    image_ok: bool = False
+    subject: str = ""
     title: str = ""
     symbols: list[CoffeeSymbol] = Field(default_factory=list, max_length=5)
     past: str = ""
@@ -458,7 +463,8 @@ class CoffeeAI(BaseModel):
 
 
 COFFEE_SCHEMA = """{
-  "image_ok": true if the photo shows a coffee cup or saucer with grounds; false otherwise,
+  "subject": what the photo mainly shows: "grounds" (a coffee cup or saucer with visible grounds), "empty_cup" (a clean or empty cup), "object", "person", "screenshot", "drawing" or "other",
+  "image_ok": true ONLY if subject is "grounds"; false for an empty or clean cup and anything else,
   "title": "2-5 word name for this reading",
   "symbols": [{"symbol": "shape seen in the grounds", "meaning": "1-2 sentences"}] (2-4 symbols),
   "past": "1-2 sentences", "present": "1-2 sentences", "future": "1-2 sentences",
@@ -471,6 +477,16 @@ def coffee_prompt(lang: str) -> tuple[str, str]:
             "can plausibly see; take each symbol's meaning from the dictionary below and follow its reading rules "
             "(position in the cup = time, clear or blurred shapes). Unfavourable symbols are said honestly, with advice.")
     return _system(lang, task, COFFEE_SCHEMA), "Read my coffee cup.\n\n" + KB.coffee_dictionary(lang)
+
+
+# The subject a photo reading accepts; anything else (or no answer) is refused.
+PHOTO_SUBJECT = {"aura": "face", "coffee": "grounds"}
+
+
+def photo_accepted(kind: str, ai) -> bool:
+    """Both signals must agree (image_ok and the named subject), and the reading must have content."""
+    body = ai.colors if kind == "aura" else ai.symbols
+    return bool(ai.image_ok) and ai.subject.strip().lower() == PHOTO_SUBJECT[kind] and bool(body)
 
 
 # ───────────────────────── Kundli ─────────────────────────

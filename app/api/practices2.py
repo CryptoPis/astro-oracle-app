@@ -165,11 +165,11 @@ async def vision(kind: Literal["aura", "coffee"], file: UploadFile = File(...), 
         await economy.release_counter(session, uid, "ai:vision")
         await session.commit()
         raise
-    if not ai.image_ok:
+    if not P.photo_accepted(kind, ai):
         await economy.release_counter(session, uid, "ai:vision")
         await session.commit()
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, {"code": "bad_photo", "message": "Photo does not fit this reading."})
-    payload = ai.model_dump(exclude={"image_ok"})
+    payload = ai.model_dump(exclude={"image_ok", "subject"})
     session.add(Reading(user_id=uid, kind=kind, variant=None, day=economy.today_utc(), payload=payload))  # the photo itself is not stored
     reward = await economy.grant_action_reward(session, uid, action)
     await session.commit()
