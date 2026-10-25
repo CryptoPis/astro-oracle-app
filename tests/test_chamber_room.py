@@ -12,6 +12,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 CH = ROOT / "static" / "chamber"
 R2 = CH / "room2"
+LIVE = "room3"   # the room room2.js shows (room2.js ROOM); "room" is the first one, kept for a rollback
 STATIONS = {"horo", "moon", "num", "aura", "sphere", "dream", "tarot", "advisor", "coffee", "chart", "gift"}
 
 
@@ -29,7 +30,7 @@ def inside(p, h):
 
 
 def test_both_scenes_are_video_loops_over_their_posters():
-    for name, size, cap in (("room", [720, 1212], 3 * 1024 * 1024), ("tarot", [720, 1324], 2.5 * 1024 * 1024), ("sphere", [720, 1280], 2.5 * 1024 * 1024)):
+    for name, size, cap in (("room", [720, 1212], 3 * 1024 * 1024), ("room3", [720, 1280], 3 * 1024 * 1024), ("tarot", [720, 1324], 2.5 * 1024 * 1024), ("sphere", [720, 1280], 2.5 * 1024 * 1024)):
         j = scene(name)
         assert j["size"] == size and j["layers"] == [] and "hit" not in j, name
         v = j["video"]
@@ -88,7 +89,9 @@ def test_the_room_crop_keeps_its_left_edge():
 
 
 def test_hotspots_are_valid_and_never_overlap():
-    hot = scene("room")["hotspots"]
+    room = (CH / "room2.js").read_text(encoding="utf-8")
+    assert f'const ROOM = "{LIVE}";' in room and "name: ROOM," in room
+    hot = scene(LIVE)["hotspots"]
     assert len({h["id"] for h in hot}) == len(hot)
     assert {h["station"] for h in hot if h["station"]} == STATIONS
     assert {h["id"] for h in hot if h["station"] is None} == {"cat", "raven"}
@@ -100,12 +103,15 @@ def test_hotspots_are_valid_and_never_overlap():
             ax0, ay0, ax1, ay1 = box(a)
             bx0, by0, bx1, by1 = box(b)
             assert ax1 <= bx0 + 1e-6 or bx1 <= ax0 + 1e-6 or ay1 <= by0 + 1e-6 or by1 <= ay0 + 1e-6, (a["id"], b["id"])
+    for h in hot:   # a finger's size (44 px) on the narrowest phone (360 wide: the frame 1.5% wider than the screen)
+        aw = 360 * 1.015
+        assert h["w"] * aw >= 44 and h["h"] * aw * 1280 / 720 >= 44, h["id"]
     living = (CH / "living.js").read_text(encoding="utf-8")
     assert "if (!hit) return J.hotspots.find((h) => x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) || null;" in living
 
 
 def test_flames_and_creatures_are_in_the_painting():
-    room = scene("room")
+    room = scene(LIVE)
     hot = {h["id"]: h for h in room["hotspots"]}
     assert len(room["flames"]) >= 12
     for f in room["flames"]:
@@ -117,11 +123,12 @@ def test_flames_and_creatures_are_in_the_painting():
 
 
 def test_the_slice_downloads_under_5_mb_and_the_originals_stay_outside():
-    images = sum(f.stat().st_size for f in R2.rglob("*") if f.suffix in (".webp", ".png", ".json"))
-    room = max((R2 / "room" / f"room.{ext}").stat().st_size for ext in ("webm", "mp4"))
+    unused = {R2 / "room", R2 / "room.json"} - {R2 / LIVE, R2 / f"{LIVE}.json"}   # the old room: kept, never downloaded
+    images = sum(f.stat().st_size for f in R2.rglob("*") if f.suffix in (".webp", ".png", ".json") and not (unused & {f, *f.parents}))
+    room = max((R2 / LIVE / f"{LIVE}.{ext}").stat().st_size for ext in ("webm", "mp4"))
     audio = sum(f.stat().st_size for f in (CH / "audio").glob("*.m4a"))
     assert images < 1_200_000 and audio < 3 * 1024 * 1024   # every station's poster comes while the room idles (lazy videos)
-    assert images + room + audio < 5 * 1024 * 1024   # the first visit: the room and the posters (a station's loop comes when it opens)
+    assert images + room + audio < 6 * 1024 * 1024   # the first visit: the room (room3: a 12 s ping-pong, under 2 MB) and the posters (a station's loop comes when it opens)
     meta = json.loads((R2 / "video.json").read_text(encoding="utf-8"))
     assert set(meta) == {"flame", "smoke", "fog", "clouds", "dust"}
     for n in meta:

@@ -1,10 +1,12 @@
 """Room v2 (the witch's tower room and the tarot ritual): layers, light, sound and video loops from the art references.
     %LOCALAPPDATA%\\astro-tools\\Scripts\\python -m scripts.room2_assets              # everything
-    %LOCALAPPDATA%\\astro-tools\\Scripts\\python -m scripts.room2_assets room         # or: roommap, tarot, sphere, audio, video
+    %LOCALAPPDATA%\\astro-tools\\Scripts\\python -m scripts.room2_assets room3        # or: room3map, room, roommap, tarot, sphere, audio, video
 Build time only, in a separate tool environment (never an app dependency):
     python -m venv %LOCALAPPDATA%\\astro-tools && %LOCALAPPDATA%\\astro-tools\\Scripts\\pip install numpy pillow opencv-python-headless imageio-ffmpeg
 The originals stay outside the repository (../art-reference, override with ASTRO_ART). Outputs (static/chamber/room2/):
-- room/room.webm (VP9) + room.mp4 (H.264): the room, an AI-animated loop (video2/room2-loop.mp4.mp4): no sound, its
+- room3/room3.webm + .mp4 + plate.webp, room3.json: the wider room (the start screen; video2/room3-loop.mp4.mp4, Kling,
+  720 x 1280, no mark: a ping-pong under 2 MB), its tap areas ROOM3_HOT, the ball and the ghost's peeks set by hand.
+- room/room.webm (VP9) + room.mp4 (H.264): the first room (kept, unused: a rollback), an AI-animated loop (video2/room2-loop.mp4.mp4): no sound, its
   marks cropped off (5% of every side, then back to 720 x 1280), the last 0.7 s crossfaded into the first frames (a
   seamless loop), each under 3 MB; room/plate.webp (+ plate-lq.webp): its first frame, the poster.
 - room.json: the tap areas (ROOM_HOT: boxes set by hand over the first frame, never overlapping, with their glow's
@@ -56,6 +58,35 @@ ROOM_HOT = {
 # flames the detector misses (the black candle's, in its dark surround; the one at the left edge)
 ROOM_FLAMES = [dict(x=.612, y=.734, s=.016), dict(x=.073, y=.5, s=.012)]
 ROOM_EYES = [dict(x=.1666, y=.2958, r=.0016), dict(x=.1814, y=.2958, r=.0016)]   # the cat's eyes (pale gold: set by hand)
+ROOM_SKIP = [(.10, .58, .38, .64)]   # the cards on the tarot table (no flames)
+
+# the wider room (room3, Kling: video2/room3-loop.mp4.mp4, 720 x 1280, no mark): the room2.js default since 2026-10-25;
+# the old room (room2/room + room.json) stays built and untouched for a rollback (room2.js ROOM). Set by hand over its
+# first frame (room3/plate.webp); a smoke cloud rises from the ball mid-clip and the raven flies off its beam and back
+ROOM3_HOT = {
+    "horo": ((.30, 0, .76, .23), "horo", "ellipse"),                      # the star dome (its zodiac ring round the opening)
+    "raven": ((.76, .17, .93, .26), None, "ellipse"),                     # on the beam (it lands a little further left)
+    "moon": ((.06, .215, .235, .35), "moon", ARCH),                       # the arched moon window
+    "cat": ((.10, .35, .225, .43), None, "ellipse"),                      # on its sill
+    "aura": ((.265, .285, .435, .52), "aura", ARCH),                      # the gilt mirror
+    "num": ((.74, .28, .90, .415), "num", "ellipse"),                     # the armillary sphere on the shelf
+    "dream": ((.695, .42, .935, .53), "dream", [(0, .25), (.5, .05), (1, 0), (1, .7), (.5, .85), (0, .95)]),   # the open book on its lectern
+    "sphere": ((.445, .45, .61, .655), "sphere", [(.5, 0), (.88, .12), (.97, .32), (.8, .6), (.85, 1), (.15, 1), (.2, .6), (.03, .32), (.12, .12)]),   # the ball on its pedestal
+    "tarot": ((.04, .565, .44, .765), "tarot", "ellipse"),                # the round tarot table
+    "coffee": ((.79, .595, .96, .67), "coffee", "ellipse"),               # the cup on its little table
+    "advisor": ((.445, .67, .575, .82), "advisor", "ellipse"),            # the black candle on the floor
+    "gift": ((.73, .68, .965, .885), "gift", [(.02, .04), (1, 0), (1, 1), (0, .97)]),   # the chest
+    "chart": ((.04, .765, .42, .87), "chart", "ellipse"),                 # the scroll on the bench
+}
+ROOM3_FLAMES = [dict(x=.507, y=.684, s=.016)]   # the black candle's (thin, in its dark surround)
+ROOM3_EYES = [dict(x=.1788, y=.3652, r=.0016), dict(x=.1917, y=.3658, r=.0016)]
+ROOM3_SKIP = [(.07, .57, .33, .61), (.76, .29, .84, .36)]   # the cards on the table; the armillary's gilt glint
+# set by hand: the ball's glass (the detector finds only its brightest swirl); the ghost's peeks (ghost.js): from behind
+# the ball, the cup and the table (each with a free stretch above it), up from the floor between the candle and the
+# chest, and in from both screen edges under the bench and the chest: a peek never covers another object
+ROOM3_EXTRA = dict(ball=dict(x=.524, y=.491, r=.07),
+                   ghost=dict(peeks=["sphere", "coffee", "tarot", dict(x=.6, y=.985), dict(side="left", y=1.02), dict(side="right", y=1.02)]))
+ROOMS = {"room": (ROOM_HOT, ROOM_FLAMES, ROOM_EYES, ROOM_SKIP), "room3": (ROOM3_HOT, ROOM3_FLAMES, ROOM3_EYES, ROOM3_SKIP)}
 
 
 def px(box, W, H):
@@ -345,6 +376,7 @@ VIDU = "crop=iw*.94:ih*.94:0:0,scale=720:-2:flags=lanczos"
 CAP = int(2.5 * 1024 * 1024)
 SCENE_VIDEOS = {
     "room": (src2("room2-loop"), "crop=iw*.95:ih*.9:0:ih*.05,scale=720:-2:flags=lanczos", .7, 3 * 1024 * 1024, "crossfade"),
+    "room3": (src2("room3-loop"), "scale=720:-2:flags=lanczos", .8, 2 * 1024 * 1024, "pingpong"),   # Kling, 720 x 1280, no mark
     "tarot": (src2("tarot2-loop"), UP, .8, CAP, "pingpong"),
     "sphere": (src2("sphere-loop"), "scale=720:-2:flags=lanczos", .8, CAP, "pingpong"),
     "gift": (src2("gift-loop"), UP, .8, CAP, "pingpong"),
@@ -436,27 +468,31 @@ def room_video():
     return scene_video("room")
 
 
-def room_map(vid=None):
-    """room.json from the poster: the tap areas (hand-set over the first frame), their glow shapes, the candle flames
+def room_map(vid=None, name="room"):
+    """<name>.json from the poster: the tap areas (hand-set over the first frame), their glow shapes, the candle flames
     (small bright warm blobs: the light flickers round them), the cat's eyes, the moon and the crystal ball."""
-    full = load_any(OUT / "room" / "plate.webp")
+    HOT, FL, EYES, SKIP = ROOMS[name]
+    full = load_any(OUT / name / "plate.webp")
     H, W = full.shape[:2]
-    old = json.loads((OUT / "room.json").read_text(encoding="utf-8")) if (OUT / "room.json").exists() else {}
+    old = json.loads((OUT / f"{name}.json").read_text(encoding="utf-8")) if (OUT / f"{name}.json").exists() else {}
     hot = []
-    for k, (box, station, shape) in ROOM_HOT.items():
+    for k, (box, station, shape) in HOT.items():
         x0, y0, x1, y1 = box
         hot.append(dict(id=k, x=x0, y=y0, w=r4(x1 - x0), h=r4(y1 - y0), station=station, shape=shape))
     # a video frame is softer than a painting: its white-hot cores are a little cooler
-    skip = [ROOM_HOT[k][0] for k in ("horo", "moon", "coffee")] + [(.10, .58, .38, .64)]   # the stars, the moon, the cup, the cards
-    fl = flames(full, W, H, skip=skip, hot=(232, 190, 200), warm=60) + ROOM_FLAMES
+    skip = [HOT[k][0] for k in ("horo", "moon", "coffee")] + SKIP   # the stars, the moon, the cup, the cards
+    fl = flames(full, W, H, skip=skip, hot=(232, 190, 200), warm=60)
+    fl += [f for f in FL if all(abs(f["x"] - g["x"]) * W > 10 or abs(f["y"] - g["y"]) * H > 18 for g in fl)]   # the missed ones
     for f in fl:
         f["s"] = min(f["s"], .02)
     room = dict(size=[W, H], plate="plate.webp", lq="plate-lq.webp", video=vid or old.get("video"), layers=[], hotspots=hot, flames=fl)
-    room["eyes"] = ROOM_EYES
-    room["moon"] = blobs(full, W, H, ROOM_HOT["moon"][0], lambda r, g, b: (r > 200) & (g > 200) & (b > 190), 1)[0]
-    room["ball"] = blobs(full, W, H, ROOM_HOT["sphere"][0], lambda r, g, b: (b > 140) & (r > 90) & (g < 150) & (b - g > 40), 1)[0]
-    (OUT / "room.json").write_text(json.dumps(room, separators=(",", ":")), encoding="utf-8")
-    print("room: flames", len(fl), "eyes", room["eyes"], "moon", room["moon"], "ball", room["ball"])
+    room["eyes"] = EYES
+    room["moon"] = blobs(full, W, H, HOT["moon"][0], lambda r, g, b: (r > 200) & (g > 200) & (b > 190), 1)[0]
+    room["ball"] = blobs(full, W, H, HOT["sphere"][0], lambda r, g, b: (b > 140) & (r > 90) & (g < 150) & (b - g > 40), 1)[0]
+    if name == "room3":
+        room.update(ROOM3_EXTRA)
+    (OUT / f"{name}.json").write_text(json.dumps(room, separators=(",", ":")), encoding="utf-8")
+    print(name, ": flames", len(fl), "eyes", room["eyes"], "moon", room["moon"], "ball", room["ball"])
 
 
 def load_any(path):
@@ -465,6 +501,10 @@ def load_any(path):
 
 def room():
     room_map(room_video())
+
+
+def room3():
+    room_map(scene_video("room3"), "room3")
 
 
 # the tarot table (Medea), set by hand over its loop's first frame (tarot/plate.webp, 0..1 units of the frame):
@@ -556,14 +596,14 @@ def stations():
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    what = sys.argv[1:] or ["room", "tarot", "sphere", "stations", "audio", "video"]
+    what = sys.argv[1:] or ["room", "room3", "tarot", "sphere", "stations", "audio", "video"]
     for w in what:
         if w in STATIONS2:
             station(w)
         elif w.endswith("map") and w[:-3] in STATIONS2:
             station(w[:-3], encode=False)
         else:
-            {"room": room, "roommap": room_map, "tarot": tarot, "sphere": sphere, "stations": stations, "audio": audio, "video": video}[w]()
+            {"room": room, "roommap": room_map, "room3": room3, "room3map": lambda: room_map(name="room3"), "tarot": tarot, "sphere": sphere, "stations": stations, "audio": audio, "video": video}[w]()
 
 
 if __name__ == "__main__":

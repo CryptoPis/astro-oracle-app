@@ -77,7 +77,7 @@ def test_tap_areas_and_her_whispers_sit_on_the_painting():
 def test_room_and_list_walk_into_the_stations():
     room = (CH / "room2.js").read_text(encoding="utf-8")
     scenes = set(re.search(r"const SCENES = new Set\(\[([^\]]*)\]\)", room).group(1).replace('"', "").replace(" ", "").split(","))
-    j = scene("room")
+    j = scene("room3")   # the live room (room2.js ROOM)
     for sid, mod in built().items():
         assert sid in scenes, sid                                                  # the walk crossfades straight in
         assert any(h["station"] == sid for h in j["hotspots"]), sid

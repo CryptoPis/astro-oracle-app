@@ -141,17 +141,23 @@ export function createGhost({ host, B, T, lv, sound, glow, canShow = () => true,
   skip.addEventListener("click", (e) => { e.stopPropagation(); finish(false); });
 
   /* later: after 15 s untouched, a peek from behind an object or a screen edge; once a minute at most */
-  const PEEKS = ["gift", "sphere", "tarot", "coffee", "left", "right"];
-  async function peek() {
+  /* the room's json may list its own (ghost.peeks: an object's id, "left"/"right", or a point in the painting's units:
+     {x, y} its feet rising from behind that line, {side, y} in from that screen edge), so that a peek never covers
+     another object; else the first room's list */
+  const PEEKS = () => (lv.json && lv.json.ghost && lv.json.ghost.peeks) || ["gift", "sphere", "tarot", "coffee", "left", "right"];
+  const artY = (y) => { const p = lv.toScreen(.5, y), r = host.getBoundingClientRect(); return p.y - r.top; };
+  async function peek(pick) {
     const g = ++gen; mode = "peek"; lastPeek = performance.now();
-    const where = PEEKS[Math.floor(Math.random() * PEEKS.length)];
-    if (where === "left" || where === "right") {
-      const y = H() * (.42 + Math.random() * .2), L = where === "left";
+    const list = PEEKS(), where = pick != null && list[pick] != null ? list[pick] : list[Math.floor(Math.random() * list.length)];
+    const side = where === "left" || where === "right" ? where : where && where.side;
+    if (side) {
+      const y = where.y != null ? artY(where.y) : H() * (.42 + Math.random() * .2), L = side === "left";
       pos.classList.remove("clipped"); sink(0, 1); setAt({ x: L ? -60 : W() + 60, y }); lookAt(null); show(true);
       pos.style.setProperty("--lean", (L ? 16 : -16) + "deg");
       await float({ x: L ? 22 : W() - 22, y }, 900); if (g !== gen) return;
     } else {
-      pos.classList.add("clipped"); sink(1, 1); setAt(over(where)); lookAt(null); show(true);
+      const p = typeof where === "object" ? (() => { const s = lv.toScreen(where.x, where.y), r = host.getBoundingClientRect(); return { x: clampX(s.x - r.left), y: s.y - r.top }; })() : over(where);
+      pos.classList.add("clipped"); sink(1, 1); setAt(p); lookAt(null); show(true);
       await wait(80); sink(.5, 900); await wait(950); if (g !== gen) return;
     }
     pos.style.setProperty("--lean", "0deg");
@@ -214,7 +220,12 @@ export function createGhost({ host, B, T, lv, sound, glow, canShow = () => true,
     tried(station) { if (!station || tried.has(station)) return; tried.add(station); B.store.set("astro.ghTried", [...tried].join(",")); },
     setEnabled(on) { if (on) { if (active) { mode = "off"; this.start(); } } else { const a = active; this.stop(); active = a; } },
     setLife(level) { lite = level !== "full"; style(); },
-    peek() { if (mode === "idle" || mode === "off") peek(); },   // scripts and tests (nothing returned: no one waits for the peek to end)
+    peek(i) { if (mode === "idle" || mode === "off") peek(i); },   // scripts and tests: i = a place in the room's list (nothing returned: no one waits for the peek to end)
+    get peeks() { return PEEKS(); },
+    get box() {   // what is seen of it (a peek: the part over its clip's edge)
+      const b = body.getBoundingClientRect(); if (!pos.classList.contains("clipped")) return { x0: b.left, y0: b.top, x1: b.right, y1: b.bottom };
+      const c = clip.getBoundingClientRect(); return { x0: Math.max(b.left, c.left), y0: Math.max(b.top, c.top), x1: Math.min(b.right, c.right), y1: Math.min(b.bottom, c.bottom) };
+    },
     next() { next(); },
     dispose() { this.stop(); host.removeEventListener("pointerdown", onAct, true); layer.remove(); },
   };
