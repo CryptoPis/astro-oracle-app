@@ -208,7 +208,7 @@ def test_the_book_takes_the_dream_and_keeps_a_journal():
 def test_the_moon_window_shows_tonight_and_its_ritual():
     m = (CH / "moon2.js").read_text(encoding="utf-8")
     assert 'B.api("GET", "/api/moon/ritual")' in m and 'steps: ["moon", "ritual"]' in m
-    assert "S.openScroll(out, { reward: again ? null : r.reward })" in m          # the day's reward only as the server gives it
+    assert "S.openScroll(out, { reward: again ? null : r.charge })" in m          # the moon is free: no mark
     assert "c.arc(x, y, r * 1.02, 0, Math.PI * 2); c.clip();" in m                # the brightening stays on the disc
     assert 'creatures: { cat: () => cat() }' in m and 'play("purr"' in m and "[lang.lore, lang.advice, lang.supportive]" in m
     j = scene("moon")
@@ -309,7 +309,7 @@ def test_numerology_at_the_armillary_sphere():
     assert 'B.api("GET", "/api/numerology")' in n and 'steps: ["date", "number", "meaning"]' in n
     assert 'err.code === "needs_birth_date"' in n and "B.showOnboarding({ canClose: true })" in n      # she asks, the app's date sheet
     assert "c.clip()" in n and "SPH.r * aw" in n                                                      # the orbit trails stay in the sphere
-    assert "big.textContent = r.life_path" in n and "S.openScroll(out, { reward: again ? null : r.reward })" in n   # digits in HTML; the reward once
+    assert "big.textContent = r.life_path" in n and "S.openScroll(out, { reward: again ? null : r.charge })" in n   # digits in HTML; paid once
     app = (ROOT / "frontend" / "app.html").read_text(encoding="utf-8")
     assert "needDateNote, block, bullets, showOnboarding" in app and 'id="obLater"' in app and '$("#obLater").hidden = !canClose;' in app
     j = scene("num")
@@ -334,3 +334,25 @@ def test_the_natal_chart_at_the_star_chart():
     assert 50 < w["tilt"] < 80 and w["persp"] > 1 and w["x"] + w["r"] <= 1 and w["y"] - w["r"] * 720 / 1280 > .45   # on the table, inside the frame
     app = (ROOT / "frontend" / "app.html").read_text(encoding="utf-8")
     assert "showOnboarding, monthYear };" in app
+
+
+def test_station_prices_come_from_the_server():
+    """Each station's badge names an item the server prices (or gives free); the demo's imitation has the server's
+    numbers; the not-enough-coins parchment is shared and has nothing to buy yet."""
+    import json
+    import re
+
+    from app.services.economy import ALWAYS_FREE, COMING_SOON, FREE_DAILY, PRICES
+    st = (CH / "station2.js").read_text(encoding="utf-8")
+    assert "export function priceTag(" in st and "export function needCoins(" in st
+    assert 'if (e && e.code === "not_enough_coins") { calmError(); speak("x2_e_coins"); need.open(e.detail); return "coins"; }' in st
+    assert "<button" not in st[st.index("export function needCoins("):st.index("export function createStation(")]   # packs: shown, not sold
+    for f in ("advisor2", "aura2", "coffee2", "dream2", "num2", "chart2"):
+        item = re.search(r'price: \(s\) => \(\[[^\]]*\]\.includes\(s\) \? "(\w+)" : null\)', (CH / f"{f}.js").read_text(encoding="utf-8")).group(1)
+        assert item in PRICES, f
+    app = (ROOT / "frontend" / "app.html").read_text(encoding="utf-8")
+    demo = re.search(r"const PRICES = (\{[^}]*\}), FREE_DAILY = (\{[^}]*\})", app)
+    js = lambda t: json.loads(re.sub(r"(\w+):", r'"\1":', t))
+    assert js(demo.group(1)) == PRICES and js(demo.group(2)) == FREE_DAILY
+    assert 'always_free: ["horoscope_day", "tarot_daily", "moon"]' in app and list(ALWAYS_FREE) == ["horoscope_day", "tarot_daily", "moon"]
+    assert [p["coins"] for p in COMING_SOON["packs"]] == [100, 330, 950, 2600] and COMING_SOON["circle"]["stars"] == 299

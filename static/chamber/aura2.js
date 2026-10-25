@@ -13,7 +13,7 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
   const el = B.el;
   const DONE = { hello: 0, face: 0, colours: 1, bands: 2, reading: 3, done: 3 };
   let photo, glassBtn;
-  const S = St.createStation({ root, B, T, V, L, life, conn, sound, onClose, name: "aura", px: "u2", steps: ["face", "colours", "reading"], done: DONE,
+  const S = St.createStation({ root, B, T, V, L, life, conn, sound, onClose, name: "aura", px: "u2", steps: ["face", "colours", "reading"], done: DONE, price: (s) => (["hello", "face"].includes(s) ? "aura" : null),
     errs: { photo: "u2_e_photo" },
     hints: (s) => (s === "face" ? { g: "tap", at: [photo.take], k: "u2_h_face", up: true } : s === "done" ? { g: "tap", at: [glassBtn], k: "u2_h_again", wait: 8000 } : null) });
   const host = S.el, play = S.play;
@@ -92,7 +92,7 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
   /* ── d) the reading on the scroll ── */
   function toReading(r) {
     S.setState("reading");
-    S.openScroll(B.auraView(r.reading), { again: () => again(), againKey: "u2_againBtn", reward: r.reward });
+    S.openScroll(B.auraView(r.reading), { again: () => again(), againKey: "u2_againBtn", reward: r.charge });
     S.ritual();
   }
   function again() { gen++; bands = []; names.replaceChildren(); aim = 0; ask("u2_again"); }

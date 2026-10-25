@@ -204,7 +204,8 @@ def test_tarot_ritual_flow_and_daily_rule():
     assert "HOLD_NEED = 1500" in t and 'sound.hold("shuffle")' in t and "selectionChanged" in t and "B.renderTarotText(out, reading)" in t
     # let go too soon: nothing happens (the ring empties), the hand shows the hold again
     assert 'ring.style.setProperty("--p", 0);\n    if (done) { B.haptic.flip(); play("whoosh"); draw(); }\n    else { speak("t2_holdMore"); hideHint(); hintLater(700); }' in t
-    assert "rewardToast" not in t and "reward.coins_earned" in t   # the reward glints softly; no badge of its own
+    assert "rewardToast" not in t and "spent(reading.charge)" in t   # a paid reading: a quiet ink mark; no badge of its own
+    assert 'tag.set(s === "hold" ? item() : null)' in t and 'e.code === "not_enough_coins"' in t   # the price at the start; her parchment
     # the question: a quill on the table's corner, never a step
     assert 'el("button", "t2-qbtn")' in t and '.t2[data-state="choose"] .t2-qbtn, .t2[data-state="hold"][data-spread="three"] .t2-qbtn' in (CH / "chamber.css").read_text(encoding="utf-8")
 

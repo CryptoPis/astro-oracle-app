@@ -14,7 +14,7 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
   const el = B.el, url = (f) => new URL(`./${f}` + new URL(import.meta.url).search, import.meta.url).href;
   const DONE = { hello: 0, photo: 0, grounds: 1, symbols: 2, reading: 3, done: 3 };
   let photo, cupBtn;
-  const S = St.createStation({ root, B, T, V, L, life, conn, sound, onClose, name: "coffee", px: "c2", steps: ["photo", "grounds", "reading"], done: DONE,
+  const S = St.createStation({ root, B, T, V, L, life, conn, sound, onClose, name: "coffee", px: "c2", steps: ["photo", "grounds", "reading"], done: DONE, price: (s) => (["hello", "photo"].includes(s) ? "coffee" : null),
     errs: { photo: "c2_e_photo" },
     hints: (s) => (s === "photo" ? { g: "tap", at: [photo.take], k: "c2_h_photo", up: true } : s === "done" ? { g: "tap", at: [cupBtn], k: "c2_h_again", wait: 7000 } : null) });
   const host = S.el, play = S.play;
@@ -103,7 +103,7 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
   /* ── d) the reading on the scroll ── */
   function toReading(r) {
     S.setState("reading");
-    S.openScroll(B.coffeeView(r.reading), { again: () => again(), againKey: "c2_againBtn", reward: r.reward });
+    S.openScroll(B.coffeeView(r.reading), { again: () => again(), againKey: "c2_againBtn", reward: r.charge });
     S.ritual();
   }
   function again() { gen++; syms.replaceChildren(); aim = 0; ask("c2_again"); }

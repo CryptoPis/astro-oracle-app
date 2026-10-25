@@ -41,9 +41,12 @@ function swirlSprite(size = 256) {   // the mist: soft violet wisps along four l
   return c;
 }
 
-export function createSphere2({ root, B, T, V, L, life, conn, sound, onClose }) {
+export function createSphere2({ root, B, T, V, L, St, life, conn, sound, onClose }) {
   const el = B.el, play = (n, o) => sound && sound.play(n, o);
   const s2 = el("div", "s2"); s2.id = "chSphere"; s2.hidden = true; s2.setAttribute("role", "dialog"); s2.setAttribute("aria-modal", "true");
+  /* the price at the start ("free today" for the day's first question, then the server's price) and "not enough coins" */
+  const purse = St.needCoins({ B, T, host: s2, play }), tag = St.priceTag({ B, T, host: s2, onShort: (d) => purse.open(d) });
+  const spent = (c) => { const n = c && c.charged; if (!(n > 0)) return null; const g = el("span", "t2-spent", `−${n}`); g.setAttribute("aria-label", T("x2_coinsAria", { n: -n })); return g; };
   root.append(s2);
   const lv = L.createLiving({ B, V, name: "sphere", life, host: s2, conn, camera: false, lazy: true });   // no drift: the light stays on the glass; its poster only until it opens
   const touch = el("div", "t2-touch"), dim = el("i", "s2-dim"), ans = el("p", "s2-ans"), orb = el("button", "s2-orb");
@@ -96,7 +99,7 @@ export function createSphere2({ root, B, T, V, L, life, conn, sound, onClose }) 
     at(t + 4200, () => [...say.children].forEach((n) => n.classList.add("off")));
   }
   let state = "off";
-  function setState(s) { state = s; s2.dataset.state = s; moonsTo(s); hideHint(); hintLater(); }
+  function setState(s) { state = s; s2.dataset.state = s; moonsTo(s); hideHint(); hintLater(); tag.set(["hello", "ask", "hold"].includes(s) ? "sphere" : null); }
 
   /* ── the moons: question, hands, answer ── */
   const STEPS = ["ask", "hold", "answer"], DONE = { ask: 0, hold: 1, reveal: 2, limit: 2, answer: 3 };
@@ -207,6 +210,7 @@ export function createSphere2({ root, B, T, V, L, life, conn, sound, onClose }) 
     full = false; held = 0; orb.classList.remove("full"); orb.style.setProperty("--p", 0);
     if (!r || r.error) { aim = IDLE; const e = r && r.error;
       if (e && e.code === "daily_quota") return limit();
+      if (e && e.code === "not_enough_coins") { setState("hold"); speak("x2_e_coins"); purse.open(e.detail); return; }   // her parchment
       B.showError(e || new Error("sphere")); setState("hold"); return; }
     tone = TONES[r.tone] ? r.tone : "wait"; aim = .3; B.store.set("astro.chSeen.sphere", B.todayKey());
     ans.dataset.tone = tone; ans.classList.remove("off"); let i = 0;
@@ -220,8 +224,7 @@ export function createSphere2({ root, B, T, V, L, life, conn, sound, onClose }) 
   function showAdvice(r) {
     adv.replaceChildren();
     if (r.advice) adv.append(el("p", "s2-advtxt", r.advice));
-    const n = r.reward && r.reward.coins_earned;
-    if (n > 0) { const gl = el("span", "t2-glint", `+${n}`); gl.setAttribute("aria-label", `+${n} $AST`); adv.append(gl); }
+    const sp = spent(r.charge); if (sp) adv.append(sp);   // a paid question: a quiet ink mark
     if (adv.childNodes.length) { adv.classList.add("on"); play("page"); }
     setState("answer"); B.store.set(RITUALS, String((+B.store.get(RITUALS) || 0) + 1));   // a ritual completed
   }
@@ -290,10 +293,10 @@ export function createSphere2({ root, B, T, V, L, life, conn, sound, onClose }) 
       await new Promise((r) => requestAnimationFrame(() => { s2.classList.add("on"); setTimeout(r, B.reduced ? 0 : 440); }));   // in, over the room
       hintLater();
     },
-    back() { return false; },
+    back() { return purse.close(); },
     async hide() {
       if (s2.hidden) return; s2.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
-      hideTip(); hideHint(); calm();
+      hideTip(); hideHint(); calm(); purse.close();
       await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); s2.hidden = true; lv.hide();
     },
     setLife(level) { lv.setLife(level); },

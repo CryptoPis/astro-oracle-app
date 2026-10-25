@@ -21,13 +21,83 @@ const ICON = {
   gallery: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="7" width="22" height="18" rx="1.6"/><path d="M5 21.5l6.2-6 4.6 4.4 3.4-3.2L27 23"/><circle cx="20.5" cy="12.6" r="1.8"/><path d="M9 4.5h17.5c.9 0 1.5.6 1.5 1.5v14"/></svg>',
   seal: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.6c1.2 0 1.6 1.1 2.6 1.4s2.1-.4 3 .4.2 2 .7 3 1.7 1.3 1.7 2.6-1.1 1.6-1.4 2.6.4 2.1-.4 3-2 .2-3 .7-1.3 1.7-2.6 1.7-1.6-1.1-2.6-1.4-2.1.4-3-.4-.2-2-.7-3S2.6 13.3 2.6 12s1.1-1.6 1.4-2.6-.4-2.1.4-3 2-.2 3-.7S10.7 2.6 12 2.6z" opacity=".92"/><path d="M9 9l6 6M15 9l-6 6" stroke="rgba(40,6,10,.7)" stroke-width="1.4" stroke-linecap="round"/></svg>',
 };
+ICON.coin = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#e2bd6a"/><circle cx="12" cy="12" r="8.2" fill="none" stroke="#7d5c24" stroke-width=".8"/><path d="M12 6.5l1.4 4.1 4.1 1.4-4.1 1.4L12 17.5l-1.4-4.1L6.5 12l4.1-1.4z" fill="#5b3f12"/></svg>';
 export { ICON };
+
+/* ── the price at a ritual's start (one small gold coin and the number under the moons), or "free today"; nothing for
+   a reading already paid for, an always-free one, or when the server's charging is off. All from B.Wallet (the
+   server's prices). A short balance dims it; a tap then opens the "not enough coins" parchment. ── */
+export function priceTag({ B, T, host, onShort }) {
+  const tag = B.el("button", "x2-price"); tag.type = "button"; tag.hidden = true; host.append(tag);
+  let item = null;
+  function sync() {
+    const g = item && B.Wallet ? B.Wallet.tag(item) : null; tag.hidden = !g; if (!g) return;
+    tag.classList.toggle("free", !!g.free); tag.classList.toggle("short", !!g.short);
+    if (g.free) { tag.textContent = T("x2_free"); tag.setAttribute("aria-label", T("x2_free")); }
+    else { tag.innerHTML = `${ICON.coin}<b>${g.price}</b>`; tag.setAttribute("aria-label", T("x2_coinsAria", { n: g.price })); }
+  }
+  tag.addEventListener("click", () => { const g = item && B.Wallet.tag(item); if (g && g.short && onShort) { B.haptic.tap(); onShort({ item, price: g.price, balance: (B.S.user && B.S.user.coins) || 0, missing: g.missing }); } });
+  document.addEventListener("astro:wallet", sync);
+  return { el: tag, sync, set(i) { item = i; sync(); }, get item() { return item; } };
+}
+
+/* ── "not enough coins": Medea's parchment over the station. What is missing, the free ways to earn (the chest, an
+   invite, the quests, a story share), and the coin packs and Medea's Circle, both "coming soon" (nothing to buy yet).
+   The server's wallet gives every number. ── */
+export function needCoins({ B, T, host, play }) {
+  const el = B.el, sec = el("section", "x2-need"); sec.setAttribute("role", "dialog"); sec.setAttribute("aria-modal", "true"); host.append(sec);
+  let need = null, joined = false;
+  const openLink = (url) => { try { if (B.tg && B.tg.openTelegramLink && /^https:\/\/t\.me\//.test(url)) return B.tg.openTelegramLink(url); } catch {} window.open(url, "_blank", "noopener"); };
+  const goTo = (id) => { close(); document.dispatchEvent(new CustomEvent("astro:open", { detail: id })); };
+  function btn(label, f) { const b = el("button", "x2-way-btn", label); b.type = "button"; b.addEventListener("click", () => { B.haptic.tap(); f(b); }); return b; }
+  function row(label, gain, action) {
+    const li = el("li", "x2-way"); li.append(el("span", "x2-way-txt", label), el("b", "x2-way-gain", gain)); if (action) li.append(action); return li;
+  }
+  const doneMark = () => { const d = el("span", "x2-way-done", "✓"); d.setAttribute("aria-label", T("x2_nc_done")); return d; };
+  async function claim(id, b) {
+    b.disabled = true;
+    try { await B.api("POST", `/api/quests/${id}/claim`); await B.Wallet.refresh(); render(); }
+    catch (e) { b.disabled = false; B.toast(e.code === "not_ready" ? T(id === "channel" ? "x2_nc_notyet" : "x2_nc_fillFirst") : B.errText(e)); }
+  }
+  function render() {
+    const w = B.Wallet.w, earn = w.earn || {}, bal = (B.S.user && B.S.user.coins) || 0, price = need.price || 0, missing = Math.max(0, price - bal);
+    const ink = el("div", "ch-parch ch-ink x2-need-ink");
+    ink.append(el("p", "x2-need-say", T("x2_nc_need", { price, balance: bal })));
+    const miss = el("p", "x2-need-miss"); miss.innerHTML = ICON.coin; miss.append(missing ? T("x2_nc_more", { n: missing }) : T("x2_nc_enough")); ink.append(miss);
+    ink.append(el("h4", "x2-need-h", T("x2_nc_free")));
+    const ul = el("ul", "x2-ways"), ch = earn.chest || {};
+    ul.append(row(T("x2_nc_chest"), `+${ch.min || 10}–${ch.max || 25}`, ch.available === false ? el("span", "x2-way-done", T("x2_nc_chestDone")) : btn(T("x2_nc_open"), () => goTo("gift"))));
+    if (earn.invite) ul.append(row(T("x2_nc_invite"), `+${earn.invite.reward}`, btn(T("x2_nc_inviteBtn"), () =>
+      openLink(`https://t.me/share/url?url=${encodeURIComponent(earn.invite.link)}&text=${encodeURIComponent(T("x2_nc_inviteText"))}`))));
+    for (const q of earn.quests || []) {
+      const act = q.done ? doneMark() : q.id === "profile" ? (q.ready ? btn(T("x2_nc_collect"), (b) => claim("profile", b)) : btn(T("x2_nc_fill"), () => goTo("profile")))
+        : joined ? btn(T("x2_nc_collect"), (b) => claim(q.id, b)) : btn(T("x2_nc_join"), () => { joined = true; openLink(q.url); render(); });
+      ul.append(row(T("x2_nc_q_" + q.id), `+${q.reward}`, act));
+    }
+    if (earn.share) ul.append(row(T("x2_nc_share"), `+${earn.share.reward}`, earn.share.available ? null : doneMark()));
+    ink.append(ul);
+    const soon = w.soon || {}, packs = el("div", "x2-packs");
+    ink.append(el("h4", "x2-need-h", T("x2_nc_packs")), packs);
+    for (const k of soon.packs || []) { const pk = el("span", "x2-pack"); pk.innerHTML = ICON.coin; pk.append(el("b", null, String(k.coins)), el("small", null, `${k.stars} ★`)); packs.append(pk); }
+    packs.append(el("i", "x2-soon", T("x2_soon")));
+    if (soon.circle) { const c = soon.circle, cp = el("div", "x2-circle");
+      cp.append(el("b", null, T("x2_nc_circle")), el("span", null, T("x2_nc_circleLine", { coins: c.daily_coins, days: c.days })), el("small", null, `${c.stars} ★`), el("i", "x2-soon", T("x2_soon")));
+      ink.append(cp); }
+    const back = el("div", "t2-row"), bb = el("button", "t2-link", T("x2_nc_back")); bb.type = "button";
+    bb.addEventListener("click", () => { B.haptic.tap(); close(); }); back.append(bb); ink.append(back);
+    sec.replaceChildren(ink); requestAnimationFrame(() => ink.classList.add("on"));
+  }
+  function open(detail) { need = detail || {}; joined = false; render(); sec.scrollTop = 0; sec.classList.add("on"); if (play) play("page");
+    B.Wallet.refresh().then(() => { if (sec.classList.contains("on")) render(); }); }
+  function close() { if (!sec.classList.contains("on")) return false; sec.classList.remove("on"); if (play) play("page"); return true; }
+  return { el: sec, open, close, get on() { return sec.classList.contains("on"); } };
+}
 const HAND = '<b class="t2-hdot"></b><svg class="t2-hring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/></svg>'
   + '<svg class="t2-hsvg" viewBox="0 0 64 80"><path d="M16 44V11a6 6 0 0 1 12 0v21c0-3 2.4-5 5-5s5 2 5 5v2c0-3 2.4-5 5-5s5 2 5 5v3c0-2.6 2.1-4.5 4.5-4.5S57 34.4 57 37v15c0 10.5-7.5 19-18.5 19h-5c-6.5 0-10.5-2.5-14.5-8L5.5 49c-1.9-2.7-1.3-6.2 1.3-7.7s6-.8 7.8 1.7z"/><path class="t2-hk" d="M28 32v6M38 34v5M48 37v4"/></svg>';
 /* an error, said by her: the app's error codes to her lines (x2_e_*) */
-const ERR = { ai_unavailable: "ai", daily_quota: "quota", bad_photo: "photo", too_large: "large", network: "net" };
+const ERR = { ai_unavailable: "ai", daily_quota: "quota", bad_photo: "photo", too_large: "large", network: "net", slow_down: "slow", in_progress: "slow" };
 
-export function createStation({ root, B, T, V, L, life, conn, sound, onClose, name, px, steps, done, hints = () => null, creatures = {}, errs = {} }) {
+export function createStation({ root, B, T, V, L, life, conn, sound, onClose, name, px, steps, done, hints = () => null, creatures = {}, errs = {}, price = () => null }) {
   const el = B.el, play = (n, o) => sound && sound.play(n, o);
   const host = el("div", `x2 x2-${name}`); host.id = "ch" + name[0].toUpperCase() + name.slice(1) + "2"; host.hidden = true;
   host.setAttribute("role", "dialog"); host.setAttribute("aria-modal", "true"); root.append(host);
@@ -71,7 +141,11 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
   function hush() { sayGen++; sayT.forEach(clearTimeout); sayT = []; say.replaceChildren(); }
 
   let state = "off";
-  function setState(s) { state = s; host.dataset.state = s; moonsTo(s); hideHint(); hintLater(); }
+  function setState(s) { state = s; host.dataset.state = s; moonsTo(s); hideHint(); hintLater(); tag.set(price(s)); }
+
+  /* ── the price at the ritual's start (the station's price(state) names the item); "not enough coins" ── */
+  const need = needCoins({ B, T, host, play });
+  const tag = priceTag({ B, T, host, onShort: (d) => need.open(d) });
 
   /* ── the moons, new to full, one per step ── */
   const moons = el("div", "t2-moons"); moons.setAttribute("aria-hidden", "true"); host.append(moons);
@@ -125,8 +199,9 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
     const ink = el("div", "ch-parch ch-ink t2-ink"); ink.append(...[].concat(nodes));
     if (again) { const row = el("div", "t2-row"), b = el("button", "t2-link", T(againKey || "x2_again")); b.type = "button";
       b.addEventListener("click", () => { B.haptic.tap(); closeScroll(); again(); }); row.append(b); ink.append(row); }
-    const n = reward && reward.coins_earned;
+    const n = reward && reward.coins_earned, spent = reward && reward.charged;
     if (n > 0) ink.prepend(glint(n));
+    else if (spent > 0) ink.prepend(spentMark(spent));   // a paid reading: a quiet ink mark, no fanfare
     scroll.replaceChildren(ink); scroll.scrollTop = 0; hideHint();
     scroll.classList.add("on"); play("page"); setTimeout(() => ink.classList.add("on"), 450);
   }
@@ -135,12 +210,14 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
     scroll.classList.remove("on"); play("page"); if (onRolled) onRolled(); hintLater(); return true;
   }
   function glint(n) { const g = el("span", "t2-glint", `+${n}`); g.setAttribute("aria-label", `+${n} $AST`); return g; }
+  function spentMark(n) { const g = el("span", "t2-spent", `−${n}`); g.setAttribute("aria-label", T("x2_coinsAria", { n: -n })); return g; }
 
   /* ── an error: she says it kindly; an inked "try again" on a scrap of parchment ── */
   const scrap = el("button", "x2-retry"); scrap.type = "button"; host.append(scrap);
   let retryFn = null;
   scrap.addEventListener("click", () => { B.haptic.tap(); const f = retryFn; calmError(); if (f) f(); });
   function oops(e, retry) {
+    if (e && e.code === "not_enough_coins") { calmError(); speak("x2_e_coins"); need.open(e.detail); return "coins"; }   // her parchment, not an error
     const k = ERR[e && e.code] || (e && e.status === 401 ? "auth" : "gen");
     speak(errs[k] || "x2_e_" + k); try { B.haptic.err(); } catch {}
     retryFn = retry || null; scrap.textContent = T("x2_retry"); scrap.classList.toggle("on", !!retry);
@@ -187,7 +264,7 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
   /* ── the interface main.js expects ── */
   function face({ onShow, onHide, back: own = () => false, setTexts: texts = () => {}, extra = {} }) {
     const setTexts = () => { host.setAttribute("aria-label", T("st_" + name)); back.setAttribute("aria-label", T("toRoom")); texts(); };
-    const goBack = () => (closeScroll() || own());
+    const goBack = () => (need.close() || closeScroll() || own());
     back.addEventListener("click", () => { B.haptic.tap(); if (!goBack()) onClose(); });
     lv.ready.then((ok) => { if (ok) place(); });
     setTexts();
@@ -198,6 +275,7 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
       async show() {
         if (!host.hidden) return; host.hidden = false; lv.show(); await lv.ready; place();
         if (sound && sound.setScene) sound.setScene(name);
+        if (B.Wallet) B.Wallet.refresh();   // today's free uses and prices, fresh for the badge
         await onShow();
         await new Promise((r) => requestAnimationFrame(() => { host.classList.add("on"); setTimeout(r, B.reduced ? 0 : 440); }));   // in, over the room
         hintLater();
@@ -205,7 +283,7 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
       back: goBack,
       async hide() {
         if (host.hidden) return; host.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
-        hideTip(); hideHint(); hush(); calmError(); scroll.classList.remove("on");
+        hideTip(); hideHint(); hush(); calmError(); scroll.classList.remove("on"); need.close();
         if (onHide) onHide();
         await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); host.hidden = true; lv.hide();
       },
@@ -218,7 +296,7 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
 
   return {
     el: host, lv, layer, say, play, speak, hush, setState, get state() { return state; }, place, onPlace: (f) => placers.push(f), at, wpx, box,
-    showTip, hideTip, hintLater, hideHint, ritual, teaching, openScroll, closeScroll, onRolled: (f) => { onRolled = f; }, glint, oops, calmError, face, ICON, photoParch,
+    showTip, hideTip, hintLater, hideHint, ritual, teaching, openScroll, closeScroll, onRolled: (f) => { onRolled = f; }, glint, oops, calmError, face, ICON, photoParch, need, priceTag: tag,
     get still() { return B.reduced || lv.life === "static"; },
   };
 }

@@ -41,6 +41,11 @@ FREE_DAILY = {"sphere": 1, "advisor": 1}        # free uses a day before the pri
 # the card of the day (one a day, tarot_daily), the moon ritual. Other signs' horoscopes are shared texts, also free.
 ALWAYS_FREE = ("horoscope_day", "tarot_daily", "moon")
 
+# Shown on the "not enough coins" parchment as coming soon; nothing can be bought yet (the Stars task builds it)
+COMING_SOON = {"packs": [{"stars": 50, "coins": 100}, {"stars": 150, "coins": 330}, {"stars": 400, "coins": 950},
+                         {"stars": 1000, "coins": 2600}],
+               "circle": {"stars": 299, "days": 30, "daily_coins": 60, "discount": 50}}
+
 # Hard caps on paid AI calls per user per day (cost control, separate from prices)
 AI_DAILY_CAPS = {"tarot": 10, "dream": 10, "advisor": 15, "horoscope": 40, "vision": 8, "compat": 10, "kundli": 5,
                  "energy": 3}

@@ -22,7 +22,7 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
   const el = B.el;
   const DONE = { hello: 0, touch: 0, ask: 0, chart: 1, planets: 2, reading: 3, done: 3 };
   let disc, ask, readBtn, firstPl = null;
-  const S = St.createStation({ root, B, T, V, L, life, conn, sound, onClose, name: "chart", px: "k2", steps: ["chart", "planets", "reading"], done: DONE,
+  const S = St.createStation({ root, B, T, V, L, life, conn, sound, onClose, name: "chart", px: "k2", steps: ["chart", "planets", "reading"], done: DONE, price: (s) => (["hello", "touch"].includes(s) ? "kundli" : null),
     hints: (s) => (s === "touch" ? { g: "tap", at: [disc], k: "k2_h_touch" } : s === "ask" ? { g: "tap", at: [ask], k: "k2_h_date", up: true }
       : s === "planets" ? { g: "tap", at: [firstPl, readBtn], k: "k2_h_planet" } : s === "done" ? { g: "tap", at: [readBtn], k: "k2_h_again", wait: 9000 } : null),
     creatures: { cat: () => cat() } });
@@ -249,7 +249,7 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
     if (a.advice) out.append(el("p", "advice", a.advice));
     if (r.city_not_found) out.append(el("p", "note", B.t("cityNotFound", { c: (B.S.user && B.S.user.birth_city) || "" })));
     else if (!c.ascendant) out.append(el("p", "note", B.t("noTime")));
-    S.setState("reading"); S.openScroll(out, { reward: again ? null : r.reward });
+    S.setState("reading"); S.openScroll(out, { reward: again ? null : r.charge });
     if (!again) { S.ritual(); later(gen, 1200, () => { if (S.state === "reading") S.speak("k2_reading"); }); }
   }
   S.onRolled(() => { if (S.state === "reading") S.setState("done"); });

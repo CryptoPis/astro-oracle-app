@@ -1059,7 +1059,7 @@ const I18N = {
     e_ai:"ვარსკვლავები ახლა ბინდშია. სცადე ცოტა ხანში.", e_quota:"დღის ლიმიტი ამოიწურა. ხვალ ისევ სცადე.",
     e_auth:"სესია ამოიწურა. დახურე და თავიდან გახსენი აპლიკაცია.", e_net:"კავშირი ვერ დამყარდა. შეამოწმე ინტერნეტი.", e_generic:"რაღაც ვერ გამოვიდა. სცადე თავიდან.",
     a_horoscope_day:"დღის ჰოროსკოპი", a_horoscope_week:"კვირის ჰოროსკოპი", a_horoscope_month:"თვის ჰოროსკოპი", a_tarot:"ტარო", a_dream:"სიზმრის ახსნა",
-    a_daily:"დღის საჩუქარი", a_ref:"მეგობრის მოწვევა",
+    a_daily:"დღის საჩუქარი", a_ref:"მეგობრის მოწვევა (მისი პირველი მკითხაობის შემდეგ)", a_share:"მკითხაობის გაზიარება სთორიში", a_q_profile:"სრული პროფილი (თარიღი, დრო, ქალაქი)", a_q_channel:"არხის გამოწერა",
     
     back:"ცა", numTitle:"ნუმეროლოგია", numSub:"შენი ბედისწერის რიცხვი და რას ნიშნავს ის.", master:"მასტერ-რიცხვი",
     strengths:"ძლიერი მხარეები", challenges:"გამოწვევები", purpose:"დანიშნულება", personalYear:"პირადი წელი · {y}",
@@ -1151,7 +1151,7 @@ const I18N = {
     e_ai:"The stars are clouded right now. Try again in a moment.", e_quota:"Daily limit reached. Try again tomorrow.",
     e_auth:"Session expired. Close and reopen the app.", e_net:"No connection. Check your internet.", e_generic:"Something went wrong. Try again.",
     a_horoscope_day:"Daily horoscope", a_horoscope_week:"Weekly horoscope", a_horoscope_month:"Monthly horoscope", a_tarot:"Tarot", a_dream:"Dream reading",
-    a_daily:"Daily gift", a_ref:"Invite a friend",
+    a_daily:"Daily gift", a_ref:"Invite a friend (after their first reading)", a_share:"Share a reading to your story", a_q_profile:"Complete profile (date, time, city)", a_q_channel:"Join the channel",
     
     back:"Sky", numTitle:"Numerology", numSub:"Your life path number and what it means.", master:"Master number",
     strengths:"Strengths", challenges:"Challenges", purpose:"Purpose", personalYear:"Personal year · {y}",
@@ -1243,7 +1243,7 @@ const I18N = {
     e_ai:"Звёзды сейчас скрыты облаками. Попробуй чуть позже.", e_quota:"Дневной лимит исчерпан. Попробуй завтра.",
     e_auth:"Сессия истекла. Закрой и снова открой приложение.", e_net:"Нет соединения. Проверь интернет.", e_generic:"Что-то пошло не так. Попробуй снова.",
     a_horoscope_day:"Гороскоп на день", a_horoscope_week:"Гороскоп на неделю", a_horoscope_month:"Гороскоп на месяц", a_tarot:"Таро", a_dream:"Толкование сна",
-    a_daily:"Подарок дня", a_ref:"Пригласить друга",
+    a_daily:"Подарок дня", a_ref:"Пригласить друга (после его первого гадания)", a_share:"Поделиться гаданием в сторис", a_q_profile:"Полный профиль (дата, время, город)", a_q_channel:"Подписка на канал",
     
     back:"Небо", numTitle:"Нумерология", numSub:"Твоё число судьбы и что оно значит.", master:"Мастер-число",
     strengths:"Сильные стороны", challenges:"Испытания", purpose:"Предназначение", personalYear:"Личный год · {y}",
@@ -1335,7 +1335,7 @@ const PERF = (() => {
   return { tier, lite: tier === "lite", plat, fps: tier === "lite" ? 30 : 60 };
 })();
 /* the room (static/chamber/) is the interface: its module is loaded at boot; the build stamps a content hash */
-const CHAMBER_URL = "./static/chamber/main.js?v=713e884b44";
+const CHAMBER_URL = "./static/chamber/main.js?v=d124368d5b";
 
 /* PICK_LANG: the interface language at boot. The server's user.lang (written by every explicit switch, on any device)
    wins over this device's stored choice, which can be stale (another device switched since): otherwise the app's own
@@ -1587,7 +1587,7 @@ const CONST = {
 };
 
 
-class ApiError extends Error { constructor(status, code, msg) { super(msg || code); this.status = status; this.code = code; } }
+class ApiError extends Error { constructor(status, code, msg, detail) { super(msg || code); this.status = status; this.code = code; this.detail = detail || {}; } }
 
 async function realApi(method, path, body, timeout = 45000) {
   const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), timeout);
@@ -1597,7 +1597,7 @@ async function realApi(method, path, body, timeout = 45000) {
   try { res = await fetch(path, { method, signal: ctrl.signal, headers, body: body === undefined ? undefined : form ? body : JSON.stringify(body) }); }
   catch { throw new ApiError(0, "network"); } finally { clearTimeout(timer); }
   let data = null; try { data = await res.json(); } catch {}
-  if (!res.ok) { const d = data && data.detail; throw new ApiError(res.status, (d && d.code) || (res.status === 401 ? "unauthorized" : "error"), d && d.message); }
+  if (!res.ok) { const d = data && data.detail; throw new ApiError(res.status, (d && d.code) || (res.status === 401 ? "unauthorized" : "error"), d && d.message, d && typeof d === "object" ? d : null); }
   return data;
 }
 
@@ -1610,8 +1610,28 @@ async function api(method, path, body, timeout) {
   if (data && data.user) S.user = data.user;
   const r = data && data.reward;
   if (r && typeof r.balance === "number") { setCoins(r.balance, r.coins_earned > 0); if (r.coins_earned > 0) rewardToast(r.coins_earned); }
+  if (data && data.charge) Wallet.note(data.charge);
   return data;
 }
+
+/* The wallet: the server's prices, today's free uses and the readings already paid for (S.economy, from verify and
+   GET /api/user/wallet). The app never decides a price; it only shows what the server sent. */
+const OWNABLE = ["numerology", "kundli", "horoscope_week", "horoscope_month"];
+const Wallet = {
+  get w() { return S.economy || {}; },
+  async refresh() { try { const w = await api("GET", "/api/user/wallet"); S.economy = { ...(S.economy || {}), ...w }; setCoins(w.balance);
+    document.dispatchEvent(new CustomEvent("astro:wallet")); } catch {} return S.economy; },
+  note(c) { const w = S.economy; if (typeof c.balance === "number") setCoins(c.balance);
+    if (w) { if (c.free_left !== undefined && w.free_left) w.free_left[c.item] = c.free_left;
+      if (OWNABLE.includes(c.item) && w.owned) w.owned[c.item] = true; }
+    document.dispatchEvent(new CustomEvent("astro:wallet")); },
+  /* what a station shows for `item` before its ritual: { free: true } | { price, short } | null (nothing to show) */
+  tag(item) { const w = this.w; if (!item || !w.prices || w.charging === false) return null;
+    if (item === "tarot_daily" || item === "horoscope_day") return { free: true };
+    if (!w.prices[item] || (w.owned && w.owned[item])) return null;
+    if (w.free_left && w.free_left[item] > 0) return { free: true };
+    const price = w.prices[item], bal = (S.user && S.user.coins) || 0; return { price, short: bal < price, missing: Math.max(0, price - bal) }; },
+};
 
 function errText(e) { return e.code === "ai_unavailable" ? t("e_ai") : e.code === "daily_quota" ? t("e_quota")
   : e.code === "bad_photo" ? t("e_photo") : e.code === "too_large" ? t("e_large") : e.code === "needs_birth_date" ? t("needDate")
@@ -1635,13 +1655,30 @@ const Demo = (() => {
       needs_onboarding: !u.birth_date, referral_link: "https://t.me/astrogm2026bot/app?startapp=ref_777",
       streak_freeze: { ready: !db.frozen, saving: !db.frozen && new URLSearchParams(location.search).has("missed") && u.daily_reward_available } }; };
   const reward = (n) => { db.user.coins += n; return { coins_earned: n, balance: db.user.coins }; };
-  const ECON = { daily_reward: 50, action_rewards: { horoscope_day: 20, horoscope_week: 20, horoscope_month: 20, tarot: 50, dream: 50, numerology: 35, sphere: 25,
-      compatibility: 100, moon: 70, advisor: 50, aura: 60, coffee: 50, kundli: 100 },
-    action_limits: { horoscope_day: 1, horoscope_week: 1, horoscope_month: 1, tarot: 3, dream: 3, numerology: 1, sphere: 5,
-      compatibility: 1, moon: 1, advisor: 3, aura: 2, coffee: 3, kundli: 1 } };
+  /* the server's economy, imitated (app/services/economy.py): prices, one free sphere and question a day, paid readings
+     owned; ?coins=0 opens the "not enough coins" parchment at the first paid ritual */
+  const PRICES = { horoscope_week: 10, horoscope_month: 20, tarot_single: 5, tarot_three: 15, sphere: 5, advisor: 10, dream: 20, numerology: 20,
+    compat: 25, aura: 30, coffee: 30, kundli: 60 }, FREE_DAILY = { sphere: 1, advisor: 1 }, STREAK = { 3: 10, 7: 25, 30: 75 };
+  const wal = { used: {}, owned: {}, shared: false, quests: {} };
+  const wallet = () => ({ balance: db.user.coins, charging: true, prices: PRICES, free_daily: FREE_DAILY, always_free: ["horoscope_day", "tarot_daily", "moon"],
+    free_left: Object.fromEntries(Object.entries(FREE_DAILY).map(([k, n]) => [k, Math.max(0, n - (wal.used[k] || 0))])),
+    owned: Object.fromEntries(OWNABLE.map((k) => [k, !!wal.owned[k]])),
+    earn: { chest: { available: db.user.daily_reward_available, min: 10, max: 25, streak_rewards: STREAK },
+      invite: { reward: 50, friend_reward: 50, link: "https://t.me/astrogm2026bot/app?startapp=ref_777" },
+      quests: [{ id: "profile", reward: 20, done: !!wal.quests.profile, ready: !!(db.user.birth_date && db.user.birth_time && db.user.birth_city) },
+        { id: "channel", reward: 30, done: !!wal.quests.channel, url: "https://t.me/astrogm2026bot" }],
+      share: { reward: 10, available: !wal.shared } },
+    soon: { packs: [{ stars: 50, coins: 100 }, { stars: 150, coins: 330 }, { stars: 400, coins: 950 }, { stars: 1000, coins: 2600 }],
+      circle: { stars: 299, days: 30, daily_coins: 60, discount: 50 } } });
+  /* one reading's payment: 402 if short, else the receipt (the server charges after the answer; the demo's answers never fail) */
+  const pay = (item, key = item) => { const owned = !!(key && wal.owned[key]), free = !owned && FREE_DAILY[item] && (wal.used[item] || 0) < FREE_DAILY[item];
+    const price = owned || free || !PRICES[item] ? 0 : PRICES[item];
+    if (price > db.user.coins) throw new ApiError(402, "not_enough_coins", "", { item, price, balance: db.user.coins, missing: price - db.user.coins });
+    if (free) wal.used[item] = (wal.used[item] || 0) + 1;
+    db.user.coins -= price; if (key && PRICES[item]) wal.owned[key] = true;   // key "": paid every time
+    return { item, price: PRICES[item] || 0, charged: price, free: !!free, owned, balance: db.user.coins,
+      ...(FREE_DAILY[item] ? { free_left: Math.max(0, FREE_DAILY[item] - (wal.used[item] || 0)) } : {}) }; };
   const counts = {};
-  const limited = (key, n, limit) => { counts[key] = (counts[key] || 0) + 1; return counts[key] <= limit ? { ...reward(n), used_today: counts[key], daily_limit: limit }
-    : { coins_earned: 0, balance: db.user.coins, used_today: limit, daily_limit: limit }; };
   const NUM = {
     ka: { 1: ["ლიდერი", "დამოუკიდებლობა და ინიციატივა. შენ ხარ ის, ვინც პირველ ნაბიჯს დგამს.", ["გამბედაობა", "ნებისყოფა", "ორიგინალობა"], ["მოუთმენლობა", "სიჯიუტე"]],
       2: ["დიპლომატი", "ჰარმონია და თანამშრომლობა. შენი ძალა სხვების გაგებაშია.", ["თანაგრძნობა", "ტაქტი", "ინტუიცია"], ["გადაწყვეტილების გაჭიანურება", "მგრძნობელობა კრიტიკაზე"]],
@@ -1762,13 +1799,18 @@ const Demo = (() => {
       if (cold === "fail" && (Demo.fails = (Demo.fails || 0) + 1) <= 2) { await wait(1200); throw new ApiError(0, "network"); }
       if (cold === "hold") await new Promise(() => {});
       if (cold === "down") { await wait(800); throw new ApiError(0, "network"); }
-      await wait(cold && cold !== "fail" ? +cold * 1000 : 250); return { ok: true, user: profile(), economy: ECON }; }
+      await wait(cold && cold !== "fail" ? +cold * 1000 : 250); return { ok: true, user: profile(), economy: { ...wallet(), streak_rewards: STREAK } }; }
+    if (p === "/api/user/wallet") { await wait(120); return wallet(); }
+    if (p.startsWith("/api/quests/")) { await wait(300); const id = p.split("/")[3], q = wallet().earn.quests.find((x) => x.id === id);
+      if (!q) throw new ApiError(404, "no_such_quest"); if (id === "profile" && !q.ready) throw new ApiError(409, "not_ready");
+      if (q.done) return { ok: false, already: true, reward: { coins_earned: 0, balance: db.user.coins } };
+      wal.quests[id] = true; return { ok: true, already: false, reward: reward(q.reward) }; }
     if (p === "/api/user/profile" && method === "GET") return { user: profile() };
     if (p === "/api/user/profile" && method === "PATCH") { Object.assign(db.user, body); if (body && body.lang) db.user.lang_chosen = true; await wait(250); return { user: profile() }; }
     if (p === "/api/user/daily-reward") { await wait(400);
       if (!db.user.daily_reward_available) throw new ApiError(409, "already_claimed");
       const fz = !db.frozen && new URLSearchParams(location.search).has("missed"); if (fz) db.frozen = true;
-      db.user.daily_reward_available = false; db.user.streak += 1; const r = reward(50); return { ok: true, reward: { ...r, streak: db.user.streak, freeze_used: fz } }; }
+      db.user.daily_reward_available = false; db.user.streak += 1; const r = reward(10 + Math.floor(16 * Math.random() ** 2) + (STREAK[db.user.streak] || 0)); return { ok: true, reward: { ...r, streak: db.user.streak, freeze_used: fz } }; }
     if (p === "/api/daily/energy") { await wait(500); const T = tx(), d = todayIso(), sign = profile().sign;
       const nums = []; let h = hash("777" + d); while (nums.length < 3) { const n = (h % 49) + 1; if (!nums.includes(n)) nums.push(n); h = hash(String(h)); }
       return { date: d, sign, moon: moonNow(), lucky_numbers: nums.sort((a, b) => a - b), quote: pick(T.quotes, d), affirmation: pick(T.affirm, d + "a"), focus: pick(T.focus, d + "f"),
@@ -1791,15 +1833,16 @@ const Demo = (() => {
       const hz = horoscope(sign, period); if (own) { const tr = DEMO_TR(); hz.transits = tr; hz.retrograde = DEMO_RETRO();
         hz.sections = hz.sections.map((x, i) => ({ ...x, why: [tr[i % tr.length].label] })); }
       return { sign: { id: sign, name: sname(sign), element: ELEMENT[sign] }, period, is_own_sign: own, personal: own, horoscope: hz, moon: moonNow(),
-        reward: own ? (db["h" + period] ? { coins_earned: 0, balance: db.user.coins } : (db["h" + period] = 1, reward(20))) : null }; }
+        charge: own ? pay("horoscope_" + period) : null }; }
     if (p === "/api/tarot/draw") { await wait(1500);
-      if (body.spread === "daily" && db.tarotToday) return { ...db.tarotToday, repeated: true, reward: null };
+      if (body.spread === "daily" && db.tarotToday) return { ...db.tarotToday, repeated: true, charge: null };
+      const charge = pay(body.spread === "daily" ? "tarot_daily" : "tarot_" + body.spread, "");
       const r = { reading_id: Date.now(), spread: body.spread, ...tarot(body.spread, body.question) };
       if (body.spread === "daily") db.tarotToday = r; r.cards.forEach((c) => { db.coll[c.id] = (db.coll[c.id] || 0) + 1; });
-      return { ...r, repeated: false, reward: reward(50) }; }
+      return { ...r, repeated: false, charge }; }
     if (p === "/api/tarot/collection") return { owned: db.coll, total: 22 };
-    if (p === "/api/dreams/analyze") { await wait(1700); const a = dream(body.text), id = Date.now();
-      db.dreams.unshift({ id, created_at: new Date().toISOString(), text: body.text, ...a }); return { id, saved: true, analysis: a, reward: reward(50) }; }
+    if (p === "/api/dreams/analyze") { const charge = pay("dream", ""); await wait(1700); const a = dream(body.text), id = Date.now();
+      db.dreams.unshift({ id, created_at: new Date().toISOString(), text: body.text, ...a }); return { id, saved: true, analysis: a, charge }; }
     if (p === "/api/numerology") { await wait(1200); const u = db.user; if (!u.birth_date) throw new ApiError(400, "needs_birth_date");
       const L = ka() ? "ka" : "en", lp = lifePath(u.birth_date), year = new Date().getFullYear();
       const [, m, d] = u.birth_date.split("-").map(Number); let py = String(d) + String(m) + String(year);
@@ -1815,12 +1858,12 @@ const Demo = (() => {
       const theme = PYEAR[L][py - 1];
       const year_reading = { theme, text: L === "ka" ? `${year} წლის თემაა: ${theme.toLowerCase()}. ყურადღება მიაქციე შესაძლებლობებს, რომლებიც ამ მიმართულებით გამოჩნდება.` : `The theme of ${year} is ${theme.toLowerCase()}. Watch for opportunities that open in this direction.`,
         advice: L === "ka" ? "დაისახე ერთი მიზანი, რომელიც ამ წლის ენერგიას შეესაბამება." : "Set one goal that fits this year's energy." };
-      return { life_path: lp, is_master: [11, 22, 33].includes(lp), personal_year: py, year, reading, year_reading, reward: limited("num", 35, 1) }; }
+      return { life_path: lp, is_master: [11, 22, 33].includes(lp), personal_year: py, year, reading, year_reading, charge: pay("numerology") }; }
     if (p === "/api/sphere") { await wait(300); const L = ka() ? "ka" : "en", r = Math.random(), tone = r < .42 ? "yes" : r < .75 ? "wait" : "no";
       const list = SPH[L][tone], lore = KBD ? kbl(KBD.sphere[tone]) : {};
-      return { answer: list[(Math.random() * list.length) | 0], tone, topic: "general", advice: SPH_ADV[L], cloud: lore.cloud, lore: lore.lore, reward: limited("sphere", 25, 5) }; }
+      return { answer: list[(Math.random() * list.length) | 0], tone, topic: "general", advice: SPH_ADV[L], cloud: lore.cloud, lore: lore.lore, charge: pay("sphere", "") }; }
     if (p === "/api/moon/ritual") { await wait(1100); const L = ka() ? "ka" : "en";
-      return { moon: moonNow(), reward: limited("moon", 70, 1), ritual: L === "ka" ? { title: "ვერცხლის წყალი",
+      return { moon: moonNow(), charge: pay("moon"), ritual: L === "ka" ? { title: "ვერცხლის წყალი",
           intention: "ეს ფაზა განზრახვების დროა. რასაც ახლა დათესავ, სავსემთვარეობისას გაიფურჩქნება.",
           steps: ["აანთე ერთი თეთრი სანთელი და რამდენიმე წუთი მშვიდად ისუნთქე.", "ჭიქა წყალი ფანჯრის რაფაზე დადგი, სადაც მთვარის შუქი ეცემა.",
             "ფურცელზე დაწერე ერთი სურვილი აწმყო დროში, თითქოს უკვე ახდა.", "ფურცელი ჭიქის ქვეშ დადე და დილით წყალი დალიე."],
@@ -1843,7 +1886,7 @@ const Demo = (() => {
           areas: [["love", "Feelings run deep, but each of you must learn the other's language."], ["communication", "Talks go best when you listen to the end."],
             ["trust", "Trust builds slowly but firmly."], ["growth", "Together you grow bolder and calmer."]].map(([area, text]) => ({ area, text, score: sc(area) })),
           strengths: ["complementary natures", "shared goals"], challenges: ["different pace"], advice: "Give one evening a week to each other only." };
-      return { you: { id: me.id, name: sname(me.id) }, partner: { id: other, name: body.partner_name || null }, percent: pct, reading, reward: limited("compat", 100, 1) }; }
+      return { you: { id: me.id, name: sname(me.id) }, partner: { id: other, name: body.partner_name || null }, percent: pct, reading, charge: pay("compat", "compat:" + body.partner_birth_date) }; }
     if (p === "/api/advisor") { await wait(1600); const L = ka() ? "ka" : "en", low = body.message.toLowerCase();
       const topic = /სიყვარულ|love|люб/.test(low) ? "love" : /ფულ|ფინანს|money|financ|деньг|финанс/.test(low) ? "money" : /ჯანმრ|health|здоров/.test(low) ? "health"
         : /კარიერ|სამსახურ|career|work|карьер|работ/.test(low) ? "career" : "default";
@@ -1854,15 +1897,15 @@ const Demo = (() => {
         default: { ka: "სამყარო შენზე ზრუნავს და გზაზე გეხმარება. ენდე პროცესს, ყველაფერს თავისი დრო აქვს. შენი სულის გზა ვარსკვლავებშია ჩაწერილი და ახლა ზუსტად იქ ხარ, სადაც უნდა იყო.", en: "The universe watches over you and helps you on your way. Trust the process; everything has its time. Your soul's path is written in the stars, and you are exactly where you need to be." } };
       counts.adv = (counts.adv || 0) + 1;
       return { answer: A[topic][L], follow_ups: L === "ka" ? ["რა უნდა გავითვალისწინო ამ კვირაში?", "რომელი დღეა ჩემთვის ყველაზე ხელსაყრელი?"] : ["What should I keep in mind this week?", "Which day is most favorable for me?"],
-        messages_left: Math.max(0, 15 - counts.adv), reward: limited("adv", 50, 3) }; }
+        messages_left: Math.max(0, 15 - counts.adv), charge: (counts.adv = (counts.adv || 0) + 1, pay("advisor", "")) }; }
     if (p === "/api/vision/aura") { await wait(1800); const L = ka() ? "ka" : "en";
-      return { kind: "aura", reward: limited("aura", 60, 2), reading: L === "ka" ? { title: "იისფერი განთიადი",
+      return { kind: "aura", charge: pay("aura", ""), reading: L === "ka" ? { title: "იისფერი განთიადი",
           colors: [{ name: "იისფერი", hex: "#8b6cff", meaning: "ინტუიცია და შინაგანი ხედვა. ახლა კარგად გრძნობ სხვების განწყობას." }, { name: "ოქროსფერი", hex: "#e2bd6a", meaning: "თავდაჯერებულობა და სითბო, რომელსაც გარშემომყოფები გრძნობენ." }, { name: "ფირუზისფერი", hex: "#3fb8a8", meaning: "სიმშვიდე და მზაობა ახალი ურთიერთობებისთვის." }],
           reading: "შენი ენერგეტიკული ველი რბილი და ღიაა. იისფერი ზედა ფენა მიუთითებს, რომ ახლა ინტუიციით ხელმძღვანელობ, ოქროსფერი კი იმაზე, რომ ძალა გაქვს, გადაწყვეტილება ბოლომდე მიიყვანო.", energy: "მშვიდი", advice: "დღეს ერთი გადაწყვეტილება ინტუიციით მიიღე." }
         : { title: "Violet dawn", colors: [{ name: "Violet", hex: "#8b6cff", meaning: "Intuition and inner sight. You read other people's moods easily now." }, { name: "Gold", hex: "#e2bd6a", meaning: "Confidence and warmth that others can feel." }, { name: "Turquoise", hex: "#3fb8a8", meaning: "Calm and openness to new connections." }],
           reading: "Your energy field is soft and open. The violet layer shows you are led by intuition; the gold shows you have the strength to see a decision through.", energy: "Calm", advice: "Make one decision today by intuition." } }; }
     if (p === "/api/vision/coffee") { await wait(1800); const L = ka() ? "ka" : "en";
-      return { kind: "coffee", reward: limited("coffee", 50, 3), reading: L === "ka" ? { title: "გზა მთებისკენ",
+      return { kind: "coffee", charge: pay("coffee", ""), reading: L === "ka" ? { title: "გზა მთებისკენ",
           symbols: [{ symbol: "ჩიტი", meaning: "კარგი ამბავი, რომელიც მალე მოვა." }, { symbol: "გზა", meaning: "მოგზაურობა ან ახალი მიმართულება ცხოვრებაში." }, { symbol: "გული", meaning: "სიყვარული და ახლობელი ადამიანის მხარდაჭერა." }],
           past: "წარსულში დაძაბული პერიოდი გქონდა, რომელმაც ძალა შეგმატა.", present: "ახლა არჩევანის წინ დგახარ და გული სწორ გზას გიჩვენებს.", future: "წინ მოგზაურობა და სასიამოვნო შეხვედრა გელოდება.", advice: "გაბედე და პირველი ნაბიჯი შენ გადადგი." }
         : { title: "The road to the mountains", symbols: [{ symbol: "Bird", meaning: "Good news arriving soon." }, { symbol: "Road", meaning: "A journey or a new direction in life." }, { symbol: "Heart", meaning: "Love and support from someone close." }],
@@ -1883,7 +1926,7 @@ const Demo = (() => {
           ascendant: "A Leo lagna makes you visible and generous; people trust you naturally.", moon: "Moon in Scorpio, Jyeshtha nakshatra: deep feelings, a protector's instinct and strong intuition.", sun: "Sun in Cancer in the twelfth house: a rich inner world and the ability to recover in solitude.",
           navamsa: "In the navamsa the Moon sits in its own sign: steady feelings, with family as a source of strength.", dasha: "You are in the Venus mahadasha and the Saturn antardasha: a time of love and beauty that also asks for patience and work.",
           strengths: ["willpower", "intuition", "generosity"], challenges: ["stubbornness", "emotional withdrawal"], advice: "Use your strength to support others, not to overrule them." };
-      return { chart, reading, city_not_found: false, reward: limited("kundli", 100, 1) }; }
+      return { chart, reading, city_not_found: false, charge: pay("kundli") }; }
     if (p === "/api/sky") { await wait(300); const m = moonNow();   // sample positions; the real ones come from the server
       const pl = [["sun", 201.6], ["moon", 268.4], ["mercury", 214.2, true], ["venus", 175.9], ["mars", 252.3], ["jupiter", 113.7], ["saturn", 359.1, true]]
         .map(([id, lon, retro]) => ({ id, lon, sign: SIGNS[Math.floor(lon / 30)], degree: +(lon % 30).toFixed(1), retro: !!retro }));
@@ -2417,7 +2460,7 @@ async function shareStory(btn, kind, data) {
     const blob = await storyCard(kind, data), caption = `${data.title} · Astro Room`;
     const v = (ver) => tg && tg.isVersionAtLeast && tg.isVersionAtLeast(ver);
     if (!S.demo && tg && tg.shareToStory && v("7.8")) {
-      const fd = new FormData(); fd.append("file", blob, "story.jpg"); const up = await api("POST", "/api/share/image", fd);
+      const fd = new FormData(); fd.append("file", blob, "story.jpg"); const up = await api("POST", "/api/share/image?purpose=story", fd);
       const link = S.user && S.user.referral_link;
       tg.shareToStory(up.url, { text: caption.slice(0, 200), ...(link ? { widget_link: { url: link, name: "Astro Room" } } : {}) });
     } else {
@@ -2643,8 +2686,9 @@ function loadProfile() {
   $("#refLink").value = u.referral_link || "";
   $("#langSeg").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === S.lang)));
   syncSound();
-  const e = S.economy || {}, rows = [["a_daily", e.daily_reward || 50, 1], ["a_ref", 250, null]];
-  for (const k of ["horoscope_day", "horoscope_week", "horoscope_month", "tarot", "dream", "numerology", "sphere", "compatibility", "moon", "advisor", "aura", "coffee", "kundli"]) if (e.action_rewards && e.action_rewards[k]) rows.push(["a_" + k, e.action_rewards[k], e.action_limits[k]]);
+  const e = (S.economy && S.economy.earn) || {}, ch = e.chest || { min: 10, max: 25 }, rows = [["a_daily", `${ch.min}–${ch.max}`, 1],
+    ["a_ref", (e.invite && e.invite.reward) || 50, null], ["a_share", (e.share && e.share.reward) || 10, 1]];
+  for (const q of e.quests || []) rows.push(["a_q_" + q.id, q.reward, null]);
   $("#ledger").replaceChildren(...rows.map(([k, n, lim]) => { const tr = el("tr"), td = el("td", null, t(k)); if (lim) { td.append(" "); td.append(el("small", null, t("perDay", { n: lim }))); }
     tr.append(td, el("td", null, `+${n}`)); return tr; }));
 }
@@ -2801,7 +2845,7 @@ async function boot() {
 }
 /* Everything the room's module may use: it renders the room and reuses these views, readings and API calls */
 function bridge() {
-  return { S, t, api, go, el, $, store, haptic, toast, rewardToast, setCoins, showError, errText, reduced, tg, PERF, applyI18n, GIFT,
+  return { S, t, api, go, el, $, store, haptic, toast, rewardToast, setCoins, showError, errText, reduced, tg, PERF, applyI18n, GIFT, Wallet,
     ARCANA, ARC, cardName, cardTitle, TAROT_IMG, BACK_IMG, DECK2, preload, practiceArt, planetArt, planetSvg, zodiacArt, moonNow,
     MOON_NAMES, sname, g, SIGNS, CONST, ELEMENT, ELEMENT_COLOR, DAY_RULER, PLANET_TINT, PLANET_IDS, pname, fmtDate, signOf, lifePath, loading, wait,
     renderTarotText, renderGift, claimGift, openPlanet, starburst, sparkle, Sheet, ink, shareButton, fetchHoro, todayKey,

@@ -14,7 +14,7 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
   const el = B.el;
   const DONE = { hello: 0, ask: 0, wait: 1, answer: 3, limit: 3 };
   let qIn, chipsEl;
-  const S = St.createStation({ root, B, T, V, L, life, conn, sound, onClose, name: "advisor", px: "a2", steps: ["ask", "wait", "answer"], done: DONE,
+  const S = St.createStation({ root, B, T, V, L, life, conn, sound, onClose, name: "advisor", px: "a2", steps: ["ask", "wait", "answer"], done: DONE, price: (s) => (["hello", "ask"].includes(s) ? "advisor" : null),
     hints: (s) => (s === "ask" ? { g: "tap", at: [qIn], k: "a2_h_ask", up: true }
       : s === "answer" && chipsEl.firstChild ? { g: "tap", at: [chipsEl.firstChild], k: "a2_h_follow", up: true, wait: 9000 } : null) });
   const host = S.el, play = S.play;

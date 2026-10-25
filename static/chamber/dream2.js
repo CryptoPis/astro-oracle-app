@@ -15,7 +15,7 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
   const el = B.el;
   const DONE = { hello: 0, tell: 0, give: 1, mist: 2, meaning: 3, done: 3, journal: 0 };
   let seal, qIn, ribbon;
-  const S = St.createStation({ root, B, T, V, L, life, conn, sound, onClose, name: "dream", px: "d2", steps: ["tell", "give", "meaning"], done: DONE,
+  const S = St.createStation({ root, B, T, V, L, life, conn, sound, onClose, name: "dream", px: "d2", steps: ["tell", "give", "meaning"], done: DONE, price: (s) => (["hello", "tell", "give"].includes(s) ? "dream" : null),
     hints: (s) => (s === "tell" ? { g: "tap", at: [qIn], k: "d2_h_tell", up: true } : s === "give" ? { g: "hold", at: [seal], k: "d2_h_give", up: true }
       : s === "done" ? { g: "tap", at: [ribbon], k: "d2_h_journal", wait: 8000 } : null),
     creatures: { owl: () => { S.play("breath"); S.speak("d2_owl"); } } });
@@ -110,7 +110,7 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
     const a = r.analysis, head = el("div", "view-head");
     head.append(el("span", "label", a.mood), el("h2", null, a.title));
     S.setState("meaning"); S.speak("d2_meaning");
-    S.openScroll([head, B.dreamBody(a)], { again: () => tell("d2_again"), againKey: "d2_againBtn", reward: r.reward });
+    S.openScroll([head, B.dreamBody(a)], { again: () => tell("d2_again"), againKey: "d2_againBtn", reward: r.charge });
     S.ritual();
   }
   S.onRolled(() => { if (S.state === "meaning") { S.setState("done"); aim = .15; } });

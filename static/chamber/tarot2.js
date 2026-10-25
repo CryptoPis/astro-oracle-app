@@ -34,10 +34,14 @@ const ICON = {
 const N = 22, HOLD_NEED = 1500, SLOT_V = .8, RATIO = 1.47, FLY_MS = 1150;
 let PLANE = { front: .875, tilt: 80, h: .857, w: 1.5, persp: 3, oy: .4 }, DECK = { u: .5, v: .45 };   // tarot.json's, once read
 
-export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
+export function createTarot2({ root, B, T, V, L, St, life, conn, sound, onClose }) {
   const el = B.el, play = (n, o) => sound && sound.play(n, o);
   const t2 = el("div", "t2"); t2.id = "chTarot"; t2.hidden = true; t2.setAttribute("role", "dialog"); t2.setAttribute("aria-modal", "true");
   root.append(t2);
+  /* the price at the start (the day's card: free today; one card or three: the server's price) and "not enough coins" */
+  const purse = St.needCoins({ B, T, host: t2, play }), tag = St.priceTag({ B, T, host: t2, onShort: (d) => purse.open(d) });
+  const item = () => (spread === "daily" ? "tarot_daily" : "tarot_" + spread);
+  const spent = (c) => { const n = c && c.charged; if (!(n > 0)) return null; const g = el("span", "t2-spent", `−${n}`); g.setAttribute("aria-label", T("x2_coinsAria", { n: -n })); return g; };
   const lv = L.createLiving({ B, V, name: "tarot", life, host: t2, conn, camera: false, lazy: true });   // no veils: the video lives; no drift: the cards lie still on its table; made while the room idles: its poster only, the video on the first show
   const touch = el("div", "t2-touch"), stage = el("div", "t2-stage"), persp = el("div", "t2-persp"), plane = el("div", "t2-plane");
   const say = el("p", "t2-say"), back = el("button", "t2-back"), scroll = el("section", "t2-scroll"), parch = el("div", "t2-ask");
@@ -149,7 +153,7 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
     });
     at(t + 4200, () => [...say.children].forEach((n) => n.classList.add("off")));
   }
-  function setState(s) { state = s; t2.dataset.state = s; layoutCards(); moonsTo(s); hideHint(); hintLater(); }
+  function setState(s) { state = s; t2.dataset.state = s; layoutCards(); moonsTo(s); hideHint(); hintLater(); tag.set(s === "hold" ? item() : null); }
 
   /* ── the moons: the ritual's three steps, new moon to full, filled as each is done ── */
   const STEPS = ["choose", "hold", "flip"], DONE = { choose: 0, hold: 1, wait: 2, reveal: 2, shown: 3, rest: 3 };
@@ -249,7 +253,9 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
         for (const i of [c.img, b.img]) { i.onload = i.onerror = one; i.src = src; } })));
       if (g !== gen) return;
       t2.classList.remove("waiting"); reveal(g);
-    } catch (e) { t2.classList.remove("waiting"); B.showError(e); if (g === gen) reset(); }
+    } catch (e) { t2.classList.remove("waiting");
+      if (e && e.code === "not_enough_coins") { if (g === gen) reset(); speak("x2_e_coins"); purse.open(e.detail); return; }   // her parchment
+      B.showError(e); if (g === gen) reset(); }
   }
 
   /* ── 3) the reveal: each card flies from the deck to the centre, turning over in the air ── */
@@ -331,8 +337,7 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
     const row = el("div", "t2-row"), again = el("button", "t2-link", T("t2_againBtn")); again.type = "button";
     again.addEventListener("click", () => { scroll.classList.remove("on"); play("page"); reset(); });
     row.append(again); ink.append(row);
-    const n = reading.reward && reading.reward.coins_earned;
-    if (n > 0) { const gl = el("span", "t2-glint", `+${n}`); gl.setAttribute("aria-label", `+${n} $AST`); ink.prepend(gl); }
+    const sp = spent(reading.charge); if (sp) ink.prepend(sp);   // a paid reading: a quiet ink mark
     scroll.replaceChildren(ink); scroll.scrollTop = 0;
     scroll.classList.add("on"); play("page"); setTimeout(() => ink.classList.add("on"), 450);
     hideHint(); B.store.set(RITUALS, String((+B.store.get(RITUALS) || 0) + 1));   // a ritual completed
@@ -416,10 +421,10 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
       hintLater();
     },
     /* Back: the scroll first; false = nothing left to close here */
-    back() { return closeScroll(); },
+    back() { return purse.close() || closeScroll(); },
     async hide() {
       if (t2.hidden) return; t2.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
-      if (holdAt) holdEnd(false); scroll.classList.remove("on"); hideTip(); hideHint();
+      if (holdAt) holdEnd(false); scroll.classList.remove("on"); purse.close(); hideTip(); hideHint();
       await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); t2.hidden = true; lv.hide();
       if (["wait", "reveal", "shown", "rest"].includes(state)) reset();   // a fresh table next time
     },

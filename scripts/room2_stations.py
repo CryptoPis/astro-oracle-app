@@ -6,7 +6,9 @@
                                                       #   room2-<station>-transition.json (every frame covered)
     python -m scripts.room2_stations --check          # the regression: 360x780 and 412x915, FULL and LITE, the room and
                                                       #   every station (tarot, sphere and these) in, one ritual, out;
-                                                      #   no console errors, no uncovered frame; exit code 1 on a failure
+                                                      #   no console errors, no uncovered frame; exit code 1 on a failure;
+                                                      #   then the coin economy at 0 coins (economy_check)
+    python -m scripts.room2_stations --check --economy   # the coin economy alone, the same phones and tiers
 
 Real pointer taps and holds, so the rings fill as a finger fills them.
 """
@@ -343,6 +345,107 @@ def from_room(page, sid):
     page.wait_for_function("window.__chamber.state.room && !window.__chamber.state.tarot && !window.__chamber.state.sphere", timeout=8000)
 
 
+# ───────────── the coin economy: the price at a ritual's start and Medea's "not enough coins" parchment ─────────────
+def on_screen(page, sel):
+    """'' if the element is shown inside the screen's width (and starts inside its height) and the page never scrolls
+    sideways; else what is wrong."""
+    return page.evaluate(f"""(() => {{ const n = document.querySelector({json.dumps(sel)}); if (!n) return 'missing';
+      const r = n.getBoundingClientRect(), W = innerWidth, H = innerHeight;
+      if (r.width < 1 || r.height < 1 || getComputedStyle(n).visibility === 'hidden') return 'not shown';
+      if (r.left < -1 || r.right > W + 1) return `off the sides (${{Math.round(r.left)}}..${{Math.round(r.right)}} of ${{W}})`;
+      if (r.top < -1 || r.top > H) return `off the screen (top ${{Math.round(r.top)}} of ${{H}})`;
+      if (document.documentElement.scrollWidth > W + 1) return 'the page scrolls sideways';
+      return ''; }})()""")
+
+
+def economy_check(browser, base, vp, tier, shots=False):
+    """At 0 coins: the crystal ball says "free today" (the day's first question); the dream book shows its price (a small
+    gold coin and 20, dimmed: short); a tap on it opens her parchment (what is missing, the free ways, the packs and
+    Medea's Circle "coming soon", nothing to buy); Back closes it; then a written dream and a held seal reach the
+    server, whose 402 opens the parchment again and nothing is spent. Everything on the screen, no console error."""
+    tag, fails = f"{vp['width']}x{vp['height']} {tier}", []
+    ctx = context(browser, vp); page = ctx.new_page(); errors = []
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" and "favicon" not in m.text + str((m.location or {}).get("url", "")) else None)
+    page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
+    shot = (lambda n: page.screenshot(path=str(SHOTS / f"economy-{vp['width']}-{tier}-{n}.png"))) if shots else (lambda n: None)
+    bad = lambda what, why: fails.append(f"{tag}: economy: {what}: {why}")
+    try:
+        page.goto(f"{base}&tier={tier}&coins=0")
+        page.wait_for_function("window.__chamber && document.getElementById('splash').hidden", timeout=30000)
+        page.wait_for_timeout(1500)
+        # the crystal ball: the day's first question is free
+        page.evaluate("window.__chamber.open('sphere')")
+        page.wait_for_function("(() => { const t = document.querySelector('#chSphere .x2-price'); return t && !t.hidden && t.textContent; })()", timeout=30000)
+        if not page.evaluate("document.querySelector('#chSphere .x2-price').classList.contains('free')"):
+            bad("the ball", "not 'free today' at 0 coins")
+        if why := on_screen(page, "#chSphere .x2-price"):
+            bad("the ball's badge", why)
+        shot("sphere-free")
+        for _ in range(3):
+            if page.evaluate("window.__chamber.state.room || !window.__chamber.state.sphere"):
+                break
+            back(page); page.wait_for_timeout(900)
+        # the dream book: 20 coins, dimmed (short)
+        page.evaluate("window.__chamber.open('dream')")
+        wait_state(page, "dream", "tell", 30000)
+        page.wait_for_function("(() => { const t = document.querySelector('#chDream2 .x2-price'); return t && !t.hidden; })()", timeout=8000)
+        b = page.evaluate("(() => { const t = document.querySelector('#chDream2 .x2-price'); return { text: t.textContent.trim(), short: t.classList.contains('short'), coin: !!t.querySelector('svg') }; })()")
+        if b != {"text": "20", "short": True, "coin": True}:
+            bad("the dream's badge", b)
+        if why := on_screen(page, "#chDream2 .x2-price"):
+            bad("the dream's badge", why)
+        overlap = page.evaluate("""(() => { const a = document.querySelector('#chDream2 .x2-price').getBoundingClientRect();
+          return [...document.querySelectorAll('#chDream2 .t2-back, #chDream2 .t2-moons')].some((n) => { const b = n.getBoundingClientRect();
+            return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }); })()""")
+        if overlap:
+            bad("the dream's badge", "over the back arrow or the moons")
+        shot("dream-badge")
+        # a tap on the dimmed price: her parchment
+        x, y = center(page, "#chDream2 .x2-price"); tap(page, x, y)
+        page.wait_for_selector("#chDream2 .x2-need.on", timeout=5000)
+        page.wait_for_timeout(700)
+        n = page.evaluate("""(() => { const s = document.querySelector('#chDream2 .x2-need');
+          return { text: s.innerText, packs: s.querySelectorAll('.x2-pack').length, soon: s.querySelectorAll('.x2-soon').length,
+                   ways: s.querySelectorAll('.x2-way').length, buy: s.querySelectorAll('.x2-packs button, .x2-circle button').length }; })()""")
+        if not ("20" in n["text"] and n["packs"] == 4 and n["soon"] == 2 and n["ways"] >= 4 and n["buy"] == 0):
+            bad("the parchment", {k: v for k, v in n.items() if k != "text"})
+        if why := on_screen(page, "#chDream2 .x2-need-ink"):
+            bad("the parchment", why)
+        small = page.evaluate("[...document.querySelectorAll('#chDream2 .x2-way-btn')].filter((b) => b.getBoundingClientRect().height < 34).length")
+        if small:
+            bad("the parchment", f"{small} buttons under 34 px")
+        shot("need-top")
+        page.evaluate("document.querySelector('#chDream2 .x2-need .t2-link').scrollIntoView({ block: 'end' })")
+        page.wait_for_timeout(300)
+        if why := on_screen(page, "#chDream2 .x2-need .t2-link"):
+            bad("the parchment's way back", why)
+        shot("need-end")
+        back(page)                                   # Back closes the parchment first, the ritual stays
+        page.wait_for_function("!document.querySelector('#chDream2 .x2-need.on')", timeout=4000)
+        if page.evaluate(f"{S('dream')}.state") != "tell":
+            bad("Back", "left the ritual instead of closing the parchment")
+        # the server's 402: a written dream, the seal held; the parchment again, nothing spent
+        page.click(".d2-q"); page.keyboard.type("ღამით ძველ სახლში ვიყავი და კარი ღია იყო.", delay=8)
+        wait_state(page, "dream", "give", 4000)
+        page.evaluate("document.activeElement.blur()")
+        sp = page.evaluate(f"{S('dream')}.seal")
+        hold(page, sp["x"], sp["y"], "!!document.querySelector('#chDream2 .x2-need.on')", timeout=12000)
+        if page.evaluate("(window.__chamber && document.getElementById('chCoinVal').textContent.trim())") not in ("0", ""):
+            bad("402", "coins moved")
+        shot("need-402")
+        for _ in range(4):
+            if page.evaluate("window.__chamber.state.room && !window.__chamber.state.scene"):
+                break
+            back(page); page.wait_for_timeout(900)
+    except Exception as e:   # noqa: BLE001 - a stall fails the check, not the run
+        bad("stalled", str(e).splitlines()[0])
+    if errors:
+        bad("console errors", errors[:4])
+    ctx.close()
+    print(f"{tag}: economy ok={not fails}", flush=True)
+    return fails
+
+
 # records whether the picker was ever shown (a returning person must never see it, not even for a frame)
 LP_WATCH = ("window.__lpSeen = false; new MutationObserver((ms) => { for (const m of ms) if (m.target.id === 'langPick' && !m.target.hidden) "
             "window.__lpSeen = true; }).observe(document, { subtree: true, attributes: true, attributeFilter: ['hidden'] });")
@@ -422,6 +525,9 @@ def regress(browser, base):
     fails, rows = [], []
     for vp in PHONES:
         for tier in ("full", "lite"):
+            if "--economy" in sys.argv:   # the coin economy alone
+                fails += economy_check(browser, base, vp, tier, shots=True)
+                continue
             fails += lang_pick(browser, base, vp, tier)
             if "--lang" in sys.argv:   # the picker alone
                 continue
@@ -462,9 +568,10 @@ def regress(browser, base):
                     first = sum(size.values())
             if errors:
                 fails.append(f"{tag}: console errors: {errors[:4]}")
+            ctx.close()
+            fails += economy_check(browser, base, vp, tier)
             rows.append(f"{tag}: ok={not [f for f in fails if f.startswith(tag)]} · room idle {idle / 1048576:.1f} MB · room + first station {first / 1048576:.1f} MB · all {sum(size.values()) / 1048576:.1f} MB")
             print(rows[-1], flush=True)
-            ctx.close()
     out = ROOM2 / "regression.json"; out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({"rows": rows, "fails": fails}, indent=1, ensure_ascii=False), encoding="utf-8")
     print("\n".join(fails) or "all stations passed")

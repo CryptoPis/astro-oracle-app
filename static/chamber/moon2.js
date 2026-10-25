@@ -121,7 +121,7 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
     out.append(el("h2", "center", ri.title || ""), el("p", null, ri.intention || ""), el("span", "label", B.t("ritual")), steps);
     if (ri.affirmation) out.append(B.block(B.t("affirmation"), ri.affirmation));
     if (ri.avoid) out.append(el("p", "note", `${B.t("avoid")}: ${ri.avoid}`));
-    S.setState("ritual"); S.openScroll(out, { reward: again ? null : r.reward });
+    S.setState("ritual"); S.openScroll(out, { reward: again ? null : r.charge });
     if (!again) { S.ritual(); setTimeout(() => { if (S.state === "ritual") S.speak("m2_ritual"); }, 1200); }
   }
   S.onRolled(() => { if (S.state === "ritual") { S.setState("done"); aim = .35; } });

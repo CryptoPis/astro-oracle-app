@@ -45,10 +45,19 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
     for (const [s, m] of medal) m.setAttribute("aria-pressed", String(s === sign));
   }
   function choose(s, say = true) {
-    if (!B.SIGNS.includes(s)) return; sign = s; B.S.sign = s; mark(); play("shimmer");
+    if (!B.SIGNS.includes(s)) return; sign = s; B.S.sign = s; mark(); syncCost(); play("shimmer");
     if (say) S.speak(s === own() ? "h2_yours" : "h2_other", { s: B.sname(s) });
   }
-  function syncStars() { stars.forEach((b) => { b.classList.toggle("on", b.dataset.p === period); b.setAttribute("aria-pressed", String(b.dataset.p === period)); }); }
+  function syncStars() { stars.forEach((b) => { b.classList.toggle("on", b.dataset.p === period); b.setAttribute("aria-pressed", String(b.dataset.p === period)); }); syncCost(); }
+  /* the price of your own sign's week and month under their stars (a small coin and the number); nothing when free */
+  function syncCost() {
+    stars.forEach((b) => { let c = b.querySelector(".x2-mini");
+      const g = sign && sign === own() && B.Wallet ? B.Wallet.tag("horoscope_" + b.dataset.p) : null;
+      if (!g || g.free) { if (c) c.remove(); return; }
+      if (!c) { c = el("span", "x2-mini"); c.setAttribute("aria-hidden", "true"); b.append(c); }
+      c.innerHTML = `${S.ICON.coin}<b>${g.price}</b>`; c.classList.toggle("short", !!g.short); });
+  }
+  document.addEventListener("astro:wallet", syncCost);
 
   /* ── long presses name things: a star its period, a medallion its sign ── */
   function longPress(n, name) {
@@ -75,7 +84,7 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
     if (err) { S.setState("period"); S.oops(err, () => read()); return; }
     B.S.period = period; if (r.sign && r.sign.id === own()) B.store.set("astro.chSeen.horo", B.todayKey());
     const out = el("div"); B.renderHoro(out, r);
-    S.setState("reading"); S.openScroll([...out.childNodes], { reward: r.reward }); S.ritual();
+    S.setState("reading"); S.openScroll([...out.childNodes], { reward: r.charge }); S.ritual();
     setTimeout(() => { if (S.state === "reading") S.speak(r.personal ? "h2_personal" : "h2_read"); }, 900);
   }
   S.onRolled(() => { if (S.state === "reading") S.setState("period"); });

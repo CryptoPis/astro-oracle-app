@@ -175,8 +175,8 @@ export async function start(B) {
      into it */
   if (rview) rview.ready.then((ok) => { if (ok) setTimeout(() => tarotScene().catch(() => { tarotP = null; }), 1800); });
   function tarotScene() {
-    if (!tarotP) tarotP = Promise.all([load("tarot2"), load("living")])
-      .then(([M, L]) => (tarot2 = M.createTarot2({ root, B, T, V, L, life: lifeLevel(), conn, sound, onClose: () => closeTarot() })));
+    if (!tarotP) tarotP = Promise.all([load("tarot2"), load("living"), load("station2")])
+      .then(([M, L, St]) => (tarot2 = M.createTarot2({ root, B, T, V, L, St, life: lifeLevel(), conn, sound, onClose: () => closeTarot() })));
     return tarotP;
   }
   async function openTarot() {
@@ -202,8 +202,8 @@ export async function start(B) {
   let sphere2 = null, sphereP = null;
   if (rview) rview.ready.then((ok) => { if (ok) setTimeout(() => sphereScene().catch(() => { sphereP = null; }), 3400); });
   function sphereScene() {
-    if (!sphereP) sphereP = Promise.all([load("sphere2"), load("living")])
-      .then(([M, L]) => (sphere2 = M.createSphere2({ root, B, T, V, L, life: lifeLevel(), conn, sound, onClose: () => closeSphere() })));
+    if (!sphereP) sphereP = Promise.all([load("sphere2"), load("living"), load("station2")])
+      .then(([M, L, St]) => (sphere2 = M.createSphere2({ root, B, T, V, L, St, life: lifeLevel(), conn, sound, onClose: () => closeSphere() })));
     return sphereP;
   }
   async function openSphere() {
@@ -268,14 +268,24 @@ export async function start(B) {
       const art = el("span", "ch-item-art ch-medal"); art.innerHTML = B.practiceArt(s.art, { draw: false, glow: "#e2bd6a" });
       const motto = T("motto_" + s.id), txt = el("span", "ch-item-txt");
       txt.append(el("b", null, stationName(s)), ...(motto && motto !== "motto_" + s.id ? [el("i", null, motto)] : []), el("small", null, T("sub_" + s.id)));
-      const price = el("span", "ch-price"); price.dataset.price = ""; price.innerHTML = `${ICON.coin}<b>—</b>`; price.setAttribute("aria-hidden", "true");
+      const price = el("span", "ch-price"); price.dataset.price = PRICE_OF[s.id] || ""; price.setAttribute("aria-hidden", "true");
       const seal = document.createElementNS("http://www.w3.org/2000/svg", "svg"); seal.setAttribute("class", "ch-seal"); seal.setAttribute("viewBox", "0 0 100 100"); seal.setAttribute("aria-hidden", "true");
       seal.innerHTML = `<circle cx="50" cy="50" r="44"/><path data-seal="${s.id}" d="${sealOf ? sealOf(s.id) : ""}"/>`;
       const dot = el("i", "ch-item-new"); dot.setAttribute("aria-label", T("newToday"));
       b.append(seal, art, txt, price, dot); b.addEventListener("click", () => { closeCompass(); open(s.id); }); return b; }));
-    refreshNew();
+    refreshNew(); syncPrices();
     if (tarot2) tarot2.setTexts(); if (sphere2) sphere2.setTexts(); Object.values(scenes).forEach((s) => s.setTexts());
   }
+
+  /* ── the price pills in the list of practices: from the server's wallet (B.Wallet), never decided here ── */
+  const PRICE_OF = { tarot: "tarot_daily", sphere: "sphere", advisor: "advisor", dream: "dream", num: "numerology", chart: "kundli", aura: "aura", coffee: "coffee", horo: "horoscope_day" };
+  function syncPrices() {
+    document.querySelectorAll("#chList .ch-price").forEach((p) => { const g = B.Wallet && B.Wallet.tag(p.dataset.price); p.hidden = !g; if (!g) return;
+      p.classList.toggle("free", !!g.free); if (g.free) p.textContent = T("x2_free"); else p.innerHTML = `${ICON.coin}<b>${g.price}</b>`; });
+  }
+  document.addEventListener("astro:wallet", syncPrices);
+  /* the "not enough coins" parchment's ways: the chest, the profile */
+  document.addEventListener("astro:open", (e) => { if (e.detail) open(e.detail); });
 
   /* ── "something new today" glow ── */
   function newMap() {

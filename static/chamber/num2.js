@@ -21,7 +21,7 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
   const el = B.el;
   const DONE = { hello: 0, touch: 0, ask: 0, date: 1, number: 2, meaning: 3, done: 3 };
   let disc, ask;
-  const S = St.createStation({ root, B, T, V, L, life, conn, sound, onClose, name: "num", px: "n2", steps: ["date", "number", "meaning"], done: DONE,
+  const S = St.createStation({ root, B, T, V, L, life, conn, sound, onClose, name: "num", px: "n2", steps: ["date", "number", "meaning"], done: DONE, price: (s) => (["hello", "touch", "date"].includes(s) ? "numerology" : null),
     hints: (s) => (s === "touch" ? { g: "tap", at: [disc], k: "n2_h_touch" } : s === "ask" ? { g: "tap", at: [ask], k: "n2_h_date", up: true }
       : s === "done" ? { g: "tap", at: [disc], k: "n2_h_again", wait: 9000 } : null) });
   const host = S.el, play = S.play;
@@ -156,7 +156,7 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
     const yb = el("div", "n2-yr"); yb.append(el("span", "label", B.t("personalYear", { y: r.year })), el("h3", null, `${r.personal_year} · ${y.theme || ""}`), el("p", null, y.text || ""));
     if (y.advice) yb.append(el("p", "note", y.advice));
     out.append(yb);
-    S.setState("meaning"); S.openScroll(out, { reward: again ? null : r.reward });
+    S.setState("meaning"); S.openScroll(out, { reward: again ? null : r.charge });
     if (!again) { S.ritual(); later(gen, 1200, () => { if (S.state === "meaning") S.speak("n2_meaning"); }); }
   }
   S.onRolled(() => { if (S.state === "meaning") { S.setState("done"); aim = .3; } });
