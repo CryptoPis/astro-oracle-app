@@ -108,7 +108,7 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
     if (h.n >= h.at.length * 3) { hideHint(); return hintLater(h.wait || 5000); }
     const node = h.at[h.n++ % h.at.length], r = node.getBoundingClientRect(), Rr = host.getBoundingClientRect();
     const x = r.left + r.width / 2 - Rr.left, y = r.top + r.height * (h.fy || .5) - Rr.top, cy = h.up || y + 66 > Rr.height - 26 ? r.top - Rr.top - 30 : y + 66;
-    Object.assign(hand.style, { left: x + "px", top: y + "px" }); Object.assign(hcap.style, { left: Math.max(60, Math.min(Rr.width - 60, x)) + "px", top: cy + "px" });
+    Object.assign(hand.style, { left: x + "px", top: y + "px" }); const hw = hcap.offsetWidth / 2 + 10; Object.assign(hcap.style, { left: Math.max(hw, Math.min(Rr.width - hw, x)) + "px", top: cy + "px" });   // the words stay on the screen
     hand.className = "t2-hand"; void hand.offsetWidth; hand.className = "t2-hand g-" + h.g;
   }
   hand.addEventListener("animationend", (e) => { if (e.target === hand) demo(); });

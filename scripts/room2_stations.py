@@ -116,7 +116,31 @@ def advisor_flow(page, sid, shot, hint, question="სიყვარული �
     page.wait_for_timeout(2600); shot("thread")
 
 
-FLOWS = {"gift": gift_flow, "coffee": coffee_flow, "advisor": advisor_flow}
+def dream_flow(page, sid, shot, hint, text="ღამით ძველ სახლში ვიყავი, კიბეზე ავდიოდი და ფანჯრიდან თეთრი ბუ შემომხედავდა."):
+    wait_state(page, sid, "tell")
+    page.wait_for_timeout(900)
+    hint and hint("tell")
+    shot("tell")
+    page.click(".d2-q"); page.keyboard.type(text, delay=12)
+    wait_state(page, sid, "give", 4000)
+    page.evaluate("document.activeElement.blur()")
+    hint and hint("give")
+    shot("written")
+    s = page.evaluate(f"{S(sid)}.seal")
+    hold(page, s["x"], s["y"], f"{S(sid)}.state === 'mist'", shot=shot, mid=700)
+    page.wait_for_timeout(1300); shot("mist")
+    wait_state(page, sid, "meaning", 12000)
+    page.wait_for_timeout(1800); shot("meaning")
+    back(page)                                   # the scroll closes: the ribbon waits
+    wait_state(page, sid, "done", 5000)
+    x, y = center(page, ".d2-ribbon"); tap(page, x, y)   # it sways (never "stable" for a click)
+    wait_state(page, sid, "journal", 5000)
+    page.wait_for_timeout(1500); shot("journal")
+    back(page)                                   # Back closes the journal first
+    page.wait_for_timeout(800)
+
+
+FLOWS = {"gift": gift_flow, "coffee": coffee_flow, "advisor": advisor_flow, "dream": dream_flow}
 
 
 def watch_id(sid):

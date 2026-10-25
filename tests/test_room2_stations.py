@@ -189,3 +189,16 @@ def test_the_candle_keeps_the_conversation():
     assert "suggestions(r.follow_ups || [])" in a and 'steps: ["ask", "wait", "answer"]' in a
     j = scene("advisor")
     assert 0 < j["flame"]["x"] < .25 and .4 < j["flame"]["y"] < .6 and .4 < j["answer"]["y"] < .7
+
+
+def test_the_book_takes_the_dream_and_keeps_a_journal():
+    d = (CH / "dream2.js").read_text(encoding="utf-8")
+    assert 'B.api("POST", "/api/dreams/analyze", { text, save: keeping() })' in d                    # the request's own save flag
+    assert 'B.api("GET", "/api/dreams?limit=30")' in d and 'B.api("DELETE", `/api/dreams/${x.id}`)' in d
+    assert 'if (S.state === "tell" && n >= 10) S.setState("give")' in d                               # the API's min_length=10
+    common = (ROOT / "app" / "api" / "common.py").read_text(encoding="utf-8")
+    assert "text: str = Field(min_length=10, max_length=2000)" in common and "qIn.maxLength = 2000" in d
+    assert 'steps: ["tell", "give", "meaning"]' in d and "B.dreamBody(a)" in d and "confirmDelete(x, head)" in d
+    assert "back: closeJournal" in d                                                                  # Back: the journal first, then the room
+    j = scene("dream")
+    assert {h["id"] for h in j["hotspots"]} == {"woman", "owl"} and .25 < j["book"]["x"] < .4 and .5 < j["book"]["y"] < .6
