@@ -31,6 +31,32 @@ export function chooseTier(B) {   // { tier, why }: why says what chose LITE (di
   return { tier: "full" };
 }
 
+/* While the first-entry language picker is up (app.html), the Room's painting comes ahead: its poster always, its video
+   only where the Room would play it (FULL, no Data Saver, no reduced motion), into the HTTP cache under the very URLs
+   living.js asks for, so the Room is ready right after the tap. Resolves to the poster's URL (the picker's blurred
+   backdrop) or null; never throws: the picker works without any of it. */
+const ROOM_NAME = "room3";   // the start room, as room2.js names it
+let warmVideo = null;
+export async function preload(B) {
+  try {
+    const u = (f) => new URL(`./room2/${f}?v=${V}`, import.meta.url).href;
+    const [j, BG] = await Promise.all([fetch(u(`${ROOM_NAME}.json`)).then((r) => r.json()), load("budget")]);
+    const poster = u(`${ROOM_NAME}/${j.plate}`);
+    const l = document.createElement("link"); l.rel = "preload"; l.as = "image"; l.href = poster; document.head.append(l);
+    if (j.video && chooseTier(B).tier === "full" && BG.connection(navigator.connection) !== "save" && !B.reduced) {
+      const v = document.createElement("video"); v.muted = true; v.preload = "auto"; v.setAttribute("muted", "");
+      for (const [ext, type] of [["webm", 'video/webm; codecs="vp9"'], ["mp4", "video/mp4"]]) {
+        const s = document.createElement("source"); s.src = u(`${ROOM_NAME}/${j.video.file}.${ext}`); s.type = type; v.append(s); }
+      v.load(); warmVideo = v;
+    }
+    return poster;
+  } catch (e) { console.warn("room preload", e); return null; }
+}
+function dropWarmVideo() {   // the Room's own video has the bytes now: the warm-up one goes, decoder and buffers with it
+  const v = warmVideo; warmVideo = null; if (!v) return;
+  try { v.querySelectorAll("source").forEach((s) => s.remove()); v.removeAttribute("src"); v.load(); } catch {}
+}
+
 const ICON = {
   compass: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="7" stroke-opacity=".4"/><path d="M12 4.5l2.2 7.5L12 19.5 9.8 12z" fill="currentColor" fill-opacity=".25"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>',
   coin: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#e2bd6a"/><circle cx="12" cy="12" r="8.2" fill="none" stroke="#7d5c24" stroke-width=".8"/><path d="M12 6.5l1.4 4.1 4.1 1.4-4.1 1.4L12 17.5l-1.4-4.1L6.5 12l4.1-1.4z" fill="#5b3f12"/></svg>',
@@ -115,6 +141,7 @@ export async function start(B) {
     if (r === false) { rview.dispose(); rview = null; }
     else { showRoom(); rview.ready.then((ok) => { if (!ok) dropRoom(); }); }
   }
+  setTimeout(dropWarmVideo, 4000);
   /* the stations' seals (magic.js) in the list of practices */
   let sealOf = null;
   load("magic").then((m) => { sealOf = m.seal; document.querySelectorAll("#chList [data-seal]").forEach((p) => p.setAttribute("d", sealOf(p.dataset.seal))); })

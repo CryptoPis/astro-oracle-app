@@ -199,3 +199,27 @@ def test_profile_says_what_the_app_is():
     lines = re.findall(r'aboutLine:"([^"]+)"', app)
     assert len(lines) == 3 and "For entertainment and self-reflection, not a prediction or advice." in lines
     assert all(10 < len(x) < 110 for x in lines)
+
+
+def test_first_entry_language_picker():
+    """The picker shows only when neither this device nor the account has a choice; it highlights Telegram's language
+    (else English); its line exists in all three languages; it and Profile change the language through one path."""
+    src = app_src()
+    i, j = src.index("/* PICK_LANG"), src.index("/* /PICK_LANG */")
+    cases = [[None, None, {"lang": "ka", "lang_chosen": False}],   # a first entry: ask
+             [None, None, None],                                  # no profile at all: ask
+             ["ru", None, {"lang": "ka", "lang_chosen": False}],  # this device chose: never again
+             [None, "en", {"lang": "ka", "lang_chosen": False}],  # a choice still being sent: never again
+             [None, "", {"lang": "ru", "lang_chosen": True}],     # a new phone, the account chose: skip, its lang wins
+             ["xx", None, {"lang_chosen": False}]]                # garbage stored: ask
+    r = node(src[i:j] + "\nconsole.log(JSON.stringify({ need: " + json.dumps(cases) + ".map((c) => needLangPick(...c)), "
+             "guess: ['ka', 'ru-RU', 'EN', 'de', null, ''].map(guessLang) }));")
+    assert r["need"] == [True, True, False, False, False, True]
+    assert r["guess"] == ["ka", "ru", "en", "en", "en", "en"]
+    t = i18n()
+    assert GEORGIAN.search(t["ka"]["pickLang"]) and CYRILLIC.search(t["ru"]["pickLang"]) and t["en"]["pickLang"]
+    for lang, native in (("ka", "ქართული"), ("en", "English"), ("ru", "Русский")):
+        assert f'<button class="lp-opt" type="button" data-lang="{lang}" lang="{lang}">{native}</button>' in src
+    assert "setLang(b.dataset.lang).catch(" in src and "await setLang(b.dataset.lang); } catch (err) { showError(err); }" in src
+    assert 'if (!pick) store.set("astro.lang", S.lang);' in src   # closed at the picker: it asks again next time
+    assert "function goBack() { if (S.langPick) return;" in src and "tg.BackButton.onClick(goBack)" in src

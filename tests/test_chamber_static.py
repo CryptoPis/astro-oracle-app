@@ -76,7 +76,7 @@ def test_a_room_that_cannot_load_never_leaves_an_empty_screen():
     """No classic fallback any more: if the room's module cannot load or start, the splash stays with a message and a
     button that reloads (a half-started room is never started twice)."""
     src = (ROOT / "frontend" / "app.html").read_text(encoding="utf-8")
-    assert 'catch (e) { console.warn("room", e); return splashFail({ code: "room" }); }' in src
+    assert 'catch (e) { console.warn("room", e); LangPick.close(); return splashFail({ code: "room" }); }' in src   # the picker gives way to the splash's message
     assert 'e.code === "room" ? t("roomFail")' in src and 'if (e.code === "room") location.reload(); else boot();' in src
 
 

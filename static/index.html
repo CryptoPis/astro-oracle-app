@@ -697,6 +697,36 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 .sp-title { font: italic 600 1.7rem/1 var(--oracle); color: var(--ivory); margin: 0; }
 .sp-text { color: var(--haze); font-size: .92rem; min-height: 2.8em; max-width: 30ch; margin: 0; }
 
+/* ── the first entry: the language, over the room's painting blurred (above the splash, which waits under it) ── */
+#langPick { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; overflow: hidden; opacity: 0;
+  padding: calc(var(--tg-safe-area-inset-top, env(safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px) + 16px)
+    max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 16px) max(16px, env(safe-area-inset-left, 0px));
+  background: radial-gradient(70% 50% at 50% 42%, #221a55, var(--void) 70%); transition: opacity .7s var(--ease); }
+#langPick.on { opacity: 1; }
+#langPick.gone { opacity: 0; pointer-events: none; }
+.lp-art { position: absolute; inset: -24px; background: center / cover no-repeat; opacity: 0; transition: opacity .6s var(--ease); }
+#langPick.art .lp-art { opacity: 1; }
+.lp-veil { position: absolute; inset: 0; -webkit-backdrop-filter: blur(14px) saturate(1.1); backdrop-filter: blur(14px) saturate(1.1);
+  background: radial-gradient(90% 60% at 50% 45%, rgba(58,34,120,.38), rgba(13,10,36,.78)); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .lp-art { filter: blur(14px); } }
+.lp-card { position: relative; width: min(320px, 100%); padding: 22px 20px 20px; border-radius: 16px; text-align: center; color: #3d2814;
+  background: radial-gradient(120% 90% at 50% 0%, #f7ecd0, #ead8aa 70%, #dcc58f);
+  box-shadow: 0 18px 50px rgba(5,3,20,.6), inset 0 0 0 1px rgba(122,86,34,.35), inset 0 0 26px rgba(150,104,40,.28);
+  transform: translateY(8px); transition: transform .7s var(--ease); }
+#langPick.on .lp-card { transform: none; }
+#langPick.gone .lp-card { transform: translateY(-6px); }
+.lp-seal { display: block; width: 30px; height: 30px; margin: 0 auto 10px; fill: none; stroke: #8a5f22; stroke-width: 2.4; stroke-linejoin: round; }
+.lp-head { margin: 0 0 16px; display: grid; gap: 3px; font: italic 500 1.08rem/1.25 var(--oracle); color: #4a3018; }
+.lp-head :lang(ka) { font-style: normal; font-family: "Noto Serif Georgian", var(--oracle); font-size: .98rem; }
+.lp-opts { display: grid; gap: 10px; }
+.lp-opt { min-height: 52px; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(110,76,30,.38); background: rgba(255,250,236,.42);
+  color: #3d2814; font: 500 1.12rem/1.2 var(--oracle); cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  transition: background var(--t1) var(--ease), border-color var(--t1) var(--ease), box-shadow var(--t1) var(--ease), color var(--t1) var(--ease); }
+.lp-opt:lang(ka) { font-family: "Noto Serif Georgian", var(--oracle); font-size: 1.04rem; }
+.lp-opt.pre { border-color: #a87a2e; background: rgba(255,247,222,.86); box-shadow: 0 0 0 2px rgba(178,132,52,.32), 0 0 18px rgba(226,189,106,.45); }
+.lp-opt:active, .lp-opt.sel { background: linear-gradient(180deg, #4d3592, #2f2163); border-color: #2f2163; color: #f6ecd2; box-shadow: 0 0 20px rgba(139,108,255,.45); }
+#langPick.chosen .lp-opt:not(.sel) { opacity: .55; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
@@ -716,6 +746,18 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
   <p class="sp-title">Astro Room</p>
   <p class="sp-text" id="splashText"></p>
   <button class="btn ghost" id="splashRetry" type="button" hidden></button>
+</div>
+<div id="langPick" role="dialog" aria-modal="true" aria-labelledby="lpHead" hidden>
+  <div class="lp-art" aria-hidden="true"></div><div class="lp-veil" aria-hidden="true"></div>
+  <div class="lp-card">
+    <svg class="lp-seal" viewBox="60 60 80 76" aria-hidden="true"><path d="M100.0 64.0L115.6 132.4L71.9 77.6L135.1 108.0L64.9 108.0L128.1 77.6L84.4 132.4Z"/></svg>
+    <h1 class="lp-head" id="lpHead"><span lang="ka"></span><span lang="en"></span><span lang="ru"></span></h1>
+    <div class="lp-opts">
+      <button class="lp-opt" type="button" data-lang="ka" lang="ka">ქართული</button>
+      <button class="lp-opt" type="button" data-lang="en" lang="en">English</button>
+      <button class="lp-opt" type="button" data-lang="ru" lang="ru">Русский</button>
+    </div>
+  </div>
 </div>
 <div id="scroller">
 <div id="app">
@@ -1009,7 +1051,7 @@ const I18N = {
     dreamShort:"დაწერე ცოტა მეტი: მინიმუმ 10 სიმბოლო.", symbols:"სიმბოლოები", journal:"სიზმრების დღიური",
     journalEmpty:"დღიური ცარიელია. ახსნილი სიზმრები აქ შეინახება.", remove:"წაშლა", removed:"სიზმარი წაიშალა",
     streakDays:"დღის სერია", lifePath:"ბედისწერის რიცხვი", birthDate:"დაბადების თარიღი", save:"შენახვა", saved:"შენახულია", saving:"ვინახავ…", savedHome:"შენახულია. მთავარი გვერდი უკვე განახლდა.",
-    language:"ენა", inviteTitle:"მოიწვიე მეგობარი", inviteSub:"შენ მიიღებ 250 $AST-ს, მეგობარი კი 100-ს.",
+    language:"ენა", pickLang:"რომელ ენაზე გესაუბრო?", inviteTitle:"მოიწვიე მეგობარი", inviteSub:"შენ მიიღებ 250 $AST-ს, მეგობარი კი 100-ს.",
     share:"გაზიარება", copy:"კოპირება", copied:"ბმული დაკოპირდა", earnTitle:"როგორ დავაგროვო $AST", perDay:"დღეში {n}-ჯერ",
     obTitle:"როდის დაიბადე?", obSub:"თარიღით გავიგებთ შენს ზოდიაქოს ნიშანს და ბედისწერის რიცხვს.", continue:"გაგრძელება",
     badDate:"მიუთითე სწორი თარიღი.", element:"სტიქია",
@@ -1102,7 +1144,7 @@ const I18N = {
     dreamShort:"Write a little more: at least 10 characters.", symbols:"Symbols", journal:"Dream journal",
     journalEmpty:"Your journal is empty. Interpreted dreams are saved here.", remove:"Delete", removed:"Dream deleted",
     streakDays:"day streak", lifePath:"life path", birthDate:"Birth date", save:"Save", saved:"Saved", saving:"Saving…", savedHome:"Saved. Home is already updated.",
-    language:"Language", inviteTitle:"Invite a friend", inviteSub:"You get 250 $AST, your friend gets 100.",
+    language:"Language", pickLang:"In which tongue shall I speak to you?", inviteTitle:"Invite a friend", inviteSub:"You get 250 $AST, your friend gets 100.",
     share:"Share", copy:"Copy", copied:"Link copied", earnTitle:"How to earn $AST", perDay:"{n}× a day",
     obTitle:"When were you born?", obSub:"Your birth date tells us your zodiac sign and life path number.", continue:"Continue",
     badDate:"Enter a valid date.", element:"Element", fire:"Fire", earth:"Earth", air:"Air", water:"Water",
@@ -1194,7 +1236,7 @@ const I18N = {
     dreamShort:"Напиши чуть больше: минимум 10 символов.", symbols:"Символы", journal:"Дневник снов",
     journalEmpty:"Дневник пуст. Истолкованные сны сохраняются здесь.", remove:"Удалить", removed:"Сон удалён",
     streakDays:"дней подряд", lifePath:"число судьбы", birthDate:"Дата рождения", save:"Сохранить", saved:"Сохранено", saving:"Сохраняю…", savedHome:"Сохранено. Главная уже обновлена.",
-    language:"Язык", inviteTitle:"Пригласи друга", inviteSub:"Ты получишь 250 $AST, друг получит 100.",
+    language:"Язык", pickLang:"На каком языке мне говорить с тобой?", inviteTitle:"Пригласи друга", inviteSub:"Ты получишь 250 $AST, друг получит 100.",
     share:"Поделиться", copy:"Копировать", copied:"Ссылка скопирована", earnTitle:"Как заработать $AST", perDay:"{n} раз в день",
     obTitle:"Когда ты родился?", obSub:"По дате рождения мы узнаем твой знак зодиака и число судьбы.", continue:"Продолжить",
     badDate:"Укажи правильную дату.", element:"Стихия", fire:"Огонь", earth:"Земля", air:"Воздух", water:"Вода",
@@ -1293,7 +1335,7 @@ const PERF = (() => {
   return { tier, lite: tier === "lite", plat, fps: tier === "lite" ? 30 : 60 };
 })();
 /* the room (static/chamber/) is the interface: its module is loaded at boot; the build stamps a content hash */
-const CHAMBER_URL = "./static/chamber/main.js?v=776337ea88";
+const CHAMBER_URL = "./static/chamber/main.js?v=713e884b44";
 
 /* PICK_LANG: the interface language at boot. The server's user.lang (written by every explicit switch, on any device)
    wins over this device's stored choice, which can be stale (another device switched since): otherwise the app's own
@@ -1306,6 +1348,13 @@ function pickLang(stored, pending, server, tgLang) {
   if (ok(stored)) return { lang: stored, push: false };
   return { lang: ok(tgLang) ? tgLang : "ka", push: false };
 }
+/* the first entry asks for the language (#langPick): only when neither this device (a stored or pending choice) nor
+   the account (user.lang_chosen, from a pick on any device) has one. The picker's highlighted guess: Telegram's, else English */
+function needLangPick(stored, pending, user) {
+  const ok = (l) => ["ka", "en", "ru"].includes(l);
+  return !ok(stored) && !ok(pending) && !(user && user.lang_chosen);
+}
+function guessLang(tgLang) { const l = String(tgLang || "").slice(0, 2).toLowerCase(); return ["ka", "en", "ru"].includes(l) ? l : "en"; }
 /* /PICK_LANG */
 function applyI18n() {
   document.documentElement.lang = S.lang;
@@ -1576,7 +1625,7 @@ const Demo = (() => {
   const pick = (arr, seed) => arr[hash(seed) % arr.length];
   const ka = () => S.lang === "ka";
   const db = { user: { telegram_id: 777, first_name: (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name) || (S.lang === "ka" ? "გიორგი" : "Giorgi"),
-    lang: S.lang, birth_date: new URLSearchParams(location.search).has("new") ? null : "1993-07-29", birth_time: new URLSearchParams(location.search).has("notime") ? null : "09:30", birth_city: new URLSearchParams(location.search).has("notime") ? null : "Tbilisi", coins: +(new URLSearchParams(location.search).get("coins") || 1250), streak: 4, daily_reward_available: true }, tarotToday: null,
+    lang: S.lang, birth_date: new URLSearchParams(location.search).has("new") ? null : "1993-07-29", birth_time: new URLSearchParams(location.search).has("notime") ? null : "09:30", birth_city: new URLSearchParams(location.search).has("notime") ? null : "Tbilisi", lang_chosen: new URLSearchParams(location.search).has("chosen"), coins: +(new URLSearchParams(location.search).get("coins") || 1250), streak: 4, daily_reward_available: true }, tarotToday: null,
     coll: { star: 2, moon: 1, lovers: 1, magician: 1, wheel_of_fortune: 1 },
     dreams: [{ id: 1, created_at: new Date(Date.now() - 864e5 * 2).toISOString(), text: "ვიყავი ძველ სახლში, სადაც ყველა კარი ღია იყო და ოთახებიდან წყლის ხმა ისმოდა.",
       title: "ძველი სახლის ოთახები", mood: "მშვიდი", symbols: [{ symbol: "სახლი", meaning: "შენი შინაგანი სამყარო. ოთახები ცხოვრების სხვადასხვა მხარეს ასახავს." }, { symbol: "ღია კარი", meaning: "ახალი შესაძლებლობები, რომლებსაც უკვე ხედავ, მაგრამ ჯერ არ შესულხარ." }],
@@ -1715,7 +1764,7 @@ const Demo = (() => {
       if (cold === "down") { await wait(800); throw new ApiError(0, "network"); }
       await wait(cold && cold !== "fail" ? +cold * 1000 : 250); return { ok: true, user: profile(), economy: ECON }; }
     if (p === "/api/user/profile" && method === "GET") return { user: profile() };
-    if (p === "/api/user/profile" && method === "PATCH") { Object.assign(db.user, body); await wait(250); return { user: profile() }; }
+    if (p === "/api/user/profile" && method === "PATCH") { Object.assign(db.user, body); if (body && body.lang) db.user.lang_chosen = true; await wait(250); return { user: profile() }; }
     if (p === "/api/user/daily-reward") { await wait(400);
       if (!db.user.daily_reward_available) throw new ApiError(409, "already_claimed");
       const fz = !db.frozen && new URLSearchParams(location.search).has("missed"); if (fz) db.frozen = true;
@@ -2620,9 +2669,14 @@ $("#dateForm").addEventListener("submit", async (e) => {
   } catch (err) { haptic.err(); msg.className = "save-msg err"; msg.textContent = errText(err); btn.textContent = t("save"); }
   finally { S.saving = false; btn.classList.remove("busy"); btn.disabled = false; }
 });
+/* the one way the language changes, from the first-entry picker and from Profile: applied at once, stored on this
+   device, and kept pending until the server has it (the boot sends a pending one again). Rejects if the save failed */
+async function setLang(l) {
+  S.lang = l; store.set("astro.lang", S.lang); store.set("astro.langPending", S.lang); applyI18n(); paintBacks(); syncDrawBtn(); renderGift();
+  await api("PATCH", "/api/user/profile", { lang: S.lang }); store.set("astro.langPending", "");
+}
 $("#langSeg").addEventListener("click", async (e) => { const b = e.target.closest("button"); if (!b || b.dataset.lang === S.lang) return;
-  S.lang = b.dataset.lang; store.set("astro.lang", S.lang); store.set("astro.langPending", S.lang); applyI18n(); paintBacks(); syncDrawBtn(); renderGift();
-  try { await api("PATCH", "/api/user/profile", { lang: S.lang }); store.set("astro.langPending", ""); } catch (err) { showError(err); }
+  try { await setLang(b.dataset.lang); } catch (err) { showError(err); }
   finally { afterProfileChange(); loadProfile(); } });   // after the PATCH, so Home's texts come in the new language
 /* sound: on by default (music quiet, effects soft); the music and the effects each have their own switch under it */
 function syncSound() {
@@ -2646,6 +2700,36 @@ $("#copyBtn").addEventListener("click", () => { const inp = $("#refLink");
 $("#shareBtn").addEventListener("click", () => { const link = $("#refLink").value; if (!link) return;
   const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent("Astro Room ✦")}`;
   if (tg && tg.openTelegramLink && !S.demo) tg.openTelegramLink(url); else { const a = el("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; a.click(); } });
+
+/* ═════════════ the first entry: the language ═════════════ */
+/* Over everything (the splash waits under it): the room's poster blurred, a parchment with the three languages in their
+   own names, Telegram's guess highlighted. Any tap confirms (the highlighted one too): the language is applied at once
+   through setLang and ask() resolves; the room then starts as on any visit, and close() fades the picker with the
+   splash. Selectable at once, with no poster yet or none at all. Closing the app here asks first; Back does nothing. */
+const LangPick = (() => {
+  const box = $("#langPick");
+  function ask(pre, posterP) {
+    S.langPick = true;
+    box.querySelectorAll(".lp-head [lang]").forEach((s) => { s.textContent = I18N[s.lang].pickLang; });
+    box.querySelectorAll(".lp-opt").forEach((b) => b.classList.toggle("pre", b.dataset.lang === pre));
+    Promise.resolve(posterP).then((u) => { if (!u || !S.langPick) return;
+      const im = new Image(); im.onload = () => { box.querySelector(".lp-art").style.backgroundImage = `url("${u}")`; box.classList.add("art"); }; im.src = u; });
+    box.hidden = false; requestAnimationFrame(() => box.classList.add("on"));
+    try { tg.BackButton.hide(); tg.enableClosingConfirmation(); } catch {}
+    return new Promise((done) => {
+      box.onclick = (e) => { const b = e.target.closest(".lp-opt"); if (!b || box.classList.contains("chosen")) return;
+        box.classList.add("chosen"); b.classList.add("sel"); haptic.tap();
+        setLang(b.dataset.lang).catch(() => {});   // a failed save stays pending: the next start sends it again
+        done(b.dataset.lang); };
+    });
+  }
+  function close() {
+    if (!S.langPick) return; S.langPick = false; box.onclick = null;
+    try { tg.disableClosingConfirmation(); } catch {}
+    box.classList.add("gone"); setTimeout(() => { box.hidden = true; }, 750);
+  }
+  return { ask, close };
+})();
 
 /* ═════════════ onboarding ═════════════ */
 /* canClose: asked from a station of the room (Medea needs the date): it may be put off ("close") */
@@ -2682,32 +2766,38 @@ const Resume = (() => {
 })();
 
 /* ═════════════ boot ═════════════ */
+/* Telegram's Back (and the scripts' back): nothing on the first-entry picker, else the innermost thing open closes */
+function goBack() { if (S.langPick) return; if (S.camOpen) Cam.close(); else if (S.sheetOpen) Sheet.close(); else if (S.onBack && S.onBack()) return; else go("home"); }
 async function boot() {
   S.demo = !(tg && tg.initData);
   if (tg) { try { tg.ready(); tg.expand(); tg.setHeaderColor("#0d0a24"); tg.setBackgroundColor("#0d0a24"); tg.setBottomBarColor && tg.setBottomBarColor("#0d0a24"); tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch {} }
   const tgLang = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code;
   S.lang = pickLang(store.get("astro.lang"), store.get("astro.langPending"), null, tgLang).lang;
   applyI18n(); paintBacks();
-  try { if (!S.booted) tg.BackButton.onClick(() => { if (S.camOpen) Cam.close(); else if (S.sheetOpen) Sheet.close(); else if (S.onBack && S.onBack()) return; else go("home"); }); } catch {}
+  try { if (!S.booted) tg.BackButton.onClick(goBack); } catch {}
   S.booted = true;
   const room = import(CHAMBER_URL).catch((e) => { console.warn("room module", e); return null; });
   $("#ball").innerHTML = practiceArt("sphere", { live: true }) + '<canvas class="mist" aria-hidden="true"></canvas>';
   Mist.attach($("#ball .mist"));
+  let pick = false;
   try { const r = await wakeAndVerify(); S.economy = r.economy;
+    pick = needLangPick(store.get("astro.lang"), store.get("astro.langPending"), r.user);
     const pl = pickLang(store.get("astro.lang"), store.get("astro.langPending"), r.user && r.user.lang, tgLang);
     if (pl.lang !== S.lang) { S.lang = pl.lang; applyI18n(); paintBacks(); }
-    store.set("astro.lang", S.lang);
+    if (!pick) store.set("astro.lang", S.lang);   // a first entry stores nothing until the tap: closed at the picker, it asks again
     if (pl.push) api("PATCH", "/api/user/profile", { lang: S.lang }).then(() => store.set("astro.langPending", "")).catch(() => {});
     else store.set("astro.langPending", ""); }   // the server already has it (or nothing was pending): a newer switch elsewhere must win next time
   catch (e) { return splashFail(e); }
+  /* the first entry: the picker, while the room's painting comes ahead (chamber preload: the poster; the video on FULL) */
+  if (pick) await LangPick.ask(guessLang(tgLang), room.then((m) => (m && m.preload ? m.preload(bridge()) : null)).catch(() => null));
   /* the room: its FULL tier falls back to LITE by itself (no WebGL, too slow, an error); only a module that cannot
      load or start at all stops here, and the splash says so with a button that reloads: never an empty screen */
   try { const mod = await room; if (!mod) throw new Error("the module did not load"); await mod.start(bridge()); }
-  catch (e) { console.warn("room", e); return splashFail({ code: "room" }); }
+  catch (e) { console.warn("room", e); LangPick.close(); return splashFail({ code: "room" }); }
   setCoins((S.user && S.user.coins) || 0);
   loadDaily(); go("home");
   if (S.user && S.user.needs_onboarding) showOnboarding();
-  requestAnimationFrame(() => { const sp = $("#splash"); sp.classList.add("gone"); setTimeout(() => { sp.hidden = true; }, 650); });   // display:none stops its SVG animations
+  requestAnimationFrame(() => { const sp = $("#splash"); sp.classList.add("gone"); setTimeout(() => { sp.hidden = true; }, 650); LangPick.close(); });   // display:none stops its SVG animations
 }
 /* Everything the room's module may use: it renders the room and reuses these views, readings and API calls */
 function bridge() {
@@ -2738,7 +2828,7 @@ function splashFail(e) {
   b.onclick = () => { b.hidden = true; if (e.code === "room") location.reload(); else boot(); };   // a half-started room is never started twice
 }
 boot();
-if (!(tg && tg.initData)) window.__astro = { go, offline: (on) => { S.offline = !!on; }, back: () => { if (S.camOpen) Cam.close(); else if (S.sheetOpen) Sheet.close(); else if (S.onBack && S.onBack()) return; else go("home"); } };   // demo only: lets scripts/screenshots.py navigate
+if (!(tg && tg.initData)) window.__astro = { go, offline: (on) => { S.offline = !!on; }, back: goBack };   // demo only: lets scripts/screenshots.py navigate
 })();
 </script>
 </body>

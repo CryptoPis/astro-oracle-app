@@ -343,10 +343,88 @@ def from_room(page, sid):
     page.wait_for_function("window.__chamber.state.room && !window.__chamber.state.tarot && !window.__chamber.state.sphere", timeout=8000)
 
 
+# records whether the picker was ever shown (a returning person must never see it, not even for a frame)
+LP_WATCH = ("window.__lpSeen = false; new MutationObserver((ms) => { for (const m of ms) if (m.target.id === 'langPick' && !m.target.hidden) "
+            "window.__lpSeen = true; }).observe(document, { subtree: true, attributes: true, attributeFilter: ['hidden'] });")
+
+
+def lang_pick(browser, base, vp, tier):
+    """The first entry: a fresh phone sees the language picker (Telegram's guess, else English, highlighted; the three
+    lines in their languages; 48 px targets; Back does nothing) while the room's painting comes (the video on FULL only);
+    a tap applies the language and opens the room, the ghost's tour after it as before; the choice is stored and sent
+    (nothing left pending). A second open never shows the picker, nor does a new phone whose account already chose."""
+    tag, fails = f"{vp['width']}x{vp['height']} {tier} picker", []
+    ctx = browser.new_context(viewport=vp, is_mobile=True, has_touch=True, device_scale_factor=2)
+    ctx.add_init_script("try { localStorage.setItem('astro.chIntro', '1'); } catch (e) {}" + LP_WATCH)
+    page, errors, reqs = ctx.new_page(), [], []
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" and "favicon" not in m.text + str((m.location or {}).get("url", "")) else None)
+    page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
+    page.on("request", lambda r: reqs.append(r.url.split("?")[0]))
+
+    def check(ok, what):
+        if not ok:
+            fails.append(f"{tag}: {what}")
+    try:
+        page.goto(f"{base}&tier={tier}")
+        page.wait_for_selector("#langPick.on", timeout=30000)
+        info = page.evaluate("""() => { const b = document.getElementById('langPick');
+            return { pre: [...b.querySelectorAll('.lp-opt.pre')].map((x) => x.dataset.lang),
+                     heads: [...b.querySelectorAll('.lp-head [lang]')].map((x) => x.lang + ':' + x.textContent),
+                     h: Math.min(...[...b.querySelectorAll('.lp-opt')].map((x) => x.getBoundingClientRect().height)),
+                     card: b.querySelector('.lp-card').getBoundingClientRect().toJSON(), stored: localStorage.getItem('astro.lang') }; }""")
+        check(info["pre"] == ["en"], f"highlighted {info['pre']}, not English (no Telegram language)")
+        check(len(info["heads"]) == 3 and all(len(x) > 4 for x in info["heads"]), f"the three lines: {info['heads']}")
+        check(info["h"] >= 48, f"a choice is {info['h']:.0f} px tall")
+        check(info["card"]["left"] >= 16 and info["card"]["right"] <= vp["width"] - 16, "the panel touches the screen's edge")
+        check(info["stored"] is None, "a language was stored before the tap")
+        back(page); page.wait_for_timeout(300)
+        check(page.evaluate("!document.getElementById('langPick').hidden && !!document.querySelector('#langPick.on')"), "Back closed the picker")
+        page.wait_for_timeout(2500)   # the painting comes meanwhile
+        SHOTS.mkdir(parents=True, exist_ok=True); page.screenshot(path=str(SHOTS / f"langpick-{vp['width']}-{tier}.png"))
+        video = any("/room2/room3/room3." in u and u.endswith((".webm", ".mp4")) for u in reqs)
+        check(any(u.endswith("/room2/room3/plate.webp") for u in reqs), "the poster was not loaded under the picker")
+        check(video == (tier == "full"), f"the room's video {'was' if video else 'was not'} loaded under the picker ({tier})")
+        check(page.evaluate("!window.__chamber"), "the room started before the tap")
+        r = page.locator("#langPick .lp-opt[data-lang=ru]").bounding_box()
+        tap(page, r["x"] + r["width"] / 2, r["y"] + r["height"] / 2)
+        page.wait_for_function("window.__chamber && document.getElementById('splash').hidden && document.getElementById('langPick').hidden", timeout=30000)
+        st = page.evaluate("({ html: document.documentElement.lang, lang: localStorage.getItem('astro.lang'), pending: localStorage.getItem('astro.langPending'), "
+                           "title: document.querySelector('[data-i18n=language]') && document.querySelector('[data-i18n=language]').textContent })")
+        check(st["html"] == "ru" and st["lang"] == "ru" and st["title"] == "Язык", f"the choice was not applied: {st}")
+        check(not st["pending"], "the choice was not saved (still pending)")
+        gh = "window.__chamber.roomView.ghost"
+        try:
+            page.wait_for_function(f"window.__chamber.roomView && {gh} && {gh}.mode === 'tour'", timeout=20000)
+        except Exception:   # noqa: BLE001
+            fails.append(f"{tag}: the ghost's tour did not begin after the picker")
+        page.reload()
+        page.wait_for_function("window.__chamber && document.getElementById('splash').hidden", timeout=30000)
+        check(not page.evaluate("window.__lpSeen") and page.evaluate("document.documentElement.lang") == "ru", "a returning visit showed the picker")
+    except Exception as e:   # noqa: BLE001
+        fails.append(f"{tag}: {str(e).splitlines()[0]}")
+    check(not errors, f"console errors: {errors[:4]}")
+    ctx.close()
+    ctx = browser.new_context(viewport=vp, is_mobile=True, has_touch=True, device_scale_factor=2)   # a new phone, the account already chose
+    ctx.add_init_script("try { localStorage.setItem('astro.chIntro', '1'); localStorage.setItem('astro.ghTour', '1'); } catch (e) {}" + LP_WATCH)
+    page = ctx.new_page()
+    try:
+        page.goto(f"{base}&tier={tier}&chosen")
+        page.wait_for_function("window.__chamber && document.getElementById('splash').hidden", timeout=30000)
+        check(not page.evaluate("window.__lpSeen"), "an account that chose already saw the picker on a new phone")
+    except Exception as e:   # noqa: BLE001
+        fails.append(f"{tag} (account chose): {str(e).splitlines()[0]}")
+    ctx.close()
+    print(f"{tag}: {'ok' if not fails else 'FAILED'}", flush=True)
+    return fails
+
+
 def regress(browser, base):
     fails, rows = [], []
     for vp in PHONES:
         for tier in ("full", "lite"):
+            fails += lang_pick(browser, base, vp, tier)
+            if "--lang" in sys.argv:   # the picker alone
+                continue
             ctx = browser.new_context(viewport=vp, is_mobile=True, has_touch=True, device_scale_factor=2)
             ctx.add_init_script("try { localStorage.setItem('astro.lang', 'ka'); localStorage.setItem('astro.chIntro', '1'); } catch (e) {}")   # the ghost's tour: on
             page = ctx.new_page()
