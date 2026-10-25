@@ -140,7 +140,24 @@ def dream_flow(page, sid, shot, hint, text="ღამით ძველ სა�
     page.wait_for_timeout(800)
 
 
-FLOWS = {"gift": gift_flow, "coffee": coffee_flow, "advisor": advisor_flow, "dream": dream_flow}
+def moon_flow(page, sid, shot, hint):
+    wait_state(page, sid, "moon")
+    hint and hint("moon")
+    shot("moon")
+    x, y = center(page, ".m2-disc"); tap(page, x, y)
+    wait_state(page, sid, "phase", 8000)
+    page.wait_for_timeout(1500); shot("phase")
+    wait_state(page, sid, "ritual", 8000)
+    page.wait_for_timeout(1800); shot("ritual")
+    back(page)                                   # the scroll closes
+    wait_state(page, sid, "done", 5000)
+    x, y = page.evaluate("""(() => { const lv = window.__chamber.scenes.moon.living, h = lv.json.hotspots.find((h) => h.id === 'cat');
+      const p = lv.toScreen(h.x + h.w / 2, h.y + h.h / 2); return [p.x, p.y]; })()""")
+    tap(page, x, y)                              # the cat: a purr and a small thing about tonight's moon
+    page.wait_for_timeout(2600); shot("cat")
+
+
+FLOWS = {"gift": gift_flow, "coffee": coffee_flow, "advisor": advisor_flow, "dream": dream_flow, "moon": moon_flow}
 
 
 def watch_id(sid):

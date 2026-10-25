@@ -901,3 +901,15 @@ html #scroller { border-top-color: rgba(226,189,106,.62); box-shadow: 0 -24px 70
 .d2-jpos { font: italic 500 .84rem var(--oracle); color: #6e4418; font-variant-numeric: tabular-nums; }
 .d2-jempty { margin: 18px 0; text-align: center; font: italic 500 1rem var(--oracle); color: #5a3614; }
 @media (prefers-reduced-motion: reduce) { .d2-ribbon { animation: none; } .d2-page.dissolve * { transition-duration: 1ms; } .d2-jpage.flip { animation: none; } }
+/* ── the moon window (moon2.js) ── */
+.m2-disc { position: absolute; z-index: 2; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; -webkit-tap-highlight-color: transparent; }
+.m2-disc:focus-visible { outline: 2px solid rgba(220,230,255,.8); outline-offset: 2px; }
+.m2-phase { position: absolute; z-index: 3; margin: 0; transform: translate(-50%, 6px); display: grid; justify-items: center; gap: 2px; text-align: center; pointer-events: none; opacity: 0;
+  color: #e9eefc; text-shadow: 0 0 6px rgba(0,0,0,.9), 0 0 14px rgba(180,200,255,.55); transition: opacity 1.2s var(--ease), transform 1.2s var(--ease); }
+.m2-phase.on { opacity: 1; transform: translate(-50%, 0); }
+.m2-phase b { font: 600 1.32rem/1.1 var(--oracle); letter-spacing: .06em; }
+.m2-phase small { font: italic 500 .86rem/1.2 var(--oracle); letter-spacing: .04em; color: rgba(222,230,252,.85); }
+.m2-steps { margin: 4px 0 10px; padding: 0; list-style: none; }
+.m2-steps li { display: grid; grid-template-columns: 20px 1fr; gap: 8px; align-items: start; margin: 0 0 7px; color: #3b2412; }
+.m2-step svg { display: block; width: 16px; height: 16px; margin-top: 3px; }
+.m2-step .o { fill: rgba(90,54,20,.08); stroke: #6e4418; stroke-width: 1; } .m2-step .l { fill: #7a5320; }

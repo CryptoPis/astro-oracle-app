@@ -202,3 +202,15 @@ def test_the_book_takes_the_dream_and_keeps_a_journal():
     assert "back: closeJournal" in d                                                                  # Back: the journal first, then the room
     j = scene("dream")
     assert {h["id"] for h in j["hotspots"]} == {"woman", "owl"} and .25 < j["book"]["x"] < .4 and .5 < j["book"]["y"] < .6
+
+
+def test_the_moon_window_shows_tonight_and_its_ritual():
+    m = (CH / "moon2.js").read_text(encoding="utf-8")
+    assert 'B.api("GET", "/api/moon/ritual")' in m and 'steps: ["moon", "ritual"]' in m
+    assert "S.openScroll(out, { reward: again ? null : r.reward })" in m          # the day's reward only as the server gives it
+    assert "c.arc(x, y, r * 1.02, 0, Math.PI * 2); c.clip();" in m                # the brightening stays on the disc
+    assert 'creatures: { cat: () => cat() }' in m and 'play("purr"' in m and "[lang.lore, lang.advice, lang.supportive]" in m
+    j = scene("moon")
+    mo, sky, hot = j["moon"], j["sky"], {h["id"]: h for h in j["hotspots"]}
+    assert hot["cat"]["y"] > mo["y"] and sky["y"] > mo["y"] + mo["r"] and sky["x"] + .17 < hot["woman"]["x"] + .1   # under the moon, beside her
+    assert set(json.loads((CH / "kb.json").read_text(encoding="utf-8"))["moon"]) >= {"full_moon", "new_moon", "first_quarter", "last_quarter"}

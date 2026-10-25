@@ -522,7 +522,7 @@ STATIONS2 = {
                   book=dict(x=.3, y=.54, w=.66, h=.18)),
     # the full moon over the castle; the black cat on the sill
     "moon": dict(hot={"woman": (.47, .17, .9, .95), "cat": (.17, .43, .35, .66)}, say=dict(x=.03, y=.06, w=.3),
-                 moon=dict(x=.356, y=.184, r=.062), sky=dict(x=.47, y=.29)),
+                 moon=dict(x=.356, y=.184, r=.062), sky=dict(x=.355, y=.3)),   # the phase's name under the moon, clear of her hair
     # the mirror's glass (arched at its top), her coloured silhouette inside it
     "aura": dict(hot={"woman": (.12, .24, .5, .95), "raven": (.74, 0, .92, .08)}, say=dict(x=.03, y=.06, w=.3),
                  glass=dict(x=.545, y=.15, w=.4, h=.665)),
