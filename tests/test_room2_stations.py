@@ -14,7 +14,8 @@ MAIN = (CH / "main.js").read_text(encoding="utf-8")
 CAP = 2.5 * 1024 * 1024
 # where her face (or the back of her head) is in each first frame: her whispers never go over it
 FACE = {"gift": (.42, .2, .62, .36), "coffee": (.42, .22, .62, .4), "advisor": (.38, .2, .62, .44), "dream": (.3, .18, .52, .4),
-        "moon": (.55, .17, .78, .32), "aura": (.3, .24, .52, .4), "horo": (.43, .38, .63, .55), "num": (.3, .17, .48, .3)}
+        "moon": (.55, .17, .78, .32), "aura": (.3, .24, .52, .4), "horo": (.43, .38, .63, .55), "num": (.3, .17, .48, .3),
+        "chart": (.45, .25, .62, .42)}
 
 
 def built():
@@ -260,9 +261,26 @@ def test_numerology_at_the_armillary_sphere():
     assert "c.clip()" in n and "SPH.r * aw" in n                                                      # the orbit trails stay in the sphere
     assert "big.textContent = r.life_path" in n and "S.openScroll(out, { reward: again ? null : r.reward })" in n   # digits in HTML; the reward once
     app = (ROOT / "frontend" / "app.html").read_text(encoding="utf-8")
-    assert "needDateNote, block, bullets, showOnboarding };" in app and 'id="obLater"' in app and '$("#obLater").hidden = !canClose;' in app
+    assert "needDateNote, block, bullets, showOnboarding" in app and 'id="obLater"' in app and '$("#obLater").hidden = !canClose;' in app
     j = scene("num")
     s, h = j["sphere"], j["heart"]
     assert (h["x"] - s["x"]) ** 2 + ((h["y"] - s["y"]) * 1280 / 720) ** 2 < s["r"] ** 2                  # the heart is inside the rings
     assert (j["year"]["x"] - s["x"]) ** 2 + ((j["year"]["y"] - s["y"]) * 1280 / 720) ** 2 < s["r"] ** 2
     assert j["slip"]["y"] > s["y"] + s["r"] * 720 / 1280                                               # the slip lies under the sphere
+
+
+def test_the_natal_chart_at_the_star_chart():
+    k = (CH / "chart2.js").read_text(encoding="utf-8")
+    assert 'B.api("GET", "/api/kundli")' in k and 'steps: ["chart", "planets", "reading"]' in k
+    assert "perspective(${P.d.toFixed(1)}px) rotateX(${WH.tilt}deg)" in k and "function proj(u, v)" in k   # the wheel lies on the parchment
+    assert 'pathLength: 1, class: "dr"' in k and "btns[i].classList.add(\"on\")" in k                  # drawn in ink; the planets ignite one by one
+    assert '["D1", "D9"]' in k and "(p.lon * 9) % 360" in k                                               # the navamsa moves them
+    assert "const MIN = 36;" in k                                                                         # crowded planets step apart on the screen
+    assert 'err.code === "needs_birth_date"' in k and 'B.go("profile")' in k and '"birthCity" : "birthTime"' in k   # she asks for the date, the time, the city
+    css = (CH / "chamber.css").read_text(encoding="utf-8")
+    assert ".k2-pl { position: absolute; width: 44px; height: 44px;" in css and ".k2-switch button { min-width: 46px; min-height: 44px;" in css
+    j = scene("chart")
+    w = j["wheel"]
+    assert 50 < w["tilt"] < 80 and w["persp"] > 1 and w["x"] + w["r"] <= 1 and w["y"] - w["r"] * 720 / 1280 > .45   # on the table, inside the frame
+    app = (ROOT / "frontend" / "app.html").read_text(encoding="utf-8")
+    assert "showOnboarding, monthYear };" in app

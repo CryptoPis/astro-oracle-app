@@ -209,8 +209,29 @@ def num_flow(page, sid, shot, hint):
     page.wait_for_timeout(800); shot("done")
 
 
+def chart_flow(page, sid, shot, hint):
+    wait_state(page, sid, "touch")
+    hint and hint("touch")
+    shot("touch")
+    x, y = center(page, ".k2-disc"); tap(page, x, y)
+    wait_state(page, sid, "chart", 9000)
+    page.wait_for_timeout(1400); shot("draw")                # the wheel draws itself in gold ink
+    wait_state(page, sid, "planets", 12000)
+    page.wait_for_timeout(1000); shot("planets")
+    x, y = center(page, "#chChart2 .k2-pl[data-id='moon']"); tap(page, x, y)
+    page.wait_for_timeout(700); shot("note")                 # the planet's inked note
+    x, y = center(page, "#chChart2 .k2-switch button[data-k='D9']"); tap(page, x, y)
+    page.wait_for_timeout(1700); shot("d9")
+    x, y = center(page, "#chChart2 .k2-strip .t2-link"); tap(page, x, y)
+    wait_state(page, sid, "reading", 5000)
+    page.wait_for_timeout(1800); shot("reading")
+    back(page)                                   # the scroll closes: the chart stays
+    wait_state(page, sid, "done", 5000)
+    page.wait_for_timeout(800); shot("done")
+
+
 FLOWS = {"gift": gift_flow, "coffee": coffee_flow, "advisor": advisor_flow, "dream": dream_flow, "moon": moon_flow, "aura": aura_flow, "horo": horo_flow,
-         "num": num_flow}
+         "num": num_flow, "chart": chart_flow}
 
 
 def watch_id(sid):

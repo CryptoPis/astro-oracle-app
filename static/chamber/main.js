@@ -116,7 +116,7 @@ export async function start(B) {
   /* ── engine ── */
   const state = { station: null, panel: false, compass: false, intro: false, busy: 0, opening: false, room: false, tarot: false, sphere: false, scene: null };
   /* Medea's other stations (station2.js): id -> its module; made scenes, and their promises */
-  const SCENE2 = { gift: "gift2", coffee: "coffee2", advisor: "advisor2", dream: "dream2", moon: "moon2", aura: "aura2", horo: "horo2", num: "num2" }, scenes = {}, sceneP = {};
+  const SCENE2 = { gift: "gift2", coffee: "coffee2", advisor: "advisor2", dream: "dream2", moon: "moon2", aura: "aura2", horo: "horo2", num: "num2", chart: "chart2" }, scenes = {}, sceneP = {};
   let engine = null;
   const ctx = {
     STATIONS, STEP, host: $("#chStage"), forced: !!choice.forced,

@@ -387,6 +387,7 @@ SCENE_VIDEOS = {
     "aura": (src2("aura-loop"), VIDU, 1.0, CAP, "auto"),
     "horo": (src2("horo-loop"), VIDU + ",unsharp=5:5:.4:5:5:0,noise=c0s=2:c0f=t", 1.0, CAP, "auto"),
     "num": (src2("num-loop"), "scale=720:-2:flags=lanczos", .8, CAP, "pingpong"),     # Kling, 720 x 1280, no mark
+    "chart": (src2("chart-loop"), "scale=720:-2:flags=lanczos", .8, CAP, "pingpong"), # Kling, 720 x 1280, no mark
 }
 AUTO_SEAM = 3.0   # "auto": a crossfade when the clip's two ends differ by at most this many frame steps, else the ping-pong
 SCENE_FPS = 24   # both sources' real frame rate (the room's 121 distinct frames in 5 s are stamped 60): more would only repeat
@@ -579,6 +580,12 @@ STATIONS2 = {
     # where the life path number is born, the personal year's place beside it, the slip with the birth date (on the stand)
     "num": dict(hot={"woman": (.2, .16, .48, .62), "raven": (.75, .06, .97, .18)}, say=dict(x=.02, y=.03, w=.27),
                 sphere=dict(x=.743, y=.295, r=.25), heart=dict(x=.725, y=.32), year=dict(x=.875, y=.405), slip=dict(x=.7, y=.56, w=.42)),
+    # the star chart on the table (veiled Medea tracing it, the raven at its corner, the cat on the sill): the wheel is a
+    # flat circle (centre x, y; r in frame widths) laid on the parchment with CSS 3D: tilted 66 degrees, seen from 2.18
+    # frame widths (fitted to the painted rings: 93 px to the far rim, 127 px to the near one, 265 px across, at 720 wide);
+    # the D1/D9 switch on the dark velvet of her sleeve
+    "chart": dict(hot={"woman": (.22, .19, .7, .55), "raven": (.8, .41, 1, .57), "cat": (.12, .2, .215, .31)}, say=dict(x=.03, y=.03, w=.36),
+                  wheel=dict(x=.677, y=.656, r=.31, tilt=66, persp=2.18), switch=dict(x=.13, y=.585)),
 }
 
 

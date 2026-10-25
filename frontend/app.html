@@ -1601,7 +1601,7 @@ const Demo = (() => {
   const pick = (arr, seed) => arr[hash(seed) % arr.length];
   const ka = () => S.lang === "ka";
   const db = { user: { telegram_id: 777, first_name: (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name) || (S.lang === "ka" ? "გიორგი" : "Giorgi"),
-    lang: S.lang, birth_date: new URLSearchParams(location.search).has("new") ? null : "1993-07-29", birth_time: "09:30", birth_city: "Tbilisi", coins: +(new URLSearchParams(location.search).get("coins") || 1250), streak: 4, daily_reward_available: true }, tarotToday: null,
+    lang: S.lang, birth_date: new URLSearchParams(location.search).has("new") ? null : "1993-07-29", birth_time: new URLSearchParams(location.search).has("notime") ? null : "09:30", birth_city: new URLSearchParams(location.search).has("notime") ? null : "Tbilisi", coins: +(new URLSearchParams(location.search).get("coins") || 1250), streak: 4, daily_reward_available: true }, tarotToday: null,
     coll: { star: 2, moon: 1, lovers: 1, magician: 1, wheel_of_fortune: 1 },
     dreams: [{ id: 1, created_at: new Date(Date.now() - 864e5 * 2).toISOString(), text: "ვიყავი ძველ სახლში, სადაც ყველა კარი ღია იყო და ოთახებიდან წყლის ხმა ისმოდა.",
       title: "ძველი სახლის ოთახები", mood: "მშვიდი", symbols: [{ symbol: "სახლი", meaning: "შენი შინაგანი სამყარო. ოთახები ცხოვრების სხვადასხვა მხარეს ასახავს." }, { symbol: "ღია კარი", meaning: "ახალი შესაძლებლობები, რომლებსაც უკვე ხედავ, მაგრამ ჯერ არ შესულხარ." }],
@@ -1846,6 +1846,7 @@ const Demo = (() => {
     if (p === "/api/kundli") { await wait(1500); if (!db.user.birth_date) throw new ApiError(400, "needs_birth_date"); const L = ka() ? "ka" : "en";
       const chart = {"planets":[{"id":"sun","lon":102.354,"sign":"Cancer","degree":12.35,"retro":false,"house":12},{"id":"moon","lon":231.468,"sign":"Scorpio","degree":21.47,"retro":false,"house":4},{"id":"mars","lon":147.642,"sign":"Leo","degree":27.64,"retro":false,"house":1},{"id":"mercury","lon":84.947,"sign":"Gemini","degree":24.95,"retro":false,"house":11},{"id":"jupiter","lon":165.583,"sign":"Virgo","degree":15.58,"retro":false,"house":2},{"id":"venus","lon":62.002,"sign":"Gemini","degree":2.0,"retro":false,"house":11},{"id":"saturn","lon":304.766,"sign":"Aquarius","degree":4.77,"retro":true,"house":7},{"id":"rahu","lon":225.578,"sign":"Scorpio","degree":15.58,"retro":true,"house":4},{"id":"ketu","lon":45.578,"sign":"Taurus","degree":15.58,"retro":true,"house":10}],"ascendant":{"sign":"Leo","degree":23.83,"lon":143.835},"moon_nakshatra":{"name":"Jyeshtha","pada":2},"ayanamsa":23.7633,"has_time":true,"has_place":true,"place":{"name":"Tbilisi, Georgia","lat":41.69,"lon":44.83,"tz":"Asia/Tbilisi"}};
       [...chart.planets, chart.ascendant].forEach((p) => { p.d9 = SIGNS[Math.floor(p.lon * 9 / 30) % 12]; });
+      if (!db.user.birth_time || !db.user.birth_city) { chart.ascendant = null; chart.planets.forEach((p) => { p.house = null; }); chart.has_time = !!db.user.birth_time; chart.has_place = !!db.user.birth_city; }   // as the server: no lagna, no houses
       const per = (rows) => rows.map(([lord, start, end]) => ({ lord, start, end, current: start <= "2026-10-14" && "2026-10-14" < end }));
       chart.dasha = { current: { maha: "venus", maha_end: "2031-03-02", antar: "saturn", antar_end: "2027-03-02" },
         mahadashas: per([["mercury", "1995-07-15", "2004-03-02"], ["ketu", "2004-03-02", "2011-03-02"], ["venus", "2011-03-02", "2031-03-02"], ["sun", "2031-03-02", "2037-03-02"], ["moon", "2037-03-02", "2047-03-02"], ["mars", "2047-03-02", "2054-03-02"], ["rahu", "2054-03-02", "2072-03-02"], ["jupiter", "2072-03-02", "2088-03-02"], ["saturn", "2088-03-02", "2107-03-02"]]),
@@ -2892,7 +2893,7 @@ function bridge() {
     ARCANA, ARC, cardName, cardTitle, TAROT_IMG, BACK_IMG, DECK2, preload, practiceArt, planetArt, planetSvg, zodiacArt, drawMoon, moonNow,
     MOON_NAMES, sname, g, SIGNS, CONST, ELEMENT, ELEMENT_COLOR, DAY_RULER, PLANET_TINT, PLANET_IDS, pname, fmtDate, signOf, lifePath, loading, wait,
     renderTarotText, renderGift, claimGift, openPlanet, starburst, sparkle, Sheet, ink, shareButton, fetchHoro, openHoro, todayKey,
-    prepPhoto, Cam, auraView, coffeeView, dreamBody, renderHoro, needDateNote, block, bullets, showOnboarding };   // Room v2's stations (station2.js and its scenes)
+    prepPhoto, Cam, auraView, coffeeView, dreamBody, renderHoro, needDateNote, block, bullets, showOnboarding, monthYear };   // Room v2's stations (station2.js and its scenes)
 }
 /* Cold start: Render's free server sleeps and needs ~50 s to wake. The splash stays up with a living orbit,
    explains the wait after a few seconds, retries with backoff and offers a button if the stars stay silent. */
