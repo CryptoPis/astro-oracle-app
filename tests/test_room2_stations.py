@@ -214,3 +214,14 @@ def test_the_moon_window_shows_tonight_and_its_ritual():
     mo, sky, hot = j["moon"], j["sky"], {h["id"]: h for h in j["hotspots"]}
     assert hot["cat"]["y"] > mo["y"] and sky["y"] > mo["y"] + mo["r"] and sky["x"] + .17 < hot["woman"]["x"] + .1   # under the moon, beside her
     assert set(json.loads((CH / "kb.json").read_text(encoding="utf-8"))["moon"]) >= {"full_moon", "new_moon", "first_quarter", "last_quarter"}
+
+
+def test_the_mirror_shows_the_colours_in_its_glass():
+    a = (CH / "aura2.js").read_text(encoding="utf-8")
+    assert 'B.api("POST", "/api/vision/aura", fd)' in a and "blob = null;   // used once, then dropped" in a
+    assert 'S.photoParch({ facing: "user", shape: "face", hint: "camHintFace", cam: "selfie"' in a   # the front camera, the oval guide
+    assert "c.arc(cx, y0 + w * .5, w / 2, Math.PI, 0); c.lineTo(x0 + w, y0 + h); c.closePath(); c.clip();" in a   # everything on the arched glass
+    assert "bands = cols.map((x) => x.hex" in a and "S.openScroll(B.auraView(r.reading)" in a and 'steps: ["face", "colours", "reading"]' in a
+    j = scene("aura")
+    g = j["glass"]
+    assert .5 < g["x"] < .6 and g["x"] + g["w"] <= 1 and g["y"] + g["h"] < .9

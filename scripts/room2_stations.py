@@ -157,7 +157,25 @@ def moon_flow(page, sid, shot, hint):
     page.wait_for_timeout(2600); shot("cat")
 
 
-FLOWS = {"gift": gift_flow, "coffee": coffee_flow, "advisor": advisor_flow, "dream": dream_flow, "moon": moon_flow}
+
+def aura_flow(page, sid, shot, hint):
+    wait_state(page, sid, "face")
+    page.wait_for_timeout(900)
+    hint and hint("face")
+    shot("face")
+    give_photo(page, sid)
+    wait_state(page, sid, "colours", 5000)
+    page.wait_for_timeout(1500); shot("colours")
+    wait_state(page, sid, "bands", 12000)
+    page.wait_for_timeout(2400); shot("bands")
+    wait_state(page, sid, "reading", 12000)
+    page.wait_for_timeout(1800); shot("reading")
+    back(page)                                   # the scroll closes: your colours stay in the glass
+    wait_state(page, sid, "done", 5000)
+    page.wait_for_timeout(1500); shot("done")
+
+
+FLOWS = {"gift": gift_flow, "coffee": coffee_flow, "advisor": advisor_flow, "dream": dream_flow, "moon": moon_flow, "aura": aura_flow}
 
 
 def watch_id(sid):
