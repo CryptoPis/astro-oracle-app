@@ -320,3 +320,46 @@ def test_wallet_is_the_only_price_list(client):
     assert w["prices"]["tarot_three"] == 15 and w["prices"]["kundli"] == 60 and w["free_daily"] == {"sphere": 1, "advisor": 1}
     e = client.post("/api/auth/verify", headers=auth(uid)).json()["economy"]
     assert e["prices"] == PRICES and e["streak_rewards"] == {"3": 10, "7": 25, "30": 75}
+
+
+def test_kill_switch_makes_every_reading_free(client, monkeypatch):
+    from app.config import get_settings
+    uid = person(0)
+    monkeypatch.setattr(get_settings(), "economy_charging", False)
+    r = client.post("/api/dreams/analyze", headers=auth(uid), json={"text": "A long dream about doors"})
+    assert r.status_code == 200 and r.json()["charge"]["charged"] == 0
+    for _ in range(2):   # the free daily use is not even used up
+        assert client.post("/api/sphere", headers=auth(uid), json={}).json()["charge"]["free"] is False
+    assert client.get("/api/user/wallet", headers=auth(uid)).json()["charging"] is False
+    assert balance(uid) == 0 and not ledger(uid, "spend_%")
+    monkeypatch.undo()
+    assert client.post("/api/dreams/analyze", headers=auth(uid), json={"text": "A long dream about doors"}).status_code == 402
+
+
+def test_an_old_database_keeps_everything(tmp_path):
+    """The start-up step on a database from before the paid economy: the referrals table gets `rewarded` = TRUE for
+    its old rows (they were paid at join), balances and the ledger are untouched, and a second start changes nothing."""
+    from sqlalchemy import create_engine, inspect
+
+    from app.db import _add_missing_columns
+    eng = create_engine(f"sqlite:///{tmp_path / 'old.db'}")
+    with eng.begin() as c:
+        c.execute(text("CREATE TABLE users (telegram_id BIGINT PRIMARY KEY, astro_coins INTEGER, lang_chosen BOOLEAN NOT NULL DEFAULT FALSE)"))
+        c.execute(text("CREATE TABLE referrals (invitee_id BIGINT PRIMARY KEY, inviter_id BIGINT, created_at DATETIME)"))
+        c.execute(text("INSERT INTO users VALUES (1, 4321, FALSE), (2, 350, FALSE)"))
+        c.execute(text("INSERT INTO referrals VALUES (2, 1, '2026-01-01')"))
+    for _ in range(2):
+        with eng.begin() as c:
+            _add_missing_columns(c)
+    with eng.connect() as c:
+        assert "rewarded" in {x["name"] for x in inspect(c).get_columns("referrals")}
+        assert c.execute(text("SELECT rewarded FROM referrals")).scalar() in (1, True)
+        assert c.execute(text("SELECT astro_coins FROM users ORDER BY telegram_id")).scalars().all() == [4321, 350]
+
+
+def test_an_old_paid_referral_is_never_paid_again(client):
+    inviter = person(0)
+    friend = person(0, start_param=f"ref_{inviter}")
+    sql("UPDATE referrals SET rewarded=TRUE WHERE invitee_id=:u", u=friend)   # as the start-up step leaves old rows
+    assert client.get("/api/moon/ritual", headers=auth(friend)).status_code == 200
+    assert balance(inviter) == 0 and balance(friend) == 0

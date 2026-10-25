@@ -19,6 +19,7 @@ from datetime import date, datetime, timedelta, timezone
 from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
 from app.models import ActionCounter, CoinTransaction, Reading, Referral, User
 
 log = logging.getLogger(__name__)
@@ -133,7 +134,9 @@ class Bill:
 
 
 def charging_on() -> bool:
-    return True
+    """The kill switch: ECONOMY_CHARGING=false makes every reading free (no charge, no 402). An env change on Render
+    restarts the service without a new build."""
+    return get_settings().economy_charging
 
 
 async def free_left(session: AsyncSession, user_id: int) -> dict:
