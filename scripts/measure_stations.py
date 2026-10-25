@@ -12,6 +12,7 @@ shown, -> the room's video playing again; long tasks (> 50 ms) and the longest f
 stations again: what a second visit downloads.
 """
 import json
+import os
 import socket
 import sys
 import tempfile
@@ -75,6 +76,29 @@ ENTER = """async (id) => {
     await sleep(10);
   }
   await p; r.src = v ? (v.currentSrc || "").split("/").pop().split("?")[0] : null; r.t0 = Math.round(t0); r.t1 = Math.round(performance.now());
+  return r;
+}"""
+
+# --tap: a real finger on the object in the room (pointerdown, 60 ms, pointerup): the walk-in, the station's own
+# warm-up on pointerdown (fix 4), the crossfade. t0 is the pointerdown; "interactive" = the room has gone, the station is up.
+TAP = """async (id) => {
+  const C = window.__chamber, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const lv = C.roomView.living, h = lv.json.hotspots.find((x) => x.station === id), pt = lv.toScreen(h.x + h.w / 2, h.y + h.h / 2);
+  const touch = document.querySelector(".r2-touch"), before = new Set(document.querySelectorAll("video")), r = {};
+  const ev = (type) => new PointerEvent(type, { clientX: pt.x, clientY: pt.y, pointerId: 7, pointerType: "touch", bubbles: true, isPrimary: true });
+  const t0 = performance.now(); touch.dispatchEvent(ev("pointerdown")); await sleep(60); touch.dispatchEvent(ev("pointerup"));
+  let v = null;
+  while (performance.now() - t0 < 60000) {
+    if (!v) { v = [...document.querySelectorAll("video.lv-base")].find((x) => !before.has(x)) || null;
+      if (v) { r.created = Math.round(performance.now() - t0);
+        v.addEventListener("loadeddata", () => { r.decoded = Math.round(performance.now() - t0); }, { once: true });
+        v.addEventListener("playing", () => { r.playing = Math.round(performance.now() - t0); }, { once: true }); } }
+    if (!("interactive" in r) && !C.state.room && C.state.busy === 0 && (C.state.tarot || C.state.sphere || C.state.scene)) r.interactive = Math.round(performance.now() - t0);
+    if ("interactive" in r && "playing" in r) break;
+    await sleep(10);
+  }
+  r.playingVideos = [...document.querySelectorAll("video")].filter((x) => !x.paused).length;
+  r.src = v ? (v.currentSrc || "").split("/").pop().split("?")[0] : null; r.t0 = Math.round(t0); r.t1 = Math.round(performance.now());
   return r;
 }"""
 
@@ -163,13 +187,13 @@ def run(make, base, net):
     page.wait_for_function("""(() => { const C = window.__chamber; return C.tarot2 && C.sphere2 && Object.keys(C.SCENE2).every((k) => C.scenes[k])
       && [...document.querySelectorAll('img.lv-plate')].every((i) => i.complete); })()""", timeout=240000, polling=250)
     load["idle_s"] = round(time.time() - t_idle, 1)
-    page.wait_for_timeout(3000)
+    page.wait_for_timeout(int(os.environ.get("MEASURE_SETTLE_MS", 3000)))   # a longer settle: the room video has finished downloading
     load["bytes_idle"] = sum(got.values())
     load["room_ready_window"] = window(page.evaluate("window.__pm"), 0, load.get("ready", 0))
     rows = []
     for sid in STATIONS + ["gift", "tarot"]:
         mark = dict(got)
-        e = page.evaluate(ENTER, sid)
+        e = page.evaluate(TAP if "--tap" in sys.argv else ENTER, sid)
         vb = bytes_of(e["src"]) if e.get("src") else 0
         reqs = [resp.get(r) for r in url if url[r] == e.get("src") and r not in mark]
         vb_new = sum(n - mark.get(r, 0) for r, n in got.items() if url.get(r) == e.get("src"))
