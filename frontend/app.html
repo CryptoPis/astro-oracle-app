@@ -1586,7 +1586,8 @@ async function realApi(method, path, body, timeout = 45000) {
 async function api(method, path, body, timeout) {
   document.dispatchEvent(new CustomEvent("astro:busy", { detail: { path, on: true } }));   // the room reacts while the oracle thinks
   let data;
-  try { data = S.demo ? await Demo.handle(method, path, body) : await realApi(method, path, body, timeout); }
+  try { if (S.demo && S.offline) throw new ApiError(0, "network");   // demo only: the checks make the network fail
+    data = S.demo ? await Demo.handle(method, path, body) : await realApi(method, path, body, timeout); }
   finally { document.dispatchEvent(new CustomEvent("astro:busy", { detail: { path, on: false } })); }
   if (data && data.user) S.user = data.user;
   const r = data && data.reward;
@@ -2620,12 +2621,15 @@ const Cam = (() => {
   }
   async function start() {
     stop(); $("#camErr").hidden = true; const my = ++starting;
+    /* a WebView that never answers (no prompt, no error: some Telegram builds): after 6 s the way out shows anyway, the
+       phone's own camera and the gallery */
+    const watch = setTimeout(() => { if (my === starting && S.camOpen && !stream) { $("#camErrText").textContent = t("camFail"); $("#camErr").hidden = false; } }, 6000);
     try {
       const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
       if (!S.camOpen || my !== starting) { s.getTracks().forEach((tr) => tr.stop()); return; }   // closed (or switched) while asking
       stream = s; video.srcObject = s; video.classList.toggle("mirror", facing === "user");
-      await video.play().catch(() => {}); box.classList.add("live");
-    } catch (e) { if (my !== starting || !S.camOpen) return; stop();
+      await video.play().catch(() => {}); box.classList.add("live"); $("#camErr").hidden = true; clearTimeout(watch);
+    } catch (e) { clearTimeout(watch); if (my !== starting || !S.camOpen) return; stop();
       const denied = e && ["NotAllowedError", "SecurityError", "PermissionDeniedError"].includes(e.name);
       $("#camErrText").textContent = t(denied ? "camDenied" : "camFail"); $("#camErr").hidden = false; haptic.err(); }
   }
@@ -2921,6 +2925,6 @@ function splashFail(e) {
   b.onclick = () => { b.hidden = true; if (e.code === "room") location.reload(); else boot(); };   // a half-started room is never started twice
 }
 boot();
-if (!(tg && tg.initData)) window.__astro = { go, back: () => { if (S.camOpen) Cam.close(); else if (S.sheetOpen) Sheet.close(); else if (S.onBack && S.onBack()) return; else go("home"); } };   // demo only: lets scripts/screenshots.py navigate
+if (!(tg && tg.initData)) window.__astro = { go, offline: (on) => { S.offline = !!on; }, back: () => { if (S.camOpen) Cam.close(); else if (S.sheetOpen) Sheet.close(); else if (S.onBack && S.onBack()) return; else go("home"); } };   // demo only: lets scripts/screenshots.py navigate
 })();
 </script>

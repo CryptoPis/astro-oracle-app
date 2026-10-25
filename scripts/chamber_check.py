@@ -7,7 +7,8 @@ Per tier: the Room shows (FULL: its video plays, LITE: its still poster); the li
 station opens from it and comes back with the app's Back (the same handler as Telegram's BackButton) into the Room; the
 profile opens over the Room and closes; no console or page errors. After 10 rounds of visits: the heap (after a garbage
 collection), the DOM and the event listeners do not grow, no more than one station's video is still loaded, and no
-timers or animation loops are left running. Exit code 1 if anything fails.
+timers or animation loops are left running. Without network every station still lets you out (Back into the Room),
+and on FULL a question's parchment rises above a 330 px keyboard. Exit code 1 if anything fails.
 """
 import json
 import sys
@@ -46,11 +47,48 @@ def visit(page, sid, from_list=False):
     back_to_room(page)
 
 
+KB = """(() => { const t = new EventTarget(); let h = null;
+  const vv = { offsetTop: 0, offsetLeft: 0, scale: 1, get width() { return innerWidth; }, get height() { return h == null ? innerHeight : h; },
+    addEventListener: (...a) => t.addEventListener(...a), removeEventListener: (...a) => t.removeEventListener(...a) };
+  Object.defineProperty(window, "visualViewport", { value: vv, configurable: true });
+  window.__kb = (px) => { h = px ? innerHeight - px : null; t.dispatchEvent(new Event("resize")); }; })();"""
+
+
+def keyboard(page):
+    """A 330 px keyboard over the page (a stand-in visualViewport): the parchment of the focused question rises above it."""
+    for sid in ("advisor", "dream", "sphere", "tarot"):
+        page.evaluate(f"window.__chamber.open('{sid}')")
+        page.wait_for_function(f"window.__chamber.{flag(sid)}", timeout=15000)
+        try:   # a question's parchment fully on screen (risen, not still unrolling)
+            page.wait_for_function("""[...document.querySelectorAll('#ch textarea')].some((e) => { const b = e.closest('.t2-ask, .x2-parch') || e, r = b.getBoundingClientRect();
+              return e.offsetParent && r.height && r.bottom <= innerHeight; })""", timeout=5000)
+        except Exception:  # noqa: BLE001 - this station asks nothing yet
+            back_to_room(page); continue
+        page.wait_for_timeout(900)
+        got = page.evaluate("""(() => { const f = [...document.querySelectorAll('#ch textarea')].find((e) => { const b = e.closest('.t2-ask, .x2-parch') || e;
+          return e.offsetParent && b.getBoundingClientRect().bottom <= innerHeight; }); if (!f) return null; f.focus(); window.__kb(330); return true; })()""")
+        if not got:
+            back_to_room(page); continue
+        page.wait_for_timeout(400)
+        r = page.evaluate("""(() => { const f = document.activeElement, b = f.closest('.t2-ask, .x2-parch') || f, r = b.getBoundingClientRect();
+          return { bottom: r.bottom, visible: innerHeight - 330, top: r.top }; })()""")
+        page.evaluate("window.__kb(0)"); page.wait_for_timeout(300)   # the keyboard closes, the field still focused: back down
+        rest = page.evaluate("(() => { const b = document.activeElement.closest('.t2-ask, .x2-parch'); return b ? b.style.translate : ''; })()")
+        page.evaluate("document.activeElement.blur()")
+        back_to_room(page)
+        if r["bottom"] > r["visible"] + 1:
+            return f"keyboard: the {sid} parchment stays under the keyboard ({r})"
+        if rest:
+            return f"keyboard: the {sid} parchment stays lifted after the keyboard closed ({rest})"
+        return None
+    return "keyboard: no station showed a question field"
+
+
 def check(browser, base, tier):
     from scripts.measure_room import LIVE   # the timers' and videos' census
     ctx = browser.new_context(viewport=VP, is_mobile=True, has_touch=True, device_scale_factor=2)
     ctx.add_init_script("try { localStorage.setItem('astro.lang', 'ka'); localStorage.setItem('astro.chIntro', '1'); localStorage.setItem('astro.ghTour', '1'); } catch (e) {}")
-    ctx.add_init_script(LIVE)
+    ctx.add_init_script(LIVE); ctx.add_init_script(KB)
     page = ctx.new_page(); cdp = ctx.new_cdp_session(page)
     errors, fails = [], []
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" and "favicon" not in m.text + str((m.location or {}).get("url", "")) else None)
@@ -93,6 +131,21 @@ def check(browser, base, tier):
                 fails.append(f"{sid}: {str(e).splitlines()[0][:120]}"); break
     page.wait_for_timeout(2500)
     end = snap()
+    page.evaluate("window.__astro.offline(true)")   # no network: every station still lets you out
+    for sid in STATIONS:
+        try:
+            page.evaluate(f"window.__chamber.open('{sid}')")
+            page.wait_for_function(f"window.__chamber.{flag(sid)} && !window.__chamber.state.room", timeout=15000)
+            page.wait_for_timeout(900); page.mouse.click(VP["width"] / 2, VP["height"] * .45); page.wait_for_timeout(1800)
+            back_to_room(page)
+        except Exception as e:  # noqa: BLE001
+            fails.append(f"offline, {sid} stuck: {str(e).splitlines()[0][:120]}")
+    page.evaluate("window.__astro.offline(false)")
+    errors[:] = [e for e in errors if e.startswith("pageerror")]   # a failed request may log; a script error may not
+    if tier == "full":
+        kb = keyboard(page)
+        if kb:
+            fails.append(kb)
     if end["heap"] - one["heap"] > 3: fails.append(f"heap grew {one['heap']:.1f} -> {end['heap']:.1f} MB")
     if end["nodes"] - one["nodes"] > 300: fails.append(f"DOM grew {one['nodes']} -> {end['nodes']}")
     if end["listeners"] - one["listeners"] > 30: fails.append(f"listeners grew {one['listeners']} -> {end['listeners']}")

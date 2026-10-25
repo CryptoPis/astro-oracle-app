@@ -392,6 +392,27 @@ export async function start(B) {
     if (!e.detail.on && /^\/api\/(advisor|compatibility|dreams\/analyze)/.test(e.detail.path || "")) sound.play("reveal"); });   // a reading arrives: bells, the music ducks
   document.addEventListener("astro:vision", () => sound.play("reveal"));
   document.addEventListener("astro:energy", refreshNew);
+  /* the keyboard: iOS lays it over the page (the layout keeps its height), Android may too. The parchment that holds the
+     focused field (a question, a dream) rises by the covered part only, never under the top bar; back down when it
+     closes. `translate` composes with the parchments' own transforms (their unroll and tilt) */
+  const vv = window.visualViewport;
+  if (vv) {
+    let lifted = null, kbT = 0;
+    const lift = () => {
+      const f = document.activeElement, field = f && /^(INPUT|TEXTAREA)$/.test(f.tagName) && f.type !== "file" && root.contains(f) ? f : null;
+      const box = field ? field.closest(".t2-ask, .x2-parch") || field : null;
+      if (lifted && lifted !== box) { lifted.style.removeProperty("translate"); lifted = null; }
+      if (!box) return;
+      const was = lifted === box ? parseFloat(box.dataset.kb || "0") : 0, r = box.getBoundingClientRect();
+      const bottom = r.bottom + was, top = r.top + was, visible = vv.offsetTop + vv.height;
+      if (bottom > innerHeight + 2) { box.style.removeProperty("translate"); lifted = null; return; }   // still rising into view: never chase it
+      const up = Math.max(0, Math.min(bottom + 10 - visible, top - vv.offsetTop - 64));
+      box.dataset.kb = String(up); box.style.translate = up ? `0 ${-up}px` : ""; lifted = up ? box : null;
+    };
+    const soon = () => { clearTimeout(kbT); kbT = setTimeout(lift, 60); };
+    vv.addEventListener("resize", soon); vv.addEventListener("scroll", soon);
+    root.addEventListener("focusin", soon); root.addEventListener("focusout", soon);
+  }
   // the language can change in the Profile panel: re-label the chamber
   new MutationObserver(texts).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
 
