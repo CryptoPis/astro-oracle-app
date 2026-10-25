@@ -58,7 +58,7 @@ Run it once with `http://127.0.0.1:8000` and once with the trycloudflare URL. To
 | room video's first frame | 6.5 s | 6.5 s |
 | room video bytes before ready | 198 KB | ~150 KB (starts after the poster is painted) |
 | station: tap -> interactive | 0.49-0.61 s | 0.52-0.59 s |
-| station: video first frame (via `open`) | 1.21-1.73 s (median 1.6) | 1.23-1.52 s (median 1.31) |
+| station: video first frame (via `open`) | 1.21-1.73 s (median 1.54) | 1.23-1.52 s (median 1.31) |
 | video KB needed for that frame | 100-171 | 97-135 |
 | station: real finger tap -> first frame (`--tap`) | 2.0-3.0 s (median 2.45; first-visit outlier 6.1) | 1.2-1.7 s (median 1.37; sphere 3.1) |
 
