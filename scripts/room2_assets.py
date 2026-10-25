@@ -239,21 +239,34 @@ def audio():
     print(f"audio total {total // 1024} KB")
 
 
-def write(frames, size, path, codec, q, fps=24, gop=None):
+def write(frames, size, path, codec, q, fps=24, gop=None, kbps=None):
+    """kbps: a ceiling on the average bitrate (VP9 constrained quality, x264 a VBV cap); the CRF still decides below it."""
     import imageio_ffmpeg
     W, H = size
     if codec == "vp9":
-        params = ["-c:v", "libvpx-vp9", "-b:v", "0", "-crf", str(q), "-row-mt", "1", "-deadline", "good", "-cpu-used", "2", "-an"]
+        params = ["-c:v", "libvpx-vp9", "-b:v", f"{kbps}k" if kbps else "0", "-crf", str(q), "-row-mt", "1", "-deadline", "good", "-cpu-used", "2", "-an"]
     else:
         params = ["-c:v", "libx264", "-crf", str(q), "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an"]
+        if kbps:
+            params += ["-maxrate", f"{kbps}k", "-bufsize", f"{2 * kbps}k"]
     if gop:
         params += ["-g", str(gop)]
-    w = imageio_ffmpeg.write_frames(str(path), (W, H), fps=fps, codec=None, quality=None, macro_block_size=2,
-                                    output_params=params, pix_fmt_out="yuv420p")
-    w.send(None)
-    for f in frames:
-        w.send(np.ascontiguousarray(f.astype(np.uint8)))
-    w.close()
+
+    def run(out, extra):
+        w = imageio_ffmpeg.write_frames(str(out), (W, H), fps=fps, codec=None, quality=None, macro_block_size=2,
+                                        output_params=params + extra, pix_fmt_out="yuv420p")
+        w.send(None)
+        for f in frames:
+            w.send(np.ascontiguousarray(f.astype(np.uint8)))
+        w.close()
+    if codec == "vp9" and kbps:   # one pass overshoots a VP9 ceiling by up to 50%; two passes hold it
+        log = path.with_name(path.stem + "-2pass")
+        run(path, ["-pass", "1", "-passlogfile", str(log)])
+        run(path, ["-pass", "2", "-passlogfile", str(log)])
+        for f in path.parent.glob(log.name + "*"):
+            f.unlink()
+    else:
+        run(path, [])
     return path.stat().st_size
 
 
@@ -299,6 +312,12 @@ SCENE_VIDEOS = {
 AUTO_SEAM = 3.0   # "auto": a crossfade when the clip's two ends differ by at most this many frame steps, else the ping-pong
 SCENE_FPS = 24   # both sources' real frame rate (the room's 121 distinct frames in 5 s are stamped 60): more would only repeat
 TURN_EASE = 4    # pingpong: frames over which the playhead slows to a stop at each end, and sets off again
+# the encode (perf report fix 1): ~0.8 Mbit/s, about half the old 1.5-2 Mbit/s, so a station's loop arrives 1-3 s sooner
+# over a slow link. A scene in SCENE_KBPS gets a higher ceiling: one that showed banding, blocky smoke or lost candle
+# glow at the default in the old-vs-new frame check (dist/motion/room2/compare/)
+VP9_CRF, H264_CRF, VIDEO_KBPS = 40, 28, 800
+VIDEO_GOP = 4 * SCENE_FPS   # a keyframe every 4 s, not every 1 s: nothing seeks inside a loop (it only restarts at frame 0)
+SCENE_KBPS = {}
 
 
 def scene_frames(src, vf):
@@ -359,12 +378,12 @@ def scene_video(name):
     n = len(loopd)
     print(f"{name}: {mode} loop of {n} frames; its seam (last -> first) differs by {seam(loopd[-1], loopd[0]):.2f}")
     sizes = {}
-    for codec, ext, qs in (("vp9", "webm", (34, 38, 42, 46, 50)), ("h264", "mp4", (23, 26, 29, 32))):
-        for q in qs:
-            sizes[ext] = write(loopd, size, out / f"{name}.{ext}", codec, q, fps=SCENE_FPS, gop=SCENE_FPS)
-            if sizes[ext] <= cap:
-                break
-        print(f"{name}.{ext}: q {q}, {sizes[ext] // 1024} KB")
+    kbps = SCENE_KBPS.get(name, VIDEO_KBPS)
+    for codec, ext, q in (("vp9", "webm", VP9_CRF), ("h264", "mp4", H264_CRF)):
+        sizes[ext] = write(loopd, size, out / f"{name}.{ext}", codec, q, fps=SCENE_FPS, gop=VIDEO_GOP, kbps=kbps)
+        print(f"{name}.{ext}: crf {q}, <= {kbps} kbit/s: {sizes[ext] // 1024} KB ({sizes[ext] * 8 / 1000 / (n / SCENE_FPS):.0f} kbit/s)")
+        if sizes[ext] > cap:
+            print(f"WARNING {name}.{ext} is over its {cap // 1024} KB cap")
     save_webp(loopd[0].astype(np.float32), out / "plate.webp", 82)
     Image.fromarray(loopd[0]).resize((48, round(48 * size[1] / size[0])), Image.LANCZOS).save(out / "plate-lq.webp", "WEBP", quality=50)
     for old in out.glob("*"):
