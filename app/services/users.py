@@ -78,6 +78,7 @@ def serialize_profile(user: User) -> dict:
         "first_name": user.first_name,
         "photo_url": user.photo_url,
         "lang": user.lang,
+        "lang_chosen": bool(user.lang_chosen),
         "birth_date": user.birth_date.isoformat() if user.birth_date else None,
         "birth_time": user.birth_time.strftime("%H:%M") if user.birth_time else None,
         "birth_city": user.birth_city,

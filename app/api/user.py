@@ -43,6 +43,8 @@ async def update_profile(body: ProfileUpdate, user: User = Depends(current_user)
         user.birth_lat = user.birth_lon = user.birth_tz = None  # re-geocoded on the next chart request
     for field_name, value in changes.items():
         setattr(user, field_name, value)
+    if changes.get("lang"):
+        user.lang_chosen = True   # a language sent by the app is always the person's own choice
     await session.commit()
     await session.refresh(user)
     return {"user": await profile_payload(session, user)}

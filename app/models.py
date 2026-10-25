@@ -11,7 +11,7 @@ Changes vs. the legacy bot schema (astro_bot.db):
 from datetime import date, datetime, time
 
 from sqlalchemy import (JSON, BigInteger, Date, DateTime, ForeignKey, Integer, String, Text,
-                        Time, UniqueConstraint, func)
+                        Time, UniqueConstraint, false, func)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -27,6 +27,9 @@ class User(Base):
     is_premium: Mapped[bool] = mapped_column(default=False)
 
     lang: Mapped[str] = mapped_column(String(2), default="en")
+    # True once the person picked the language themselves (the first-entry picker or Profile); until then `lang`
+    # is only a guess from Telegram and the Mini App asks on its first open
+    lang_chosen: Mapped[bool] = mapped_column(default=False, server_default=false())
     birth_date: Mapped[date | None] = mapped_column(Date)
     birth_time: Mapped[time | None] = mapped_column(Time)
     birth_city: Mapped[str | None] = mapped_column(String(128))

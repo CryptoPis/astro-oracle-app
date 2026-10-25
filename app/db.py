@@ -48,6 +48,22 @@ async def init_models() -> None:
     from app import models  # noqa: F401  (registers tables on Base.metadata)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        await conn.run_sync(_add_missing_columns)
+
+
+# Columns added after a table already existed in production: create_all never alters a table, so each is added here
+# once (idempotent: only when missing). Works on SQLite and PostgreSQL.
+ADDED_COLUMNS = {"users": {"lang_chosen": "BOOLEAN NOT NULL DEFAULT FALSE"}}
+
+
+def _add_missing_columns(sync_conn) -> None:
+    from sqlalchemy import inspect
+    insp = inspect(sync_conn)
+    for table, cols in ADDED_COLUMNS.items():
+        have = {c["name"] for c in insp.get_columns(table)}
+        for name, ddl in cols.items():
+            if name not in have:
+                sync_conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
 
 
 async def ping() -> bool:

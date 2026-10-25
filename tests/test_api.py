@@ -796,3 +796,31 @@ def test_horoscope_chart_for_the_chamber_dome(client):
     before = client.get("/api/user/profile", headers=auth(uid)).json()["user"]["coins"]
     client.get("/api/horoscope/chart?period=week", headers=auth(uid))
     assert client.get("/api/user/profile", headers=auth(uid)).json()["user"]["coins"] == before   # no reward, no side effects
+
+
+def test_language_choice_is_remembered(client):
+    """The first-entry picker: a new person's language is only Telegram's guess (lang_chosen false) until the app
+    sends one; any other profile change leaves the flag alone."""
+    r = client.post("/api/auth/verify", headers=auth(950)).json()
+    assert r["user"]["lang"] == "ka" and r["user"]["lang_chosen"] is False
+    client.patch("/api/user/profile", headers=auth(950), json={"birth_date": "1990-01-01"})
+    assert client.get("/api/user/profile", headers=auth(950)).json()["user"]["lang_chosen"] is False
+    r = client.patch("/api/user/profile", headers=auth(950), json={"lang": "ru"}).json()
+    assert r["user"]["lang"] == "ru" and r["user"]["lang_chosen"] is True
+    r = client.post("/api/auth/verify", headers=auth(950)).json()   # a later open (another device): the choice is there
+    assert r["user"]["lang"] == "ru" and r["user"]["lang_chosen"] is True
+
+
+def test_added_column_migrates_an_old_table(tmp_path):
+    """A users table made before lang_chosen existed gets the column once, false for everyone already there."""
+    from sqlalchemy import create_engine, inspect, text
+    from app.db import _add_missing_columns
+    eng = create_engine(f"sqlite:///{tmp_path}/old.db")
+    with eng.begin() as conn:
+        conn.execute(text("CREATE TABLE users (telegram_id BIGINT PRIMARY KEY, lang VARCHAR(2))"))
+        conn.execute(text("INSERT INTO users VALUES (1, 'ka')"))
+        _add_missing_columns(conn)
+        _add_missing_columns(conn)   # idempotent: a second start changes nothing
+        assert "lang_chosen" in {c["name"] for c in inspect(conn).get_columns("users")}
+        assert conn.execute(text("SELECT lang_chosen FROM users")).scalar() in (0, False)
+    eng.dispose()
