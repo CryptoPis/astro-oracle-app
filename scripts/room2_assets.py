@@ -327,11 +327,35 @@ def video():
 # - the tarot table (Medea): 400 x 736, no mark: scaled up (lanczos, a light unsharp, a fine film grain over the
 #   upscale's smoothness)
 # - the crystal ball (Medea, Google Veo): 720 x 1280 already, no mark; its sound track is dropped (every scene is muted)
+def src2(stem):
+    """A video2 source by its stem: the downloads end in .mp4.mp4, a renamed one in .mp4."""
+    for name in (f"{stem}.mp4.mp4", f"{stem}.mp4"):
+        if (ART / "video2" / name).exists():
+            return ART / "video2" / name
+    return ART / "video2" / f"{stem}.mp4.mp4"
+
+
+# - the stations (Grok, 480 x 832, no mark): upscaled to 720 x 1248 the tarot's way (no AI upscaler in the tool venv:
+#   lanczos, a light unsharp, a fine film grain over the upscale's smoothness)
+# - the mirror and the dome (Vidu, HEVC): a small "Vidu AI" mark in the bottom-right corner (inside the bottom 4% and
+#   the right 16%): 6% off the bottom and 6% off the right, the top and the left kept; their first and last frames are
+#   close: "auto" tries a crossfade and falls back to the ping-pong when the two ends differ too much
+UP = "scale=720:-2:flags=lanczos,unsharp=5:5:.55:5:5:0,noise=c0s=3:c0f=t"
+VIDU = "crop=iw*.94:ih*.94:0:0,scale=720:-2:flags=lanczos"
+CAP = int(2.5 * 1024 * 1024)
 SCENE_VIDEOS = {
-    "room": (ART / "video2" / "room2-loop.mp4.mp4", "crop=iw*.95:ih*.9:0:ih*.05,scale=720:-2:flags=lanczos", .7, 3 * 1024 * 1024, "crossfade"),
-    "tarot": (ART / "video2" / "tarot2-loop.mp4.mp4", "scale=720:-2:flags=lanczos,unsharp=5:5:.55:5:5:0,noise=c0s=3:c0f=t", .8, int(2.5 * 1024 * 1024), "pingpong"),
-    "sphere": (ART / "video2" / "sphere-loop.mp4.mp4", "scale=720:-2:flags=lanczos", .8, int(2.5 * 1024 * 1024), "pingpong"),
+    "room": (src2("room2-loop"), "crop=iw*.95:ih*.9:0:ih*.05,scale=720:-2:flags=lanczos", .7, 3 * 1024 * 1024, "crossfade"),
+    "tarot": (src2("tarot2-loop"), UP, .8, CAP, "pingpong"),
+    "sphere": (src2("sphere-loop"), "scale=720:-2:flags=lanczos", .8, CAP, "pingpong"),
+    "gift": (src2("gift-loop"), UP, .8, CAP, "pingpong"),
+    "coffee": (src2("coffee-loop"), UP, .8, CAP, "pingpong"),
+    "advisor": (src2("advisor-loop"), UP, .8, CAP, "pingpong"),
+    "dream": (src2("dream-loop"), UP, .8, CAP, "pingpong"),
+    "moon": (src2("moon-loop"), UP, .8, CAP, "pingpong"),
+    "aura": (src2("aura-loop"), VIDU, 1.0, CAP, "auto"),
+    "horo": (src2("horo-loop"), VIDU + ",unsharp=5:5:.4:5:5:0,noise=c0s=2:c0f=t", 1.0, CAP, "auto"),
 }
+AUTO_SEAM = 3.0   # "auto": a crossfade when the clip's two ends differ by at most this many frame steps, else the ping-pong
 SCENE_FPS = 24   # both sources' real frame rate (the room's 121 distinct frames in 5 s are stamped 60): more would only repeat
 TURN_EASE = 4    # pingpong: frames over which the playhead slows to a stop at each end, and sets off again
 
@@ -384,7 +408,12 @@ def scene_video(name):
     fr, size = scene_frames(src, vf)
     N, F = len(fr), int(round(fade * SCENE_FPS))
     step = np.mean([seam(fr[i], fr[i + 1]) for i in range(0, N - 1, 6)])
-    print(f"{name}: {N} frames {size} at {SCENE_FPS} fps; first/last differ by {seam(fr[0], fr[-1]):.2f} (a frame step: {step:.2f})")
+    # "auto": what a crossfade would blend (head frame i over tail frame N - F + i): the double exposure it would show
+    ends = float(np.mean([seam(fr[i], fr[N - F + i]) for i in range(F)])) if mode == "auto" else seam(fr[0], fr[-1])
+    print(f"{name}: {N} frames {size} at {SCENE_FPS} fps; first/last differ by {ends:.2f} (a frame step: {step:.2f})")
+    if mode == "auto":
+        mode = "crossfade" if ends <= AUTO_SEAM * step else "pingpong"
+        print(f"{name}: auto -> {mode}")
     loopd = pingpong(fr) if mode == "pingpong" else crossfade(fr, F)
     n = len(loopd)
     print(f"{name}: {mode} loop of {n} frames; its seam (last -> first) differs by {seam(loopd[-1], loopd[0]):.2f}")
@@ -475,11 +504,66 @@ def sphere():
     print("sphere.json", j["size"])
 
 
+# Medea's other stations (Room v2), each set by hand over its loop's first frame (<name>/plate.webp, 0..1 units of the
+# frame): `hot` her tap areas (a tap: she whispers; a creature: its sound), `say` the zone of her whispers (never over her
+# face or hood), and the station's own places (the object the ritual happens on, the text zones)
+STATIONS2 = {
+    # the chest (x 100-360, y 350-545 of 360 x 624) and the glowing seam under its lid; the amount rises over the lid
+    "gift": dict(hot={"woman": (.30, .14, .75, .50), "raven": (.78, .41, 1, .56)}, say=dict(x=.03, y=.06, w=.3),
+                 chest=dict(x=.28, y=.565, w=.72, h=.31), lid=dict(x=.33, y=.675, w=.66, h=.04), amount=dict(x=.64, y=.6)),
+    # the cup on its saucer under her hand (the turk's own steam at the right is the video's)
+    "coffee": dict(hot={"woman": (.28, .14, .78, .52), "raven": (.82, .22, 1, .37)}, say=dict(x=.03, y=.06, w=.3),
+                   cup=dict(x=.53, y=.705, r=.07), saucer=dict(x=.515, y=.741, rx=.16, ry=.026)),
+    # the tall black candle's flame at her right (our left); the answer's panel over the star charts on the table
+    "advisor": dict(hot={"woman": (.22, .26, .72, .62), "raven": (.62, .08, .88, .25)}, say=dict(x=.03, y=.06, w=.3),
+                    flame=dict(x=.112, y=.497, r=.045), answer=dict(y=.55, w=.9)),
+    # the glowing book on its lectern; the white owl at its right
+    "dream": dict(hot={"woman": (.12, .15, .52, .53), "owl": (.79, .39, .98, .58)}, say=dict(x=.02, y=.06, w=.26),
+                  book=dict(x=.3, y=.54, w=.66, h=.18)),
+    # the full moon over the castle; the black cat on the sill
+    "moon": dict(hot={"woman": (.47, .17, .9, .95), "cat": (.17, .43, .35, .66)}, say=dict(x=.03, y=.06, w=.3),
+                 moon=dict(x=.356, y=.184, r=.062), sky=dict(x=.47, y=.29)),
+    # the mirror's glass (arched at its top), her coloured silhouette inside it
+    "aura": dict(hot={"woman": (.12, .24, .5, .95), "raven": (.74, 0, .92, .08)}, say=dict(x=.03, y=.06, w=.3),
+                 glass=dict(x=.545, y=.15, w=.4, h=.665)),
+    # the stone zodiac ring round the opening; six medallions are painted signs (aries, taurus, cancer, scorpio, libra,
+    # sagittarius); the others take the next medallions in order (the moon phases' places): the sign's own glyph glows there
+    "horo": dict(hot={"woman": (.3, .4, .72, .95)}, say=dict(x=.03, y=.4, w=.3),
+                 sky=dict(x=.577, y=.255), opening=dict(x=.577, y=.125, r=.31), stars=[(.36, .37), (.5, .385), (.64, .37)],
+                 signs=dict(aries=(.208, .055), taurus=(.167, .129), gemini=(.194, .204), cancer=(.958, .114),
+                            leo=(.25, .261), virgo=(.338, .303), libra=(.951, .188), scorpio=(.917, .031),
+                            sagittarius=(.896, .263), capricorn=(.45, .335), aquarius=(.563, .339), pisces=(.669, .339)),
+                 medal=.055),
+}
+
+
+def station(name, encode=True):
+    """<name>/ video + poster (scene_video) and <name>.json: its tap areas, the zone of her lines, its own places.
+    encode=False: only the json again (the video's facts kept from the last one)."""
+    f = OUT / f"{name}.json"
+    vid = scene_video(name) if encode else json.loads(f.read_text(encoding="utf-8"))["video"]
+    d = dict(STATIONS2[name])
+    hot = [dict(id=k, x=b[0], y=b[1], w=r4(b[2] - b[0]), h=r4(b[3] - b[1]), station=None) for k, b in d.pop("hot").items()]
+    j = dict(size=[vid["w"], vid["h"]], plate="plate.webp", lq="plate-lq.webp", video=vid, layers=[], hotspots=hot, flames=[], **d)
+    f.write_text(json.dumps(j, separators=(",", ":")), encoding="utf-8")
+    print(f"{name}.json", j["size"], vid["loop"])
+
+
+def stations():
+    for n in STATIONS2:
+        station(n)
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    what = sys.argv[1:] or ["room", "tarot", "sphere", "audio", "video"]
+    what = sys.argv[1:] or ["room", "tarot", "sphere", "stations", "audio", "video"]
     for w in what:
-        {"room": room, "roommap": room_map, "tarot": tarot, "sphere": sphere, "audio": audio, "video": video}[w]()
+        if w in STATIONS2:
+            station(w)
+        elif w.endswith("map") and w[:-3] in STATIONS2:
+            station(w[:-3], encode=False)
+        else:
+            {"room": room, "roommap": room_map, "tarot": tarot, "sphere": sphere, "stations": stations, "audio": audio, "video": video}[w]()
 
 
 if __name__ == "__main__":

@@ -1307,7 +1307,7 @@ const PERF = (() => {
   return { tier, lite: tier === "lite", plat, fps: tier === "lite" ? 30 : 60 };
 })();
 /* the room (static/chamber/) is the interface: its module is loaded at boot; the build stamps a content hash */
-const CHAMBER_URL = "./static/chamber/main.js?v=79e08beafb";
+const CHAMBER_URL = "./static/chamber/main.js?v=b8a99ed2ca";
 
 /* PICK_LANG: the interface language at boot. The server's user.lang (written by every explicit switch, on any device)
    wins over this device's stored choice, which can be stale (another device switched since): otherwise the app's own
@@ -2895,7 +2895,8 @@ function bridge() {
   return { S, t, api, go, el, $, store, haptic, toast, rewardToast, setCoins, showError, errText, reduced, tg, PERF, applyI18n, GIFT,
     ARCANA, ARC, cardName, cardTitle, TAROT_IMG, BACK_IMG, DECK2, preload, practiceArt, planetArt, planetSvg, zodiacArt, drawMoon, moonNow,
     MOON_NAMES, sname, g, SIGNS, CONST, ELEMENT, ELEMENT_COLOR, DAY_RULER, PLANET_TINT, PLANET_IDS, pname, fmtDate, signOf, lifePath, loading, wait,
-    renderTarotText, renderGift, claimGift, openPlanet, starburst, sparkle, Sheet, ink, shareButton, fetchHoro, openHoro, todayKey };
+    renderTarotText, renderGift, claimGift, openPlanet, starburst, sparkle, Sheet, ink, shareButton, fetchHoro, openHoro, todayKey,
+    prepPhoto, Cam, auraView, coffeeView, dreamBody, renderHoro, needDateNote, block, bullets };   // Room v2's stations (station2.js and its scenes)
 }
 /* Cold start: Render's free server sleeps and needs ~50 s to wake. The splash stays up with a living orbit,
    explains the wait after a few seconds, retries with backoff and offers a button if the stars stay silent. */

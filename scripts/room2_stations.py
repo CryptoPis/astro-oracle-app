@@ -1,0 +1,161 @@
+"""Room v2: Medea's other stations (station2.js), recorded and checked (dev tool, demo build, Georgian UI).
+
+    python -m scripts.build_frontend
+    python -m scripts.room2_stations gift coffee      # room -> station + one whole ritual, phone size, each recorded:
+                                                      #   dist/motion/room2/room2-<station>.webm, shots/<station>-*.png,
+                                                      #   room2-<station>-transition.json (every frame covered)
+    python -m scripts.room2_stations --check          # the regression: 360x780 and 412x915, FULL and LITE, the room and
+                                                      #   every station (tarot, sphere and these) in, one ritual, out;
+                                                      #   no console errors, no uncovered frame; exit code 1 on a failure
+
+Real pointer taps and holds, so the rings fill as a finger fills them.
+"""
+import json
+import shutil
+import sys
+
+from playwright.sync_api import sync_playwright
+
+from scripts.chamber_check import ARGS
+from scripts.chamber_videos import TX_WATCH, back, sphere_flow, tap, tarot_flow
+from scripts.devserver import DIST, serve
+
+ROOM2 = DIST / "motion" / "room2"
+SHOTS = ROOM2 / "shots"
+VP = {"width": 390, "height": 844}
+
+
+def S(sid):
+    return f"window.__chamber.scenes.{sid}"
+
+
+def wait_state(page, sid, states, timeout=20000):
+    states = [states] if isinstance(states, str) else states
+    page.wait_for_function(f"{S(sid)} && {json.dumps(states)}.includes({S(sid)}.state)", timeout=timeout)
+
+
+def center(page, sel):
+    return page.evaluate(f"(() => {{ const r = document.querySelector({json.dumps(sel)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }})()")
+
+
+def hold(page, x, y, until, timeout=8000, shot=None, mid=None):
+    """A finger on (x, y) until `until` (a JS condition) is true, then lifted."""
+    page.mouse.move(x, y); page.mouse.down()
+    if mid:
+        page.wait_for_timeout(mid); shot and shot("holding")
+    page.wait_for_function(until, timeout=timeout)
+    page.wait_for_timeout(300)
+    if shot:
+        shot("full")
+    page.mouse.up()
+
+
+# ───────────── the rituals (one each) ─────────────
+def gift_flow(page, sid, shot, hint):
+    wait_state(page, sid, ["closed", "tired"])
+    if page.evaluate(f"{S(sid)}.state") == "tired":
+        page.wait_for_timeout(2500); shot("tired"); return
+    hint and hint("hold")
+    shot("closed")
+    r = page.evaluate(f"{S(sid)}.ring")
+    hold(page, r["x"], r["y"], "document.querySelector('.g2-ring').classList.contains('full')", shot=shot, mid=800)
+    page.wait_for_timeout(500); shot("burst")
+    wait_state(page, sid, "reward", 10000)
+    page.wait_for_timeout(1600); shot("reward")
+    page.wait_for_timeout(1500)
+
+
+FLOWS = {"gift": gift_flow}
+
+
+def watch_id(sid):
+    return "ch" + sid[0].upper() + sid[1:] + "2"
+
+
+def station_scene(page, sid, shot=None, hint_shots=True, record_tx=True):
+    """The room idle (the station's poster made under it), a real tap on its object, the walk in (each frame covered by
+    the room or the station), the ritual, Back into the room. Returns the uncovered frames."""
+    shot = shot or (lambda name: None)
+    page.wait_for_function("window.__chamber.roomView && window.__chamber.state.room", timeout=20000)
+    page.wait_for_function(f"{S(sid)} && {S(sid)}.living.json", timeout=30000)   # made while the room idles
+    page.wait_for_timeout(1200)
+    x, y = page.evaluate(f"""(() => {{ const r = window.__chamber.roomView.living, J = r.json, h = J.hotspots.find((h) => h.station === {json.dumps(sid)});
+      const p = r.toScreen(h.x + h.w / 2, h.y + h.h / 2); return [p.x, p.y]; }})()""")
+    if record_tx:
+        page.evaluate(TX_WATCH.replace("'chTarot'", f"'{watch_id(sid)}'"))
+    tap(page, x, y)
+    page.wait_for_timeout(700); shot("dolly")
+    page.wait_for_timeout(2200)
+    bad = []
+    if record_tx:
+        tx = page.evaluate("window.__tx")
+        bad = [f for f in tx if f["room"] < .999 and f["tarot"] < .999]
+        posters = sorted({f["poster"] for f in tx if f["tarot"] > 0})
+        out = ROOM2 / f"room2-{sid}-transition.json"; out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps({"frames": len(tx), "uncovered": bad, "posters": posters, "log": tx}, indent=1), encoding="utf-8")
+        print(f"{sid} transition: {len(tx)} frames, uncovered {len(bad)}, posters {posters}")
+    sel = f"#{watch_id(sid)}"
+
+    def hint(name):   # the ghost hand, mid-gesture
+        if not hint_shots:
+            return
+        page.wait_for_selector(f"{sel} .t2-hint.on", timeout=9000)
+        page.wait_for_function(f"+getComputedStyle(document.querySelector('{sel} .t2-hand')).opacity > .95", timeout=9000, polling="raf")
+        page.wait_for_timeout(250); shot("hint-" + name)
+    FLOWS[sid](page, sid, shot, hint)
+    back(page); page.wait_for_timeout(600)
+    if page.evaluate("!!window.__chamber.state.scene"):
+        back(page)
+    page.wait_for_timeout(1500); shot("back-in-room")
+    page.wait_for_function("window.__chamber.state.room && !window.__chamber.state.scene", timeout=8000)
+    return bad
+
+
+def context(browser, vp=VP, video_dir=None):
+    kw = {"viewport": vp, "is_mobile": True, "has_touch": True, "device_scale_factor": 2}
+    if video_dir:
+        kw.update(record_video_dir=str(video_dir), record_video_size=vp)
+    ctx = browser.new_context(**kw)
+    ctx.add_init_script("try { localStorage.setItem('astro.lang', 'ka'); localStorage.setItem('astro.chIntro', '1'); localStorage.setItem('astro.ghTour', '1'); } catch (e) {}")
+    return ctx
+
+
+def record(browser, base, sids):
+    tmp = ROOM2 / "_raw"; SHOTS.mkdir(parents=True, exist_ok=True)
+    for sid in sids:
+        ctx = context(browser, video_dir=tmp)
+        page = ctx.new_page()
+        errors = []
+        page.on("console", lambda m: errors.append(m.text) if m.type == "error" and "favicon" not in m.text else None)
+        page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
+        page.goto(f"{base}&tier=full")
+        page.wait_for_function("window.__chamber && document.getElementById('splash').hidden", timeout=30000)
+        n = [0]
+
+        def shot(name, sid=sid, n=n, page=page):
+            n[0] += 1; page.screenshot(path=str(SHOTS / f"{sid}-{n[0]:02d}-{name}.png"))
+        for old in SHOTS.glob(f"{sid}-*.png"):
+            old.unlink()
+        station_scene(page, sid, shot)
+        video = page.video.path()
+        ctx.close()
+        dest = ROOM2 / f"room2-{sid}.webm"
+        shutil.move(video, dest)
+        print(f"{dest.relative_to(DIST.parent)}: {dest.stat().st_size // 1024} KB; console errors: {errors or 'none'}")
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    want = [a for a in sys.argv[1:] if not a.startswith("--")] or list(FLOWS)
+    httpd = serve()
+    base = f"http://127.0.0.1:{httpd.server_address[1]}/preview.html?demo=1"
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True, args=ARGS)
+        record(browser, base, want)
+        browser.close()
+    httpd.shutdown()
+
+
+if __name__ == "__main__":
+    main()

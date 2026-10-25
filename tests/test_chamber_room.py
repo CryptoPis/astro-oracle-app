@@ -120,8 +120,8 @@ def test_the_slice_downloads_under_5_mb_and_the_originals_stay_outside():
     images = sum(f.stat().st_size for f in R2.rglob("*") if f.suffix in (".webp", ".png", ".json"))
     room = max((R2 / "room" / f"room.{ext}").stat().st_size for ext in ("webm", "mp4"))
     audio = sum(f.stat().st_size for f in (CH / "audio").glob("*.m4a"))
-    assert images < 900_000 and audio < 3 * 1024 * 1024
-    assert images + room + audio < 5 * 1024 * 1024   # the first visit: the room (the tarot table's loop comes when it opens)
+    assert images < 1_200_000 and audio < 3 * 1024 * 1024   # every station's poster comes while the room idles (lazy videos)
+    assert images + room + audio < 5 * 1024 * 1024   # the first visit: the room and the posters (a station's loop comes when it opens)
     meta = json.loads((R2 / "video.json").read_text(encoding="utf-8"))
     assert set(meta) == {"flame", "smoke", "fog", "clouds", "dust"}
     for n in meta:
@@ -139,7 +139,7 @@ def test_the_slice_downloads_under_5_mb_and_the_originals_stay_outside():
 
 def test_the_room_video_falls_back_to_its_poster():
     living = (CH / "living.js").read_text(encoding="utf-8")
-    assert 'baseVideo(level === "full" && conn !== "save" && !B.reduced);' in living   # LITE, Data Saver, reduced motion: the poster
+    assert 'baseVideo(level === "full" && conn !== "save" && !B.reduced && (!lazy || shown));' in living   # LITE, Data Saver, reduced motion: the poster
     assert 'base.addEventListener("playing", () => base && base.classList.add("on"), { once: true });' in living   # shown once it really plays
     assert "...(base ? [base] : [])" in living   # paused with the rest when hidden
     css = (CH / "chamber.css").read_text(encoding="utf-8")
@@ -191,7 +191,7 @@ def test_back_goes_tarot_scroll_then_room_and_a_missing_painting_falls_back():
     assert "if (state.tarot) { if (!(tarot2 && tarot2.back())) closeTarot(); return true; }" in main
     assert 'if (id === "tarot") return openTarot();' in main and main.count('if (id === "tarot") return openTarot();') == 2
     assert "if (rview && !state.room && !state.panel && !state.stage && !engine.focused) { goRoom(); return true; }" in main
-    assert "const show = state.tarot || state.sphere || state.panel" in main
+    assert "const show = state.tarot || state.sphere || !!state.scene || state.panel" in main
     assert "if (r === false) { rview.dispose(); rview = null; }" in main and "function dropRoom()" in main
     assert '.catch((e) => { console.warn("room view", e); return null; })' in main
     assert 'conn === "save"' in main and '"static"' in main   # Data Saver, weak phones and reduced motion: the still painting
@@ -252,7 +252,7 @@ def test_tarot_loop_is_a_pingpong_and_the_cards_lie_still():
     for ext in ("webm", "mp4"):
         assert (CH / "room2" / "tarot" / f"tarot.{ext}").stat().st_size <= 2.5 * 1024 * 1024
     liv = (CH / "living.js").read_text(encoding="utf-8")
-    assert 'camera = true }' in liv and "fixed = still || !camera" in liv and "br = fixed ? 0" in liv
+    assert 'camera = true, lazy = false }' in liv and "fixed = still || !camera" in liv and "br = fixed ? 0" in liv
     css = (CH / "chamber.css").read_text(encoding="utf-8")
     t2css = css[css.index("/* ── the tarot ritual (tarot2.js)"):]
     # nothing on the table moves by itself: the only endless animation is the riffle, while the deck is held
@@ -362,19 +362,19 @@ def test_the_crystal_ball_is_set_over_its_video():
     say = j["say"]; face = (.40, .27, .62, .45)   # her lines: in the window beside her, never over her hood or face
     assert say["x"] + say["w"] <= face[0] and say["y"] > .19 and j["answer"]["y"] > b["y"] + b["r"] * 720 / 1280 + .02   # the advice under the glass
     src = (ROOT / "scripts" / "room2_assets.py").read_text(encoding="utf-8")
-    assert '"sphere": (ART / "video2" / "sphere-loop.mp4.mp4", "scale=720:-2:flags=lanczos", .8, int(2.5 * 1024 * 1024), "pingpong")' in src
+    assert '"sphere": (src2("sphere-loop"), "scale=720:-2:flags=lanczos", .8, CAP, "pingpong")' in src and "CAP = int(2.5 * 1024 * 1024)" in src
     assert '"-an"' in src   # every scene is muted: the source's sound track is dropped
 
 
 def test_the_room_walks_into_the_ball():
     room = (CH / "room2.js").read_text(encoding="utf-8")
     main = (CH / "main.js").read_text(encoding="utf-8")
-    assert 'const SCENES = new Set(["tarot", "sphere"]);' in room and "if (SCENES.has(h.station)) return into(h);" in room
+    assert 'const SCENES = new Set(["tarot", "sphere",' in room and "if (SCENES.has(h.station)) return into(h);" in room
     assert 'h.station === "sphere" && lv.json.ball ? lv.json.ball' in room   # the walk aims at the glass itself
     assert 'if (id === "sphere") return openSphere();' in main and main.count('return openSphere();') == 2   # from the room and from the list
     assert main.index("if (state.sphere) await s.show();") < main.index('if (state.room) { state.room = false; root.classList.remove("room-on"); rview.hide(); }   // only now')
     assert "setTimeout(() => sphereScene().catch(() => { sphereP = null; }), 3400)" in main   # made while the room idles
-    assert "if (state.sphere) { closeSphere(); return true; }" in main and "state.tarot || state.sphere || state.panel" in main
+    assert "if (state.sphere) { closeSphere(); return true; }" in main and "state.tarot || state.sphere || !!state.scene || state.panel" in main
     assert "if (state.tarot) closeTarot(false); if (state.sphere) closeSphere(false);" in main
 
 
@@ -415,7 +415,7 @@ def test_ghost_guide_in_the_room():
     assert "E.lucky_numbers" in g and "E.quote" in g and "B.S && B.S.energy" in g   # the day's omen: no new request
     # in the room only: made by room2.js, stopped when the room hides or an object is picked; shown only when nothing is over the room
     assert "G.createGhost({ host: rv," in room and "if (ghost) ghost.stop(); }," in room and "ghost.tried(h.station); ghost.stop();" in room
-    assert "const canGhost = () => state.room && !state.tarot && !state.sphere && !state.panel && !state.stage && !state.compass" in main
+    assert "const canGhost = () => state.room && !state.tarot && !state.sphere && !state.scene && !state.panel && !state.stage && !state.compass" in main
     assert 'load("ghost")' in main
     assert ".gh-layer.still .gh-svg" in css and "@media (prefers-reduced-motion: reduce) { .gh-svg" in css and ".gh-layer.lite .gh-svg" in css
     assert css.index("/* ── the guide spirit (ghost.js)") < css.index("/* ── the tarot ritual (tarot2.js)")

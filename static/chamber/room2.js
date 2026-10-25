@@ -19,7 +19,7 @@ const ICON = {
 const NAME = (h) => (h.station ? "st_" + h.station : "obj_" + h.id);
 const SVG = "http://www.w3.org/2000/svg";
 const HOLD_MS = 520;
-const SCENES = new Set(["tarot", "sphere"]);   // Medea's own scenes: the walk crossfades straight into them
+const SCENES = new Set(["tarot", "sphere", "gift"]);   // Medea's own scenes: the walk crossfades straight into them
 
 export function createRoom2({ root, B, T, V, L, G, life, conn, onPick, onMenu, sound, canGhost = () => true }) {
   const el = B.el;
@@ -116,7 +116,8 @@ export function createRoom2({ root, B, T, V, L, G, life, conn, onPick, onMenu, s
   /* the tarot table and the crystal ball: the walk never goes dark; over its second half Medea's scene (made while the
      room idled: main.js) crossfades in over the zoomed object, so nothing else is ever seen between the two. The room
      goes only once she is there (onPick's promise); if she cannot come, the camera walks back out */
-  const aim = (h) => (h.station === "sphere" && lv.json.ball ? lv.json.ball : { x: h.x + h.w / 2, y: h.y + h.h / 2 });   // the ball: into the glass itself
+  const aim = (h) => (h.station === "sphere" && lv.json.ball ? lv.json.ball : h.station === "moon" && lv.json.moon ? lv.json.moon   // the ball: into the glass itself; the window: into the moon
+    : { x: h.x + h.w / 2, y: h.y + h.h / 2 });
   async function into(h) {
     const { x, y } = aim(h), walk = lv.dolly(x, y, 1, 1050, 0);
     await new Promise((r) => setTimeout(r, B.reduced ? 0 : 520));

@@ -59,7 +59,9 @@ export function tilt(B, onTilt) {
   return () => stop();
 }
 
-export function createLiving({ B, V, name, life, host, conn = "ok", veils = [], camera = true }) {   // camera: false = no drift, no breath (things laid over the scene stay put on it)
+/* lazy: a station made while the room idles downloads only its json and poster; its video is made (and downloaded) on
+   its first show(), over the poster that is already there (the video fades in on its first played frame) */
+export function createLiving({ B, V, name, life, host, conn = "ok", veils = [], camera = true, lazy = false }) {   // camera: false = no drift, no breath (things laid over the scene stay put on it)
   const el = B.el, url = (f) => new URL(`./room2/${f}?v=${V}`, import.meta.url).href;
   const root = el("div", "lv"); root.dataset.life = life; root.setAttribute("aria-hidden", "true");
   const bgImg = el("img", "lv-bg"), art = el("div", "lv-art"), lq = el("img", "lv-lq"), plate = el("img", "lv-plate");
@@ -79,7 +81,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", veils = [], 
   let J = null, IW = 941, IH = 1672, box = { ax: 0, ay: 0, aw: 1, ah: 1 }, hit = null, base = null, par = PAR, dolk = DOL, fxg = "mid";
   let ext = null, vig = null, vA = 0;   // a video scene: the extension above and below, the vignette, the drift's reach
   const imgs = new Map(), flameVids = [], draws = [], ticks = [];
-  let dpr = 1, g2 = null, flames = [], motes = [], running = false, raf = 0, t0 = performance.now(), visible = false;
+  let dpr = 1, g2 = null, flames = [], motes = [], running = false, raf = 0, t0 = performance.now(), visible = false, shown = false;
   const S = { light: sprite([[0, "rgba(255,176,92,.9)"], [.25, "rgba(255,140,60,.38)"], [1, "rgba(255,120,40,0)"]]),
     violet: sprite([[0, "rgba(206,150,255,.85)"], [.4, "rgba(150,90,240,.3)"], [1, "rgba(120,60,220,0)"]]),
     cold: sprite([[0, "rgba(220,230,255,.8)"], [.35, "rgba(170,190,255,.22)"], [1, "rgba(150,170,255,0)"]]),
@@ -153,7 +155,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", veils = [], 
     const n = level === "full" ? 34 : level === "lite" ? 10 : 0;
     motes = Array.from({ length: n }, () => ({ x: .08 + Math.random() * .84, y: .2 + Math.random() * .75, ph: Math.random() * 6.3, sp: .004 + Math.random() * .006, r: .6 + Math.random() * 1.2 }));
     // the flame loops: two players with their own start and speed (FULL, LITE); none when still
-    baseVideo(level === "full" && conn !== "save" && !B.reduced);
+    baseVideo(level === "full" && conn !== "save" && !B.reduced && (!lazy || shown));
     flameVids.splice(0).forEach((v) => v.remove());
     if (level !== "static" && conn !== "save" && !J.video) for (let k = 0; k < 2; k++) {
       const v = video("flame"); v.className = "lv-src"; v.playbackRate = k ? 1.17 : .86; root.append(v); flameVids.push(v);
@@ -288,7 +290,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", veils = [], 
       if (!hit) return J.hotspots.find((h) => x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) || null;   // boxes (a video scene)
       const i = hit.a[Math.floor(y * hit.h) * hit.w + Math.floor(x * hit.w)] - 1; return i >= 0 ? J.hotspots[i] || null : null;
     },
-    show() { visible = true; layout(); run(true); },
+    show() { visible = true; if (lazy && !shown) { shown = true; if (J) baseVideo(life === "full" && conn !== "save" && !B.reduced); } layout(); run(true); },
     hide() { visible = false; run(false); },
     dispose() { run(false); removeEventListener("resize", layout); document.removeEventListener("visibilitychange", onVis); flameVids.forEach((v) => v.remove()); root.remove(); },
   };

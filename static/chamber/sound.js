@@ -13,7 +13,9 @@
      content hash (?v=), so a phone never keeps an old recording. */
 
 const BUS = { music: .34, amb: .55, sfx: .62 }, DUCK = .4;
-const SCENES = { room: { fire: .55, rain: .38 }, tarot: { fire: .4, rain: .62 }, sphere: { fire: .32, rain: .5 } };
+const SCENES = { room: { fire: .55, rain: .38 }, tarot: { fire: .4, rain: .62 }, sphere: { fire: .32, rain: .5 },
+  gift: { fire: .48, rain: .4 }, coffee: { fire: .5, rain: .42 }, advisor: { fire: .36, rain: .58 }, dream: { fire: .3, rain: .5 },
+  moon: { fire: .18, rain: .3 }, aura: { fire: .34, rain: .46 }, horo: { fire: .22, rain: .3 } };   // her other stations (station2.js)
 
 export function createSound({ ctx, B, conn = "ok", files = {} }) {
   const now = () => ctx.currentTime, url = (f) => new URL(`./audio/${f}${new URL(import.meta.url).search}`, import.meta.url).href;

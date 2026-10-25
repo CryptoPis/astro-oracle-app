@@ -339,3 +339,57 @@ export function makeT(B) {
   };
 }
 export const TEXTS = TX;   // tests check that ka/en/ru have the same keys
+
+/* Room v2: Medea's other stations (station2.js and one module each). x2_: what they share (her kind errors, "again");
+   then one prefix per station (g2 the chest). Merged into TX: ka/en/ru keep the same keys (tests/test_i18n.py) */
+const TX2 = {
+  ka: {
+    x2_again: "კიდევ ერთხელ", x2_retry: "კიდევ სცადე",
+    x2_e_ai: "სულები წამით დადუმდნენ.|კიდევ მკითხე.", x2_e_quota: "დღეისთვის საკმარისია.|დანარჩენი ხვალინდელია.",
+    x2_e_photo: "კარგად ვერ ვხედავ.|მეტი სინათლე, უფრო ახლოს.", x2_e_large: "სურათი ძალიან მძიმეა.|უფრო პატარა მაჩვენე.",
+    x2_e_net: "ჩვენ შორის ძაფი გაწყდა.|კიდევ ერთხელ სცადე.", x2_e_auth: "ჯერ არ გიცნობ.|ტელეგრამიდან გამხსენი.",
+    x2_e_gen: "რაღაც თითებში გამისხლტა.|კიდევ სცადე.",
+    g2_hello: "რაღაც გელოდება.|შიგნით.", g2_hold: "ზარდახშას ხელი დაადე.|გაათბე.", g2_holdMore: "ჯერ არა…|ჯერ იღვიძებს.",
+    g2_letGo: "ახლა…|გაუშვი.", g2_opened: "{n} მონეტა.|ზარდახშას მოსწონხარ.", g2_bonus: "მე-{d} დღე.|ვარსკვლავები {b}-ს გიმატებენ.",
+    g2_tomorrow: "ზარდახშას ახლა სძინავს.|ხვალ მოდი.", g2_frzSaved: "ყინვის სანთელმა|შენი სერია შეინახა.",
+    g2_whisper1: "ოქროს ახსოვს|ყველა ხელი.", g2_whisper2: "ყოველდღე მოდი.|მე ვითვლი.", g2_whisper3: "ყორანი მას|ბოქლომზე უკეთ იცავს.",
+    g2_chest: "ზარდახშა: დააჭირე და გეჭიროს", g2_h_hold: "დააჭირე და გეჭიროს", g2_s_open: "გახსნა", g2_s_reward: "საჩუქარი",
+    g2_streak: "{n} დღე ზედიზედ", g2_next: "კიდევ {d} დღე და +{b}",
+    g2_frzReady: "ყინვის სანთელი გელოდება: ამ კვირაში ერთი გამოტოვებული დღე გეპატიება", g2_frzSpent: "ამ კვირის ყინვის სანთელი დაიწვა",
+    g2_frzSaving: "ერთი დღე გამოტოვე: ყინვის სანთელი სერიას შეგინახავს", g2_frzUsed: "ყინვის სანთელი შენთვის დაიწვა: სერია მთელია",
+    g2_cd: "შემდეგ საჩუქრამდე",
+  },
+  en: {
+    x2_again: "Once more", x2_retry: "Try again",
+    x2_e_ai: "The spirits went quiet for a moment.|Ask me again.", x2_e_quota: "Enough for today.|The rest belongs to tomorrow.",
+    x2_e_photo: "I can't see it clearly.|More light, a little closer.", x2_e_large: "That picture is too heavy.|Show me a smaller one.",
+    x2_e_net: "The thread between us broke.|Try once more.", x2_e_auth: "I don't know you yet.|Open me from Telegram.",
+    x2_e_gen: "Something slipped through my fingers.|Try again.",
+    g2_hello: "Something waits for you.|Inside.", g2_hold: "Hold the chest.|Let it warm.", g2_holdMore: "Not yet…|it is still waking.",
+    g2_letGo: "Now…|let go.", g2_opened: "{n} coins.|The chest likes you.", g2_bonus: "Day {d}.|The stars add {b}.",
+    g2_tomorrow: "The chest sleeps now.|Come back tomorrow.", g2_frzSaved: "A frost candle|kept your streak.",
+    g2_whisper1: "Gold remembers|every hand.", g2_whisper2: "Come every day.|I keep count.", g2_whisper3: "The raven guards it|better than any lock.",
+    g2_chest: "The chest: press and hold", g2_h_hold: "Press and hold", g2_s_open: "Open", g2_s_reward: "Gift",
+    g2_streak: "{n} days in a row", g2_next: "{d} more to +{b}",
+    g2_frzReady: "A frost candle waits: one missed day this week is forgiven", g2_frzSpent: "This week's frost candle has burned",
+    g2_frzSaving: "A day was missed: the frost candle will keep your streak", g2_frzUsed: "The frost candle burned for you: your streak is whole",
+    g2_cd: "The next gift in",
+  },
+  ru: {
+    x2_again: "Ещё раз", x2_retry: "Попробуй ещё",
+    x2_e_ai: "Духи на миг умолкли.|Спроси ещё раз.", x2_e_quota: "На сегодня довольно.|Остальное принадлежит завтра.",
+    x2_e_photo: "Я плохо вижу.|Больше света, чуть ближе.", x2_e_large: "Слишком тяжёлый снимок.|Покажи поменьше.",
+    x2_e_net: "Нить между нами оборвалась.|Попробуй ещё раз.", x2_e_auth: "Я тебя ещё не знаю.|Открой меня из Telegram.",
+    x2_e_gen: "Что-то ускользнуло из пальцев.|Попробуй ещё.",
+    g2_hello: "Тебя кое-что ждёт.|Внутри.", g2_hold: "Держи сундук.|Дай ему согреться.", g2_holdMore: "Ещё нет…|он только просыпается.",
+    g2_letGo: "Теперь…|отпусти.", g2_opened: "{n} монет.|Ты нравишься сундуку.", g2_bonus: "День {d}.|Звёзды добавляют {b}.",
+    g2_tomorrow: "Сундук теперь спит.|Приходи завтра.", g2_frzSaved: "Морозная свеча|сберегла твою серию.",
+    g2_whisper1: "Золото помнит|каждую руку.", g2_whisper2: "Приходи каждый день.|Я веду счёт.", g2_whisper3: "Ворон стережёт его|лучше любого замка.",
+    g2_chest: "Сундук: нажми и держи", g2_h_hold: "Нажми и держи", g2_s_open: "Открыть", g2_s_reward: "Дар",
+    g2_streak: "Дней подряд: {n}", g2_next: "Ещё {d} — и +{b}",
+    g2_frzReady: "Морозная свеча ждёт: один пропуск на этой неделе простится", g2_frzSpent: "Морозная свеча этой недели сгорела",
+    g2_frzSaving: "Пропущен день: морозная свеча сохранит серию", g2_frzUsed: "Морозная свеча сгорела за тебя: серия цела",
+    g2_cd: "До следующего дара",
+  },
+};
+for (const l of Object.keys(TX2)) Object.assign(TX[l], TX2[l]);

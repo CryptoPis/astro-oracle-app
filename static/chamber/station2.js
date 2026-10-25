@@ -1,0 +1,197 @@
+/* Room v2: what Medea's other stations share (the chest, the cup, the black candle, the dream book, the moon window, the
+   mirror, the star dome; the tarot and the crystal ball keep their own modules, this is their frame made common).
+   One station = its living scene (living.js: an AI-animated loop fitted to the screen's width over its first frame, the
+   poster; still: camera false, what is laid over the painting stays on it; lazy: while the room idles only the poster
+   comes, the video on the first show) and this frame:
+   - her whispers (the tarot's): short phrases ("|"), one line at a time, two at most, in the json's `say` zone (never
+     over her face or hood);
+   - the moons at the top, new to full, one per step (a long press names the step);
+   - the gold ghost hand: the first 3 rituals at each step, then only after 5 s untouched; three rounds, then it rests;
+   - the back arrow (the station's own back first: a scroll, a page), a tap on her (a whisper) or on a creature;
+   - the parchment scroll (the tarot's) for a reading, a small glint for a reward, an error said kindly by her with an
+     inked "try again" on a scrap of parchment.
+   The station module gives its name, its text prefix, its steps, its hints and its places, and builds its ritual on
+   the helpers returned here; `face()` makes the interface main.js expects (the sphere's). */
+
+const ICON = {
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>',
+  quill: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M19.5 4.5c-6 1-10 5.5-11.5 12l-1.5 3M8 16.5c3.5-.5 6.5-3 8-6.5"/></svg>',
+  camera: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11.5c0-1.4 1-2.5 2.4-2.5h3.3l1.8-2.6h7l1.8 2.6h3.3c1.4 0 2.4 1.1 2.4 2.5v11c0 1.4-1 2.5-2.4 2.5H7.4C6 25 5 23.9 5 22.5z"/><circle cx="16" cy="16.6" r="4.6"/><path d="M23.6 12.4h.01"/></svg>',
+  selfie: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3.5" width="14" height="25" rx="2.6"/><circle cx="16" cy="7" r=".9"/><circle cx="16" cy="15" r="3.2"/><path d="M11.6 23.4c.9-2.6 2.5-3.8 4.4-3.8s3.5 1.2 4.4 3.8"/></svg>',
+  gallery: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="7" width="22" height="18" rx="1.6"/><path d="M5 21.5l6.2-6 4.6 4.4 3.4-3.2L27 23"/><circle cx="20.5" cy="12.6" r="1.8"/><path d="M9 4.5h17.5c.9 0 1.5.6 1.5 1.5v14"/></svg>',
+  seal: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.6c1.2 0 1.6 1.1 2.6 1.4s2.1-.4 3 .4.2 2 .7 3 1.7 1.3 1.7 2.6-1.1 1.6-1.4 2.6.4 2.1-.4 3-2 .2-3 .7-1.3 1.7-2.6 1.7-1.6-1.1-2.6-1.4-2.1.4-3-.4-.2-2-.7-3S2.6 13.3 2.6 12s1.1-1.6 1.4-2.6-.4-2.1.4-3 2-.2 3-.7S10.7 2.6 12 2.6z" opacity=".92"/><path d="M9 9l6 6M15 9l-6 6" stroke="rgba(40,6,10,.7)" stroke-width="1.4" stroke-linecap="round"/></svg>',
+};
+export { ICON };
+const HAND = '<b class="t2-hdot"></b><svg class="t2-hring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/></svg>'
+  + '<svg class="t2-hsvg" viewBox="0 0 64 80"><path d="M16 44V11a6 6 0 0 1 12 0v21c0-3 2.4-5 5-5s5 2 5 5v2c0-3 2.4-5 5-5s5 2 5 5v3c0-2.6 2.1-4.5 4.5-4.5S57 34.4 57 37v15c0 10.5-7.5 19-18.5 19h-5c-6.5 0-10.5-2.5-14.5-8L5.5 49c-1.9-2.7-1.3-6.2 1.3-7.7s6-.8 7.8 1.7z"/><path class="t2-hk" d="M28 32v6M38 34v5M48 37v4"/></svg>';
+/* an error, said by her: the app's error codes to her lines (x2_e_*) */
+const ERR = { ai_unavailable: "ai", daily_quota: "quota", bad_photo: "photo", too_large: "large", network: "net" };
+
+export function createStation({ root, B, T, V, L, life, conn, sound, onClose, name, px, steps, done, hints = () => null, creatures = {} }) {
+  const el = B.el, play = (n, o) => sound && sound.play(n, o);
+  const host = el("div", `x2 x2-${name}`); host.id = "ch" + name[0].toUpperCase() + name.slice(1) + "2"; host.hidden = true;
+  host.setAttribute("role", "dialog"); host.setAttribute("aria-modal", "true"); root.append(host);
+  const lv = L.createLiving({ B, V, name, life, host, conn, camera: false, lazy: true });
+  const touch = el("div", "t2-touch"), layer = el("div", "x2-layer"), say = el("p", "t2-say"), back = el("button", "t2-back");
+  back.type = "button"; back.innerHTML = ICON.back; say.setAttribute("aria-live", "polite");
+  host.append(touch, layer, say, back);
+  const tip = el("p", "t2-tip"); tip.setAttribute("aria-hidden", "true"); host.append(tip);
+  let tipT = 0;
+  function showTip(node, text) { clearTimeout(tipT); tip.textContent = text; const r = node.getBoundingClientRect(), R = host.getBoundingClientRect();
+    Object.assign(tip.style, { left: Math.max(70, Math.min(R.width - 70, r.left + r.width / 2 - R.left)) + "px", top: r.bottom - R.top + 8 + "px" }); tip.classList.add("on"); }
+  function hideTip(ms = 0) { clearTimeout(tipT); tipT = setTimeout(() => tip.classList.remove("on"), ms); }
+
+  /* ── places: the painting's units to the screen (the station lays its things on the painting) ── */
+  const placers = [];
+  const box = () => lv.box;
+  const at = (x, y) => { const b = lv.box; return { x: b.ax + x * b.aw, y: b.ay + y * b.ah }; };   // in the station's own box
+  const wpx = (w) => w * lv.box.aw;
+  function place() {
+    const b = lv.box; if (!b.aw) return; const J = lv.json || {}, W = host.clientWidth, H = host.clientHeight;
+    const z = J.say || { x: .03, y: .06, w: .3 };   // her lines: never over her face
+    Object.assign(say.style, { left: Math.max(16, b.ax + b.aw * z.x) + "px", top: Math.max(b.ay + b.ah * z.y, 64) + "px", width: Math.min(W - 32, b.aw * z.w) + "px" });
+    for (const f of placers) f(b, J, W, H);
+  }
+  addEventListener("resize", () => { if (!host.hidden) requestAnimationFrame(place); });
+
+  /* ── her voice: a whisper ── */
+  let sayT = [], sayGen = 0;
+  function speak(key, vars) {
+    const lines = T(key, vars).split("|").map((x) => x.trim()).filter(Boolean), g = ++sayGen, old = [...say.children];
+    sayT.forEach(clearTimeout); sayT = []; old.forEach((n) => n.classList.add("off"));
+    const later = (ms, f) => sayT.push(setTimeout(() => { if (g === sayGen) f(); }, ms));
+    let t = old.length ? 520 : 0;
+    later(t, () => old.forEach((n) => n.remove()));
+    lines.forEach((text, i) => {
+      if (i >= 2) { later(t, () => { const n = say.querySelector(".t2-line:not(.off)"); if (n) n.classList.add("off"); }); t += 560; }
+      later(t, () => say.append(el("span", "t2-line", text))); t += 1500;
+    });
+    later(t + 4200, () => [...say.children].forEach((n) => n.classList.add("off")));
+  }
+  function hush() { sayGen++; sayT.forEach(clearTimeout); sayT = []; say.replaceChildren(); }
+
+  let state = "off";
+  function setState(s) { state = s; host.dataset.state = s; moonsTo(s); hideHint(); hintLater(); }
+
+  /* ── the moons, new to full, one per step ── */
+  const moons = el("div", "t2-moons"); moons.setAttribute("aria-hidden", "true"); host.append(moons);
+  steps.forEach((k, i) => {
+    const f = steps.length > 1 ? i / (steps.length - 1) : 1, m = el("i", "t2-moon"); m.dataset.k = k;
+    const lit = f === 1 ? '<circle class="l" cx="12" cy="12" r="9"/>' : f ? '<path class="l" d="M12 3A9 9 0 0 1 12 21A0 9 0 0 1 12 3Z"/>' : "";
+    m.innerHTML = `<svg viewBox="0 0 24 24"><circle class="o" cx="12" cy="12" r="9"/>${lit}</svg>`; moons.append(m);
+  });
+  function moonsTo(s) { const n = done[s] || 0; [...moons.children].forEach((m, i) => m.classList.toggle("done", i < n)); }
+  let moonT = 0;
+  moons.addEventListener("pointerdown", (e) => { const m = e.target.closest(".t2-moon"); if (!m) return; clearTimeout(moonT);
+    moonT = setTimeout(() => { B.haptic.tap(); showTip(m, T(`${px}_s_${m.dataset.k}`)); }, 480); });
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) moons.addEventListener(ev, () => { clearTimeout(moonT); hideTip(1400); });
+  moons.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  /* ── the ghost hand ── */
+  const RITUALS = `astro.${px}Rituals`, teaching = () => (+B.store.get(RITUALS) || 0) < 3;
+  const hint = el("div", "t2-hint"), hand = el("i", "t2-hand"), hcap = el("p", "t2-hcap"); hint.setAttribute("aria-hidden", "true");
+  hand.innerHTML = HAND; hint.append(hand, hcap); host.append(hint);
+  let hintT = 0, hintOn = null, finger = false;
+  const typing = () => { const a = document.activeElement; return !!a && host.contains(a) && /^(TEXTAREA|INPUT)$/.test(a.tagName); };
+  function hintLater(ms) {
+    clearTimeout(hintT); const h = !host.hidden && hints(state); if (!h) return;
+    hintT = setTimeout(showHint, ms != null ? ms : h.wait || (teaching() ? 1500 : 5000));
+  }
+  function showHint() {
+    const h = !host.hidden && hints(state);
+    if (!h || finger || typing() || scroll.classList.contains("on")) return;
+    const at2 = h.at.filter((n) => n && n.isConnected && n.getClientRects().length); if (!at2.length) return;
+    hintOn = { ...h, at: at2, n: 0 }; hcap.textContent = T(h.k); hint.classList.add("on"); demo();
+  }
+  function demo() {
+    const h = hintOn; if (!h) return;
+    if (h.n >= h.at.length * 3) { hideHint(); return hintLater(h.wait || 5000); }
+    const node = h.at[h.n++ % h.at.length], r = node.getBoundingClientRect(), Rr = host.getBoundingClientRect();
+    const x = r.left + r.width / 2 - Rr.left, y = r.top + r.height * (h.fy || .5) - Rr.top, cy = h.up || y + 66 > Rr.height - 26 ? r.top - Rr.top - 30 : y + 66;
+    Object.assign(hand.style, { left: x + "px", top: y + "px" }); Object.assign(hcap.style, { left: Math.max(60, Math.min(Rr.width - 60, x)) + "px", top: cy + "px" });
+    hand.className = "t2-hand"; void hand.offsetWidth; hand.className = "t2-hand g-" + h.g;
+  }
+  hand.addEventListener("animationend", (e) => { if (e.target === hand) demo(); });
+  function hideHint() { clearTimeout(hintT); hintOn = null; hint.classList.remove("on"); hand.className = "t2-hand"; }
+  host.addEventListener("pointerdown", () => { finger = true; hideHint(); }, true);
+  for (const ev of ["pointerup", "pointercancel"]) host.addEventListener(ev, () => { finger = false; hintLater(teaching() ? 3000 : 5000); }, true);
+  host.addEventListener("keydown", () => { hideHint(); hintLater(5000); }, true);
+  const ritual = () => B.store.set(RITUALS, String((+B.store.get(RITUALS) || 0) + 1));   // a ritual completed
+
+  /* ── the reading on a scroll (the tarot's) ── */
+  const scroll = el("section", "t2-scroll x2-scroll"); host.append(scroll);
+  let onRolled = null;
+  function openScroll(nodes, { again, againKey, reward } = {}) {
+    const ink = el("div", "ch-parch ch-ink t2-ink"); ink.append(...[].concat(nodes));
+    if (again) { const row = el("div", "t2-row"), b = el("button", "t2-link", T(againKey || "x2_again")); b.type = "button";
+      b.addEventListener("click", () => { B.haptic.tap(); closeScroll(); again(); }); row.append(b); ink.append(row); }
+    const n = reward && reward.coins_earned;
+    if (n > 0) ink.prepend(glint(n));
+    scroll.replaceChildren(ink); scroll.scrollTop = 0; hideHint();
+    scroll.classList.add("on"); play("page"); setTimeout(() => ink.classList.add("on"), 450);
+  }
+  function closeScroll() {
+    if (!scroll.classList.contains("on")) return false;
+    scroll.classList.remove("on"); play("page"); if (onRolled) onRolled(); hintLater(); return true;
+  }
+  function glint(n) { const g = el("span", "t2-glint", `+${n}`); g.setAttribute("aria-label", `+${n} $AST`); return g; }
+
+  /* ── an error: she says it kindly; an inked "try again" on a scrap of parchment ── */
+  const scrap = el("button", "x2-retry"); scrap.type = "button"; host.append(scrap);
+  let retryFn = null;
+  scrap.addEventListener("click", () => { B.haptic.tap(); const f = retryFn; calmError(); if (f) f(); });
+  function oops(e, retry) {
+    const k = ERR[e && e.code] || (e && e.status === 401 ? "auth" : "gen");
+    speak("x2_e_" + k); try { B.haptic.err(); } catch {}
+    retryFn = retry || null; scrap.textContent = T("x2_retry"); scrap.classList.toggle("on", !!retry);
+    return k;
+  }
+  function calmError() { retryFn = null; scrap.classList.remove("on"); }
+
+  /* ── her, and the creatures: a tap on her, a whisper; the raven caws; the station's own creatures ── */
+  let whisper = 0, lastWhisper = 0;
+  touch.addEventListener("click", (e) => {
+    const p = lv.toArt(e.clientX, e.clientY), h = lv.hitAt(p.x, p.y); if (!h) return;
+    if (h.id === "woman") { if (performance.now() - lastWhisper < 1200) return; lastWhisper = performance.now(); speak(`${px}_whisper${whisper++ % 3 + 1}`); play("breath"); }
+    else if (creatures[h.id]) creatures[h.id](h);
+    else if (h.id === "raven") play("raven", { gain: .5, pan: .5 });
+  });
+
+  /* ── the interface main.js expects ── */
+  function face({ onShow, onHide, back: own = () => false, setTexts: texts = () => {}, extra = {} }) {
+    const setTexts = () => { host.setAttribute("aria-label", T("st_" + name)); back.setAttribute("aria-label", T("toRoom")); texts(); };
+    const goBack = () => (closeScroll() || own());
+    back.addEventListener("click", () => { B.haptic.tap(); if (!goBack()) onClose(); });
+    lv.ready.then((ok) => { if (ok) place(); });
+    setTexts();
+    const api = {
+      el: host, ready: lv.ready, setTexts, living: lv,
+      get state() { return state; }, get open() { return !host.hidden; }, get hint() { return hintOn && hintOn.k; },
+      get scrollOpen() { return scroll.classList.contains("on"); },
+      async show() {
+        if (!host.hidden) return; host.hidden = false; lv.show(); await lv.ready; place();
+        if (sound && sound.setScene) sound.setScene(name);
+        await onShow();
+        await new Promise((r) => requestAnimationFrame(() => { host.classList.add("on"); setTimeout(r, B.reduced ? 0 : 440); }));   // in, over the room
+        hintLater();
+      },
+      back: goBack,
+      async hide() {
+        if (host.hidden) return; host.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
+        hideTip(); hideHint(); hush(); calmError(); scroll.classList.remove("on");
+        if (onHide) onHide();
+        await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); host.hidden = true; lv.hide();
+      },
+      setLife(level) { lv.setLife(level); },
+      dispose() { lv.dispose(); host.remove(); },
+    };
+    for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(extra))) Object.defineProperty(api, k, d);
+    return api;
+  }
+
+  return {
+    el: host, lv, layer, say, play, speak, hush, setState, get state() { return state; }, place, onPlace: (f) => placers.push(f), at, wpx, box,
+    showTip, hideTip, hintLater, hideHint, ritual, teaching, openScroll, closeScroll, onRolled: (f) => { onRolled = f; }, glint, oops, calmError, face, ICON,
+    get still() { return B.reduced || lv.life === "static"; },
+  };
+}

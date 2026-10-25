@@ -1,0 +1,145 @@
+"""Room v2: Medea's other stations (static/chamber/station2.js + one module each, scripts/room2_assets.py STATIONS2): their
+video loops and posters, the tap areas and places laid over each first frame, the way in from the room and the list,
+their texts in three languages, and each ritual's states as the API answers them."""
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CH = ROOT / "static" / "chamber"
+R2 = CH / "room2"
+MAIN = (CH / "main.js").read_text(encoding="utf-8")
+CAP = 2.5 * 1024 * 1024
+# where her face (or the back of her head) is in each first frame: her whispers never go over it
+FACE = {"gift": (.42, .2, .62, .36), "coffee": (.42, .22, .62, .4), "advisor": (.38, .2, .62, .44), "dream": (.3, .18, .52, .4),
+        "moon": (.55, .17, .78, .32), "aura": (.3, .24, .52, .4), "horo": (.43, .38, .63, .55)}
+
+
+def built():
+    """The stations main.js opens as scenes (SCENE2: id -> module), task by task."""
+    m = re.search(r"const SCENE2 = \{([^}]*)\}", MAIN)
+    return dict(re.findall(r'(\w+): "(\w+)"', m.group(1)))
+
+
+def scene(name):
+    return json.loads((R2 / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def box(h):
+    return h["x"], h["y"], h["x"] + h["w"], h["y"] + h["h"]
+
+
+def overlap(a, b):
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def test_every_station_is_a_muted_loop_over_its_poster():
+    for sid in built():
+        j, d = scene(sid), R2 / sid
+        v = j["video"]
+        assert j["size"] == [v["w"], v["h"]] and v["w"] == 720 and 1240 <= v["h"] <= 1290, sid   # upscaled to 720 wide, the shape kept
+        assert v["loop"] in ("pingpong", "crossfade") and v["fps"] == 24 and 4 < v["dur"] < 16, sid
+        for f in (f"{sid}.webm", f"{sid}.mp4"):
+            assert (d / f).stat().st_size <= CAP, f
+        assert (d / "plate.webp").stat().st_size < 200 * 1024 and (d / "plate-lq.webp").stat().st_size < 4 * 1024
+        assert sorted(p.name for p in d.iterdir()) == sorted(["plate.webp", "plate-lq.webp", f"{sid}.webm", f"{sid}.mp4"])
+
+
+def test_the_sources_are_processed_as_asked():
+    src = (ROOT / "scripts" / "room2_assets.py").read_text(encoding="utf-8")
+    assert 'UP = "scale=720:-2:flags=lanczos,unsharp=5:5:.55:5:5:0,noise=c0s=3:c0f=t"' in src   # Grok: lanczos, unsharp, grain
+    assert 'VIDU = "crop=iw*.94:ih*.94:0:0,scale=720:-2:flags=lanczos"' in src                # Vidu: its mark cropped off
+    for sid in ("gift", "coffee", "advisor", "dream", "moon"):
+        assert f'"{sid}": (src2("{sid}-loop"), UP, .8, CAP, "pingpong")' in src
+    for sid in ("aura", "horo"):
+        assert re.search(rf'"{sid}": \(src2\("{sid}-loop"\), VIDU[^)]*, "auto"\)', src)   # a crossfade if the ends meet, else the ping-pong
+    assert 'for name in (f"{stem}.mp4.mp4", f"{stem}.mp4")' in src and '"-an"' in src
+
+
+def test_tap_areas_and_her_whispers_sit_on_the_painting():
+    for sid in built():
+        j = scene(sid)
+        hot = {h["id"]: h for h in j["hotspots"]}
+        assert "woman" in hot, sid
+        for h in hot.values():
+            x0, y0, x1, y1 = box(h)
+            assert 0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1, (sid, h)
+        hs = list(hot.values())
+        for i, a in enumerate(hs):
+            for b in hs[i + 1:]:
+                assert not overlap(box(a), box(b)), (sid, a["id"], b["id"])
+        z = j["say"]
+        assert not overlap((z["x"], z["y"], z["x"] + z["w"], z["y"] + .16), FACE[sid]), sid   # three short lines at most
+
+
+def test_room_and_list_walk_into_the_stations():
+    room = (CH / "room2.js").read_text(encoding="utf-8")
+    scenes = set(re.search(r"const SCENES = new Set\(\[([^\]]*)\]\)", room).group(1).replace('"', "").replace(" ", "").split(","))
+    j = scene("room")
+    for sid, mod in built().items():
+        assert sid in scenes, sid                                                  # the walk crossfades straight in
+        assert any(h["station"] == sid for h in j["hotspots"]), sid
+        assert (CH / f"{mod}.js").exists()
+    assert MAIN.count("if (SCENE2[id]) return openScene(id);") == 2               # from the room and from the list
+    assert MAIN.index('if (SCENE2[id]) return openScene(id);   // and her other') < MAIN.index("state.opening = true;")   # never the old panel
+    assert "if (state.scene) { const s = scenes[state.scene]; if (!(s && s.back())) closeScene(); return true; }" in MAIN
+    assert "!state.scene && !state.panel" in MAIN and "state.sphere || !!state.scene || state.panel" in MAIN
+    assert "4400 + i * 900" in MAIN   # made one after another while the room idles: their posters only (lazy videos)
+    liv = (CH / "living.js").read_text(encoding="utf-8")
+    assert "lazy = false" in liv and "(!lazy || shown)" in liv
+    st = (CH / "station2.js").read_text(encoding="utf-8")
+    assert "camera: false, lazy: true" in st
+
+
+def test_station_texts_in_three_languages():
+    node = shutil.which("node")
+    if not node:
+        return
+    js = f"import({json.dumps((CH / 'stations.js').as_uri())}).then((m) => console.log(JSON.stringify(m.TEXTS)))"
+    r = subprocess.run([node, "--input-type=module", "-e", js], capture_output=True, text=True, timeout=30, encoding="utf-8")
+    TX = json.loads(r.stdout)
+    pre = ["x2"] + [re.search(r'px: "(\w+)"', (CH / f"{m}.js").read_text(encoding="utf-8")).group(1) for m in built().values()]
+    keys = {l: {k for k in TX[l] if k.split("_")[0] in pre} for l in ("ka", "en", "ru")}
+    assert keys["ka"] == keys["en"] == keys["ru"] and keys["en"]
+    for p in pre[1:]:
+        for k in ("whisper1", "whisper2", "whisper3"):
+            assert f"{p}_{k}" in keys["en"], p
+    src = "".join((CH / f"{m}.js").read_text(encoding="utf-8") for m in ["station2", *built().values()])
+    used = {k for k in re.findall(r'"((?:%s)_\w+)"' % "|".join(pre), src) if not k.endswith("_")}   # "x2_e_" + code: below
+    assert used <= keys["en"], used - keys["en"]
+    assert {f"x2_e_{k}" for k in ("ai", "quota", "photo", "large", "net", "auth", "gen")} <= keys["en"]
+    for mod in built().values():   # a long press on a moon names its step
+        s = (CH / f"{mod}.js").read_text(encoding="utf-8")
+        p = re.search(r'px: "(\w+)"', s).group(1)
+        for k in re.search(r'steps: \[([^\]]*)\]', s).group(1).replace('"', "").replace(" ", "").split(","):
+            assert f"{p}_s_{k}" in keys["en"], (p, k)
+
+
+def test_modules_load_in_node():
+    node = shutil.which("node")
+    if not node:
+        return
+    for m in ["station2", *built().values()]:
+        js = f"import({json.dumps((CH / f'{m}.js').as_uri())}).then((x) => console.log(Object.keys(x).join(',')))"
+        r = subprocess.run([node, "--input-type=module", "-e", js], capture_output=True, text=True, timeout=30)
+        assert r.returncode == 0, r.stderr
+        assert ("createStation" if m == "station2" else "create") in r.stdout.strip().split(","), m
+
+
+def test_the_chest_gives_once_a_day():
+    g = (CH / "gift2.js").read_text(encoding="utf-8")
+    j = scene("gift")
+    c, lid = j["chest"], j["lid"]
+    assert c["x"] <= lid["x"] and lid["x"] + lid["w"] <= c["x"] + c["w"] + .001 and c["y"] < lid["y"] < c["y"] + c["h"]   # the seam is on the chest
+    assert 'B.api("POST", "/api/user/daily-reward")' in g and 'e.code === "already_claimed"' in g   # the API as it is: 409 = taken today
+    assert 'daily_reward_available === false) return tired();' in g                               # the profile already says so
+    assert "u.streak_freeze = { ready: u.streak_freeze.ready && !w.freeze_used, saving: false }" in g   # the frost candle, as claimGift
+    assert 'steps: ["open", "reward"]' in g and "const DONE = { closed: 0, open: 1, reward: 2, tired: 2 };" in g
+    assert "Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)" in g          # the server's day ends at midnight UTC
+    assert "const BONUS = { 3: 100, 7: 300, 30: 1000 };" in g
+    eco = (ROOT / "app" / "services" / "economy.py").read_text(encoding="utf-8")
+    assert "STREAK_REWARDS = {3: 100, 7: 300, 30: 1000}" in eco
+    assert 'S.oops(e || new Error("gift"), () => S.speak("g2_hold"))' in g                         # any other error: her kind word, try again
+    assert "c.rect(x0 - w * .02, y0 - h * 1.1, w * 1.04, h * 2.1); c.clip();" in g                 # the light stays on the chest

@@ -62,7 +62,7 @@ def smoke(page, cdp, tier, errors):
             page.wait_for_timeout(350)
             page.click(f"#chList .ch-item[data-id='{sid}']")
             page.wait_for_timeout(1700)
-            opened = page.evaluate("document.getElementById('scroller').classList.contains('ch-open') || !!window.__chamber.state.stage || window.__chamber.state.tarot || window.__chamber.state.sphere")
+            opened = page.evaluate("document.getElementById('scroller').classList.contains('ch-open') || !!window.__chamber.state.stage || window.__chamber.state.tarot || window.__chamber.state.sphere || !!window.__chamber.state.scene")
             if not opened:
                 fails.append(f"{tier}: {sid} did not open")
             page.evaluate("window.__astro.back()")
@@ -70,7 +70,7 @@ def smoke(page, cdp, tier, errors):
             if page.evaluate("!!window.__chamber.state.stage"):     # a stage: the first back closed its panel only
                 page.evaluate("window.__astro.back()")
                 page.wait_for_timeout(1300)
-            closed = page.evaluate("!document.getElementById('scroller').classList.contains('ch-open') && !window.__chamber.engine.focused && !window.__chamber.state.tarot && !window.__chamber.state.sphere")
+            closed = page.evaluate("!document.getElementById('scroller').classList.contains('ch-open') && !window.__chamber.engine.focused && !window.__chamber.state.tarot && !window.__chamber.state.sphere && !window.__chamber.state.scene")
             if not closed:
                 fails.append(f"{tier}: {sid} did not close with back")
         if rnd == 0:
