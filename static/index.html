@@ -7,13 +7,13 @@
 <title>Astro Room</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#0d0a24">
-<link rel="modulepreload" href="./static/chamber/main.js?v=040cdbc768">
-<link rel="modulepreload" href="./static/chamber/budget.js?v=040cdbc768">
-<link rel="modulepreload" href="./static/chamber/stations.js?v=040cdbc768">
-<link rel="modulepreload" href="./static/chamber/room2.js?v=040cdbc768">
-<link rel="modulepreload" href="./static/chamber/living.js?v=040cdbc768">
-<link rel="modulepreload" href="./static/chamber/ghost.js?v=040cdbc768">
-<link rel="modulepreload" href="./static/chamber/magic.js?v=040cdbc768">
+<link rel="modulepreload" href="./static/chamber/main.js?v=16537a0395">
+<link rel="modulepreload" href="./static/chamber/budget.js?v=16537a0395">
+<link rel="modulepreload" href="./static/chamber/stations.js?v=16537a0395">
+<link rel="modulepreload" href="./static/chamber/room2.js?v=16537a0395">
+<link rel="modulepreload" href="./static/chamber/living.js?v=16537a0395">
+<link rel="modulepreload" href="./static/chamber/ghost.js?v=16537a0395">
+<link rel="modulepreload" href="./static/chamber/magic.js?v=16537a0395">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant:ital,wght@0,500;0,600;1,500;1,600&family=Jost:wght@300;400;500;600&family=Manrope:wght@400;500;600;700&family=Noto+Sans+Georgian:wdth,wght@62.5..100,300..700&family=Noto+Serif+Georgian:wght@400;500&family=Noto+Sans+Symbols:wght@400;500&display=swap">
@@ -1342,7 +1342,7 @@ const PERF = (() => {
   return { tier, lite: tier === "lite", plat, fps: tier === "lite" ? 30 : 60 };
 })();
 /* the room (static/chamber/) is the interface: its module is loaded at boot; the build stamps a content hash */
-const CHAMBER_URL = "./static/chamber/main.js?v=040cdbc768";
+const CHAMBER_URL = "./static/chamber/main.js?v=16537a0395";
 
 /* PICK_LANG: the interface language at boot. The server's user.lang (written by every explicit switch, on any device)
    wins over this device's stored choice, which can be stale (another device switched since): otherwise the app's own

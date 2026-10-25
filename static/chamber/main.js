@@ -31,18 +31,36 @@ export function chooseTier(B) {   // { tier, why }: why says what chose LITE (di
   return { tier: "full" };
 }
 
-/* While the first-entry language picker is up (app.html), the Room's poster comes ahead (the video is made by living.js
-   once the Room is ready: its bytes never compete with the poster and the modules). Resolves to the poster's URL (the
-   picker's blurred backdrop) or null; never throws: the picker works without any of it. */
+/* While the first-entry language picker is up (app.html), the Room's painting comes ahead: its poster always, its video
+   only where the Room would play it (FULL, no Data Saver, no reduced motion), into the HTTP cache under the very URLs
+   living.js asks for, so the Room is ready right after the tap. Resolves to the poster's URL (the picker's blurred
+   backdrop) or null; never throws: the picker works without any of it. */
 const ROOM_NAME = "room3";   // the start room, as room2.js names it
+let warmVideo = null;
 export async function preload(B) {
   try {
     const u = (f) => new URL(`./room2/${f}?v=${V}`, import.meta.url).href;
-    const j = await fetch(u(`${ROOM_NAME}.json`)).then((r) => r.json());
+    const [j, BG] = await Promise.all([fetch(u(`${ROOM_NAME}.json`)).then((r) => r.json()), load("budget")]);
     const poster = u(`${ROOM_NAME}/${j.plate}`);
     const l = document.createElement("link"); l.rel = "preload"; l.as = "image"; l.href = poster; document.head.append(l);
+    if (j.video && chooseTier(B).tier === "full" && BG.connection(navigator.connection) !== "save" && !B.reduced) {
+      /* the video's bytes only once the poster has arrived (perf report fix 2): they never compete with it */
+      const img = new Image(); img.src = poster;
+      const go = () => {
+        if (warmVideo === false) return;   // the Room already has its own video
+        const v = document.createElement("video"); v.muted = true; v.preload = "auto"; v.setAttribute("muted", "");
+        for (const [ext, type] of [["webm", 'video/webm; codecs="vp9"'], ["mp4", "video/mp4"]]) {
+          const s = document.createElement("source"); s.src = u(`${ROOM_NAME}/${j.video.file}.${ext}`); s.type = type; v.append(s); }
+        v.load(); warmVideo = v;
+      };
+      if (img.complete) go(); else { img.onload = img.onerror = go; }
+    }
     return poster;
   } catch (e) { console.warn("room preload", e); return null; }
+}
+function dropWarmVideo() {   // the Room's own video has the bytes now: the warm-up one goes, decoder and buffers with it
+  const v = warmVideo; warmVideo = false; if (!v) return;
+  try { v.querySelectorAll("source").forEach((s) => s.remove()); v.removeAttribute("src"); v.load(); } catch {}
 }
 
 const ICON = {
@@ -129,6 +147,7 @@ export async function start(B) {
     if (r === false) { rview.dispose(); rview = null; }
     else { showRoom(); rview.ready.then((ok) => { if (!ok) dropRoom(); }); }
   }
+  setTimeout(dropWarmVideo, 4000);
   /* the stations' seals (magic.js) in the list of practices */
   let sealOf = null;
   load("magic").then((m) => { sealOf = m.seal; document.querySelectorAll("#chList [data-seal]").forEach((p) => p.setAttribute("d", sealOf(p.dataset.seal))); })
