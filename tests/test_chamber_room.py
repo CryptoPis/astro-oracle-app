@@ -129,10 +129,10 @@ def test_the_slice_downloads_under_5_mb_and_the_originals_stay_outside():
 
 def test_the_room_video_falls_back_to_its_poster():
     living = (CH / "living.js").read_text(encoding="utf-8")
-    assert 'baseVideo(level === "full" && conn !== "save" && !B.reduced && (!lazy || shown));' in living   # LITE, Data Saver, reduced motion: the poster
-    assert 'base.addEventListener("playing", () => base && base.classList.add("on"), { once: true });' in living   # shown once it really plays
-    assert "for (const v of base ? [base] : [])" in living   # paused when hidden
-    assert "if (lazy && shown) { shown = false; if (J) baseVideo(false); }" in living   # a station lets its video go when it hides
+    assert 'return painted && life === "full" && conn !== "save" && !B.reduced && (!lazy || shown || warmed);' in living   # LITE, Data Saver, reduced motion: the poster; no video before the poster is painted
+    assert "v.requestVideoFrameCallback(on1)" in living and 'v.classList.add("on")' in living   # shown once its first frame is presented
+    assert "else { base.pause();" in living   # paused when hidden
+    assert "if (lazy && shown) { shown = false; baseVideo(false); }" in living   # a station lets its video go when it hides
     assert 'v.querySelectorAll("source").forEach((x) => x.remove()); v.removeAttribute("src"); v.load();' in living   # the decoder goes now
     css = (CH / "chamber.css").read_text(encoding="utf-8")
     assert ".lv-base { position: absolute;" in css and "opacity: 0;" in css and ".lv-base.on { opacity: 1; }" in css
@@ -174,7 +174,7 @@ def test_room_ui_is_minimal_and_names_are_html():
     assert ".room-on .ch-top, .room-on .ch-top > * { opacity: 0; pointer-events: none; }" in css
     living = (CH / "living.js").read_text(encoding="utf-8")
     assert "DeviceOrientation.start" in living and '"deviceorientation"' in living   # Telegram's gyroscope, then the browser's
-    assert 'level === "full" && conn !== "save"' in living   # no video on LITE / Data Saver
+    assert 'life === "full" && conn !== "save"' in living   # no video on LITE / Data Saver
     assert '"visibilitychange"' in living and "playVideos(false)" in living
 
 

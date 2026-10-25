@@ -89,7 +89,7 @@ def test_room_and_list_walk_into_the_stations():
     assert "!state.scene && !state.panel" in MAIN and "state.sphere || !!state.scene || state.panel" in MAIN
     assert "4400 + i * 900" in MAIN   # made one after another while the room idles: their posters only (lazy videos)
     liv = (CH / "living.js").read_text(encoding="utf-8")
-    assert "lazy = false" in liv and "(!lazy || shown)" in liv
+    assert "lazy = false" in liv and "(!lazy || shown || warmed)" in liv
     st = (CH / "station2.js").read_text(encoding="utf-8")
     assert "camera: false, lazy: true" in st
 
