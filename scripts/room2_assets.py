@@ -245,6 +245,8 @@ def write(frames, size, path, codec, q, fps=24, gop=None, kbps=None):
     W, H = size
     if codec == "vp9":
         params = ["-c:v", "libvpx-vp9", "-b:v", f"{kbps}k" if kbps else "0", "-crf", str(q), "-row-mt", "1", "-deadline", "good", "-cpu-used", "2", "-an"]
+        if kbps:   # two-pass spends ~200 KB on the first keyframe of a 4 s GOP: the loop could not start before it arrived
+            params += ["-max-intra-rate", "1000"]   # (a keyframe at most 10x the average frame: first frame after ~100 KB, same SSIM)
     else:
         params = ["-c:v", "libx264", "-crf", str(q), "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an"]
         if kbps:
