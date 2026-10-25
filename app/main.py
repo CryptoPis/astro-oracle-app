@@ -88,6 +88,9 @@ if settings.cors_origins:
                        allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type"])
 
 
+CHAMBER_MEDIA = (".mp4", ".webm", ".webp", ".m4a")
+
+
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
@@ -103,6 +106,10 @@ async def security_headers(request: Request, call_next):
         # the room's code and data: always revalidated (an ETag check), so a phone never runs a stale module even
         # when a URL lost its ?v= content hash
         response.headers["Cache-Control"] = "no-cache"
+    elif path.startswith("/static/chamber/") and path.endswith(CHAMBER_MEDIA) and request.query_params.get("v"):
+        # the room's videos, posters and sounds are fetched with the build's content hash (?v=, scripts/build_frontend.py:
+        # it changes with any chamber file), so a changed file has a new URL; unversioned requests get no long cache
+        response.headers["Cache-Control"] = "public, max-age=604800"
     return response
 
 

@@ -37,6 +37,7 @@ VP = {"width": 412, "height": 915}
 STATIONS = ["tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura", "horo", "num", "chart"]
 # Chrome DevTools presets (its "Slow 4G" is the old "Fast 3G": the same numbers)
 CACHE_MEDIA = "--cache-media" in sys.argv
+NO_CACHE_MEDIA = "--no-cache-media" in sys.argv   # the "before" numbers: media without a Cache-Control
 DISK = "--disk" in sys.argv
 NETS = {"none": None,
         "fast3g": {"latency": 562.5, "downloadThroughput": 180000, "uploadThroughput": 84375},
@@ -102,8 +103,8 @@ def serve():
             res.headers["Cache-Control"] = "public, max-age=604800, stale-while-revalidate=86400"
         elif p.startswith("/static/chamber/") and p.endswith((".js", ".css", ".json")):
             res.headers["Cache-Control"] = "no-cache"
-        elif CACHE_MEDIA and p.startswith("/static/chamber/") and p.endswith((".mp4", ".webm", ".webp", ".m4a")):
-            res.headers["Cache-Control"] = "public, max-age=604800"   # --cache-media: what a cache header would change
+        elif (CACHE_MEDIA or not NO_CACHE_MEDIA) and p.startswith("/static/chamber/") and p.endswith((".mp4", ".webm", ".webp", ".m4a")) and request.query_params.get("v"):
+            res.headers["Cache-Control"] = "public, max-age=604800"   # as app/main.py does for versioned chamber media
         return res
     app.add_middleware(BaseHTTPMiddleware, dispatch=headers)
     app.add_middleware(GZipMiddleware, minimum_size=1024)

@@ -390,6 +390,11 @@ def test_health_cron_gzip(client):
     assert r.status_code == 200 and r.headers.get("content-encoding") == "gzip"
     img = client.get("/static/img/tarot/back.webp")
     assert img.status_code == 200 and "max-age=604800" in img.headers["cache-control"]
+    # the room's media carry the build hash (?v=): a week; without it, no long cache; code stays revalidated
+    vid = "/static/chamber/room2/room3/plate.webp"
+    assert client.get(vid + "?v=abc").headers["cache-control"] == "public, max-age=604800"
+    assert "max-age" not in client.get(vid).headers.get("cache-control", "")
+    assert client.get("/static/chamber/main.js?v=abc").headers["cache-control"] == "no-cache"
 
 
 def test_database_url_normalization():
