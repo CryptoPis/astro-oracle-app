@@ -174,3 +174,18 @@ def test_every_coffee_symbol_has_an_ink_sketch():
     r = subprocess.run([node, "--input-type=module", "-e", js], capture_output=True, text=True, timeout=30, encoding="utf-8")
     out = json.loads(r.stdout)
     assert out["missing"] == [] and out["wrong"] == [] and out["phrase"] == "bird" and out["none"] is None
+
+
+def test_the_candle_keeps_the_conversation():
+    a = (CH / "advisor2.js").read_text(encoding="utf-8")
+    app = (ROOT / "frontend" / "app.html").read_text(encoding="utf-8")
+    assert 'B.api("POST", "/api/advisor", { message: text, history: chat().slice(-8) })' in a          # the 8-turn context, as the panel
+    assert 'api("POST", "/api/advisor", { message: text, history: S.chat.slice(-8) })' in app
+    assert 'chat().push({ role: "user", text }, { role: "assistant", text: String(r.answer).slice(0, 1500) })' in a   # S.chat's own shape
+    assert 'S.chat.push({ role: "user", text }, { role: "assistant", text: r.answer.slice(0, 1500) })' in app
+    eco = (ROOT / "app" / "services" / "economy.py").read_text(encoding="utf-8")
+    assert '"advisor": 15' in eco and "const MAX = 15;" in a                                           # a candle per question of the day
+    assert 'if (err.code === "daily_quota") { setLeft(0); return limit(); }' in a and "if (n <= 0) return setTimeout" in a
+    assert "suggestions(r.follow_ups || [])" in a and 'steps: ["ask", "wait", "answer"]' in a
+    j = scene("advisor")
+    assert 0 < j["flame"]["x"] < .25 and .4 < j["flame"]["y"] < .6 and .4 < j["answer"]["y"] < .7

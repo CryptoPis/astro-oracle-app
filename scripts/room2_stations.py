@@ -96,7 +96,27 @@ def coffee_flow(page, sid, shot, hint):
     page.wait_for_timeout(1200); shot("done")
 
 
-FLOWS = {"gift": gift_flow, "coffee": coffee_flow}
+def advisor_flow(page, sid, shot, hint, question="სიყვარული მელოდება ამ თვეში?"):
+    wait_state(page, sid, ["ask", "limit"])
+    if page.evaluate(f"{S(sid)}.state") == "limit":
+        page.wait_for_timeout(2500); shot("limit"); return
+    page.wait_for_timeout(900)
+    hint and hint("ask")
+    shot("ask")
+    page.click(".a2-q"); page.keyboard.type(question, delay=35)
+    page.wait_for_timeout(400); shot("written")
+    page.keyboard.press("Enter")
+    wait_state(page, sid, "wait", 5000)
+    page.wait_for_timeout(700); shot("wait")
+    wait_state(page, sid, "answer", 12000)
+    page.wait_for_timeout(2600); shot("answer")
+    page.click(".a2-chip")                       # a follow-up: the first exchange fades upward
+    wait_state(page, sid, "answer", 12000)
+    page.wait_for_function(f"{S(sid)}.state === 'answer' && document.querySelectorAll('.a2-ex').length >= 2", timeout=12000)
+    page.wait_for_timeout(2600); shot("thread")
+
+
+FLOWS = {"gift": gift_flow, "coffee": coffee_flow, "advisor": advisor_flow}
 
 
 def watch_id(sid):
