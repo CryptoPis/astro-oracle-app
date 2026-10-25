@@ -91,7 +91,18 @@
   panel, Telegram fullscreen/BackButton/haptics. Checks: `scripts/chamber_check.py`; videos
   `scripts/chamber_videos.py` → `dist/motion/chamber/`; numbers in `docs/PERF_NOTES.md`.
 
+- Astro Room v2 (branch `room-v2`, not merged, not deployed; 2026-10-25): the start screen is a living video room
+  with the guide spirit (ghost.js) and every practice is one of Medea's scenes, entered by walking into its object
+  (the list of practices opens the same scene; the old panels for these are no longer reached from the room or the
+  list): the tarot table, the crystal ball, the chest (daily gift, streak candles), the coffee cup (photo, ink
+  symbols), the black candle (the astrologer), the dream book (journal), the moon window (ritual), the aura mirror
+  (photo, colours in the glass) and the star dome (horoscope on the zodiac ring). Shared frame: `station2.js`;
+  videos and maps: `scripts/room2_assets.py`; recordings and the regression (360x780, 412x915, FULL and LITE):
+  `scripts/room2_stations.py`. While the room idles only the posters come (about 1 MB); each station's video
+  (about 2 MB) loads when it opens. The night's notes: `docs/NIGHT_REPORT.md`.
+
 ## Next
+- Astro Room v2: the phone test of the seven new stations (`docs/NIGHT_REPORT.md`), then the owner's go to merge.
 - Oracle chamber: test `?ui=chamber` on a real Android and iPhone (FULL) and in Telegram Desktop (LITE), then the
   opt-in deploy (`docs/PERF_NOTES.md` has the numbers; the default UI is unchanged).
 - Send `/purge_cache old`, then `/purge_cache old apply` to the bot.

@@ -55,7 +55,7 @@ def test_the_tarot_table_is_set_over_the_video():
     assert .8 < t["front"] < .95 and 70 <= t["tilt"] <= 85 and t["persp"] >= 2 and 0 < t["oy"] < .5
     assert 0 < d["u"] < 1 and 0 < d["v"] < 1
     tar = (CH / "tarot2.js").read_text(encoding="utf-8")
-    assert 'L.createLiving({ B, V, name: "tarot", life, host: t2, conn, camera: false });' in tar   # no veils, no drift
+    assert 'L.createLiving({ B, V, name: "tarot", life, host: t2, conn, camera: false, lazy: true });' in tar   # no veils, no drift
     assert "if (J.table) PLANE = { ...PLANE, ...J.table }; if (J.deck) DECK = { ...DECK, ...J.deck };" in tar
     assert "t2-warm" not in tar and "t2-veil" not in tar and "lv.imgs.get(" not in tar   # the cut-out layers' life is gone
     assert "lift(" not in tar and "flip(c)" not in tar   # no manual turning any more: the cards turn over in the air
@@ -382,7 +382,7 @@ def test_the_sphere_ritual_states_limit_and_sound():
     s = (CH / "sphere2.js").read_text(encoding="utf-8")
     css = (CH / "chamber.css").read_text(encoding="utf-8")
     snd = (CH / "sound.js").read_text(encoding="utf-8")
-    assert 'L.createLiving({ B, V, name: "sphere", life, host: s2, conn, camera: false });' in s
+    assert 'L.createLiving({ B, V, name: "sphere", life, host: s2, conn, camera: false, lazy: true });' in s
     assert 'const STEPS = ["ask", "hold", "answer"], DONE = { ask: 0, hold: 1, reveal: 2, limit: 2, answer: 3 };' in s   # three moons
     for st in ("ask", "hold", "reveal", "answer", "limit"):
         assert f'setState("{st}")' in s, st

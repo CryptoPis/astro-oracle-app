@@ -58,7 +58,7 @@ def chamber_version() -> str:
 def copy_chamber_for_preview() -> None:
     """dist/preview.html loads the chamber from dist/static/... (the real app serves it from /static/)."""
     import shutil
-    for d in CHAMBER_DIRS:
+    for d in (*CHAMBER_DIRS, "static/img/tarot2"):   # + the new tarot deck's list and back (the app serves static/ itself)
         dest = ROOT / "dist" / d
         shutil.rmtree(dest, ignore_errors=True)
         shutil.copytree(ROOT / d, dest)

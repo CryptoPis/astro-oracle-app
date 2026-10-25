@@ -137,6 +137,7 @@ export function createGhost({ host, B, T, lv, sound, glow, canShow = () => true,
     show(false); mode = "idle"; if (done) onTourEnd();
   }
   veil.addEventListener("click", () => next());
+  bub.addEventListener("click", () => { if (mode === "tour") next(); });   // a tap on its words goes on too (where a finger lands first)
   skip.addEventListener("click", (e) => { e.stopPropagation(); finish(false); });
 
   /* later: after 15 s untouched, a peek from behind an object or a screen edge; once a minute at most */

@@ -45,7 +45,7 @@ export function createSphere2({ root, B, T, V, L, life, conn, sound, onClose }) 
   const el = B.el, play = (n, o) => sound && sound.play(n, o);
   const s2 = el("div", "s2"); s2.id = "chSphere"; s2.hidden = true; s2.setAttribute("role", "dialog"); s2.setAttribute("aria-modal", "true");
   root.append(s2);
-  const lv = L.createLiving({ B, V, name: "sphere", life, host: s2, conn, camera: false });   // no drift: the light stays on the glass
+  const lv = L.createLiving({ B, V, name: "sphere", life, host: s2, conn, camera: false, lazy: true });   // no drift: the light stays on the glass; its poster only until it opens
   const touch = el("div", "t2-touch"), dim = el("i", "s2-dim"), ans = el("p", "s2-ans"), orb = el("button", "s2-orb");
   const say = el("p", "t2-say"), back = el("button", "t2-back"), parch = el("div", "t2-ask s2-ask"), adv = el("div", "s2-adv");
   orb.type = back.type = "button"; back.innerHTML = ICON.back; say.setAttribute("aria-live", "polite"); ans.setAttribute("aria-live", "polite");

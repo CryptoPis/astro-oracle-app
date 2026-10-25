@@ -38,7 +38,7 @@ export function createTarot2({ root, B, T, V, L, life, conn, sound, onClose }) {
   const el = B.el, play = (n, o) => sound && sound.play(n, o);
   const t2 = el("div", "t2"); t2.id = "chTarot"; t2.hidden = true; t2.setAttribute("role", "dialog"); t2.setAttribute("aria-modal", "true");
   root.append(t2);
-  const lv = L.createLiving({ B, V, name: "tarot", life, host: t2, conn, camera: false });   // no veils: the video lives; no drift: the cards lie still on its table
+  const lv = L.createLiving({ B, V, name: "tarot", life, host: t2, conn, camera: false, lazy: true });   // no veils: the video lives; no drift: the cards lie still on its table; made while the room idles: its poster only, the video on the first show
   const touch = el("div", "t2-touch"), stage = el("div", "t2-stage"), persp = el("div", "t2-persp"), plane = el("div", "t2-plane");
   const say = el("p", "t2-say"), back = el("button", "t2-back"), scroll = el("section", "t2-scroll"), parch = el("div", "t2-ask");
   back.type = "button"; back.innerHTML = ICON.back; say.setAttribute("aria-live", "polite");

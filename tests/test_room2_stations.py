@@ -242,3 +242,12 @@ def test_the_dome_reads_the_sign_on_the_ring():
     assert len(j["stars"]) == 3 and j["sky"]["y"] < j["opening"]["y"] + j["opening"]["r"] * 720 / 1276   # the sky line in the opening
     css = (CH / "chamber.css").read_text(encoding="utf-8")
     assert ".x2-scroll .why span.wc { display: inline; padding: 0; border: 0;" in css               # the "why": small inked notes
+
+
+def test_only_posters_come_while_the_room_idles():
+    for f in ("tarot2.js", "sphere2.js", "station2.js"):
+        assert "lazy: true" in (CH / f).read_text(encoding="utf-8"), f      # every scene's video waits for its first show
+    g = (CH / "ghost.js").read_text(encoding="utf-8")
+    assert 'bub.addEventListener("click", () => { if (mode === "tour") next(); });' in g   # a tap on the ghost's words goes on
+    b = (ROOT / "scripts" / "build_frontend.py").read_text(encoding="utf-8")
+    assert '(*CHAMBER_DIRS, "static/img/tarot2")' in b                                  # the preview serves the deck's list (no 404)

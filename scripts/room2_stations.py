@@ -270,16 +270,103 @@ def record(browser, base, sids):
     shutil.rmtree(tmp, ignore_errors=True)
 
 
+# ───────────── the regression: every station, two phones, both tiers ─────────────
+PHONES = ({"width": 360, "height": 780}, {"width": 412, "height": 915})
+
+
+def ghost_tour(page):
+    """The first visit: the guide spirit's tour, a tap for each of its words, until it rests."""
+    gh = "window.__chamber.roomView.ghost"
+    page.wait_for_function(f"window.__chamber.roomView && {gh} && {gh}.mode === 'tour'", timeout=20000)
+    page.wait_for_selector(".gh-say.on", timeout=8000)
+    w = page.viewport_size["width"]
+    for k in range(4):
+        page.wait_for_timeout(900); tap(page, w / 2, 470)
+        page.wait_for_function(f"{gh}.step === {k + 1} && document.querySelector('.gh-say.on')", timeout=8000)
+    page.wait_for_timeout(900); tap(page, w / 2, 470)
+    page.wait_for_function(f"{gh}.mode === 'idle'", timeout=8000)
+
+
+def from_room(page, sid):
+    """Medea's first two scenes from the room (their own modules): a tap on the object, the ritual, Back to the room."""
+    page.wait_for_function("window.__chamber.state.room && !window.__chamber.state.scene", timeout=10000)
+    page.evaluate(f"window.__chamber.roomView.tap('{sid}')")
+    if sid == "tarot":
+        tarot_flow(page, three=False, opened=True)
+    else:
+        sphere_flow(page, opened=True)
+    for _ in range(3):
+        if page.evaluate("window.__chamber.state.room"):
+            break
+        back(page); page.wait_for_timeout(1500)
+    page.wait_for_function("window.__chamber.state.room && !window.__chamber.state.tarot && !window.__chamber.state.sphere", timeout=8000)
+
+
+def regress(browser, base):
+    fails, rows = [], []
+    for vp in PHONES:
+        for tier in ("full", "lite"):
+            ctx = browser.new_context(viewport=vp, is_mobile=True, has_touch=True, device_scale_factor=2)
+            ctx.add_init_script("try { localStorage.setItem('astro.lang', 'ka'); localStorage.setItem('astro.chIntro', '1'); } catch (e) {}")   # the ghost's tour: on
+            page = ctx.new_page()
+            errors, size = [], {}
+            page.on("console", lambda m, errors=errors: errors.append(f"{m.text} {(m.location or {}).get('url', '')}") if m.type == "error"
+                    and "favicon" not in m.text + str((m.location or {}).get("url", "")) else None)   # the preview server has no favicon
+            page.on("pageerror", lambda e, errors=errors: errors.append(f"pageerror: {e}"))
+            cdp = ctx.new_cdp_session(page); cdp.send("Network.enable")
+            cdp.on("Network.loadingFinished", lambda e, size=size: size.__setitem__(e["requestId"], e.get("encodedDataLength", 0)))
+            tag = f"{vp['width']}x{vp['height']} {tier}"
+            page.goto(f"{base}&tier={tier}")
+            page.wait_for_function("window.__chamber && document.getElementById('splash').hidden", timeout=30000)
+            try:
+                ghost_tour(page)
+            except Exception as e:   # noqa: BLE001 - a stall fails the check, not the run
+                fails.append(f"{tag}: the ghost's tour stalled: {str(e).splitlines()[0]}")
+            page.wait_for_timeout(12000)   # the room idles: every station's poster comes meanwhile
+            idle = sum(size.values())
+            first = None
+            for sid in ["tarot", "sphere", *FLOWS]:
+                try:
+                    if sid in ("tarot", "sphere"):
+                        from_room(page, sid)
+                    else:
+                        bad = station_scene(page, sid, hint_shots=False)
+                        if bad:
+                            fails.append(f"{tag}: {sid}: {len(bad)} uncovered frames on the way in")
+                except Exception as e:   # noqa: BLE001
+                    fails.append(f"{tag}: {sid} ritual failed: {str(e).splitlines()[0]}")
+                    for _ in range(3):
+                        if page.evaluate("window.__chamber.state.room && !window.__chamber.state.scene"):
+                            break
+                        back(page); page.wait_for_timeout(1200)
+                if first is None:
+                    first = sum(size.values())
+            if errors:
+                fails.append(f"{tag}: console errors: {errors[:4]}")
+            rows.append(f"{tag}: ok={not [f for f in fails if f.startswith(tag)]} · room idle {idle / 1048576:.1f} MB · room + first station {first / 1048576:.1f} MB · all {sum(size.values()) / 1048576:.1f} MB")
+            print(rows[-1], flush=True)
+            ctx.close()
+    out = ROOM2 / "regression.json"; out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({"rows": rows, "fails": fails}, indent=1, ensure_ascii=False), encoding="utf-8")
+    print("\n".join(fails) or "all stations passed")
+    return not fails
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     want = [a for a in sys.argv[1:] if not a.startswith("--")] or list(FLOWS)
     httpd = serve()
     base = f"http://127.0.0.1:{httpd.server_address[1]}/preview.html?demo=1"
+    ok = True
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=True, args=ARGS)
-        record(browser, base, want)
+        if "--check" in sys.argv:
+            ok = regress(browser, base)
+        else:
+            record(browser, base, want)
         browser.close()
     httpd.shutdown()
+    sys.exit(0 if ok else 1)
 
 
 if __name__ == "__main__":
