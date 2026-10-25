@@ -56,7 +56,7 @@ def test_the_sources_are_processed_as_asked():
         assert f'"{sid}": (src2("{sid}-loop"), UP, .8, CAP, "pingpong")' in src
     for sid in ("aura", "horo"):
         assert re.search(rf'"{sid}": \(src2\("{sid}-loop"\), VIDU[^)]*, "auto"\)', src)   # a crossfade if the ends meet, else the ping-pong
-    assert 'for name in (f"{stem}.mp4.mp4", f"{stem}.mp4")' in src and '"-an"' in src
+    assert 'for name in (f"{stem}.mp4", f"{stem}.mp4.mp4")' in src and '"-an"' in src
 
 
 def test_tap_areas_and_her_whispers_sit_on_the_painting():

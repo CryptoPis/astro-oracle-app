@@ -19,14 +19,13 @@ const ICON = {
 const NAME = (h) => (h.station ? "st_" + h.station : "obj_" + h.id);
 const SVG = "http://www.w3.org/2000/svg";
 const HOLD_MS = 520;
-const ROOM = "room3";   // the wider room (room2/room3 + room3.json); "room" = the first one, still built (a rollback)
 const SCENES = new Set(["tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura", "horo", "num", "chart"]);   // Medea's own scenes: the walk crossfades straight into them
 
 export function createRoom2({ root, B, T, V, L, G, life, conn, onPick, onMenu, sound, canGhost = () => true }) {
   const el = B.el;
   const rv = el("div", "r2"); rv.id = "chRoom"; rv.hidden = true;
   root.querySelector(".ch-stage").after(rv);
-  const lv = L.createLiving({ B, V, name: ROOM, life, host: rv, conn });   // no veils: the video moves itself
+  const lv = L.createLiving({ B, V, name: "room3", life, host: rv, conn });   // the wider room: room2/room3 + room3.json
   const touch = el("div", "r2-touch"), name = el("div", "r2-name"), sr = el("div", "r2-sr");
   const ui = el("div", "r2-ui"), mute = el("button", "r2-ic"), menu = el("button", "r2-ic");
   mute.type = menu.type = "button"; mute.innerHTML = ICON.sound; menu.innerHTML = ICON.menu;

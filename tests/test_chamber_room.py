@@ -30,7 +30,7 @@ def inside(p, h):
 
 
 def test_both_scenes_are_video_loops_over_their_posters():
-    for name, size, cap in (("room", [720, 1212], 3 * 1024 * 1024), ("room3", [720, 1280], 3 * 1024 * 1024), ("tarot", [720, 1324], 2.5 * 1024 * 1024), ("sphere", [720, 1280], 2.5 * 1024 * 1024)):
+    for name, size, cap in (("room3", [720, 1280], 3 * 1024 * 1024), ("tarot", [720, 1324], 2.5 * 1024 * 1024), ("sphere", [720, 1280], 2.5 * 1024 * 1024)):
         j = scene(name)
         assert j["size"] == size and j["layers"] == [] and "hit" not in j, name
         v = j["video"]
@@ -81,16 +81,9 @@ def test_the_rain_is_soft_and_the_music_present():
     assert int(t["amb-rain"]) <= int(t["amb-fire"]) - 10 and int(t["music"]) >= int(t["amb-fire"]) + 5
 
 
-def test_the_room_crop_keeps_its_left_edge():
-    src = (ROOT / "scripts" / "room2_assets.py").read_text(encoding="utf-8")
-    assert '"crop=iw*.95:ih*.9:0:ih*.05,scale=720:-2:flags=lanczos"' in src   # 5% off the top, bottom and right; none off the left
-    hot = {h["id"]: h for h in scene("room")["hotspots"]}
-    assert hot["moon"]["x"] == 0 and hot["cat"]["x"] == 0
-
-
 def test_hotspots_are_valid_and_never_overlap():
     room = (CH / "room2.js").read_text(encoding="utf-8")
-    assert f'const ROOM = "{LIVE}";' in room and "name: ROOM," in room
+    assert f'name: "{LIVE}", life' in room
     hot = scene(LIVE)["hotspots"]
     assert len({h["id"] for h in hot}) == len(hot)
     assert {h["station"] for h in hot if h["station"]} == STATIONS
@@ -123,23 +116,13 @@ def test_flames_and_creatures_are_in_the_painting():
 
 
 def test_the_slice_downloads_under_5_mb_and_the_originals_stay_outside():
-    unused = {R2 / "room", R2 / "room.json"} - {R2 / LIVE, R2 / f"{LIVE}.json"}   # the old room: kept, never downloaded
-    images = sum(f.stat().st_size for f in R2.rglob("*") if f.suffix in (".webp", ".png", ".json") and not (unused & {f, *f.parents}))
+    images = sum(f.stat().st_size for f in R2.rglob("*") if f.suffix in (".webp", ".png", ".json") )
     room = max((R2 / LIVE / f"{LIVE}.{ext}").stat().st_size for ext in ("webm", "mp4"))
     audio = sum(f.stat().st_size for f in (CH / "audio").glob("*.m4a"))
     assert images < 1_500_000 and audio < 3 * 1024 * 1024   # all eleven stations' posters come while the room idles (lazy videos)
     assert images + room + audio < 6 * 1024 * 1024   # the first visit: the room (room3: a 12 s ping-pong, under 2 MB) and the posters (a station's loop comes when it opens)
-    meta = json.loads((R2 / "video.json").read_text(encoding="utf-8"))
-    assert set(meta) == {"flame", "smoke", "fog", "clouds", "dust"}
-    for n in meta:
-        for ext in ("webm", "mp4"):
-            f = R2 / "video" / f"{n}.{ext}"
-            assert f.exists() and f.stat().st_size < 600 * 1024, f
-        assert meta[n]["w"] <= 1280 and meta[n]["h"] <= 720
-    src = (ROOT / "scripts" / "room2_assets.py").read_text(encoding="utf-8")
-    videos_block = src[src.index("VIDEOS = {"):src.index("MAX_VIDEO")]
-    assert "istockphoto" not in videos_block.split("# inspected")[0]   # paid previews are never used
-    originals = ("room2-full.png", "room2-empty.png", "tarot2-full.png", "tarot2-empty.png", "room2-loop.mp4.mp4", "tarot2-loop.mp4.mp4", "sphere-loop.mp4.mp4")
+    assert not (R2 / "video").exists() and not (R2 / "room").exists()   # the veils and the first room are gone
+    originals = ("room2-full.png", "room2-empty.png", "tarot2-full.png", "tarot2-empty.png", "room3-loop.mp4", "tarot2-loop.mp4", "sphere-loop.mp4")
     assert not [p for n in originals for p in ROOT.rglob(n)]   # the originals never enter the repo
     assert "Pixabay" in (ROOT / "docs" / "ASSETS.md").read_text(encoding="utf-8")
 
@@ -148,7 +131,9 @@ def test_the_room_video_falls_back_to_its_poster():
     living = (CH / "living.js").read_text(encoding="utf-8")
     assert 'baseVideo(level === "full" && conn !== "save" && !B.reduced && (!lazy || shown));' in living   # LITE, Data Saver, reduced motion: the poster
     assert 'base.addEventListener("playing", () => base && base.classList.add("on"), { once: true });' in living   # shown once it really plays
-    assert "...(base ? [base] : [])" in living   # paused with the rest when hidden
+    assert "for (const v of base ? [base] : [])" in living   # paused when hidden
+    assert "if (lazy && shown) { shown = false; if (J) baseVideo(false); }" in living   # a station lets its video go when it hides
+    assert 'v.querySelectorAll("source").forEach((x) => x.remove()); v.removeAttribute("src"); v.load();' in living   # the decoder goes now
     css = (CH / "chamber.css").read_text(encoding="utf-8")
     assert ".lv-base { position: absolute;" in css and "opacity: 0;" in css and ".lv-base.on { opacity: 1; }" in css
 
@@ -189,7 +174,7 @@ def test_room_ui_is_minimal_and_names_are_html():
     assert ".room-on .ch-top, .room-on .ch-top > * { opacity: 0; pointer-events: none; }" in css
     living = (CH / "living.js").read_text(encoding="utf-8")
     assert "DeviceOrientation.start" in living and '"deviceorientation"' in living   # Telegram's gyroscope, then the browser's
-    assert 'level === "full" && conn !== "save"' in living and 'level !== "static" && conn !== "save"' in living   # no video on LITE veils / Data Saver
+    assert 'level === "full" && conn !== "save"' in living   # no video on LITE / Data Saver
     assert '"visibilitychange"' in living and "playVideos(false)" in living
 
 
@@ -197,7 +182,8 @@ def test_back_goes_tarot_scroll_then_room_and_a_missing_painting_falls_back():
     main = (CH / "main.js").read_text(encoding="utf-8")
     assert "if (state.tarot) { if (!(tarot2 && tarot2.back())) closeTarot(); return true; }" in main
     assert 'if (id === "tarot") return openTarot();' in main and main.count('if (id === "tarot") return openTarot();') == 2
-    assert "if (rview && !state.room && !state.panel && !state.stage && !engine.focused) { goRoom(); return true; }" in main
+    assert "if (rview && !state.room && !state.panel) { goRoom(); return true; }" in main
+    assert "if (!rview) openCompass();" in main   # no Room at all: the list of practices is the way in
     assert "const show = state.tarot || state.sphere || !!state.scene || state.panel" in main
     assert "if (r === false) { rview.dispose(); rview = null; }" in main and "function dropRoom()" in main
     assert '.catch((e) => { console.warn("room view", e); return null; })' in main
@@ -253,7 +239,7 @@ def test_modules_load_in_node():
 
 def test_tarot_loop_is_a_pingpong_and_the_cards_lie_still():
     src = (ROOT / "scripts" / "room2_assets.py").read_text(encoding="utf-8")
-    assert '"pingpong"),' in src and '"crossfade"),' in src and "def pingpong(fr, E=TURN_EASE):" in src and "TURN_EASE = 4" in src
+    assert '"pingpong"),' in src and "def pingpong(fr, E=TURN_EASE):" in src and "TURN_EASE = 4" in src
     vid = json.loads((CH / "room2" / "tarot.json").read_text(encoding="utf-8"))["video"]
     assert vid["loop"] == "pingpong" and vid["dur"] > 8   # forward and back: twice the clip
     for ext in ("webm", "mp4"):

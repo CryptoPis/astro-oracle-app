@@ -41,7 +41,7 @@ def demo_kb() -> str:
     return json.dumps({"tarot": tarot, "days": days, "sphere": sphere}, ensure_ascii=False, separators=(",", ":"))
 
 
-CHAMBER_DIRS = ("static/chamber", "static/vendor")
+CHAMBER_DIRS = ("static/chamber",)
 
 
 def chamber_version() -> str:
