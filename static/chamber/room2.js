@@ -10,7 +10,7 @@
    - the cat: a tap, its eyes catch the light and it purrs. The raven, rarely, caws; a tap: it caws.
    Screen readers get one hidden button per object. The same interface as the room before it (main.js): ready, show,
    hide, layout, setTexts, setNew, setLife, dispose.
-   The guide spirit (ghost.js, G) lives here: its tour on the first visit, its peeks, its boo; never in a station. */
+   The guide, Medea's raven (ghost.js, G), lives here: its tour on the first visit, its peeks, its caw; never in a station. */
 
 const ICON = {
   menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M5 7.5h14M7 12h10M9 16.5h6"/></svg>',
@@ -32,7 +32,7 @@ export function createRoom2({ root, B, T, V, L, G, life, conn, onPick, onMenu, s
   ui.append(mute, menu); name.setAttribute("aria-hidden", "true");
   rv.append(touch, name, ui, sr);
   const hotRim = (id, on) => { const h = lv.json && lv.json.hotspots.find((x) => x.id === id); if (h) rim(h, on); };
-  const ghost = G ? G.createGhost({ host: rv, B, T, lv, sound, glow: hotRim, life, canShow: () => canGhost() && !busy && rv.classList.contains("on"), onTourEnd: () => pulseAll() }) : null;
+  const ghost = G ? G.createGhost({ host: rv, B, T, V, lv, sound, glow: hotRim, life, canShow: () => canGhost() && !busy && rv.classList.contains("on"), onTourEnd: () => pulseAll() }) : null;
   document.addEventListener("astro:ghost", () => { if (ghost) ghost.setEnabled(B.store.get("astro.ghost") !== "off"); });
 
   /* ── the creatures ── */
@@ -143,7 +143,7 @@ export function createRoom2({ root, B, T, V, L, G, life, conn, onPick, onMenu, s
 
   /* the first visit: every object glows once, in turn, to show it is alive */
   function pulseAll(delay = 300) { if (lv.json) lv.json.hotspots.forEach((h, i) => setTimeout(() => { rim(h, true); setTimeout(() => rim(h, false), 650); }, delay + i * 140)); }
-  function firstPulse() {   // with the guide spirit's tour still to come, the glow waits for its last word ("touch anything that glows")
+  function firstPulse() {   // with the raven's tour still to come, the glow waits for its last word ("touch anything that glows")
     if (B.store.get("astro.r2Seen") || !lv.json) return; B.store.set("astro.r2Seen", "1");
     if (!(ghost && B.store.get("astro.ghost") !== "off" && !B.store.get("astro.ghTour"))) pulseAll(900);
   }
