@@ -26,6 +26,33 @@ listeners 532 -> 543, timers (timeouts/intervals/frames) 2/1/1,
 no station stuck, no console errors. **Videos still loaded after the round: 12** (every visited station kept
 its decoder: `living.hide()` only paused, and its release removed a `src` the `<source>`-fed videos never had).
 
+## After (done, `python -m scripts.measure_room after`, same method)
+
+| | before | after |
+|---|---|---|
+| first load to the Room, FULL | 6.09 MB | 4.56 MB |
+| first load to the Room, LITE | 3.19 MB | 2.69 MB |
+| JS + CSS in it, FULL | 1194 KB | 238 KB |
+| JS + CSS in it, LITE | 301 KB | 238 KB |
+| time to the Room, FULL (412x915, CPU 4x) | 5.6 s | 2.3 s |
+| time to the Room, LITE | 2.1 s | 2.0 s |
+| heap after 20 rounds of every station (after GC) | 10.9 MB | 5.0 MB |
+| DOM nodes after 20 rounds | 6616 | 4128 |
+| event listeners after 20 rounds | 543 | 513 |
+| videos still loaded after 20 rounds | 12 | 1 |
+| timers left (timeouts / intervals / frames) | 2/1/1 | 2/1/1 |
+
+No station stuck, no console errors (the preview server's missing favicon aside) in either run. The regression
+(`python -m scripts.room2_stations --check`) passes at 360x780 and 412x915, FULL and LITE; on 412x915 FULL the idle room
+downloads 8.4 MB instead of 10.0 MB, LITE 6.6 MB instead of 7.1 MB (the preview page inlines its images in both).
+
+Done: every LEGACY file below is deleted (13 MB in git, plus the 72 MB scripts/hero/node_modules); main.js runs no 3D
+engine; chamber.css lost 25 KB of dead rules and the app's own CSS 2 KB (`scripts/css_prune.py`, screens pixel-identical);
+frontend/app.html lost the old panels' loaders and 15 dead declarations (an acorn reachability pass from the boot).
+
+Still UNSURE (left for the owner): the old panel views' markup in frontend/app.html stays hidden, because live helpers
+(the day's energy, the sky, the weekly report) still write into it; docs/ART_PROMPTS.md (partly prompts for the old plates).
+
 ## Expected savings
 
 - Runtime: three.js (655 KB) and the 3D modules (~400 KB) never load: about 1 MB less JS on FULL before the Room, and the
