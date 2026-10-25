@@ -127,7 +127,7 @@ def test_the_slice_downloads_under_5_mb_and_the_originals_stay_outside():
     images = sum(f.stat().st_size for f in R2.rglob("*") if f.suffix in (".webp", ".png", ".json") and not (unused & {f, *f.parents}))
     room = max((R2 / LIVE / f"{LIVE}.{ext}").stat().st_size for ext in ("webm", "mp4"))
     audio = sum(f.stat().st_size for f in (CH / "audio").glob("*.m4a"))
-    assert images < 1_200_000 and audio < 3 * 1024 * 1024   # every station's poster comes while the room idles (lazy videos)
+    assert images < 1_500_000 and audio < 3 * 1024 * 1024   # all eleven stations' posters come while the room idles (lazy videos)
     assert images + room + audio < 6 * 1024 * 1024   # the first visit: the room (room3: a 12 s ping-pong, under 2 MB) and the posters (a station's loop comes when it opens)
     meta = json.loads((R2 / "video.json").read_text(encoding="utf-8"))
     assert set(meta) == {"flame", "smoke", "fog", "clouds", "dust"}

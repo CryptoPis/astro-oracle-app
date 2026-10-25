@@ -190,7 +190,27 @@ def horo_flow(page, sid, shot, hint):
     page.wait_for_timeout(1600); shot("libra")
 
 
-FLOWS = {"gift": gift_flow, "coffee": coffee_flow, "advisor": advisor_flow, "dream": dream_flow, "moon": moon_flow, "aura": aura_flow, "horo": horo_flow}
+def num_flow(page, sid, shot, hint):
+    wait_state(page, sid, "touch")
+    hint and hint("touch")
+    shot("touch")
+    x, y = center(page, ".n2-disc"); tap(page, x, y)
+    page.wait_for_timeout(900); shot("spin")                # the rings spin: golden orbit trails
+    wait_state(page, sid, "date", 8000)
+    page.wait_for_timeout(1200); shot("date")
+    page.wait_for_timeout(1300); shot("rise")                # the digits rising into the heart
+    wait_state(page, sid, "number", 8000)
+    page.wait_for_timeout(700); shot("number")
+    page.wait_for_timeout(1900); shot("year")
+    wait_state(page, sid, "meaning", 9000)
+    page.wait_for_timeout(1800); shot("meaning")
+    back(page)                                   # the scroll closes: the numbers stay in the sphere
+    wait_state(page, sid, "done", 5000)
+    page.wait_for_timeout(800); shot("done")
+
+
+FLOWS = {"gift": gift_flow, "coffee": coffee_flow, "advisor": advisor_flow, "dream": dream_flow, "moon": moon_flow, "aura": aura_flow, "horo": horo_flow,
+         "num": num_flow}
 
 
 def watch_id(sid):

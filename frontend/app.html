@@ -991,6 +991,7 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
     <input class="field" type="date" id="obDate" required>
     <p class="err-text" id="obErr"></p>
     <button class="btn wide" data-i18n="continue"></button>
+    <button class="btn ghost wide" type="button" id="obLater" data-i18n="close" hidden></button>
   </form>
 </div>
 
@@ -2824,7 +2825,9 @@ $("#shareBtn").addEventListener("click", () => { const link = $("#refLink").valu
   if (tg && tg.openTelegramLink && !S.demo) tg.openTelegramLink(url); else { const a = el("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; a.click(); } });
 
 /* ═════════════ onboarding ═════════════ */
-function showOnboarding() { const s = $("#onboard"); s.hidden = false; S.onboarding = true; coverRoom(); $("#obDate").max = new Date().toISOString().slice(0, 10); }
+/* canClose: asked from a station of the room (Medea needs the date): it may be put off ("close") */
+function showOnboarding({ canClose = false } = {}) { const s = $("#onboard"); s.hidden = false; S.onboarding = true; coverRoom(); $("#obDate").max = new Date().toISOString().slice(0, 10); $("#obLater").hidden = !canClose; }
+$("#obLater").addEventListener("click", () => { $("#onboard").hidden = true; S.onboarding = false; coverRoom(); });
 $("#obForm").addEventListener("submit", async (e) => { e.preventDefault(); const v = $("#obDate").value, btn = $("#obForm button");
   if (!validDate(v)) { $("#obErr").textContent = t("badDate"); haptic.err(); return; }
   if (S.saving) return; S.saving = true; btn.classList.add("busy"); btn.disabled = true; $("#obErr").textContent = "";
@@ -2889,7 +2892,7 @@ function bridge() {
     ARCANA, ARC, cardName, cardTitle, TAROT_IMG, BACK_IMG, DECK2, preload, practiceArt, planetArt, planetSvg, zodiacArt, drawMoon, moonNow,
     MOON_NAMES, sname, g, SIGNS, CONST, ELEMENT, ELEMENT_COLOR, DAY_RULER, PLANET_TINT, PLANET_IDS, pname, fmtDate, signOf, lifePath, loading, wait,
     renderTarotText, renderGift, claimGift, openPlanet, starburst, sparkle, Sheet, ink, shareButton, fetchHoro, openHoro, todayKey,
-    prepPhoto, Cam, auraView, coffeeView, dreamBody, renderHoro, needDateNote, block, bullets };   // Room v2's stations (station2.js and its scenes)
+    prepPhoto, Cam, auraView, coffeeView, dreamBody, renderHoro, needDateNote, block, bullets, showOnboarding };   // Room v2's stations (station2.js and its scenes)
 }
 /* Cold start: Render's free server sleeps and needs ~50 s to wake. The splash stays up with a living orbit,
    explains the wait after a few seconds, retries with backoff and offers a button if the stars stay silent. */

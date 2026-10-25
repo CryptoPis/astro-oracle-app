@@ -386,6 +386,7 @@ SCENE_VIDEOS = {
     "moon": (src2("moon-loop"), UP, .8, CAP, "pingpong"),
     "aura": (src2("aura-loop"), VIDU, 1.0, CAP, "auto"),
     "horo": (src2("horo-loop"), VIDU + ",unsharp=5:5:.4:5:5:0,noise=c0s=2:c0f=t", 1.0, CAP, "auto"),
+    "num": (src2("num-loop"), "scale=720:-2:flags=lanczos", .8, CAP, "pingpong"),     # Kling, 720 x 1280, no mark
 }
 AUTO_SEAM = 3.0   # "auto": a crossfade when the clip's two ends differ by at most this many frame steps, else the ping-pong
 SCENE_FPS = 24   # both sources' real frame rate (the room's 121 distinct frames in 5 s are stamped 60): more would only repeat
@@ -574,6 +575,10 @@ STATIONS2 = {
                             leo=(.25, .261), virgo=(.338, .303), libra=(.951, .188), scorpio=(.917, .031),
                             sagittarius=(.896, .263), capricorn=(.45, .335), aquarius=(.563, .339), pisces=(.669, .339)),
                  medal=.055),
+    # the armillary sphere (Medea from behind turning its rings, the raven on top): its rings' circle, the glowing heart
+    # where the life path number is born, the personal year's place beside it, the slip with the birth date (on the stand)
+    "num": dict(hot={"woman": (.2, .16, .48, .62), "raven": (.75, .06, .97, .18)}, say=dict(x=.02, y=.03, w=.27),
+                sphere=dict(x=.743, y=.295, r=.25), heart=dict(x=.725, y=.32), year=dict(x=.875, y=.405), slip=dict(x=.7, y=.56, w=.42)),
 }
 
 

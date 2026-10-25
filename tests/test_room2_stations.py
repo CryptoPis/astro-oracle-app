@@ -14,7 +14,7 @@ MAIN = (CH / "main.js").read_text(encoding="utf-8")
 CAP = 2.5 * 1024 * 1024
 # where her face (or the back of her head) is in each first frame: her whispers never go over it
 FACE = {"gift": (.42, .2, .62, .36), "coffee": (.42, .22, .62, .4), "advisor": (.38, .2, .62, .44), "dream": (.3, .18, .52, .4),
-        "moon": (.55, .17, .78, .32), "aura": (.3, .24, .52, .4), "horo": (.43, .38, .63, .55)}
+        "moon": (.55, .17, .78, .32), "aura": (.3, .24, .52, .4), "horo": (.43, .38, .63, .55), "num": (.3, .17, .48, .3)}
 
 
 def built():
@@ -251,3 +251,18 @@ def test_only_posters_come_while_the_room_idles():
     assert 'bub.addEventListener("click", () => { if (mode === "tour") next(); });' in g   # a tap on the ghost's words goes on
     b = (ROOT / "scripts" / "build_frontend.py").read_text(encoding="utf-8")
     assert '(*CHAMBER_DIRS, "static/img/tarot2")' in b                                  # the preview serves the deck's list (no 404)
+
+
+def test_numerology_at_the_armillary_sphere():
+    n = (CH / "num2.js").read_text(encoding="utf-8")
+    assert 'B.api("GET", "/api/numerology")' in n and 'steps: ["date", "number", "meaning"]' in n
+    assert 'err.code === "needs_birth_date"' in n and "B.showOnboarding({ canClose: true })" in n      # she asks, the app's date sheet
+    assert "c.clip()" in n and "SPH.r * aw" in n                                                      # the orbit trails stay in the sphere
+    assert "big.textContent = r.life_path" in n and "S.openScroll(out, { reward: again ? null : r.reward })" in n   # digits in HTML; the reward once
+    app = (ROOT / "frontend" / "app.html").read_text(encoding="utf-8")
+    assert "needDateNote, block, bullets, showOnboarding };" in app and 'id="obLater"' in app and '$("#obLater").hidden = !canClose;' in app
+    j = scene("num")
+    s, h = j["sphere"], j["heart"]
+    assert (h["x"] - s["x"]) ** 2 + ((h["y"] - s["y"]) * 1280 / 720) ** 2 < s["r"] ** 2                  # the heart is inside the rings
+    assert (j["year"]["x"] - s["x"]) ** 2 + ((j["year"]["y"] - s["y"]) * 1280 / 720) ** 2 < s["r"] ** 2
+    assert j["slip"]["y"] > s["y"] + s["r"] * 720 / 1280                                               # the slip lies under the sphere
