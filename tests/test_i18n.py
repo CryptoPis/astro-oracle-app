@@ -189,3 +189,13 @@ def test_boot_and_switch_use_the_rule():
     assert not re.search(r'aria-label="[A-Z][a-z]+', src.split("<script")[0]), "a hardcoded English aria-label in the markup"
     # a switch marks itself pending until the server has it, and re-renders the gift (built from the texts, not data-i18n)
     assert 'store.set("astro.langPending", S.lang); applyI18n(); paintBacks(); syncDrawBtn(); renderGift();' in src
+
+
+def test_profile_says_what_the_app_is():
+    """One short line on the profile, in every language: for entertainment and self-reflection, not advice."""
+    app = (Path(__file__).resolve().parent.parent / "frontend" / "app.html").read_text(encoding="utf-8")
+    prof = app[app.index('id="v-profile"'):app.index('id="v-chamber"')]
+    assert '<p class="muted about-line" data-i18n="aboutLine"></p>' in prof
+    lines = re.findall(r'aboutLine:"([^"]+)"', app)
+    assert len(lines) == 3 and "For entertainment and self-reflection, not a prediction or advice." in lines
+    assert all(10 < len(x) < 110 for x in lines)
