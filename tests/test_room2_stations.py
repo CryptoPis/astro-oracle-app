@@ -285,7 +285,6 @@ def test_the_dome_reads_the_sign_on_the_ring():
     assert 'const PERIODS = ["day", "week", "month"];' in h and 'steps: ["period", "reading"]' in h
     assert "B.renderHoro(out, r)" in h and "s.planet_of_day" in h and "s.retrograde" in h
     app = (ROOT / "frontend" / "app.html").read_text(encoding="utf-8")
-    assert 'strip.querySelectorAll(".sign")' in app   # the app lets any sign be read: so does the ring
     j = scene("horo")
     assert set(j["signs"]) == {"aries", "taurus", "gemini", "cancer", "leo", "virgo", "libra", "scorpio", "sagittarius", "capricorn", "aquarius", "pisces"}
     pts = list(j["signs"].values())

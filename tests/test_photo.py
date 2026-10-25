@@ -105,16 +105,20 @@ def test_fit_size():
 
 
 def test_photo_practices_offer_camera_and_gallery():
+    """The room's photo parchment (station2.js: the mirror, the cup): the camera and the gallery, both plain
+    <input type=file accept=image/*> (they work inside Telegram), the camera's with capture facing the right way, the
+    gallery's never forced to the camera; the live camera only where the WebView has it, else the phone's own."""
     s = APP.read_text(encoding="utf-8")
-    flow = s[s.index("function setupPhoto(kind)"):s.index("function auraView(a)")]
-    for k in ('t("takePhoto")', 't("fromGallery")', 't("retake")', 't("usePhoto")', 't("photoPrivacy")'):
-        assert k in flow, k
-    assert 'face: ["user", "camHintFace"] }' in flow and "palm" not in flow and 'cup: ["environment", "camHintCup"]' in flow
-    assert 'camIn.setAttribute("capture", MODES[mode][0])' in flow   # the fallback opens the phone's camera, facing the right way
-    assert "galIn" in flow and "galIn.setAttribute" not in flow       # the gallery never forces the camera
-    assert "if (!Cam.supported()) return native();" in flow and "await prepPhoto(file)" in flow
-    cam = s[s.index("const Cam = (() => {"):s.index("function setupPhoto(kind)")]
+    st = (ROOT / "static" / "chamber" / "station2.js").read_text(encoding="utf-8")
+    flow = st[st.index("function photoParch("):st.index("for (const i of [camIn, galIn]) i.addEventListener(")]
+    assert 'for (const i of [camIn, galIn]) { i.type = "file"; i.accept = "image/*"; i.hidden = true; }' in flow
+    assert 'camIn.setAttribute("capture", facing);' in flow and "galIn.setAttribute" not in flow
+    assert "if (!B.Cam || !B.Cam.supported()) return native();" in flow and "await B.prepPhoto(file)" in flow
+    assert '{ facing: "user", shape: "face"' in (ROOT / "static" / "chamber" / "aura2.js").read_text(encoding="utf-8")
+    cam = s[s.index("const Cam = (() => {"):]
+    cam = cam[:cam.index("\n})();") + 6]
     assert '["NotAllowedError", "SecurityError", "PermissionDeniedError"].includes(e.name)' in cam and 't(denied ? "camDenied" : "camFail")' in cam
     assert "if (document.hidden) stop()" in cam and "stream.getTracks().forEach((tr) => tr.stop())" in cam
+    assert "const watch = setTimeout(" in cam and "clearTimeout(watch)" in cam   # a WebView that never answers: the way out after 6 s
     assert "if (S.camOpen) Cam.close();" in s   # Telegram's Back closes the camera first
     assert 'id="camVideo" playsinline muted autoplay' in s   # iOS plays the preview inline

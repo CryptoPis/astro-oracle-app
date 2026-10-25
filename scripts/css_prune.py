@@ -4,6 +4,7 @@ markup uses any more is reported, or removed with --write. Classes and ids insid
 
     python -m scripts.css_prune            # report
     python -m scripts.css_prune --write    # rewrite static/chamber/chamber.css
+    python -m scripts.css_prune --app [--write]   # the same for the app's own <style> in frontend/app.html
 """
 import re
 import sys
@@ -125,7 +126,12 @@ def main():
     src = sources(); live = words(src)
     PREFIXES.update(re.findall(r"([A-Za-z][\w-]*-)(?:[\"']\s*\+|\$\{)", src))
     print("made at run time:", sorted(PREFIXES))
-    css = CSS.read_text(encoding="utf-8")
+    app_mode = "--app" in sys.argv   # the app's own <style> block in frontend/app.html
+    page = (ROOT / "frontend" / "app.html").read_text(encoding="utf-8") if app_mode else None
+    if app_mode:
+        i = page.index("<style>") + len("<style>"); j = page.index("</style>", i); css = page[i:j]
+    else:
+        css = CSS.read_text(encoding="utf-8")
     removed = []
     new = prune(css, live, removed)
     new = drop_keyframes(new, src, removed)
@@ -134,7 +140,10 @@ def main():
         print("-", r[:150])
     print(f"{len(removed)} selectors/rules; {len(css)} -> {len(new)} bytes")
     if "--write" in sys.argv:
-        CSS.write_text(new, encoding="utf-8", newline="")
+        if app_mode:
+            (ROOT / "frontend" / "app.html").write_text(page[:i] + new + page[j:], encoding="utf-8", newline="")
+        else:
+            CSS.write_text(new, encoding="utf-8", newline="")
 
 
 if __name__ == "__main__":
