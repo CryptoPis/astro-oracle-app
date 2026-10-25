@@ -563,7 +563,7 @@ STATIONS2 = {
     "dream": dict(hot={"woman": (.12, .15, .52, .53), "owl": (.79, .39, .98, .58)}, say=dict(x=.02, y=.06, w=.26),
                   book=dict(x=.3, y=.54, w=.66, h=.18)),
     # the full moon over the castle; the black cat on the sill
-    "moon": dict(hot={"woman": (.47, .17, .9, .95), "cat": (.17, .43, .35, .66)}, say=dict(x=.03, y=.06, w=.3),
+    "moon": dict(hot={"woman": (.47, .17, .9, .95), "cat": (.17, .43, .35, .66)}, say=dict(x=.45, y=.005, w=.52),   # her lines: top right, above her head, clear of the moon
                  moon=dict(x=.356, y=.184, r=.062), sky=dict(x=.355, y=.3),    # the phase's name under the moon, clear of her hair
                  # the painted moon's pan through the video ([time s, dx, dy], painting units; measured on its frames
                  # by matching the poster's moon): tonight's shadow and the glow follow it

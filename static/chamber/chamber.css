@@ -604,10 +604,13 @@ html #scroller { border-top-color: rgba(226,189,106,.62); box-shadow: 0 -24px 70
 .t2-dots i.on { background: #f0d28e; transform: scale(1.25); box-shadow: 0 0 6px rgba(255,214,140,.8); }
 .t2-cue { top: calc(var(--cy) + var(--bh) / 2 + 100px); font: italic 500 .84rem/1.2 var(--oracle); letter-spacing: .06em; color: rgba(240,210,142,.82); }
 .t2-cue.on { transition-delay: 900ms; }
-/* her lines: a whisper, one short line at a time, from a blur into focus; the older fades before a third */
-.t2-say { position: absolute; z-index: 3; margin: 0; pointer-events: none; display: grid; gap: .12em; font: italic 400 .8rem/1.4 var(--oracle); letter-spacing: .02em;
-  color: rgba(239,223,192,.84); text-wrap: balance; text-shadow: 0 0 8px rgba(0,0,0,.95), 0 0 18px rgba(0,0,0,.8), 0 0 26px rgba(255,180,100,.16); }
-.t2-line { display: block; animation: t2-line 1.2s var(--ease) both; }
+/* her lines: a whisper, one short line at a time, from a blur into focus; the older fades before a third. Readable
+   over any frame (the moon, a candle): 1rem, upright, full colour, each line on a soft dark glow (no box edge) that
+   keeps it at 4.5:1 or better even over white */
+.t2-say { position: absolute; z-index: 3; margin: 0; pointer-events: none; display: grid; gap: .3em; font: 400 1rem/1.36 var(--oracle); letter-spacing: .015em;
+  color: #f7ecd6; text-wrap: balance; text-shadow: 0 1px 2px rgba(0,0,0,.95), 0 0 10px rgba(0,0,0,.85), 0 0 24px rgba(0,0,0,.6); }
+.t2-line { display: block; width: fit-content; max-width: 100%; margin-left: -.4em; padding: .04em .4em .1em; border-radius: .8em;
+  background: rgba(9,6,13,.66); box-shadow: 0 0 10px 5px rgba(9,6,13,.66); animation: t2-line 1.2s var(--ease) both; }
 .t2-line.off { animation: t2-lineoff 500ms var(--ease) forwards; }
 @keyframes t2-line { from { opacity: 0; filter: blur(6px); transform: translate3d(0, 3px, 0); } to { opacity: 1; filter: blur(0); transform: none; } }
 @keyframes t2-lineoff { from { opacity: 1; filter: blur(0); } to { opacity: 0; filter: blur(4px); } }

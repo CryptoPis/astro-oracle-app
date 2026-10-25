@@ -252,6 +252,22 @@ def test_the_moon_picture_is_tonights_phase():
     assert got["nocode"] == {"f": 0.2, "waxing": False, "kind": "crescent"}
 
 
+def test_whispers_are_readable_over_the_video():
+    """Her lines: at least 1rem, upright, full colour, a soft dark backing (alpha >= .6: 4.5:1 or better over white);
+    the moon window's lines sit clear of the moon."""
+    css = (CH / "chamber.css").read_text(encoding="utf-8")
+    say = re.search(r"\.t2-say \{([^}]*)\}", css).group(1)
+    line = re.search(r"\.t2-line \{([^}]*)\}", css).group(1)
+    font = re.search(r"font: ([^;]*);", say).group(1)
+    assert "italic" not in font and float(re.search(r"([\d.]+)rem", font).group(1)) >= 1
+    assert re.search(r"(?<!-)color: #[0-9a-f]{6};", say)                     # opaque, no alpha
+    assert "opacity" not in say and "opacity" not in line
+    back = re.search(r"background: rgba\(\d+,\d+,\d+,([\d.]+)\)", line)
+    assert back and float(back.group(1)) >= .6 and "box-shadow" in line     # soft edges, not a box
+    j = scene("moon")
+    assert j["say"]["x"] > j["moon"]["x"] + j["moon"]["r"] + .02
+
+
 def test_the_mirror_shows_the_colours_in_its_glass():
     a = (CH / "aura2.js").read_text(encoding="utf-8")
     assert 'B.api("POST", "/api/vision/aura", fd)' in a and "blob = null;   // used once, then dropped" in a
