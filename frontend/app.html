@@ -1113,7 +1113,7 @@ const I18N = {
     nat_harmonious:"ხელსაყრელი", nat_challenging:"რთული", nat_blend:"ძლიერი", retroNow:"რეტროგრადული:",
     personalHint:"მიუთითე დაბადების თარიღი, დრო და ქალაქი და ჰოროსკოპი შენს ნატალურ რუკაზე აეწყობა.",
     housesHint:"დაბადების დრო და ქალაქიც თუ მიუთითე, ჰოროსკოპი სახლებსაც გაითვალისწინებს.", energyWhy:"დღის მთავარი ტრანზიტი", dayOf:"დღის პლანეტა",
-    soundLabel:"ხმა", soundOff:"გამორთული", soundOn:"ჩართული", musicLabel:"მუსიკა", sfxLabel:"ეფექტები", ghostLabel:"მეგზური სული", 
+    soundLabel:"ხმა", soundOff:"გამორთული", soundOn:"ჩართული", musicLabel:"მუსიკა", sfxLabel:"ეფექტები", ghostLabel:"მედეას ყორანი", 
     ab_sun:"მზ", ab_moon:"მთ", ab_mars:"მა", ab_mercury:"მე", ab_jupiter:"იუ", ab_venus:"ვე", ab_saturn:"სა", ab_rahu:"რა", ab_ketu:"კე",
     birthData:"დაბადების მონაცემები", birthTime:"დაბადების დრო (არასავალდებულო)", birthCity:"დაბადების ქალაქი (არასავალდებულო)", birthCityPh:"მაგ. თბილისი",
     birthHint:"დრო და ქალაქი კუნდლისთვის გვჭირდება: ლაგნასა და სახლებს ზუსტად ისინი განსაზღვრავს.",
@@ -1205,7 +1205,7 @@ const I18N = {
     nat_harmonious:"supportive", nat_challenging:"challenging", nat_blend:"intense", retroNow:"Retrograde:",
     personalHint:"Add your birth date, time and city, and your horoscope will be built on your own natal chart.",
     housesHint:"Add your birth time and city as well, and the reading will include the houses.", energyWhy:"Today's main transit", dayOf:"Planet of the day",
-    soundLabel:"Sound", soundOff:"Off", soundOn:"On", musicLabel:"Music", sfxLabel:"Effects", ghostLabel:"Guide spirit", 
+    soundLabel:"Sound", soundOff:"Off", soundOn:"On", musicLabel:"Music", sfxLabel:"Effects", ghostLabel:"Medea's raven", 
     ab_sun:"Su", ab_moon:"Mo", ab_mars:"Ma", ab_mercury:"Me", ab_jupiter:"Ju", ab_venus:"Ve", ab_saturn:"Sa", ab_rahu:"Ra", ab_ketu:"Ke",
     birthData:"Birth details", birthTime:"Birth time (optional)", birthCity:"Birth city (optional)", birthCityPh:"e.g. Tbilisi",
     birthHint:"Time and city are used for your kundli: they fix the lagna and the houses.",
@@ -1297,7 +1297,7 @@ const I18N = {
     nat_harmonious:"благоприятный", nat_challenging:"напряжённый", nat_blend:"сильный", retroNow:"Ретроградные:",
     personalHint:"Укажи дату, время и город рождения, и гороскоп будет построен по твоей натальной карте.",
     housesHint:"Укажи также время и город рождения, чтобы учесть дома.", energyWhy:"Главный транзит дня", dayOf:"Планета дня",
-    soundLabel:"Звук", soundOff:"Выкл.", soundOn:"Вкл.", musicLabel:"Музыка", sfxLabel:"Эффекты", ghostLabel:"Дух-проводник", 
+    soundLabel:"Звук", soundOff:"Выкл.", soundOn:"Вкл.", musicLabel:"Музыка", sfxLabel:"Эффекты", ghostLabel:"Ворон Медеи", 
     ab_sun:"Су", ab_moon:"Лу", ab_mars:"Ма", ab_mercury:"Ме", ab_jupiter:"Юп", ab_venus:"Ве", ab_saturn:"Са", ab_rahu:"Ра", ab_ketu:"Ке",
     birthData:"Данные рождения", birthTime:"Время рождения (необязательно)", birthCity:"Город рождения (необязательно)", birthCityPh:"напр. Тбилиси",
     birthHint:"Время и город нужны для кундли: они определяют лагну и дома.",
@@ -2728,7 +2728,7 @@ $("#soundSeg").addEventListener("click", (e) => { const b = e.target.closest("bu
   syncSound(); document.dispatchEvent(new CustomEvent("astro:sound", { detail: b.dataset.sound === "on" })); });
 for (const id of ["#musicSeg", "#sfxSeg"]) $(id).addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; haptic.tap();
   store.set($(id).dataset.key, b.dataset.v); syncSound(); document.dispatchEvent(new CustomEvent("astro:mix")); });
-/* the guide spirit in the Room (chamber/ghost.js): on by default */
+/* the guide raven in the Room (chamber/ghost.js): on by default */
 $("#ghostSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; haptic.tap(); store.set("astro.ghost", b.dataset.v); syncSound();
   document.dispatchEvent(new CustomEvent("astro:ghost", { detail: b.dataset.v === "on" })); });
 $("#copyBtn").addEventListener("click", () => { const inp = $("#refLink");
