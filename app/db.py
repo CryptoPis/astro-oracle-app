@@ -60,6 +60,8 @@ def _add_missing_columns(sync_conn) -> None:
     from sqlalchemy import inspect
     insp = inspect(sync_conn)
     for table, cols in ADDED_COLUMNS.items():
+        if not insp.has_table(table):
+            continue
         have = {c["name"] for c in insp.get_columns(table)}
         for name, ddl in cols.items():
             if name not in have:
