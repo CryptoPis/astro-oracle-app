@@ -395,3 +395,24 @@ def test_rate_limit_logs_nothing_personal(client, monkeypatch, caplog):
         assert client.post("/api/sphere", headers=auth(uid), json={"question": "my secret question"}).status_code == 429
     text = caplog.text
     assert "AI rate limit" in text and str(uid) not in text and "secret" not in text
+
+
+def test_a_cancelled_reading_costs_nothing_and_gives_the_free_use_back(client):
+    """The person closed the app mid-reading (the request is cancelled): no charge, today's free use is back."""
+    from app.db import SessionLocal
+    from app.services import economy
+    uid = person(100)
+
+    async def run(item):
+        async with SessionLocal() as session:
+            try:
+                async with economy.bill(session, uid, item):
+                    await session.commit()
+                    raise asyncio.CancelledError()
+            except asyncio.CancelledError:
+                pass
+            await session.commit()
+            return await economy.free_left(session, uid)
+    assert asyncio.run(run("dream")) == {"sphere": 1, "advisor": 1}
+    assert asyncio.run(run("sphere"))["sphere"] == 1        # the free use was taken, then given back
+    assert balance(uid) == 100 and not ledger(uid, "spend_%") and not economy._inflight
