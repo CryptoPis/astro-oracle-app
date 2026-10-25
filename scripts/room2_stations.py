@@ -17,7 +17,7 @@ import sys
 from playwright.sync_api import sync_playwright
 
 from scripts.chamber_check import ARGS
-from scripts.chamber_videos import TX_WATCH, back, sphere_flow, tap, tarot_flow
+from scripts.room_flows import TX_WATCH, back, sphere_flow, tap, tarot_flow
 from scripts.devserver import DIST, serve
 
 ROOM2 = DIST / "motion" / "room2"

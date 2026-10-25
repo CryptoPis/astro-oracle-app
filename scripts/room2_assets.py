@@ -1,25 +1,20 @@
 """Room v2 (the witch's tower room and the tarot ritual): layers, light, sound and video loops from the art references.
     %LOCALAPPDATA%\\astro-tools\\Scripts\\python -m scripts.room2_assets              # everything
-    %LOCALAPPDATA%\\astro-tools\\Scripts\\python -m scripts.room2_assets room3        # or: room3map, room, roommap, tarot, sphere, audio, video
+    %LOCALAPPDATA%\\astro-tools\\Scripts\\python -m scripts.room2_assets room3        # or: room3map, tarot, sphere, stations, <station>, audio
 Build time only, in a separate tool environment (never an app dependency):
     python -m venv %LOCALAPPDATA%\\astro-tools && %LOCALAPPDATA%\\astro-tools\\Scripts\\pip install numpy pillow opencv-python-headless imageio-ffmpeg
 The originals stay outside the repository (../art-reference, override with ASTRO_ART). Outputs (static/chamber/room2/):
-- room3/room3.webm + .mp4 + plate.webp, room3.json: the wider room (the start screen; video2/room3-loop.mp4.mp4, Kling,
+- room3/room3.webm + .mp4 + plate.webp, room3.json: the wider room (the start screen; video2/room3-loop.mp4, Kling,
   720 x 1280, no mark: a ping-pong under 2 MB), its tap areas ROOM3_HOT, the ball and the ghost's peeks set by hand.
-- room/room.webm (VP9) + room.mp4 (H.264): the first room (kept, unused: a rollback), an AI-animated loop (video2/room2-loop.mp4.mp4): no sound, its
-  marks cropped off (5% of every side, then back to 720 x 1280), the last 0.7 s crossfaded into the first frames (a
-  seamless loop), each under 3 MB; room/plate.webp (+ plate-lq.webp): its first frame, the poster.
-- room.json: the tap areas (ROOM_HOT: boxes set by hand over the first frame, never overlapping, with their glow's
-  shape), the candle flames (small bright warm blobs: the light flickers round them), the cat's eyes, the moon, the ball.
-- tarot/tarot.webm + .mp4 + plate.webp, the same way from the tarot loop (video2/tarot2-loop.mp4.mp4: Medea at her table,
+- tarot/tarot.webm + .mp4 + plate.webp, the same way from the tarot loop (video2/tarot2-loop.mp4: Medea at her table,
   400 x 736 scaled up to 720 wide), but as a ping-pong (forward, then back, eased at both turns: her pose never jumps); tarot.json: her tap areas, the zone of her spoken lines, the velvet's plane (the
   cards lie on it in perspective) and the deck's place.
-- sphere/sphere.webm + .mp4 + plate.webp, the same way (a ping-pong) from the crystal ball loop (video2/sphere-loop.mp4.mp4:
+- sphere/sphere.webm + .mp4 + plate.webp, the same way (a ping-pong) from the crystal ball loop (video2/sphere-loop.mp4:
   Medea behind the glowing ball); sphere.json: her tap areas, the zone of her lines, the ball's circle, the advice's place.
 - audio (static/chamber/audio/): AAC .m4a, loudness-normalised as a phone's speaker plays it (above 250 Hz; the rumble
   under the drone, the fire and the purr cut); the music and the ambience loops seamless (the seam is
-  crossfaded), the music 90-150 s; audio.json lists them. Video (static/chamber/room2/video/): short seamless loops on
-  black, VP9 WebM + H.264 MP4, muted, under 600 KB each. Sources and licences: docs/ASSETS.md.
+  crossfaded), the music 90-150 s; audio.json lists them. Sources and licences: docs/ASSETS.md.
+Sources in ../art-reference/video2 are named <stem>.mp4 (a raw download, <stem>.mp4.mp4, is still found; rename it once).
 """
 import json
 import os
@@ -36,31 +31,9 @@ ART = Path(os.environ.get("ASTRO_ART", ROOT.parent / "art-reference"))
 OUT = ROOT / "static" / "chamber" / "room2"
 AUDIO = ROOT / "static" / "chamber" / "audio"
 
-# the room's tap areas, set by hand over the video loop's first frame (room/plate.webp): id -> (box (x0, y0, x1, y1 in
-# the frame's 0..1 units, never overlapping), the station a tap opens (None: a creature), the rim glow's shape: an
-# "ellipse" in the box or a polygon in the box's own 0..1 units)
 ARCH = [(0, .2), (.18, .05), (.5, 0), (.82, .05), (1, .2), (1, 1), (0, 1)]
-ROOM_HOT = {
-    "horo": ((.31, 0, .77, .11), "horo", "ellipse"),                     # the star dome
-    "raven": ((.78, .045, .97, .13), None, "ellipse"),
-    "moon": ((0, .10, .20, .27), "moon", ARCH),                          # the moon window (the cat sits on its sill)
-    "cat": ((0, .27, .19, .37), None, "ellipse"),
-    "aura": ((.24, .17, .46, .51), "aura", ARCH),                        # the mirror
-    "num": ((.81, .165, 1, .345), "num", "ellipse"),                     # the armillary sphere
-    "dream": ((.73, .35, 1, .50), "dream", [(0, .3), (.15, .08), (1, 0), (1, .55), (.2, .8), (0, .75)]),   # the book on its lectern
-    "sphere": ((.46, .40, .67, .69), "sphere", [(.5, 0), (.85, .1), (.97, .4), (.8, .9), (.5, 1), (.2, .9), (.03, .4), (.15, .1)]),   # the crystal ball on its pedestal
-    "tarot": ((0, .56, .45, .82), "tarot", "ellipse"),                   # the tarot table
-    "coffee": ((.83, .645, 1, .725), "coffee", "ellipse"),               # the coffee cup
-    "advisor": ((.555, .72, .665, .94), "advisor", "ellipse"),           # the black candle
-    "gift": ((.745, .735, 1, 1), "gift", [(.04, .02), (1, 0), (1, 1), (0, 1)]),   # the chest
-    "chart": ((0, .835, .51, 1), "chart", "ellipse"),                    # the scroll on its table
-}
-# flames the detector misses (the black candle's, in its dark surround; the one at the left edge)
-ROOM_FLAMES = [dict(x=.612, y=.734, s=.016), dict(x=.073, y=.5, s=.012)]
-ROOM_EYES = [dict(x=.1666, y=.2958, r=.0016), dict(x=.1814, y=.2958, r=.0016)]   # the cat's eyes (pale gold: set by hand)
-ROOM_SKIP = [(.10, .58, .38, .64)]   # the cards on the tarot table (no flames)
 
-# the wider room (room3, Kling: video2/room3-loop.mp4.mp4, 720 x 1280, no mark): the room2.js default since 2026-10-25;
+# the wider room (room3, Kling: video2/room3-loop.mp4, 720 x 1280, no mark): the room2.js default since 2026-10-25;
 # the old room (room2/room + room.json) stays built and untouched for a rollback (room2.js ROOM). Set by hand over its
 # first frame (room3/plate.webp); a smoke cloud rises from the ball mid-clip and the raven flies off its beam and back
 ROOM3_HOT = {
@@ -86,7 +59,7 @@ ROOM3_SKIP = [(.07, .57, .33, .61), (.76, .29, .84, .36)]   # the cards on the t
 # chest, and in from both screen edges under the bench and the chest: a peek never covers another object
 ROOM3_EXTRA = dict(ball=dict(x=.524, y=.491, r=.07),
                    ghost=dict(peeks=["sphere", "coffee", "tarot", dict(x=.6, y=.985), dict(side="left", y=1.02), dict(side="right", y=1.02)]))
-ROOMS = {"room": (ROOM_HOT, ROOM_FLAMES, ROOM_EYES, ROOM_SKIP), "room3": (ROOM3_HOT, ROOM3_FLAMES, ROOM3_EYES, ROOM3_SKIP)}
+ROOMS = {"room3": (ROOM3_HOT, ROOM3_FLAMES, ROOM3_EYES, ROOM3_SKIP)}
 
 
 def px(box, W, H):
@@ -266,46 +239,6 @@ def audio():
     print(f"audio total {total // 1024} KB")
 
 
-# ───────────────────────── video ─────────────────────────
-V_SRC = ART / "video"
-# name: (source, what it is (seen in sampled frames), output width, start s, loop length s, crop (x0, y0, x1, y1) or None)
-VIDEOS = {
-    "flame": ("43424-436041748_medium.mp4", "candle flame", 96, 2, 4, (.40, .04, .60, .58)),
-    "smoke": ("247797_medium.mp4", "smoke", 480, 4, 6, None),
-    "fog": ("36098-410587726_medium.mp4", "fog", 640, 10, 8, None),
-    "clouds": ("2106-154902020_medium.mp4", "clouds (fog)", 480, 6, 10, None),
-    "dust": ("7955-205810628_medium.mp4", "dust", 540, 3, 6, None),
-}
-# inspected and not used: 7957-205810637 (dust again), 9552-220312331 (dense fog, not on black); istockphoto-*: skipped
-MAX_VIDEO = 600 * 1024
-
-
-def read_frames(src, start, dur, w, crop):
-    import imageio_ffmpeg
-    vf = []
-    if crop:
-        x0, y0, x1, y1 = crop
-        vf.append(f"crop=iw*{x1 - x0}:ih*{y1 - y0}:iw*{x0}:ih*{y0}")
-    vf.append(f"scale={w}:-2:flags=lanczos")
-    gen = imageio_ffmpeg.read_frames(str(src), input_params=["-ss", str(start), "-t", str(dur)], output_params=["-vf", ",".join(vf), "-r", "24"])
-    meta = next(gen)
-    W, H = meta["size"]
-    return [np.frombuffer(f, np.uint8).reshape(H, W, 3).astype(np.float32) for f in gen], (W, H)
-
-
-def grade(fr, name):
-    """On black: the floor crushed to 0, a little contrast; the flame keeps its colour and loses the candle below it."""
-    if name == "flame":
-        h = fr.shape[0]
-        ramp = np.clip((np.arange(h) / h - .86) / .12, 0, 1)[:, None, None]   # the wax at the bottom fades to black
-        fr = fr * (1 - ramp)
-        return np.clip((fr - 18) * 1.08, 0, 255)
-    g = fr.mean(2, keepdims=True)
-    fr = g + (fr - g) * .35   # nearly grey: the room tints it
-    lo, gain = {"smoke": (20, 1.8), "fog": (8, 1.7), "clouds": (20, 1.3), "dust": (10, 2.0)}[name]
-    return np.clip((fr - lo) * gain, 0, 255)
-
-
 def write(frames, size, path, codec, q, fps=24, gop=None):
     import imageio_ffmpeg
     W, H = size
@@ -324,31 +257,6 @@ def write(frames, size, path, codec, q, fps=24, gop=None):
     return path.stat().st_size
 
 
-def video():
-    out = OUT / "video"
-    out.mkdir(parents=True, exist_ok=True)
-    meta = {}
-    for name, (src, what, w, start, dur, crop) in VIDEOS.items():
-        fade = .8
-        frames, size = read_frames(V_SRC / src, start, dur + fade, w, crop)
-        F = int(fade * 24)
-        n = len(frames) - F
-        frames = [grade(f, name) for f in frames]
-        loopd = frames[:n]
-        for i in range(F):   # the tail crossfades into the head: a seamless loop
-            t = (i + .5) / F
-            loopd[i] = frames[i] * t + frames[n + i] * (1 - t)
-        sizes = {}
-        for codec, ext, qs in (("vp9", "webm", (31, 36, 42)), ("h264", "mp4", (21, 25, 29))):
-            for q in qs:
-                sizes[ext] = write(loopd, size, out / f"{name}.{ext}", codec, q)
-                if sizes[ext] <= MAX_VIDEO * (.5 if name == "flame" else 1):
-                    break
-        meta[name] = dict(w=size[0], h=size[1], dur=round(n / 24, 3), what=what)
-        print(f"{name} ({what}): {src} {size} {n / 24:.1f}s webm {sizes['webm'] // 1024} KB, mp4 {sizes['mp4'] // 1024} KB")
-    (OUT / "video.json").write_text(json.dumps(meta, separators=(",", ":")), encoding="utf-8")
-
-
 # ───────────────────────── the room: the living painting (one AI-animated video loop) ─────────────────────────
 # the scenes' videos (AI-animated loops): name -> source, ffmpeg filters (to 720 wide, its shape kept), the crossfade (s),
 # the size cap per file, the loop: "pingpong" (forward, then back; the default: an AI clip's last frame never matches its
@@ -359,11 +267,11 @@ def video():
 #   upscale's smoothness)
 # - the crystal ball (Medea, Google Veo): 720 x 1280 already, no mark; its sound track is dropped (every scene is muted)
 def src2(stem):
-    """A video2 source by its stem: the downloads end in .mp4.mp4, a renamed one in .mp4."""
-    for name in (f"{stem}.mp4.mp4", f"{stem}.mp4"):
+    """A video2 source by its stem: <stem>.mp4 (a raw download still ending in .mp4.mp4 is found too)."""
+    for name in (f"{stem}.mp4", f"{stem}.mp4.mp4"):
         if (ART / "video2" / name).exists():
             return ART / "video2" / name
-    return ART / "video2" / f"{stem}.mp4.mp4"
+    return ART / "video2" / f"{stem}.mp4"
 
 
 # - the stations (Grok, 480 x 832, no mark): upscaled to 720 x 1248 the tarot's way (no AI upscaler in the tool venv:
@@ -375,7 +283,6 @@ UP = "scale=720:-2:flags=lanczos,unsharp=5:5:.55:5:5:0,noise=c0s=3:c0f=t"
 VIDU = "crop=iw*.94:ih*.94:0:0,scale=720:-2:flags=lanczos"
 CAP = int(2.5 * 1024 * 1024)
 SCENE_VIDEOS = {
-    "room": (src2("room2-loop"), "crop=iw*.95:ih*.9:0:ih*.05,scale=720:-2:flags=lanczos", .7, 3 * 1024 * 1024, "crossfade"),
     "room3": (src2("room3-loop"), "scale=720:-2:flags=lanczos", .8, 2 * 1024 * 1024, "pingpong"),   # Kling, 720 x 1280, no mark
     "tarot": (src2("tarot2-loop"), UP, .8, CAP, "pingpong"),
     "sphere": (src2("sphere-loop"), "scale=720:-2:flags=lanczos", .8, CAP, "pingpong"),
@@ -466,11 +373,7 @@ def scene_video(name):
     return dict(file=name, w=size[0], h=size[1], fps=SCENE_FPS, dur=round(n / SCENE_FPS, 3), loop=mode)
 
 
-def room_video():
-    return scene_video("room")
-
-
-def room_map(vid=None, name="room"):
+def room_map(vid=None, name="room3"):
     """<name>.json from the poster: the tap areas (hand-set over the first frame), their glow shapes, the candle flames
     (small bright warm blobs: the light flickers round them), the cat's eyes, the moon and the crystal ball."""
     HOT, FL, EYES, SKIP = ROOMS[name]
@@ -499,10 +402,6 @@ def room_map(vid=None, name="room"):
 
 def load_any(path):
     return np.asarray(Image.open(path).convert("RGB")).astype(np.float32)
-
-
-def room():
-    room_map(room_video())
 
 
 def room3():
@@ -611,14 +510,14 @@ def stations():
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    what = sys.argv[1:] or ["room", "room3", "tarot", "sphere", "stations", "audio", "video"]
+    what = sys.argv[1:] or ["room3", "tarot", "sphere", "stations", "audio"]
     for w in what:
         if w in STATIONS2:
             station(w)
         elif w.endswith("map") and w[:-3] in STATIONS2:
             station(w[:-3], encode=False)
         else:
-            {"room": room, "roommap": room_map, "room3": room3, "room3map": lambda: room_map(name="room3"), "tarot": tarot, "sphere": sphere, "stations": stations, "audio": audio, "video": video}[w]()
+            {"room3": room3, "room3map": lambda: room_map(name="room3"), "tarot": tarot, "sphere": sphere, "stations": stations, "audio": audio}[w]()
 
 
 if __name__ == "__main__":
