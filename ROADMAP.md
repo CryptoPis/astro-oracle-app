@@ -26,7 +26,7 @@
   sub-periods of the current one); the AI reading covers both and refreshes when the antardasha changes.
 
 - Visual pass 3 (2026-10-15, branch `visual-pass-3`): found the cause of flicker and stutter in Telegram Desktop
-  with a Chrome profile (`scripts/perf_probe.py`, `docs/PERF_NOTES.md`): the tilt effect restyled the whole page
+  with a Chrome profile (the notes are in git history): the tilt effect restyled the whole page
   every frame. Now 60 FPS and no long tasks on a 4x slowed CPU (was ~20 FPS). Performance tier (full/lite), one
   scroll container, loops pause while scrolling/hidden/off screen, cold-start splash with retries. New look
   "celestial engraving": gold hairline surfaces, engraved corners and rules, sliding tab lens, staggered view
@@ -88,8 +88,8 @@
   ball, the gift chest, the horoscope (natal wheel + transit beams, read-only `GET /api/horoscope/chart`), the moon
   ritual and the coffee cup; reactions for the mirror, astrolabe, scroll, book and flame. LITE: the same room in
   2.5D for Telegram Desktop and weak phones. Web Audio sound (off by default). Compass list, guided intro, glass
-  panel, Telegram fullscreen/BackButton/haptics. Checks: `scripts/chamber_check.py`; videos
-  `scripts/chamber_videos.py` → `dist/motion/chamber/`; numbers in `docs/PERF_NOTES.md`.
+  panel, Telegram fullscreen/BackButton/haptics. Checks: `scripts/chamber_check.py` (the 3D-era
+  tools and numbers were removed in the 2026-10-25 cleanup; git history keeps them).
 
 - Astro Room v2 (branch `room-v2`, not merged, not deployed; 2026-10-25): the start screen is a living video room
   with the guide spirit (ghost.js) and every practice is one of Medea's scenes, entered by walking into its object
@@ -99,12 +99,19 @@
   (photo, colours in the glass) and the star dome (horoscope on the zodiac ring). Shared frame: `station2.js`;
   videos and maps: `scripts/room2_assets.py`; recordings and the regression (360x780, 412x915, FULL and LITE):
   `scripts/room2_stations.py`. While the room idles only the posters come (about 1 MB); each station's video
-  (about 2 MB) loads when it opens. The night's notes: `docs/NIGHT_REPORT.md`.
+  (about 2 MB) loads when it opens and is let go when you leave.
+- Cleanup (2026-10-25, `room-v2`, tag `backup-before-cleanup` before it): the old 3D room left the runtime (three.js,
+  the engine and its stages, hero models, textures, painted plates, the first room, the video veils; 13 MB) and the
+  old panels left the router; 25 KB of dead room CSS out; one station video at a time; the keyboard never covers a
+  question; the live camera never hangs; no station traps you offline. Inventory and before/after: `docs/CLEANUP_PLAN.md`.
 
 ## Next
-- Astro Room v2: the phone test of the seven new stations (`docs/NIGHT_REPORT.md`), then the owner's go to merge.
-- Oracle chamber: test `?ui=chamber` on a real Android and iPhone (FULL) and in Telegram Desktop (LITE), then the
-  opt-in deploy (`docs/PERF_NOTES.md` has the numbers; the default UI is unchanged).
+- Astro Room v2: the phone test, then the owner's go to merge: the chest hold; the coffee and aura camera and gallery
+  inside Telegram; the keyboard over the advisor, dream and ball parchments (iOS); whisper and caption positions; the
+  advisor's flame and the dream mist; sound levels; reduced motion; room3's framing and taps (the cat, the black candle,
+  the cup); the numerology digits' flight; crowded planets, D1/D9 and the dasha strip; the birth-date sheet from a station.
+- Cleanup, left for the owner: the old panel views' markup in `frontend/app.html` stays hidden because live helpers
+  (the day's energy, the sky, the weekly report) still write into it; a later pass can move them into the scenes.
 - Send `/purge_cache old`, then `/purge_cache old apply` to the bot.
 - Watch "AI calls today" in `/diag` for a few days and tune the caps if needed.
 - Test the personal horoscope, the dignity chips, the planet of the day and a reversed tarot card on a phone.

@@ -1,9 +1,9 @@
 # Astro Room: Telegram Mini App (bot @astrogm2026bot)
 
-FastAPI + aiogram 3 (webhook) + async SQLAlchemy. The bot is a thin entry point; all features live in the Mini App: a candle-lit room
-in which every practice is an object (`static/chamber/`, three.js; a 2.5D light version on weak devices), with the app's views in a glass panel.
-Each station is a painting from the project's art set with its real 3D object in front of it, the camera fitted to the
-painting (`static/chamber/scenes.js`, plates built by `scripts/scene_assets.py`); swiping moves one station.
+FastAPI + aiogram 3 (webhook) + async SQLAlchemy. The bot is a thin entry point; all features live in the Mini App: Medea's
+tower room, a living video painting in which every practice is an object (`static/chamber/`: `main.js`, `room2.js`,
+`living.js`); touching one walks into its own scene (`tarot2.js`, `sphere2.js`, `station2.js` + one module per station).
+Weak devices, Telegram Desktop and Data Saver get the still posters. The profile opens in a glass panel over the room.
 
 ```
 astro-oracle/

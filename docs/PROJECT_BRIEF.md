@@ -7,11 +7,12 @@
 SQLite locally); Groq for AI with automatic model fallback (`openai/gpt-oss-120b`, fast `openai/gpt-oss-20b`, vision
 `qwen/qwen3.8-27b`; Groq retired the Llama models in 2026); astronomy-engine for real planetary positions (no AstroAPI).
 Hosting: Render (render.yaml blueprint) + Neon + cron-job.org (keep-alive and /cron/morning). Guide: `docs/DEPLOY.md`.
-Admin self-check: `/diag` in the bot. Dev checks: `scripts/chamber_check.py` (smoke, overlays over sheets, tarot
-cards above the cloth, memory, `--perf` FPS), `scripts/chamber_stations.py` (every station, screenshots). Frontend:
+Admin self-check: `/diag` in the bot. Dev checks: `scripts/chamber_check.py` (smoke: every station in and out,
+offline, the keyboard, memory), `scripts/room2_stations.py --check` (the regression), `scripts/measure_room.py` (load,
+time to the Room, 20 rounds of every station). Frontend:
 `frontend/app.html` (the panel's views, API client, i18n, demo backend; no framework) + the room in `static/chamber/`
 → `python -m scripts.build_frontend` builds `static/index.html` (served at `/`) and `dist/preview.html` (browser
-preview with demo data; `?tier=lite|full` and `?gfx=high|medium` force a level there, never inside Telegram).
+preview with demo data; `?tier=lite|full` forces a tier there, never inside Telegram).
 
 **Astrology.** Horoscopes for your own sign are personal: natal chart + real transits of the day/week/month
 (astronomy-engine, tropical), ranked and explained from a knowledge base (`app/astro_kb/`) built from public-
@@ -50,30 +51,26 @@ staggered fade-up, the oracle's words surface like ink. Art: practice icons, zod
 SVG in one style (fine gold line art, thin rings, star dots, violet glow); only the tarot deck uses paintings. No
 text, letters or digits are ever baked into an image (the app is multilingual): every inscription is HTML/CSS/SVG.
 Fonts: Jost/Manrope (UI), Noto Sans Georgian, Cormorant for the oracle's voice (upright in Georgian: Georgian has no
-true italic). Measurements: `docs/PERF_NOTES.md`. Tarot: full 22-card deck. Art style and prompts:
+true italic). Measurements: `docs/CLEANUP_PLAN.md`. Tarot: full 22-card deck. Art style and prompts:
 `docs/ART_PROMPTS.md`. Third-party assets and licences: `docs/ASSETS.md`.
 
-**Astro Room: the room is the only interface (branch `astro-room-1`, 2026-10-22).** A candle-lit astrologer's room in
-which every practice is an object you touch (tarot table, crystal ball, moon window, the oracle's candle, book of
-dreams, astrolabe, star-chart scroll, aura mirror, coffee cup, gift chest; the star dome above); the compass lists
-every practice. The classic interface (home screen, tab bar, rails) is gone, and so are the Interface and Graphics
-choices: the tier is automatic only, weak devices silently get the light room, and a room that cannot load at all
-leaves the splash with a message and a reload button. Code: `static/chamber/*.js` (ES modules) + three.js 0.160.0
-vendored in `static/vendor/`; `frontend/app.html` hands the room a bridge (`bridge()`) and a few events (`astro:sky`,
-`astro:energy`, `astro:busy`, `astro:vision`, `astro:compat`). The glass-and-gold panel shows the app's own views, so
-API, auth, i18n, economy and AI are shared. The room's overlays (dome labels, stage chips) live in the room's own
-layer and step back under any sheet. Reflections: `reflect.js` renders the room into cube maps (the metals, the
-glaze, the aura mirror's glass); candle glints on the hero objects. FULL tier: procedural WebGL room (no image files,
-no text in the art), interactive stages for tarot (shuffle, fan, draw by hand, flip; reversed lands upside down),
-the sphere (wipe the mist), the chest (coins fly to the counter), the 3D horoscope under the dome (natal wheel,
-transit beams; data from the read-only `GET /api/horoscope/chart`), the moon ritual (candles light step by step)
-and the coffee cup (swirl, turn over, photo). LITE tier (Telegram Desktop, weak phones, no fast WebGL, reduced
-motion): the same room in 2.5D layers, all features through the panel. Sound: Web Audio only, off by default.
-Checks: `scripts/chamber_check.py` (smoke, memory, FPS), videos `scripts/chamber_videos.py`.
+**Astro Room v2: the room is the only interface (branch `room-v2`).** A living video painting of Medea's tower room
+(room3: a muted ping-pong loop over its first frame; `room2.js` + `living.js`) with a guide spirit (`ghost.js`). Every
+practice is one of Medea's scenes, entered by walking into its object: the tarot table (`tarot2.js`), the crystal ball
+(`sphere2.js`) and nine more on one shared frame (`station2.js`: the chest, the coffee cup, the black candle, the dream
+book, the moon window, the aura mirror, the star dome, the armillary sphere, the star chart). The list of practices
+opens the same scenes; the profile opens in the glass panel over the Room; if the Room cannot load, the list is the
+way in. FULL plays the videos; LITE (Telegram Desktop, weak phones, reduced motion, no fast WebGL) and Data Saver show
+the still posters. A station's video loads when it opens and is let go when you leave (one at a time). No three.js,
+no text inside any image. `frontend/app.html` hands the room a bridge (`bridge()`): API, auth, i18n, economy, AI and
+their render helpers are shared. Sound: Web Audio, one AudioContext, asleep while the app is hidden. Videos, posters
+and tap maps: `scripts/room2_assets.py`. The old 3D room (three.js, stages, hero models) was removed on 2026-10-25
+(tag `backup-before-cleanup` keeps it; `docs/CLEANUP_PLAN.md`).
 
-**Photo practices (aura: selfie or palm; coffee: the cup).** "Take photo" opens an in-app live camera with a gold
-guide frame where the browser and Telegram allow it, else the phone's own camera (`<input capture>`); "From gallery"
-opens the gallery. Then a preview (Use photo / Retake); the photo is turned upright (EXIF), scaled to 1280 px and
+**Photo practices (aura: a selfie, the face must show; coffee: the cup with its grounds).** "Take photo" opens an
+in-app live camera with a gold guide frame where the WebView allows it (if it never answers, after 6 s the phone's own
+camera, `<input capture>`), else the phone's own camera; "From gallery" opens the gallery. The photo goes straight to
+Medea; a photo that does not fit is refused (no coins, the quota returned). The photo is turned upright (EXIF), scaled to 1280 px and
 compressed on the phone, re-encoded in memory on the server, sent to the vision model and never stored (tested).
 
 **Status / next.** See `ROADMAP.md` (done, next, parked mining, ideas inbox: voice, monetization with Telegram Stars,
