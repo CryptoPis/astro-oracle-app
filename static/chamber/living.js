@@ -58,8 +58,13 @@ export function tilt(B, onTilt) {
   return () => stop();
 }
 
+/* one video decodes at a time (a weak phone): a painting whose video starts playing pauses the others' videos; they
+   play again when it lets go (its scene hides, or its video goes) */
+const paintings = new Set();
+
 /* lazy: a station made while the room idles downloads only its json and poster; its video is made (and downloaded) on
-   its first show(), over the poster that is already there (the video fades in on its first played frame) */
+   its first show(), or a little earlier on warm() (the finger on its object in the room), over the poster that is
+   already there (the video fades in on its first presented frame) */
 export function createLiving({ B, V, name, life, host, conn = "ok", camera = true, lazy = false }) {   // camera: false = no drift, no breath (things laid over the scene stay put on it)
   const el = B.el, url = (f) => new URL(`./room2/${f}?v=${V}`, import.meta.url).href;
   const root = el("div", "lv"); root.dataset.life = life; root.setAttribute("aria-hidden", "true");
@@ -80,6 +85,12 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
   let ext = null, vig = null, vA = 0;   // a video scene: the extension above and below, the vignette, the drift's reach
   const imgs = new Map(), draws = [], ticks = [];
   let dpr = 1, g2 = null, flames = [], motes = [], running = false, raf = 0, t0 = performance.now(), visible = false, shown = false;
+  let painted = false, warmed = false, yielded = false;   // painted: the poster decoded and laid out (no video before it)
+  const me = {
+    yield() { if (base && !base.paused) { base.pause(); yielded = true; } },
+    resume() { if (yielded) { yielded = false; if (running) playVideos(true); } },
+  };
+  paintings.add(me);
   const S = { light: sprite([[0, "rgba(255,176,92,.9)"], [.25, "rgba(255,140,60,.38)"], [1, "rgba(255,120,40,0)"]]),
     violet: sprite([[0, "rgba(206,150,255,.85)"], [.4, "rgba(150,90,240,.3)"], [1, "rgba(120,60,220,0)"]]),
     cold: sprite([[0, "rgba(220,230,255,.8)"], [.35, "rgba(170,190,255,.22)"], [1, "rgba(150,170,255,0)"]]),
@@ -107,6 +118,9 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     layout();
     await (plate.decode ? plate.decode() : new Promise((res, rej) => { plate.onload = res; plate.onerror = rej; }));
     art.classList.add("loaded"); drawExt();
+    /* the video only now, a frame after the poster is on screen: on a slow link its bytes never compete with the
+       poster, the json or the modules (perf report fix 2); the poster stays until the video's first frame is shown */
+    requestAnimationFrame(() => { painted = true; baseVideo(wantVideo()); if (running) playVideos(true); });
     return true;
   }).catch((e) => { console.warn("living painting", name, e); return false; });
 
@@ -152,15 +166,19 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
       flip: Math.random() < .5, v: i % 2, k: 1, layer: f.layer, g: f.layer ? (J.layers.find((l) => l.id === f.layer) || {}).group || "plate" : "plate" }));
     const n = level === "full" ? 34 : level === "lite" ? 10 : 0;
     motes = Array.from({ length: n }, () => ({ x: .08 + Math.random() * .84, y: .2 + Math.random() * .75, ph: Math.random() * 6.3, sp: .004 + Math.random() * .006, r: .6 + Math.random() * 1.2 }));
-    baseVideo(level === "full" && conn !== "save" && !B.reduced && (!lazy || shown));
+    baseVideo(wantVideo());
     if (running) playVideos(true);
   }
-  /* the video painting over its poster: shown from its first played frame (the poster is that frame), gone on LITE */
+  function wantVideo() { return painted && life === "full" && conn !== "save" && !B.reduced && (!lazy || shown || warmed); }
+  /* the video painting over its poster: shown from its first presented frame (the poster is that frame: no flash, no
+     jump), gone on LITE */
   function baseVideo(on) {
-    if (!J.video || !!base === on) return;
-    if (!on) { release(base); base = null; return; }
-    base = video(`${name}/${J.video.file}`, ""); base.className = "lv-base";
-    base.addEventListener("playing", () => base && base.classList.add("on"), { once: true });
+    if (!J || !J.video || !!base === on) return;
+    if (!on) { release(base); base = null; yielded = false; for (const o of paintings) if (o !== me) o.resume(); return; }
+    const v = base = video(`${name}/${J.video.file}`, ""); v.className = "lv-base";
+    const on1 = () => { if (base === v) v.classList.add("on"); };
+    v.addEventListener("playing", () => (v.requestVideoFrameCallback ? v.requestVideoFrameCallback(on1) : on1()), { once: true });
+    v.addEventListener("playing", () => { if (base === v) for (const o of paintings) if (o !== me) o.yield(); });
     base.addEventListener("error", () => baseVideo(false), true);   // a source failed: the poster stays
     plate.after(base);
   }
@@ -177,7 +195,9 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     v.append(w, m); return v;
   }
   function playVideos(on) {
-    for (const v of base ? [base] : []) { if (on) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } else v.pause(); }
+    if (!base) return;
+    if (on) { yielded = false; const p = base.play(); if (p && p.catch) p.catch(() => {}); }
+    else { base.pause(); for (const o of paintings) if (o !== me) o.resume(); }
   }
 
   /* ── the tilt: the gyroscope when it speaks, else a slow drift ── */
@@ -270,8 +290,12 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
       if (!hit) return J.hotspots.find((h) => x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) || null;   // boxes (a video scene)
       const i = hit.a[Math.floor(y * hit.h) * hit.w + Math.floor(x * hit.w)] - 1; return i >= 0 ? J.hotspots[i] || null : null;
     },
-    show() { visible = true; if (lazy && !shown) { shown = true; if (J) baseVideo(life === "full" && conn !== "save" && !B.reduced); } layout(); run(true); },
-    hide() { visible = false; run(false); if (lazy && shown) { shown = false; if (J) baseVideo(false); } },   // a station: its video goes (comes again on show)
-    dispose() { run(false); removeEventListener("resize", layout); document.removeEventListener("visibilitychange", onVis); if (base) release(base); root.remove(); },
+    show() { visible = true; if (lazy && !shown) { shown = true; warmed = false; baseVideo(wantVideo()); } layout(); run(true); },
+    hide() { visible = false; run(false); if (lazy && shown) { shown = false; baseVideo(false); } },   // a station: its video goes (comes again on show)
+    /* a lazy station, before its show(): the finger is down on its object in the room (the glow), so its video starts
+       downloading now (not played: only the room's video decodes); cool(): the tap was not completed, it goes again */
+    warm() { if (lazy && !shown && !warmed) { warmed = true; baseVideo(wantVideo()); } },
+    cool() { if (warmed && !shown) { warmed = false; baseVideo(false); } },
+    dispose() { run(false); removeEventListener("resize", layout); document.removeEventListener("visibilitychange", onVis); paintings.delete(me); if (base) release(base); root.remove(); },
   };
 }

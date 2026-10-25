@@ -44,16 +44,22 @@ export async function preload(B) {
     const poster = u(`${ROOM_NAME}/${j.plate}`);
     const l = document.createElement("link"); l.rel = "preload"; l.as = "image"; l.href = poster; document.head.append(l);
     if (j.video && chooseTier(B).tier === "full" && BG.connection(navigator.connection) !== "save" && !B.reduced) {
-      const v = document.createElement("video"); v.muted = true; v.preload = "auto"; v.setAttribute("muted", "");
-      for (const [ext, type] of [["webm", 'video/webm; codecs="vp9"'], ["mp4", "video/mp4"]]) {
-        const s = document.createElement("source"); s.src = u(`${ROOM_NAME}/${j.video.file}.${ext}`); s.type = type; v.append(s); }
-      v.load(); warmVideo = v;
+      /* the video's bytes only once the poster has arrived (perf report fix 2): they never compete with it */
+      const img = new Image(); img.src = poster;
+      const go = () => {
+        if (warmVideo === false) return;   // the Room already has its own video
+        const v = document.createElement("video"); v.muted = true; v.preload = "auto"; v.setAttribute("muted", "");
+        for (const [ext, type] of [["webm", 'video/webm; codecs="vp9"'], ["mp4", "video/mp4"]]) {
+          const s = document.createElement("source"); s.src = u(`${ROOM_NAME}/${j.video.file}.${ext}`); s.type = type; v.append(s); }
+        v.load(); warmVideo = v;
+      };
+      if (img.complete) go(); else { img.onload = img.onerror = go; }
     }
     return poster;
   } catch (e) { console.warn("room preload", e); return null; }
 }
 function dropWarmVideo() {   // the Room's own video has the bytes now: the warm-up one goes, decoder and buffers with it
-  const v = warmVideo; warmVideo = null; if (!v) return;
+  const v = warmVideo; warmVideo = false; if (!v) return;
   try { v.querySelectorAll("source").forEach((s) => s.remove()); v.removeAttribute("src"); v.load(); } catch {}
 }
 
@@ -123,7 +129,7 @@ export async function start(B) {
   /* the guide spirit (ghost.js) lives in the room only, and shows itself only when nothing else is over the room */
   const canGhost = () => state.room && !state.tarot && !state.sphere && !state.scene && !state.panel && !state.stage && !state.compass && !state.intro && !B.S.sheetOpen && !B.S.onboarding;
   const roomP = Promise.all([load("room2"), load("living"), load("ghost")])
-    .then(([RV, L, G]) => RV.createRoom2({ root, B, T, V, L, G, life: lifeLevel(), conn, onPick: pickFromRoom, onMenu: () => openCompass(), sound, canGhost }))
+    .then(([RV, L, G]) => RV.createRoom2({ root, B, T, V, L, G, life: lifeLevel(), conn, onPick: pickFromRoom, onWarm: (id) => warmScene(id, true), onCool: (id) => { if (!busyPick(id)) warmScene(id, false); }, onMenu: () => openCompass(), sound, canGhost }))
     .catch((e) => { console.warn("room view", e); return null; });
   let rview = null;
 
@@ -161,6 +167,10 @@ export async function start(B) {
   }
   /* a tap in the Room: the camera walks into the object (room2.js), then its station opens as from the compass; the
      tarot table opens the tarot ritual */
+  /* the finger is down on a station's object in the Room: its video starts downloading (living.warm); not completed: it goes */
+  const sceneOf = (id) => (id === "tarot" ? tarot2 : id === "sphere" ? sphere2 : scenes[id]);
+  const busyPick = (id) => state.tarot && id === "tarot" || state.sphere && id === "sphere" || state.scene === id;
+  function warmScene(id, on) { const s = sceneOf(id); if (s && s.living) s.living[on ? "warm" : "cool"](); }
   function pickFromRoom(id) {
     if (id === "tarot") return openTarot();   // the Room stays under her scene until it has faded in
     if (id === "sphere") return openSphere();

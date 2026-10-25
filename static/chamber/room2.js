@@ -21,7 +21,7 @@ const SVG = "http://www.w3.org/2000/svg";
 const HOLD_MS = 520;
 const SCENES = new Set(["tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura", "horo", "num", "chart"]);   // Medea's own scenes: the walk crossfades straight into them
 
-export function createRoom2({ root, B, T, V, L, G, life, conn, onPick, onMenu, sound, canGhost = () => true }) {
+export function createRoom2({ root, B, T, V, L, G, life, conn, onPick, onMenu, sound, canGhost = () => true, onWarm = () => {}, onCool = () => {} }) {
   const el = B.el;
   const rv = el("div", "r2"); rv.id = "chRoom"; rv.hidden = true;
   root.querySelector(".ch-stage").after(rv);
@@ -86,13 +86,14 @@ export function createRoom2({ root, B, T, V, L, G, life, conn, onPick, onMenu, s
     if (busy) return; const p = lv.toArt(e.clientX, e.clientY), h = lv.hitAt(p.x, p.y);
     down = { h, x: e.clientX, y: e.clientY, held: false }; if (!h) return;
     rim(h, true); try { touch.setPointerCapture(e.pointerId); } catch {}
+    if (h.station) onWarm(h.station);   // the glow starts: the station's video starts downloading (cancelled if the tap is not completed)
     holdT = setTimeout(() => { if (down && down.h === h) { down.held = true; B.haptic.soft && B.haptic.soft(); showName(h); } }, HOLD_MS);
   });
-  touch.addEventListener("pointermove", (e) => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) { clearTimeout(holdT); rim(down.h, false); down = null; } });
+  touch.addEventListener("pointermove", (e) => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) { clearTimeout(holdT); rim(down.h, false); if (down.h.station) onCool(down.h.station); down = null; } });
   const up = (e, cancel) => {
     clearTimeout(holdT); const d = down; down = null; if (!d || !d.h) return;
     setTimeout(() => rim(d.h, false), d.held ? 900 : 260);
-    if (!cancel && !d.held) tap(d.h);
+    if (!cancel && !d.held) tap(d.h); else if (d.h.station) onCool(d.h.station);
   };
   touch.addEventListener("pointerup", (e) => up(e, false)); touch.addEventListener("pointercancel", (e) => up(e, true));
   touch.addEventListener("contextmenu", (e) => e.preventDefault());
