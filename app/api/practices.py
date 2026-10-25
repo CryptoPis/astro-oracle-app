@@ -8,6 +8,7 @@ from app.ai import prompts as P
 from app.ai.provider import get_ai
 from app.core import astro
 from app.core import sphere as sphere_core
+from app.api.limits import ai_rate_limit
 from app.db import get_session
 from app.models import Reading, User
 from app.security import current_user
@@ -17,7 +18,7 @@ from app.services.content import cached_ai
 router = APIRouter(prefix="/api", tags=["practices"])
 
 
-@router.get("/numerology")
+@router.get("/numerology", dependencies=[Depends(ai_rate_limit)])
 async def numerology(user: User = Depends(current_user), session: AsyncSession = Depends(get_session)):
     if not user.birth_date:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, {"code": "needs_birth_date"})
@@ -55,7 +56,7 @@ class SphereRequest(BaseModel):
     question: str | None = Field(None, max_length=200)
 
 
-@router.post("/sphere")
+@router.post("/sphere", dependencies=[Depends(ai_rate_limit)])
 async def sphere(body: SphereRequest, user: User = Depends(current_user), session: AsyncSession = Depends(get_session)):
     if not await economy.bump_counter(session, user.telegram_id, "use:sphere", 50):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, {"code": "daily_quota"})

@@ -7,6 +7,7 @@ from app.ai.provider import AIError, get_ai
 from app.api.common import TarotDrawRequest, quota_exceeded
 from app.config import get_settings
 from app.core import astro, tarot
+from app.api.limits import ai_rate_limit
 from app.db import get_session
 from app.models import Reading, User
 from app.security import current_user
@@ -26,7 +27,7 @@ async def _todays_daily(session: AsyncSession, user_id: int) -> Reading | None:
         Reading.day == economy.today_utc()).order_by(Reading.id.desc()).limit(1))
 
 
-@router.post("/draw")
+@router.post("/draw", dependencies=[Depends(ai_rate_limit)])
 async def draw(body: TarotDrawRequest, user: User = Depends(current_user),
                session: AsyncSession = Depends(get_session)):
     uid = user.telegram_id

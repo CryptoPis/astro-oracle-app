@@ -363,3 +363,35 @@ def test_an_old_paid_referral_is_never_paid_again(client):
     sql("UPDATE referrals SET rewarded=TRUE WHERE invitee_id=:u", u=friend)   # as the start-up step leaves old rows
     assert client.get("/api/moon/ritual", headers=auth(friend)).status_code == 200
     assert balance(inviter) == 0 and balance(friend) == 0
+
+
+def test_rate_limit_per_minute_and_daily_total(client, monkeypatch):
+    from app.api import limits
+    from app.config import get_settings
+    uid = person(500)
+    monkeypatch.setattr(get_settings(), "ai_rate_per_minute", 2)
+    ask = lambda: client.post("/api/sphere", headers=auth(uid), json={"question": "Yes?"})
+    assert ask().status_code == 200 and ask().status_code == 200
+    r = ask()
+    assert r.status_code == 429 and r.json()["detail"]["code"] == "slow_down" and r.json()["detail"]["retry_after"] >= 1
+    assert balance(uid) == 495   # the refused call costs nothing (one free, one paid 5)
+    limits._recent.pop(uid, None)   # a minute later
+    monkeypatch.setattr(get_settings(), "ai_rate_per_minute", 1000)
+    monkeypatch.setattr(get_settings(), "ai_daily_total", 3)
+    assert ask().status_code == 200
+    r = ask()
+    assert r.status_code == 429 and r.json()["detail"]["code"] == "daily_quota"
+    assert client.post("/api/dreams/analyze", headers=auth(uid), json={"text": "A long dream about doors"}).status_code == 429
+    assert balance(uid) == 490
+    assert client.get("/api/user/wallet", headers=auth(uid)).status_code == 200   # the rest of the app still works
+
+
+def test_rate_limit_logs_nothing_personal(client, monkeypatch, caplog):
+    import logging
+    from app.config import get_settings
+    uid = person(100)
+    monkeypatch.setattr(get_settings(), "ai_rate_per_minute", 0)
+    with caplog.at_level(logging.INFO, logger="app.api.limits"):
+        assert client.post("/api/sphere", headers=auth(uid), json={"question": "my secret question"}).status_code == 429
+    text = caplog.text
+    assert "AI rate limit" in text and str(uid) not in text and "secret" not in text

@@ -7,6 +7,7 @@ from app.ai import prompts as P
 from app.ai.provider import get_ai
 from app.api.common import quota_exceeded
 from app.core.chart import Place, chart_summary, compute_chart
+from app.api.limits import ai_rate_limit
 from app.db import get_session
 from app.models import Reading, User
 from app.security import current_user
@@ -30,7 +31,7 @@ async def resolve_place(session: AsyncSession, user: User) -> Place | None:
     return Place(user.birth_city, user.birth_lat, user.birth_lon, user.birth_tz or "UTC")
 
 
-@router.get("/kundli")
+@router.get("/kundli", dependencies=[Depends(ai_rate_limit)])
 async def kundli(user: User = Depends(current_user), session: AsyncSession = Depends(get_session)):
     if not user.birth_date:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, {"code": "needs_birth_date"})

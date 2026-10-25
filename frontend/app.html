@@ -1049,7 +1049,7 @@ const I18N = {
     obTitle:"როდის დაიბადე?", obSub:"თარიღით გავიგებთ შენს ზოდიაქოს ნიშანს და ბედისწერის რიცხვს.", continue:"გაგრძელება",
     badDate:"მიუთითე სწორი თარიღი.", element:"სტიქია",
     fire:"ცეცხლი", earth:"მიწა", air:"ჰაერი", water:"წყალი",
-    e_ai:"ვარსკვლავები ახლა ბინდშია. სცადე ცოტა ხანში.", e_quota:"დღის ლიმიტი ამოიწურა. ხვალ ისევ სცადე.",
+    e_slow:"ნუ ჩქარობ. სანთლებს ცოტა დრო მიეცი და ისევ სცადე.", e_ai:"ვარსკვლავები ახლა ბინდშია. სცადე ცოტა ხანში.", e_quota:"დღის ლიმიტი ამოიწურა. ხვალ ისევ სცადე.",
     e_auth:"სესია ამოიწურა. დახურე და თავიდან გახსენი აპლიკაცია.", e_net:"კავშირი ვერ დამყარდა. შეამოწმე ინტერნეტი.", e_generic:"რაღაც ვერ გამოვიდა. სცადე თავიდან.",
     a_horoscope_day:"დღის ჰოროსკოპი", a_horoscope_week:"კვირის ჰოროსკოპი", a_horoscope_month:"თვის ჰოროსკოპი", a_tarot:"ტარო", a_dream:"სიზმრის ახსნა",
     a_daily:"დღის საჩუქარი", a_ref:"მეგობრის მოწვევა (მისი პირველი მკითხაობის შემდეგ)", a_share:"მკითხაობის გაზიარება სთორიში", a_q_profile:"სრული პროფილი (თარიღი, დრო, ქალაქი)", a_q_channel:"არხის გამოწერა",
@@ -1141,7 +1141,7 @@ const I18N = {
     share:"Share", copy:"Copy", copied:"Link copied", earnTitle:"How to earn $AST", perDay:"{n}× a day",
     obTitle:"When were you born?", obSub:"Your birth date tells us your zodiac sign and life path number.", continue:"Continue",
     badDate:"Enter a valid date.", element:"Element", fire:"Fire", earth:"Earth", air:"Air", water:"Water",
-    e_ai:"The stars are clouded right now. Try again in a moment.", e_quota:"Daily limit reached. Try again tomorrow.",
+    e_slow:"Not so fast. Let the candles settle, then try again.", e_ai:"The stars are clouded right now. Try again in a moment.", e_quota:"Daily limit reached. Try again tomorrow.",
     e_auth:"Session expired. Close and reopen the app.", e_net:"No connection. Check your internet.", e_generic:"Something went wrong. Try again.",
     a_horoscope_day:"Daily horoscope", a_horoscope_week:"Weekly horoscope", a_horoscope_month:"Monthly horoscope", a_tarot:"Tarot", a_dream:"Dream reading",
     a_daily:"Daily gift", a_ref:"Invite a friend (after their first reading)", a_share:"Share a reading to your story", a_q_profile:"Complete profile (date, time, city)", a_q_channel:"Join the channel",
@@ -1233,7 +1233,7 @@ const I18N = {
     share:"Поделиться", copy:"Копировать", copied:"Ссылка скопирована", earnTitle:"Как заработать $AST", perDay:"{n} раз в день",
     obTitle:"Когда ты родился?", obSub:"По дате рождения мы узнаем твой знак зодиака и число судьбы.", continue:"Продолжить",
     badDate:"Укажи правильную дату.", element:"Стихия", fire:"Огонь", earth:"Земля", air:"Воздух", water:"Вода",
-    e_ai:"Звёзды сейчас скрыты облаками. Попробуй чуть позже.", e_quota:"Дневной лимит исчерпан. Попробуй завтра.",
+    e_slow:"Не так быстро. Дай свечам успокоиться и попробуй снова.", e_ai:"Звёзды сейчас скрыты облаками. Попробуй чуть позже.", e_quota:"Дневной лимит исчерпан. Попробуй завтра.",
     e_auth:"Сессия истекла. Закрой и снова открой приложение.", e_net:"Нет соединения. Проверь интернет.", e_generic:"Что-то пошло не так. Попробуй снова.",
     a_horoscope_day:"Гороскоп на день", a_horoscope_week:"Гороскоп на неделю", a_horoscope_month:"Гороскоп на месяц", a_tarot:"Таро", a_dream:"Толкование сна",
     a_daily:"Подарок дня", a_ref:"Пригласить друга (после его первого гадания)", a_share:"Поделиться гаданием в сторис", a_q_profile:"Полный профиль (дата, время, город)", a_q_channel:"Подписка на канал",
@@ -1626,7 +1626,7 @@ const Wallet = {
     const price = w.prices[item], bal = (S.user && S.user.coins) || 0; return { price, short: bal < price, missing: Math.max(0, price - bal) }; },
 };
 
-function errText(e) { return e.code === "ai_unavailable" ? t("e_ai") : e.code === "daily_quota" ? t("e_quota")
+function errText(e) { return e.code === "ai_unavailable" ? t("e_ai") : e.code === "daily_quota" ? t("e_quota") : e.code === "slow_down" || e.code === "in_progress" ? t("e_slow")
   : e.code === "bad_photo" ? t("e_photo") : e.code === "too_large" ? t("e_large") : e.code === "needs_birth_date" ? t("needDate")
   : e.status === 401 ? t("e_auth") : e.code === "network" ? t("e_net") : t("e_generic"); }
 

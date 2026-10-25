@@ -11,6 +11,7 @@ from app.ai import prompts as P
 from app.ai.provider import AIError, get_ai
 from app.api.common import quota_exceeded, sign_info
 from app.core import astro
+from app.api.limits import ai_rate_limit
 from app.db import get_session
 from app.models import Reading, User
 from app.security import current_user
@@ -26,7 +27,7 @@ def _need_birth(user: User) -> None:
 
 
 # ───────────────────────── Moon ritual ─────────────────────────
-@router.get("/moon/ritual")
+@router.get("/moon/ritual", dependencies=[Depends(ai_rate_limit)])
 async def moon_ritual(user: User = Depends(current_user), session: AsyncSession = Depends(get_session)):
     day = economy.today_utc()
     moon_en, moon = astro.moon_phase("en"), astro.moon_phase(user.lang)
@@ -68,7 +69,7 @@ class CompatRequest(BaseModel):
         return v
 
 
-@router.post("/compatibility")
+@router.post("/compatibility", dependencies=[Depends(ai_rate_limit)])
 async def compatibility(body: CompatRequest, user: User = Depends(current_user), session: AsyncSession = Depends(get_session)):
     _need_birth(user)
     me, other = astro.zodiac_sign(user.birth_date), astro.zodiac_sign(body.partner_birth_date)
@@ -105,7 +106,7 @@ class AdvisorRequest(BaseModel):
     history: list[ChatTurn] = Field(default_factory=list, max_length=8)
 
 
-@router.post("/advisor")
+@router.post("/advisor", dependencies=[Depends(ai_rate_limit)])
 async def advisor(body: AdvisorRequest, user: User = Depends(current_user), session: AsyncSession = Depends(get_session)):
     uid = user.telegram_id
     async with economy.bill(session, uid, "advisor") as b:   # one free question a day, then a price
@@ -159,7 +160,7 @@ def prepare_image(raw: bytes) -> bytes:
     return out.getvalue()
 
 
-@router.post("/vision/{kind}")
+@router.post("/vision/{kind}", dependencies=[Depends(ai_rate_limit)])
 async def vision(kind: Literal["aura", "coffee"], file: UploadFile = File(...), user: User = Depends(current_user),
                  session: AsyncSession = Depends(get_session)):
     raw = await file.read(MAX_UPLOAD + 1)

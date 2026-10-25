@@ -6,6 +6,7 @@ from app.ai import prompts as P
 from app.ai.provider import AIError, get_ai
 from app.api.common import DreamRequest, quota_exceeded
 from app.core import astro
+from app.api.limits import ai_rate_limit
 from app.db import get_session
 from app.models import DreamEntry, User
 from app.security import current_user
@@ -18,7 +19,7 @@ def _out(e: DreamEntry) -> dict:
     return {"id": e.id, "text": e.dream_text, "created_at": e.created_at.isoformat() + "Z", **e.analysis}
 
 
-@router.post("/analyze")
+@router.post("/analyze", dependencies=[Depends(ai_rate_limit)])
 async def analyze(body: DreamRequest, user: User = Depends(current_user),
                   session: AsyncSession = Depends(get_session)):
     uid = user.telegram_id

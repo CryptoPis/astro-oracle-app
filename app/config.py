@@ -74,6 +74,9 @@ class Settings(BaseSettings):
 
     # The paid economy's kill switch: false = every reading is free (no charge, no 402), nothing else changes.
     economy_charging: bool = True
+    # Anti-abuse on the AI readings, per person: calls a minute and a hard daily total (each reading also has its cap)
+    ai_rate_per_minute: int = 8
+    ai_daily_total: int = 80
     # The channel of the "join the channel" quest, e.g. @medea_room (empty = no such quest). The bot must be an
     # admin there to check membership.
     quest_channel: str = ""
