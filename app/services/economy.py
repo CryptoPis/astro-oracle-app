@@ -10,11 +10,13 @@ Rules (docs/ECONOMY_PROPOSAL.md, approved):
   quests and sharing to a story once a day.
 - Every balance change writes a coin_transactions row; claims are single conditional UPDATEs (no double claims).
 """
+import contextvars
 import hashlib
 import logging
 import random
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -53,8 +55,58 @@ AI_DAILY_CAPS = {"tarot": 10, "dream": 10, "advisor": 15, "horoscope": 40, "visi
 ONCE_DAY = date(2000, 1, 1)   # the "day" of one-time action_counters rows (quests): the unique key blocks a second claim
 
 
+# ── the day ──
+# "Today" is the person's own calendar day: during a request the server sets their timezone (use_timezone, called by
+# security.current_user) and every day boundary (the card of the day, the day's horoscope, the free daily uses, the chest,
+# the streak) follows it. Background jobs have no person and use UTC. The name is historic: tests and call sites use it.
+_day_tz: contextvars.ContextVar[ZoneInfo | None] = contextvars.ContextVar("day_tz", default=None)
+CLAIM_GAP_HOURS = 20          # a chest cannot be opened again sooner than this after the last one, whatever the clock says
+TZ_CHANGE_DAYS = 7            # a person's timezone can change once in this many days
+
+
+def _now_utc() -> datetime:
+    return datetime.now(timezone.utc)   # the one clock the day logic reads (tests move it)
+
+
+def utcnow() -> datetime:
+    """Naive UTC, like the database's timestamps."""
+    return _now_utc().replace(tzinfo=None)
+
+
+def valid_timezone(name: str | None) -> str | None:
+    """An IANA name the server knows ('Asia/Tbilisi'), else None. Never raises on garbage."""
+    if not name or len(name) > 64 or not all(c.isalnum() or c in "_+-/" for c in name):
+        return None
+    try:
+        ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError, OSError):
+        return None
+    return name
+
+
+def use_timezone(name: str | None) -> None:
+    """Makes today_utc() follow this timezone for the rest of the request (UTC when unknown)."""
+    _day_tz.set(ZoneInfo(name) if valid_timezone(name) else None)
+
+
 def today_utc() -> date:
-    return datetime.now(timezone.utc).date()
+    return _now_utc().astimezone(_day_tz.get() or timezone.utc).date()
+
+
+def propose_timezone(user: User, name: str | None) -> bool:
+    """The client reports its timezone with every request. The first one is taken; a different one replaces it only if the
+    last change was at least TZ_CHANGE_DAYS ago (changing it to chase a new "day" is the farming this prevents).
+    Returns True if the user row changed (the caller commits)."""
+    name = valid_timezone(name)
+    if name is None or name == user.tz:
+        return False
+    now = utcnow()
+    if user.tz is not None:
+        if user.tz_changed_at is not None and now - user.tz_changed_at < timedelta(days=TZ_CHANGE_DAYS):
+            return False
+        user.tz_changed_at = now
+    user.tz = name
+    return True
 
 
 def _insert(session: AsyncSession):
@@ -291,12 +343,14 @@ async def claim_daily(session: AsyncSession, user_id: int) -> dict | None:
     last = await session.scalar(select(User.last_daily_claim).where(User.telegram_id == user_id))
     use_freeze = last == two_days_ago and not await freeze_used_this_week(session, user_id, today)
     continues = [yesterday, two_days_ago] if use_freeze else [yesterday]
+    now = utcnow()
     res = await session.execute(
         update(User)
         .where(User.telegram_id == user_id,
-               or_(User.last_daily_claim.is_(None), User.last_daily_claim < today))
+               or_(User.last_daily_claim.is_(None), User.last_daily_claim < today),
+               or_(User.last_daily_claim_at.is_(None), User.last_daily_claim_at <= now - timedelta(hours=CLAIM_GAP_HOURS)))
         .values(streak=case((User.last_daily_claim.in_(continues), User.streak + 1), else_=1),
-                last_daily_claim=today))
+                last_daily_claim=today, last_daily_claim_at=now))
     if res.rowcount != 1:
         return None
     if use_freeze:
@@ -315,7 +369,9 @@ async def claim_daily(session: AsyncSession, user_id: int) -> dict | None:
 
 
 def daily_available(user: User) -> bool:
-    return user.last_daily_claim is None or user.last_daily_claim < today_utc()
+    new_day = user.last_daily_claim is None or user.last_daily_claim < today_utc()
+    rested = user.last_daily_claim_at is None or utcnow() - user.last_daily_claim_at >= timedelta(hours=CLAIM_GAP_HOURS)
+    return new_day and rested
 
 
 async def streak_state(session: AsyncSession, user: User) -> dict:

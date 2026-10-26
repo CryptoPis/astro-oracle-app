@@ -226,16 +226,18 @@ def test_chest_and_streak_bonuses(client, monkeypatch):
     from app.services import economy
     uid = person(0)
     monkeypatch.setattr(economy, "chest_roll", lambda: 12)
-    start = economy.today_utc()
+    start, now0 = economy.today_utc(), economy.utcnow()
     got = {}
     for i in range(7):
         monkeypatch.setattr(economy, "today_utc", lambda d=start + timedelta(days=i): d)
+        monkeypatch.setattr(economy, "utcnow", lambda d=now0 + timedelta(days=i): d)
         got[i + 1] = client.post("/api/user/daily-reward", headers=auth(uid)).json()["reward"]
         assert client.post("/api/user/daily-reward", headers=auth(uid)).status_code == 409   # once a day
     assert [got[d]["coins_earned"] for d in range(1, 8)] == [12, 12, 22, 12, 12, 12, 37]
     assert got[3]["streak_bonus"] == 10 and got[7]["streak_bonus"] == 25
     sql("UPDATE users SET streak=29 WHERE telegram_id=:u", u=uid)
     monkeypatch.setattr(economy, "today_utc", lambda: start + timedelta(days=7))
+    monkeypatch.setattr(economy, "utcnow", lambda: now0 + timedelta(days=7))
     assert client.post("/api/user/daily-reward", headers=auth(uid)).json()["reward"]["coins_earned"] == 12 + 75
     assert balance(uid) == 12 * 8 + 10 + 25 + 75
 

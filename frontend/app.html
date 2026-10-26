@@ -1588,6 +1588,7 @@ async function realApi(method, path, body, timeout = 45000) {
   const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), timeout);
   let res;
   const form = body instanceof FormData, headers = { Authorization: `tma ${tg.initData}` };
+  try { const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; if (tz) headers["X-Timezone"] = tz; } catch {}   // the server's "day" is the person's own
   if (!form) headers["Content-Type"] = "application/json";
   try { res = await fetch(path, { method, signal: ctrl.signal, headers, body: body === undefined ? undefined : form ? body : JSON.stringify(body) }); }
   catch { throw new ApiError(0, "network"); } finally { clearTimeout(timer); }

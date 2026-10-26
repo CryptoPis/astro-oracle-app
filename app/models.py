@@ -40,6 +40,10 @@ class User(Base):
     astro_coins: Mapped[int] = mapped_column(Integer, default=0)
     streak: Mapped[int] = mapped_column(Integer, default=0)
     last_daily_claim: Mapped[date | None] = mapped_column(Date)
+    last_daily_claim_at: Mapped[datetime | None] = mapped_column(DateTime)   # when (UTC): the 20-hour gap between chests
+    # the person's IANA timezone (their "day" starts at its midnight); sent by the app, changeable once a week
+    tz: Mapped[str | None] = mapped_column(String(64))
+    tz_changed_at: Mapped[datetime | None] = mapped_column(DateTime)
 
     referred_by: Mapped[int | None] = mapped_column(BigInteger)
     is_blocked: Mapped[bool] = mapped_column(default=False)

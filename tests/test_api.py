@@ -506,7 +506,7 @@ def test_streak_freeze(client):
     def set_claim(days_ago, streak):
         async def fn(s):
             await s.execute(update(User).where(User.telegram_id == uid)
-                            .values(last_daily_claim=today_utc() - timedelta(days=days_ago), streak=streak))
+                            .values(last_daily_claim=today_utc() - timedelta(days=days_ago), last_daily_claim_at=None, streak=streak))
         _db(fn)
 
     set_claim(2, 5)   # missed yesterday

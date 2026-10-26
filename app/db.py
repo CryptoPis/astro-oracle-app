@@ -53,7 +53,8 @@ async def init_models() -> None:
 
 # Columns added after a table already existed in production: create_all never alters a table, so each is added here
 # once (idempotent: only when missing). Works on SQLite and PostgreSQL.
-ADDED_COLUMNS = {"users": {"lang_chosen": "BOOLEAN NOT NULL DEFAULT FALSE"},
+ADDED_COLUMNS = {"users": {"lang_chosen": "BOOLEAN NOT NULL DEFAULT FALSE",
+                           "last_daily_claim_at": "TIMESTAMP", "tz": "VARCHAR(64)", "tz_changed_at": "TIMESTAMP"},
                  # referrals made before the paid economy were paid at join: TRUE, so they are never paid twice
                  "referrals": {"rewarded": "BOOLEAN NOT NULL DEFAULT TRUE"}}
 

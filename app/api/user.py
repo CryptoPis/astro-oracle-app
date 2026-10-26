@@ -1,11 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.common import ProfileUpdate
 from app.core import astro
 from app.db import get_session
 from app.models import User
-from app.security import InitData, current_user, require_init_data
+from app.security import InitData, apply_timezone, current_user, require_init_data
 from app.api.wallet import wallet
 from app.services import economy
 from app.services.users import profile_payload, upsert_user
@@ -15,11 +15,12 @@ user_router = APIRouter(prefix="/api/user", tags=["user"])
 
 
 @auth_router.post("/verify")
-async def verify(init: InitData = Depends(require_init_data),
+async def verify(request: Request, init: InitData = Depends(require_init_data),
                  session: AsyncSession = Depends(get_session)):
     """Call once on app start. Validates initData, creates or updates the user,
     and applies a referral from `startapp=ref_<id>` on first launch."""
     user, flags = await upsert_user(session, init, with_referral=True)
+    await apply_timezone(request, user, session)
     await session.commit()
     if user.is_blocked:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "account blocked")

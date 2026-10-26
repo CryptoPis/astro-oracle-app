@@ -131,4 +131,14 @@ async def current_user(request: Request, init: InitData = Depends(require_init_d
     if user.is_blocked:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "account blocked")
     request.state.lang = user.lang   # lets error handlers answer in the person's language
+    await apply_timezone(request, user, session)
     return user
+
+
+async def apply_timezone(request: Request, user: User, session: AsyncSession) -> None:
+    """The app sends its IANA timezone in X-Timezone; the server validates and stores it (changes limited, see
+    economy.propose_timezone) and makes the rest of the request use the person's day."""
+    from app.services import economy  # avoid import cycle
+    if economy.propose_timezone(user, request.headers.get("X-Timezone")):
+        await session.commit()
+    economy.use_timezone(user.tz)
