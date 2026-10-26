@@ -1610,12 +1610,22 @@ async function realApi(method, path, body, timeout = 45000) {
   return data;
 }
 
+/* GUARD: while a reading is being made (the AI answers, the coins move once it is good) closing the app asks first, so a
+   swipe or a tap on X cannot lose a reading the person is waiting for. The picker keeps its own confirmation. */
+const READING_PATH = /^\/api\/(advisor|compatibility|dreams\/analyze|tarot\/draw|vision\/|kundli|numerology|sphere|moon\/ritual|horoscope)/;
+const Guard = {
+  n: 0,
+  on(path) { if (!READING_PATH.test(path)) return false; if (++this.n === 1) { try { tg.enableClosingConfirmation(); } catch {} } return true; },
+  off() { this.n = Math.max(0, this.n - 1); if (this.n === 0 && !S.langPick) { try { tg.disableClosingConfirmation(); } catch {} } },
+};
+/* /GUARD */
 async function api(method, path, body, timeout) {
   document.dispatchEvent(new CustomEvent("astro:busy", { detail: { path, on: true } }));   // the room reacts while the oracle thinks
+  const guarded = Guard.on(path);
   let data;
   try { if (S.demo && S.offline) throw new ApiError(0, "network");   // demo only: the checks make the network fail
     data = S.demo ? await Demo.handle(method, path, body) : await realApi(method, path, body, timeout); }
-  finally { document.dispatchEvent(new CustomEvent("astro:busy", { detail: { path, on: false } })); }
+  finally { if (guarded) Guard.off(); document.dispatchEvent(new CustomEvent("astro:busy", { detail: { path, on: false } })); }
   if (data && data.user) S.user = data.user;
   const r = data && data.reward;
   if (r && typeof r.balance === "number") { setCoins(r.balance, r.coins_earned > 0); if (r.coins_earned > 0) rewardToast(r.coins_earned); }
@@ -2833,7 +2843,9 @@ const Resume = (() => {
 function goBack() { if (S.langPick) return; if (S.camOpen) Cam.close(); else if (S.sheetOpen) Sheet.close(); else if (S.onBack && S.onBack()) return; else go("home"); }
 async function boot() {
   S.demo = !(tg && tg.initData);
-  if (tg) { try { tg.ready(); tg.expand(); tg.setHeaderColor("#0d0a24"); tg.setBackgroundColor("#0d0a24"); tg.setBottomBarColor && tg.setBottomBarColor("#0d0a24"); tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch {} }
+  /* the app has one dark palette of its own (no light theme): Telegram's bars take it, and again if the theme changes */
+  const paintBars = () => { try { tg.setHeaderColor("#0d0a24"); tg.setBackgroundColor("#0d0a24"); tg.setBottomBarColor && tg.setBottomBarColor("#0d0a24"); } catch {} };
+  if (tg) { try { tg.ready(); tg.expand(); tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch {} paintBars(); try { tg.onEvent("themeChanged", paintBars); } catch {} }
   const tgLang = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code;
   S.lang = pickLang(store.get("astro.lang"), store.get("astro.langPending"), null, tgLang).lang;
   applyI18n(); paintBacks();

@@ -13,6 +13,7 @@ from aiogram import Bot
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from sqlalchemy import select
 
+from app.bot.delivery import send_safely, set_push_blocked
 from app.bot.handlers import open_app_kb
 from app.config import get_settings
 from app.core import astro
@@ -43,8 +44,9 @@ async def send_morning_horoscopes(bot: Bot) -> None:
         langs = set((await session.scalars(select(User.lang).distinct())).all()) or {DEFAULT_LANG}
         await warm_cache(session, {l for l in langs if l in LANGUAGES}, day)
         users = (await session.execute(select(User.telegram_id, User.lang, User.birth_date)
-                                       .where(User.birth_date.is_not(None), User.is_blocked.is_(False)))).all()
-        sent = 0
+                                       .where(User.birth_date.is_not(None), User.is_blocked.is_(False),
+                                              User.push_blocked.is_(False)))).all()
+        sent, gone = 0, []
         for uid, lang, bdate in users:
             sign = astro.zodiac_sign(bdate)
             try:
@@ -55,13 +57,13 @@ async def send_morning_horoscopes(bot: Bot) -> None:
             text = (f"<b>{pick(HEADER, lang)}</b>\n"
                     f"{astro.SIGN_EMOJI[sign]} <b>{html.escape(astro.SIGN_NAMES[sign][lang])}</b>\n\n"
                     f"<i>{html.escape(h['title'])}</i>\n{html.escape(h['summary'])}")
-            try:
-                await bot.send_message(uid, text, reply_markup=open_app_kb(lang))
-                sent += 1
-            except Exception:
-                pass  # user blocked the bot, etc.
+            outcome = await send_safely(bot, uid, text, reply_markup=open_app_kb(lang))
+            sent += outcome == "sent"
+            if outcome == "blocked":   # blocked the bot: not tried again until they write to it
+                gone.append(uid)
             await asyncio.sleep(0.05)
-    log.info("morning push sent to %s users", sent)
+    await set_push_blocked(gone, True)
+    log.info("morning push: %s sent, %s blocked the bot", sent, len(gone))
 
 
 def start_scheduler(bot: Bot) -> AsyncIOScheduler | None:

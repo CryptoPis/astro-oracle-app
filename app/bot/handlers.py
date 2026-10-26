@@ -7,9 +7,10 @@ import html
 from aiogram import Bot, Dispatcher, F, Router
 from aiogram.client.default import DefaultBotProperties
 from aiogram.filters import Command, CommandObject, CommandStart
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message, WebAppInfo
+from aiogram.types import ChatMemberUpdated, InlineKeyboardButton, InlineKeyboardMarkup, Message, WebAppInfo
 from sqlalchemy import func, select
 
+from app.bot.delivery import send_safely, set_push_blocked
 from app.config import get_settings
 from app.db import SessionLocal
 from app.i18n import pick
@@ -40,6 +41,7 @@ def is_admin(m: Message) -> bool:
 async def cmd_start(message: Message, command: CommandObject):
     async with SessionLocal() as session:
         user, is_new = await get_or_create(session, message.from_user.model_dump())
+        user.push_blocked = False   # writing to the bot means it can message them again
         if is_new:  # legacy links: t.me/astrogm2026bot?start=<inviter_id>
             await apply_referral(session, user, parse_ref(command.args))
         await session.commit()
@@ -61,17 +63,28 @@ async def cmd_broadcast(message: Message, command: CommandObject, bot: Bot):
     if not text:
         return await message.answer("Usage: /send your text")
     async with SessionLocal() as s:
-        ids = (await s.scalars(select(User.telegram_id).where(User.is_blocked.is_(False)))).all()
+        ids = (await s.scalars(select(User.telegram_id).where(User.is_blocked.is_(False), User.push_blocked.is_(False)))).all()
     ok = fail = 0
+    gone: list[int] = []
     status = await message.answer(f"⏳ Sending to {len(ids)}…")
     for uid in ids:
-        try:
-            await bot.send_message(uid, html.escape(text))
-            ok += 1
-        except Exception:
-            fail += 1
+        outcome = await send_safely(bot, uid, html.escape(text))
+        ok += outcome == "sent"
+        fail += outcome != "sent"
+        if outcome == "blocked":
+            gone.append(uid)
         await asyncio.sleep(0.05)  # stay under Telegram's ~30 msg/s limit
-    await status.edit_text(f"✅ Sent: <b>{ok}</b>\n❌ Failed/blocked: <b>{fail}</b>")
+    await set_push_blocked(gone, True)
+    await status.edit_text(f"✅ Sent: <b>{ok}</b>\n❌ Failed/blocked: <b>{fail}</b> (blocked the bot: {len(gone)}, skipped from now on)")
+
+
+@router.my_chat_member()
+async def on_my_chat_member(event: ChatMemberUpdated):
+    """The person blocks or unblocks the bot in their private chat: remember it, so pushes skip them."""
+    if event.chat.type != "private":
+        return
+    from app.bot.delivery import set_push_blocked
+    await set_push_blocked([event.chat.id], event.new_chat_member.status in ("kicked", "left"))
 
 
 @router.message(Command("purge_cache"), F.func(is_admin))

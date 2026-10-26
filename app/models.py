@@ -47,6 +47,8 @@ class User(Base):
 
     referred_by: Mapped[int | None] = mapped_column(BigInteger)
     is_blocked: Mapped[bool] = mapped_column(default=False)
+    # True once Telegram said the person blocked the bot or left the chat: no pushes until they write to the bot again
+    push_blocked: Mapped[bool] = mapped_column(default=False, server_default=false())
 
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     last_seen_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
