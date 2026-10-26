@@ -59,6 +59,23 @@ export function needCoins({ B, T, host, play }) {
     try { await B.api("POST", `/api/quests/${id}/claim`); await B.Wallet.refresh(); render(); }
     catch (e) { b.disabled = false; B.toast(e.code === "not_ready" ? T(id === "channel" ? "x2_nc_notyet" : "x2_nc_fillFirst") : B.errText(e)); }
   }
+  /* a pack: the server makes the invoice (it alone knows the price), Telegram's payment sheet opens, and when it says paid
+     the wallet is read until the coins show (the bot credits them a moment after the payment) */
+  async function buy(k, b) {
+    if (b.disabled) return; b.disabled = true; B.haptic.tap();
+    try {
+      const open = B.tg && B.tg.openInvoice ? (l, cb) => B.tg.openInvoice(l, cb) : B.S.demo ? (l, cb) => cb("paid") : null;   // the demo "pays" at once
+      if (!open) throw new Error("no invoice support");
+      const inv = await B.api("POST", "/api/stars/invoice", { pack: k.id }), before = (B.Wallet.w && B.Wallet.w.balance) || 0;
+      open(inv.link, async (status) => {
+        b.disabled = false;
+        if (status === "paid") { B.haptic.ok(); B.toast(T("x2_nc_paid"));
+          for (let i = 0; i < 8; i++) { await new Promise((r) => setTimeout(r, 1500)); await B.Wallet.refresh(); if ((B.Wallet.w.balance || 0) > before) break; }
+          if (sec.classList.contains("on")) render(); }
+        else if (status === "failed") B.toast(T("x2_nc_payFail"));
+      });
+    } catch (e) { b.disabled = false; B.toast(T("x2_nc_payFail")); }
+  }
   function render() {
     const w = B.Wallet.w, earn = w.earn || {}, bal = (B.S.user && B.S.user.coins) || 0, price = need.price || 0, missing = Math.max(0, price - bal);
     const ink = el("div", "ch-parch ch-ink x2-need-ink");
@@ -76,10 +93,16 @@ export function needCoins({ B, T, host, play }) {
     }
     if (earn.share) ul.append(row(T("x2_nc_share"), `+${earn.share.reward}`, earn.share.available ? null : doneMark()));
     ink.append(ul);
-    const soon = w.soon || {}, packs = el("div", "x2-packs");
+    const soon = w.soon || {}, packs = el("div", "x2-packs"), st = w.stars || {};
     ink.append(el("h4", "x2-need-h", T("x2_nc_packs")), packs);
-    for (const k of soon.packs || []) { const pk = el("span", "x2-pack"); pk.innerHTML = ICON.coin; pk.append(el("b", null, String(k.coins)), el("small", null, `${k.stars} ★`)); packs.append(pk); }
-    packs.append(el("i", "x2-soon", T("x2_soon")));
+    if (st.enabled && (st.packs || []).length) {   // STARS_ENABLED on the server: the packs are real buttons
+      for (const k of st.packs) { const pk = el("button", "x2-pack x2-buy"); pk.type = "button"; pk.innerHTML = ICON.coin;
+        pk.append(el("b", null, String(k.coins)), el("small", null, `${k.stars} ★`)); pk.setAttribute("aria-label", T("x2_nc_buy", { coins: k.coins, stars: k.stars }));
+        pk.addEventListener("click", () => buy(k, pk)); packs.append(pk); }
+    } else {   // off: "coming soon" and nothing to press
+      for (const k of soon.packs || []) { const pk = el("span", "x2-pack"); pk.innerHTML = ICON.coin; pk.append(el("b", null, String(k.coins)), el("small", null, `${k.stars} ★`)); packs.append(pk); }
+      packs.append(el("i", "x2-soon", T("x2_soon")));
+    }
     if (soon.circle) { const c = soon.circle, cp = el("div", "x2-circle");
       cp.append(el("b", null, T("x2_nc_circle")), el("span", null, T("x2_nc_circleLine", { coins: c.daily_coins, days: c.days })), el("small", null, `${c.stars} ★`), el("i", "x2-soon", T("x2_soon")));
       ink.append(cp); }

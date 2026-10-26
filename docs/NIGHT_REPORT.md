@@ -11,8 +11,8 @@ Baseline: 189 pytest tests passed (pytest installed into the venv; listed in req
 - [x] 5 Database, backup, Postgres confidence: DONE
 - [x] 6 Release readiness: DONE (prepared, nothing executed)
 - [x] 7 Legal and privacy drafts: DONE (drafts, not legal advice)
-- [ ] 8 Quality sweep
-- [ ] 9 Stars payments behind a flag
+- [x] 8 Quality sweep: DONE (807746d + docs)
+- [x] 9 Stars payments behind a flag: DONE (off by default, tested only with a fake Telegram)
 
 ## Decisions
 - pytest was missing in the venv: installed it (dev-only), added requirements-dev.txt.
@@ -66,6 +66,17 @@ Baseline: 189 pytest tests passed (pytest installed into the venv; listed in req
 - `docs/legal/PRIVACY_POLICY.md`, `docs/legal/TERMS.md` (DRAFT banners, [placeholders] for names, contact, ages, periods) and `docs/legal/REVIEW_LIST.md` (what a lawyer / accountant must review). Facts checked in the code: photos are processed in memory, re-encoded, sent to Groq, **never stored**; shared story cards live in memory up to 1 h; typed tarot questions, dream text (if saved), compat partner name/date and birth data are stored; advisor chat is not stored; birth city goes to Open-Meteo; fonts load from Google.
 - `/privacy` and `/terms` bot commands (link button from `PRIVACY_URL` / `TERMS_URL`, https only; honest "being prepared" text while unset) and hidden-until-set links on the Profile; verify returns them as `links`.
 - `/delete_me` (private chat only, asks first with two buttons): `services/erasure.py` removes profile, birth data, readings, dream journal, counters; coin ledger (and payments when they exist) moves to a one-off random negative pseudonymous account; referral rows are repointed; coins left are lost. A keyed hash of the id goes into `deleted_accounts` so returning gets a fresh account **without a second welcome bonus**. Decision for you/lawyer: keep that one-way hash or drop it (REVIEW_LIST item 5). Tests: data really gone, ledger kept, idempotent, other users untouched, bot flows in ka/en/ru, links.
+
+### Phase 8 (quality)
+- `scripts/a11y_check.py` (reduced motion, tap targets, names, focus), `scripts/offline_check.py` (7 stations with the network down: a calm line, a way back, no uncaught error/rejection), `scripts/overflow_check.py`. Findings and fixes: tap targets under 44 px (sound/menu buttons 38, header buttons 42, the back arrow 38, price chips 26 high, the dream ribbon 16 wide, the card choices, the quill, the signs and periods of the dome) now have invisible 44 px hit areas (CSS only, nothing moves; the top-right pair got a 2 px wider gap); stations did not take keyboard/screen-reader focus when opened: they now do and give it back on Back. Accepted exceptions (documented in the check): the twelve zodiac medals (a ring, hit areas would overlap) and the two card choices are 40-41 px. Reduced motion: the existing handling held up (no endless CSS animation in the room or any of 12 stations under `prefers-reduced-motion`). Aria: the room's 13 objects have named hidden buttons, every control had a name except one aria-hidden gesture surface with a keyboard twin.
+- Global error net: `window` error + unhandledrejection -> `POST /api/client-error` (unauthenticated, 2 KB cap, 10/min per IP, silent for the person). It sends only a file:line inside our code, the open screen and the build hash, never a message or typed text; the server counts them per place (max 60 places) in the daily counters and `/stats` shows "App errors today" with the top places. Tests prove no message text is stored.
+- Stations already caught every API failure (`oops()`); the offline check confirms it for moon, numerology, chart, horoscope, astrologer, dream, aura.
+
+### Phase 9 (Stars behind a flag)
+- `STARS_ENABLED` default false (also `"false"` in render.yaml, `.env.example`, and checked by release_check). Off: the packs show "coming soon" exactly as before, `/api/stars/invoice` answers 404, pre-checkout is refused. On (tested only with fakes): packs table `PACKS` in `economy.py`; invoice link (XTR, empty provider token, payload `user:pack:nonce`); pre-checkout validates flag, payload, pack, price, person and invoice row; coins credited only on `successful_payment`, once per unique charge id, status flip and credit in one transaction; unmatched money -> `review` rows (never credited); crash between payment and credit -> `received` row finished by `reconcile()` at start and by `/stars_audit`; admin `/refund <charge id>` (refundStarPayment, negative ledger row, balance floors at 0); `/paysupport` (Telegram requires it; `SUPPORT_CONTACT`); `/stats` Stars line (today / 30 days / payers / packs / refunded / to review). Medea's Circle is not built.
+- Tests (`tests/test_stars.py`, 19): flag off, happy path, client cannot set price/pack, daily cap, duplicate, concurrent (6 at once), wrong amount/payload/unknown pack/other person, flag turned off mid-flight, crash between payment and credit, credit failure leaves no half state, refund incl. partial balance and Telegram refusing, bot handlers, stats and audit, erasure of a payer, plus a mutation check by hand (removing the atomic guard makes a test fail).
+- UI: pack buttons on the parchment when the server says enabled; the demo can show them with `&stars`; `scripts/stars_check.py`. `docs/STARS_ENABLE.md` = the owner's checklist (test bot, one small real payment, refund test, then flip).
+- Telegram facts I could not verify offline (check before real use): the exact aiogram call shapes were used as documented (`create_invoice_link`, `refund_star_payment`, `get_star_transactions`) but never ran against Telegram; Stars withdrawal rules/hold periods change.
 
 ## Open questions for the owner
 (none yet)

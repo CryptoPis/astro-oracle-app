@@ -135,3 +135,26 @@ class DeletedAccount(Base):
 
     id_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     deleted_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class Payment(Base):
+    """A coin-pack purchase with Telegram Stars (services/stars.py). One row per invoice we created; the row moves
+    created -> received (Telegram says it was paid, nothing credited yet) -> paid (coins credited) -> refunding -> refunded.
+    `review` = money arrived that could not be matched to a pack (wrong amount, unknown payload): never credited, for the owner.
+    The unique charge id is what makes a duplicate successful_payment harmless."""
+    __tablename__ = "payments"
+    __table_args__ = (UniqueConstraint("telegram_payment_charge_id"), UniqueConstraint("payload"))
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.telegram_id"), index=True)
+    pack: Mapped[str] = mapped_column(String(16))
+    stars: Mapped[int] = mapped_column(Integer)
+    coins: Mapped[int] = mapped_column(Integer)
+    payload: Mapped[str] = mapped_column(String(128))
+    status: Mapped[str] = mapped_column(String(16), default="created", index=True)
+    telegram_payment_charge_id: Mapped[str | None] = mapped_column(String(128))
+    provider_payment_charge_id: Mapped[str | None] = mapped_column(String(128))
+    note: Mapped[str | None] = mapped_column(String(160))
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime)
+    refunded_at: Mapped[datetime | None] = mapped_column(DateTime)

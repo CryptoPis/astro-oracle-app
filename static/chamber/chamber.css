@@ -893,6 +893,9 @@ html #scroller { border-top-color: rgba(226,189,106,.62); box-shadow: 0 -24px 70
 .x2-packs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .x2-pack { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 1px solid rgba(90,58,16,.28); border-radius: 10px; font: 600 .86rem var(--oracle); opacity: .62; }
 .x2-pack svg { width: 13px; height: 13px; }
+button.x2-buy { background: none; color: inherit; cursor: pointer; opacity: 1; border-color: rgba(90,58,16,.55); min-height: 36px; -webkit-tap-highlight-color: transparent; }
+button.x2-buy:disabled { opacity: .5; }
+button.x2-buy:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .x2-pack small { font-weight: 500; opacity: .8; }
 .x2-soon { display: inline-block; padding: 2px 9px; border: 1px solid rgba(122,61,32,.45); border-radius: 999px; transform: rotate(-3deg);
   font: italic 600 .78rem var(--oracle); color: #7a3d20; }

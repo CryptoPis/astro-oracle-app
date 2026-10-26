@@ -20,20 +20,20 @@ TEXTS = {
         "description": "Astro Room: Medea's candle-lit room of readings. Tarot, a horoscope from your real birth chart, dreams, "
                        "numerology, aura and coffee readings. For entertainment and self-reflection.",
         "short": "Medea's room of tarot, horoscopes and dreams.",
-        "commands": {"start": "Open Astro Room", "privacy": "Privacy policy", "terms": "Terms of use", "delete_me": "Delete my data"},
+        "commands": {"start": "Open Astro Room", "privacy": "Privacy policy", "terms": "Terms of use", "paysupport": "Help with a purchase", "delete_me": "Delete my data"},
     },
     "ka": {
         "description": "Astro Room: მედეას ოთახი სანთლების შუქზე. ტარო, ჰოროსკოპი შენი ნამდვილი დაბადების რუკით, სიზმრები, "
                        "ნუმეროლოგია, აურისა და ყავის მკითხაობა. გასართობად და თვითრეფლექსიისთვის.",
         "short": "მედეას ოთახი: ტარო, ჰოროსკოპი და სიზმრები.",
-        "commands": {"start": "Astro Room-ის გახსნა", "privacy": "კონფიდენციალურობა", "terms": "გამოყენების პირობები",
+        "commands": {"start": "Astro Room-ის გახსნა", "privacy": "კონფიდენციალურობა", "terms": "გამოყენების პირობები", "paysupport": "დახმარება შეძენასთან დაკავშირებით",
                      "delete_me": "ჩემი მონაცემების წაშლა"},
     },
     "ru": {
         "description": "Astro Room: комната Медеи при свечах. Таро, гороскоп по твоей настоящей карте рождения, сны, нумерология, "
                        "аура и гадание на кофе. Для развлечения и самопознания.",
         "short": "Комната Медеи: таро, гороскопы и сны.",
-        "commands": {"start": "Открыть Astro Room", "privacy": "Конфиденциальность", "terms": "Условия использования",
+        "commands": {"start": "Открыть Astro Room", "privacy": "Конфиденциальность", "terms": "Условия использования", "paysupport": "Помощь с покупкой",
                      "delete_me": "Удалить мои данные"},
     },
 }

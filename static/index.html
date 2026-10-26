@@ -7,13 +7,13 @@
 <title>Astro Room</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#0d0a24">
-<link rel="modulepreload" href="./static/chamber/main.js?v=9a0ebd5a65">
-<link rel="modulepreload" href="./static/chamber/budget.js?v=9a0ebd5a65">
-<link rel="modulepreload" href="./static/chamber/stations.js?v=9a0ebd5a65">
-<link rel="modulepreload" href="./static/chamber/room2.js?v=9a0ebd5a65">
-<link rel="modulepreload" href="./static/chamber/living.js?v=9a0ebd5a65">
-<link rel="modulepreload" href="./static/chamber/ghost.js?v=9a0ebd5a65">
-<link rel="modulepreload" href="./static/chamber/magic.js?v=9a0ebd5a65">
+<link rel="modulepreload" href="./static/chamber/main.js?v=791df972ef">
+<link rel="modulepreload" href="./static/chamber/budget.js?v=791df972ef">
+<link rel="modulepreload" href="./static/chamber/stations.js?v=791df972ef">
+<link rel="modulepreload" href="./static/chamber/room2.js?v=791df972ef">
+<link rel="modulepreload" href="./static/chamber/living.js?v=791df972ef">
+<link rel="modulepreload" href="./static/chamber/ghost.js?v=791df972ef">
+<link rel="modulepreload" href="./static/chamber/magic.js?v=791df972ef">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant:ital,wght@0,500;0,600;1,500;1,600&family=Jost:wght@300;400;500;600&family=Manrope:wght@400;500;600;700&family=Noto+Sans+Georgian:wdth,wght@62.5..100,300..700&family=Noto+Serif+Georgian:wght@400;500&family=Noto+Sans+Symbols:wght@400;500&display=swap">
@@ -1342,7 +1342,7 @@ const PERF = (() => {
   return { tier, lite: tier === "lite", plat, fps: tier === "lite" ? 30 : 60 };
 })();
 /* the room (static/chamber/) is the interface: its module is loaded at boot; the build stamps a content hash */
-const CHAMBER_URL = "./static/chamber/main.js?v=9a0ebd5a65";
+const CHAMBER_URL = "./static/chamber/main.js?v=791df972ef";
 
 /* PICK_LANG: the interface language at boot. The server's user.lang (written by every explicit switch, on any device)
    wins over this device's stored choice, which can be stale (another device switched since): otherwise the app's own
@@ -1685,6 +1685,9 @@ const Demo = (() => {
   const PRICES = { horoscope_week: 10, horoscope_month: 20, tarot_single: 5, tarot_three: 15, sphere: 5, advisor: 10, dream: 20, numerology: 20,
     compat: 25, aura: 30, coffee: 30, kundli: 60 }, FREE_DAILY = { sphere: 1, advisor: 1 }, STREAK = { 3: 10, 7: 25, 30: 75 };
   const wal = { used: {}, owned: {}, shared: false, quests: {} };
+  /* coin packs for Stars: off in the demo like on the server by default; open the demo with ?stars to see the buttons (a tap "pays" at once) */
+  const PACKS = [{ id: "s50", stars: 50, coins: 100 }, { id: "s150", stars: 150, coins: 330 }, { id: "s400", stars: 400, coins: 950 }, { id: "s1000", stars: 1000, coins: 2600 }];
+  const DEMO_STARS = new URLSearchParams(location.search).has("stars");
   const wallet = () => ({ balance: db.user.coins, charging: true, prices: PRICES, free_daily: FREE_DAILY, always_free: ["horoscope_day", "tarot_daily", "moon"],
     free_left: Object.fromEntries(Object.entries(FREE_DAILY).map(([k, n]) => [k, Math.max(0, n - (wal.used[k] || 0))])),
     owned: Object.fromEntries(OWNABLE.map((k) => [k, !!wal.owned[k]])),
@@ -1693,8 +1696,9 @@ const Demo = (() => {
       quests: [{ id: "profile", reward: 20, done: !!wal.quests.profile, ready: !!(db.user.birth_date && db.user.birth_time && db.user.birth_city) },
         { id: "channel", reward: 30, done: !!wal.quests.channel, url: "https://t.me/astrogm2026bot" }],
       share: { reward: 10, available: !wal.shared } },
-    soon: { packs: [{ stars: 50, coins: 100 }, { stars: 150, coins: 330 }, { stars: 400, coins: 950 }, { stars: 1000, coins: 2600 }],
-      circle: { stars: 299, days: 30, daily_coins: 60, discount: 50 } } });
+    soon: { packs: PACKS.map(({ stars, coins }) => ({ stars, coins })),
+      circle: { stars: 299, days: 30, daily_coins: 60, discount: 50 } },
+    stars: DEMO_STARS ? { enabled: true, packs: PACKS } : { enabled: false, packs: [] } });
   /* one reading's payment: 402 if short, else the receipt (the server charges after the answer; the demo's answers never fail) */
   const pay = (item, key = item) => { const owned = !!(key && wal.owned[key]), free = !owned && FREE_DAILY[item] && (wal.used[item] || 0) < FREE_DAILY[item];
     const price = owned || free || !PRICES[item] ? 0 : PRICES[item];
@@ -1826,6 +1830,8 @@ const Demo = (() => {
       if (cold === "down") { await wait(800); throw new ApiError(0, "network"); }
       await wait(cold && cold !== "fail" ? +cold * 1000 : 250); return { ok: true, user: profile(), economy: { ...wallet(), streak_rewards: STREAK } }; }
     if (p === "/api/user/wallet") { await wait(120); return wallet(); }
+    if (p === "/api/stars/invoice" && DEMO_STARS) { const k = PACKS.find((x) => x.id === (body && body.pack)); if (!k) throw new ApiError(400, "unknown_pack");
+      db.user.coins += k.coins; return { link: "demo:paid", pack: k.id, stars: k.stars, coins: k.coins }; }
     if (p.startsWith("/api/quests/")) { await wait(300); const id = p.split("/")[3], q = wallet().earn.quests.find((x) => x.id === id);
       if (!q) throw new ApiError(404, "no_such_quest"); if (id === "profile" && !q.ready) throw new ApiError(409, "not_ready");
       if (q.done) return { ok: false, already: true, reward: { coins_earned: 0, balance: db.user.coins } };

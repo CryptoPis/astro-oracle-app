@@ -85,6 +85,12 @@ class Settings(BaseSettings):
     ip_fail_per_minute: int = 30
     ai_rate_per_minute: int = 8
     ai_daily_total: int = 80
+    # Coin packs for Telegram Stars (services/stars.py). false = no invoice can be created and the packs show "coming soon".
+    # Turn it on only after docs/STARS_ENABLE.md.
+    stars_enabled: bool = False
+    # Who a buyer writes to about a purchase (shown by /paysupport, which Telegram requires of bots that take payments):
+    # an @username or an email. Empty = the command says support is being prepared.
+    support_contact: str = ""
     # The channel of the "join the channel" quest, e.g. @medea_room (empty = no such quest). The bot must be an
     # admin there to check membership.
     quest_channel: str = ""

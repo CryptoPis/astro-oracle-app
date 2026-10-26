@@ -44,6 +44,7 @@ async def wallet(session: AsyncSession, user: User) -> dict:
         "free_left": await economy.free_left(session, uid),
         "owned": owned,
         "soon": economy.COMING_SOON,
+        "stars": {"enabled": s.stars_enabled, "packs": [{"id": k, **v} for k, v in economy.PACKS.items()] if s.stars_enabled else []},
         "earn": {
             "chest": {"available": economy.daily_available(user), "min": economy.CHEST_MIN, "max": economy.CHEST_MAX,
                       "streak_rewards": economy.STREAK_REWARDS},

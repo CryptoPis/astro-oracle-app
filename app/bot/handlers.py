@@ -7,7 +7,8 @@ import html
 from aiogram import Bot, Dispatcher, F, Router
 from aiogram.client.default import DefaultBotProperties
 from aiogram.filters import Command, CommandObject, CommandStart
-from aiogram.types import CallbackQuery, ChatMemberUpdated, InlineKeyboardButton, InlineKeyboardMarkup, Message, WebAppInfo
+from aiogram.types import (CallbackQuery, ChatMemberUpdated, InlineKeyboardButton, InlineKeyboardMarkup, Message, PreCheckoutQuery,
+                           WebAppInfo)
 from sqlalchemy import func, select
 
 from app.bot.delivery import send_safely, set_push_blocked
@@ -192,6 +193,82 @@ async def cmd_diag(message: Message, bot: Bot):
     from app.services.diag import format_report, run_checks
     status = await message.answer("🔎 Checking keys and services…")
     await status.edit_text(format_report(await run_checks(bot), html=True))
+
+
+# ───────── Telegram Stars: coin packs (services/stars.py) ─────────
+PAY_REFUSED = {"en": "This purchase is not available right now. Nothing was charged.",
+               "ka": "ეს შეძენა ახლა მიუწვდომელია. თანხა არ ჩამოგეჭრა.", "ru": "Покупка сейчас недоступна. Ничего не списано."}
+PAY_DONE = {"en": "✨ +{coins} coins are yours. Thank you.", "ka": "✨ +{coins} ქოინი შენია. გმადლობ.", "ru": "✨ +{coins} монет твои. Спасибо."}
+PAY_REVIEW = {"en": "Your payment arrived but could not be matched to a pack. It is being looked at; you will not lose it.",
+              "ka": "გადახდა მივიღეთ, მაგრამ პაკეტთან ვერ დავაკავშირეთ. ვამოწმებთ, არაფერი დაგეკარგება.",
+              "ru": "Платёж получен, но не удалось связать его с пакетом. Мы разбираемся, ты ничего не потеряешь."}
+
+
+@router.pre_checkout_query()
+async def on_pre_checkout(query: PreCheckoutQuery):
+    """Telegram asks (within 10 seconds) whether to let the payment through: only a pack we sold this person, at its price."""
+    from app.services import stars
+    async with SessionLocal() as session:
+        ok, why = await stars.check_pre_checkout(session, query.from_user.id, query.invoice_payload, query.currency, query.total_amount)
+        lang = (await _lang_of(query.from_user)) if not ok else "en"
+    await query.answer(ok=ok, error_message=None if ok else pick(PAY_REFUSED, lang))
+
+
+@router.message(F.successful_payment)
+async def on_successful_payment(message: Message):
+    """Credits the coins exactly once (a unique charge id; a crash in between is finished by the next start)."""
+    from app.services import stars
+    sp = message.successful_payment
+    outcome, row = await stars.handle_successful_payment(SessionLocal, message.from_user.id, sp.invoice_payload, sp.telegram_payment_charge_id,
+                                                         getattr(sp, "provider_payment_charge_id", None), sp.currency, sp.total_amount)
+    lang = await _lang_of(message.from_user)
+    if outcome == "credited":
+        await message.answer(pick(PAY_DONE, lang).format(coins=row.coins))
+    elif outcome == "review":
+        await message.answer(pick(PAY_REVIEW, lang))
+
+
+PAY_SUPPORT = {
+    "en": "Questions about a purchase or a refund: write to {contact}. Include the date and the pack. Refunds follow Telegram's rules for Stars.",
+    "ka": "შეკითხვები შეძენის ან თანხის დაბრუნების შესახებ: მოგვწერე {contact}. მიუთითე თარიღი და პაკეტი. თანხის დაბრუნება Telegram-ის წესებს ექვემდებარება.",
+    "ru": "Вопросы по покупке или возврату: пиши на {contact}. Укажи дату и пакет. Возвраты подчиняются правилам Telegram для Stars.",
+}
+PAY_SUPPORT_SOON = {"en": "Purchase support is being set up. For now there is nothing to buy.",
+                    "ka": "შეძენის მხარდაჭერა მზადდება. ახლა საყიდელი არაფერია.", "ru": "Поддержка покупок готовится. Пока покупать нечего."}
+
+
+@router.message(Command("paysupport"))
+async def cmd_paysupport(message: Message):
+    """Telegram requires every bot that takes payments to answer /paysupport."""
+    lang = await _lang_of(message.from_user)
+    contact = settings.support_contact.strip()
+    await message.answer(pick(PAY_SUPPORT, lang).format(contact=html.escape(contact)) if contact else pick(PAY_SUPPORT_SOON, lang))
+
+
+@router.message(Command("refund"), F.func(is_admin))
+async def cmd_refund(message: Message, command: CommandObject, bot: Bot):
+    """/refund <telegram_payment_charge_id>: gives the Stars back (refundStarPayment) and takes the coins back, never below 0."""
+    from app.services import stars
+    charge = (command.args or "").strip()
+    if not charge:
+        return await message.answer("Usage: /refund <charge id>  (the id Telegram shows for the payment)")
+    result = await stars.refund(SessionLocal, bot, charge)
+    await message.answer({"refunded": "✅ Refunded. The coins were taken back from the balance (never below 0).",
+                          "unknown": "❌ No payment with that charge id.", "already": "ℹ️ Already refunded.",
+                          "not_paid": "❌ That payment is not in the paid state.", "failed": "❌ Telegram refused the refund; nothing changed."}[result])
+
+
+@router.message(Command("stars_audit"), F.func(is_admin))
+async def cmd_stars_audit(message: Message, bot: Bot):
+    """Lists Telegram's latest Star transactions this database does not know (money that arrived while the app was down)."""
+    from app.services import stars
+    try:
+        res = await stars.audit(SessionLocal, bot)
+    except Exception:
+        return await message.answer("❌ Could not read Telegram's Star transactions.")
+    done = await stars.reconcile(SessionLocal)
+    await message.answer(f"Checked {res['checked']} transactions (latest ids: {', '.join(res['latest'][:5]) or '-'}). Not in the database: {len(res['missing'])}"
+                         + (": " + ", ".join(res["missing"][:10]) if res["missing"] else "") + f". Finished {done} half-done payment(s).")
 
 
 def build_bot() -> tuple[Bot, Dispatcher]:

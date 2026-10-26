@@ -11,7 +11,7 @@ import hashlib
 import hmac
 import secrets
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import String, cast, delete, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
@@ -54,6 +54,9 @@ async def delete_personal_data(session: AsyncSession, user_id: int) -> dict | No
     for table in _ledger_tables():
         res = await session.execute(update(table).where(table.user_id == user_id).values(user_id=pseudo))
         kept[table.__tablename__] = res.rowcount
+    if "payments" in kept:   # the invoice payload carries the Telegram id: blank it, the row stays for the books
+        from app.models import Payment
+        await session.execute(update(Payment).where(Payment.user_id == pseudo).values(payload=literal("deleted:") + cast(Payment.id, String)))
     await session.execute(update(Referral).where(Referral.invitee_id == user_id).values(invitee_id=pseudo))
     await session.execute(update(Referral).where(Referral.inviter_id == user_id).values(inviter_id=pseudo))
     await session.execute(update(User).where(User.referred_by == user_id).values(referred_by=None))

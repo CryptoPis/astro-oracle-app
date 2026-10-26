@@ -43,9 +43,14 @@ FREE_DAILY = {"sphere": 1, "advisor": 1}        # free uses a day before the pri
 # the card of the day (one a day, tarot_daily), the moon ritual. Other signs' horoscopes are shared texts, also free.
 ALWAYS_FREE = ("horoscope_day", "tarot_daily", "moon")
 
-# Shown on the "not enough coins" parchment as coming soon; nothing can be bought yet (the Stars task builds it)
-COMING_SOON = {"packs": [{"stars": 50, "coins": 100}, {"stars": 150, "coins": 330}, {"stars": 400, "coins": 950},
-                         {"stars": 1000, "coins": 2600}],
+# Coin packs sold for Telegram Stars (the owner's final numbers). The ONLY place amounts are defined: the invoice, the
+# pre-checkout answer and the credit all read this table and never trust an amount from the client.
+PACKS = {"s50": {"stars": 50, "coins": 100}, "s150": {"stars": 150, "coins": 330},
+         "s400": {"stars": 400, "coins": 950}, "s1000": {"stars": 1000, "coins": 2600}}
+
+# Shown on the "not enough coins" parchment: the packs as "coming soon" while STARS_ENABLED is false (the app shows them as
+# buttons when it is true); Medea's Circle is not approved and is never for sale.
+COMING_SOON = {"packs": [{"stars": p["stars"], "coins": p["coins"]} for p in PACKS.values()],
                "circle": {"stars": 299, "days": 30, "daily_coins": 60, "discount": 50}}
 
 # Hard caps on paid AI calls per user per day (cost control, separate from prices)

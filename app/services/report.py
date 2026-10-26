@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai import stats as ai_stats
+from app.config import get_settings
 from app.models import CoinTransaction, User
 
 
@@ -29,8 +30,10 @@ async def build(session: AsyncSession) -> dict:
             .group_by(CoinTransaction.reason))).all()
         spent[label] = {r[len("spend_"):]: int(n) for r, n in rows}
     ai = await ai_stats.today()
+    from app.services import stars as stars_service
+    revenue = await stars_service.revenue(session)
     cerr = {k[5:]: v for k, v in ai.items() if k.startswith("cerr:")}
-    return {"client_errors": {"total": ai.get("cerr_total", 0), "top": sorted(cerr.items(), key=lambda x: -x[1])[:5]},
+    return {"stars": revenue, "client_errors": {"total": ai.get("cerr_total", 0), "top": sorted(cerr.items(), key=lambda x: -x[1])[:5]},
             "users": total, "coins_in_circulation": int(coins), "new_24h": new_24h, "new_7d": new_7d, "langs": langs,
             "spent": spent, "ai": ai}
 
@@ -52,6 +55,11 @@ def format_text(r: dict) -> str:
         f"   429s: {ai.get('rate_limited', 0)} · fallbacks: {ai.get('fallback', 0)} · busy answers: {ai.get('busy', 0)}"
         f" · timeouts: {ai.get('timeouts', 0)} · cache hit rate: {'-' if rate is None else str(rate) + '%'}",
     ]
+    sv = r.get("stars") or {}
+    if sv.get("days30") or sv.get("refunded30") or sv.get("review") or get_settings().stars_enabled:
+        packs = ", ".join(f"{k} x{n}" for k, n in sorted((sv.get("packs30") or {}).items()))
+        lines.append(f"⭐ Stars: today <b>{sv.get('today', 0)}</b> · 30 days <b>{sv.get('days30', 0)}</b> · payers {sv.get('payers30', 0)}"
+                     f" · packs {html.escape(packs) or '-'} · refunded {sv.get('refunded30', 0)}" + (f" · <b>{sv['review']} to review</b>" if sv.get("review") else ""))
     ce = r.get("client_errors") or {}
     lines.append(f"🐞 App errors today: <b>{ce.get('total', 0)}</b>" + "".join(f"\n   {html.escape(k)}: {v}" for k, v in ce.get("top", [])))
     return "\n".join(lines)
