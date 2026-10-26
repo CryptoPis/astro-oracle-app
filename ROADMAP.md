@@ -105,25 +105,20 @@
   old panels left the router; 25 KB of dead room CSS out; one station video at a time; the keyboard never covers a
   question; the live camera never hangs; no station traps you offline. Inventory and before/after: `docs/CLEANUP_PLAN.md`.
 
+- Night run (2026-10-26, branch `night-run` from `room-v2`, details and decisions in `docs/NIGHT_REPORT.md`): security review and
+  hardening; the Groq gateway (concurrency, retries, fallback, "Medea is busy"); English-first language registry, natural English,
+  per-person time zones; Telegram readiness (closing confirmation, blocked users, bot texts, test-bot guide); backup/restore scripts,
+  the suite on PostgreSQL, additive-migration tests; `release_check`; privacy/terms drafts, `/delete_me`; accessibility, offline and
+  error nets; coin packs for Stars behind a flag (off).
+
 ## Next
-- Astro Room v2: the phone test, then the owner's go to merge: the chest hold; the coffee and aura camera and gallery
-  inside Telegram; the keyboard over the advisor, dream and ball parchments (iOS); whisper and caption positions; the
-  advisor's flame and the dream mist; sound levels; reduced motion; room3's framing and taps (the cat, the black candle,
-  the cup); the numerology digits' flight; crowded planets, D1/D9 and the dasha strip; the birth-date sheet from a station.
-- Cleanup, left for the owner: the old panel views' markup in `frontend/app.html` stays hidden because live helpers
-  (the day's energy, the sky, the weekly report) still write into it; a later pass can move them into the scenes.
-- Send `/purge_cache old`, then `/purge_cache old apply` to the bot.
-- Watch "AI calls today" in `/diag` for a few days and tune the caps if needed.
-- Test the personal horoscope, the dignity chips, the planet of the day and a reversed tarot card on a phone.
-- Send `/purge_cache`, then `/purge_cache apply` to the bot to remove old garbled shared AI texts.
-- Run `scripts/ai_benchmark.py` with the Groq key and set `GROQ_MODEL_KA` on Render (`docs/AI_QUALITY.md`).
-- Test the live version on a real phone and in Telegram Desktop (see the checklist in the last report).
-- BotFather: rename the Mini App title (and optionally the bot name) to "Astro Room" (see `docs/DEPLOY.md` §3.4); the username stays.
-- Art (optional): the 8 planet images from `docs/ART_PROMPTS.md` §8.
-- Art (optional): a second gold variant per sign for daily rotation (`<sign>-2`), Minor Arcana if the deck grows to 78.
-- Deploy following `docs/DEPLOY.md` (Neon + Render + cron-job.org), register the Mini App in BotFather, run `/diag`.
-- Feedback round on the design and texts.
-- Leaderboard and tasks (Telegram channel, X) from the legacy bot.
+Detailed, in order, with the open decisions: `docs/HANDOVER_NEXT.md`. In short:
+1. Review the night-run branch; phone-test it with a separate test bot (`docs/TELEGRAM_TEST.md`).
+2. Lawyer/accountant pass on `docs/legal/` (`REVIEW_LIST.md`); publish the policy and terms; set `PRIVACY_URL`, `TERMS_URL`, `SUPPORT_CONTACT`.
+3. Backup, then "approved": merge to `main` (`docs/DEPLOY.md` section 5), live checks, watch `/stats`.
+4. Coin packs: `docs/STARS_ENABLE.md` (test bot, one small real payment, refund test, then `STARS_ENABLED=true`).
+5. Decide Medea's Circle (numbers and wording), the next languages, and whether to keep the one-way hash after `/delete_me`.
+6. Older leftovers: `/purge_cache old`, the AI benchmark for `GROQ_MODEL_KA`, BotFather rename of the Mini App title, optional art.
 
 ## Parked: mining (tap-to-earn)
 Decision 2026-10-14: paused. The app launches as an astrology product; mining may return later.

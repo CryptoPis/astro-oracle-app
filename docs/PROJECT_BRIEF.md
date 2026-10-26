@@ -1,7 +1,7 @@
 # Astro Room: project brief (read this first in every new chat)
 
 **What it is.** Astro Room (formerly $Astro Oracle): a Telegram Mini App for astrology and divination, bot
-@astrogm2026bot (the username stays). Languages: Georgian (main), English, Russian. Owner: CryptoPis. Code: github.com/CryptoPis/astro-oracle-app (branch `main`).
+@astrogm2026bot (the username stays). The product is **global and English-first** (English is the default and the fallback; Georgian, the owner's language, and Russian stay; more languages later: `docs/I18N.md`). Owner: CryptoPis. Code: github.com/CryptoPis/astro-oracle-app (`main` = the old live version; `room-v2` and the night-run branch hold the new one until the owner says "approved").
 
 **Stack.** Python FastAPI + aiogram 3 (webhook) in one process; async SQLAlchemy (Neon PostgreSQL in production,
 SQLite locally); Groq for AI with automatic model fallback (`openai/gpt-oss-120b`, fast `openai/gpt-oss-20b`, vision
@@ -73,5 +73,27 @@ camera, `<input capture>`), else the phone's own camera; "From gallery" opens th
 Medea; a photo that does not fit is refused (no coins, the quota returned). The photo is turned upright (EXIF), scaled to 1280 px and
 compressed on the phone, re-encoded in memory on the server, sent to the vision model and never stored (tested).
 
-**Status / next.** See `ROADMAP.md` (done, next, parked mining, ideas inbox: voice, monetization with Telegram Stars,
-engagement strategy). Deployment-ready; follow `docs/DEPLOY.md`.
+**Economy (final, `docs/ECONOMY_PROPOSAL.md`).** $AST coins are virtual and cash-less. Earn: welcome 100, the daily chest 10-25 (20 hours
+apart) with streak bonuses +10/+25/+75, invites 50 + 50 after the friend's first reading, quests, a story share. Spend: readings
+(`economy.PRICES`; one free sphere and astrologer question a day; day horoscope, card of the day and moon always free; reopening a paid
+reading free). Coins move only after a good answer; every change is a `coin_transactions` row. Kill switch `ECONOMY_CHARGING`.
+Coin packs for Telegram Stars are built and **off** (`STARS_ENABLED=false`; `docs/STARS_ENABLE.md`). Medea's Circle: not approved, not built.
+
+**Days.** A person's "day" is their own calendar day: the app sends its IANA time zone (`X-Timezone`), the server validates and stores it
+(changeable once a week) and every day boundary follows it. Chest farming by changing zones is blocked (20-hour gap).
+
+**AI resilience (Groq free tier).** One gateway (`app/ai/provider.py`): at most 3 requests in flight, retries with backoff and jitter
+honoring Retry-After, a cooled-down model is skipped, fallback to the smaller model, one time budget per answer. When Groq says no
+the reader sees "Medea is with other guests" (`ai_busy`), nothing is charged, the free slot returns. Shared texts are cached with the
+language in the key (including the card of the day). `/stats` (admin) shows AI answers, 429s, fallbacks, cache hit rate, coins spent per
+station, new users, languages, Stars, app errors: counts only.
+
+**Security and privacy.** initData HMAC (constant time), per-person AI limits on every AI route, per-IP limits, body-size caps, photo pixel cap,
+prompt-injection hygiene on all user text, secrets redacted from logs, `scripts/secrets_scan.py`. Photos are never stored. `/delete_me`
+removes a person's data and keeps only anonymous ledger rows. Drafts of the policy and terms: `docs/legal/` (a lawyer must review).
+
+**Operations.** `python -m scripts.release_check`; backups `docs/BACKUP.md` (`scripts/backup_db.py`, restore test); the suite also runs on
+PostgreSQL (`docs/POSTGRES_TESTING.md`); real-Telegram testing with a separate test bot (`docs/TELEGRAM_TEST.md`); release and rollback
+`docs/DEPLOY.md`; the state of the night run `docs/NIGHT_REPORT.md`; where to continue `docs/HANDOVER_NEXT.md`.
+
+**Status / next.** See `docs/HANDOVER_NEXT.md` and `ROADMAP.md`.
