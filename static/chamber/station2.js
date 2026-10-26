@@ -95,7 +95,7 @@ export function needCoins({ B, T, host, play }) {
 const HAND = '<b class="t2-hdot"></b><svg class="t2-hring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/></svg>'
   + '<svg class="t2-hsvg" viewBox="0 0 64 80"><path d="M16 44V11a6 6 0 0 1 12 0v21c0-3 2.4-5 5-5s5 2 5 5v2c0-3 2.4-5 5-5s5 2 5 5v3c0-2.6 2.1-4.5 4.5-4.5S57 34.4 57 37v15c0 10.5-7.5 19-18.5 19h-5c-6.5 0-10.5-2.5-14.5-8L5.5 49c-1.9-2.7-1.3-6.2 1.3-7.7s6-.8 7.8 1.7z"/><path class="t2-hk" d="M28 32v6M38 34v5M48 37v4"/></svg>';
 /* an error, said by her: the app's error codes to her lines (x2_e_*) */
-const ERR = { ai_unavailable: "ai", daily_quota: "quota", bad_photo: "photo", too_large: "large", network: "net", slow_down: "slow", in_progress: "slow" };
+const ERR = { ai_unavailable: "ai", ai_busy: "busy", ai_timeout: "busy", daily_quota: "quota", bad_photo: "photo", too_large: "large", network: "net", slow_down: "slow", in_progress: "slow" };
 
 export function createStation({ root, B, T, V, L, life, conn, sound, onClose, name, px, steps, done, hints = () => null, creatures = {}, errs = {}, price = () => null }) {
   const el = B.el, play = (n, o) => sound && sound.play(n, o);
