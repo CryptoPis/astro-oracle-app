@@ -10,7 +10,7 @@ Changes vs. the legacy bot schema (astro_bot.db):
 """
 from datetime import date, datetime, time
 
-from sqlalchemy import (JSON, BigInteger, Date, DateTime, ForeignKey, Integer, String, Text,
+from sqlalchemy import (JSON, BigInteger, Date, DateTime, ForeignKey, Index, Integer, String, Text,
                         Time, UniqueConstraint, false, func)
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -94,6 +94,8 @@ class AICache(Base):
 class Reading(Base):
     """History of tarot draws and horoscope views."""
     __tablename__ = "readings"
+    # "does this person already own this reading?" (economy.owns) and the history lists: user + kind (+ variant)
+    __table_args__ = (Index("ix_readings_user_kind_variant", "user_id", "kind", "variant"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.telegram_id"), index=True)

@@ -87,7 +87,7 @@ def test_send_safely_outcomes(monkeypatch):
 def test_morning_push_marks_blockers_and_skips_them_next_time(client, monkeypatch):
     from app.bot import scheduler
     a, b, c = (person(0) for _ in range(3))
-    sql("UPDATE users SET push_blocked=0")
+    sql("UPDATE users SET push_blocked=FALSE")
     bot = FakeBot({b: _forbidden()})
 
     async def go():

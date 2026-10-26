@@ -110,12 +110,17 @@ def test_the_gap_applies_inside_one_timezone_too(client, monkeypatch):
     assert client.post("/api/user/daily-reward", headers=header(uid, tz)).status_code == 409
     monkeypatch.setattr(economy, "_now_utc", lambda: start + timedelta(hours=20, minutes=1))          # 19:51 next day
     assert client.post("/api/user/daily-reward", headers=header(uid, tz)).status_code == 200
-    sql("SELECT 1")
 
 
 def test_existing_users_without_a_timestamp_are_not_locked(client):
     """Rows from before this change have last_daily_claim_at NULL: only the date rule applies to them."""
+    from sqlalchemy import update
+    from app.models import User
+    from tests.test_api import _db
     uid = person(0)
-    sql("UPDATE users SET last_daily_claim=:d, last_daily_claim_at=NULL WHERE telegram_id=:u",
-        d=(datetime.now(timezone.utc).date() - timedelta(days=1)).isoformat(), u=uid)
+    yesterday = datetime.now(timezone.utc).date() - timedelta(days=1)
+
+    async def fn(s):
+        await s.execute(update(User).where(User.telegram_id == uid).values(last_daily_claim=yesterday, last_daily_claim_at=None))
+    _db(fn)
     assert client.post("/api/user/daily-reward", headers=auth(uid)).status_code == 200

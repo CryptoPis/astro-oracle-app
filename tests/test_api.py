@@ -13,6 +13,9 @@ os.environ.update({
     "IP_RATE_PER_MINUTE": "0",                                # the per-IP limit has its own tests (test_security)
 })
 
+if os.environ.get("TEST_DATABASE_URL"):
+    os.environ["DB_NULL_POOL"] = "1"   # the suite starts several event loops; asyncpg connections cannot cross loops
+
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 

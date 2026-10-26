@@ -7,8 +7,8 @@ Baseline: 189 pytest tests passed (pytest installed into the venv; listed in req
 - [x] 1 Security and secrets review: DONE (0043682, b313651, f6d8ac4)
 - [x] 2 Groq resilience: DONE (7037757, 04f9805)
 - [ ] 3 i18n and global readiness
-- [ ] 4 Telegram Mini App readiness
-- [ ] 5 Database, backup, Postgres confidence
+- [x] 4 Telegram Mini App readiness: DONE (fd64fa0)
+- [x] 5 Database, backup, Postgres confidence: DONE
 - [ ] 6 Release readiness
 - [ ] 7 Legal and privacy drafts
 - [ ] 8 Quality sweep
@@ -41,6 +41,20 @@ Baseline: 189 pytest tests passed (pytest installed into the venv; listed in req
 - `scripts/overflow_check.py`: texts +40% at 360x780 (picker, room, 6 stations, coin parchment, profile): no clipping found, so no CSS change was needed.
 - Timezone: the app sends `X-Timezone` (IANA) on every request; the server validates (`economy.valid_timezone`), stores `users.tz`, and `today_utc()` (name kept for the tests) follows the person's calendar day during their request (UTC for background jobs). Chest: 20 h between claims (`users.last_daily_claim_at`), timezone changes once per 7 days (`users.tz_changed_at`; the first report is free, the first change too). New nullable columns `tz`, `tz_changed_at`, `last_daily_claim_at` via `db.ADDED_COLUMNS` (additive). Tests: New York/Tokyo, DST both directions, abuse by switching timezone, existing rows without a timestamp. Note: the shared AI caches are keyed by the person's local date.
 - Decision: a chest claimed at 23:50 local cannot be reopened at 00:10 (20 h rule from the spec); the UI shows it as already opened until 20 h have passed.
+
+### Phase 4 (Telegram readiness)
+- Audit found most of it already in place (ready/expand, colours, vertical swipes off, BackButton with an inner-first order, keyboard lift, safe areas, version-checked share-to-story, camera with phone-camera/gallery fallback, startapp referral). Added: closing confirmation while a paid reading is in progress (a guard around the reading API calls; the picker keeps its own), theme re-paint on `themeChanged`.
+- Decision: in the Room there is no BackButton (Telegram's own close button), so "room: confirm close" is implemented as the closing confirmation during a reading, not on every close.
+- Bot: people who blocked the bot are marked `users.push_blocked` (new additive column) by the morning push, `/send` and Telegram's `my_chat_member` update, and skipped afterwards; `/start` clears it; flood waits retry once. Welcome message and button were already per language with English fallback.
+- `scripts/set_bot_texts.py`: localized description, short description and commands (dry run by default; `--apply` needs `BOT_TOKEN` in the environment; never run here). Commands listed: /start /privacy /terms /delete_me.
+- `docs/TELEGRAM_TEST.md`: exact steps with a separate test bot, the tunnel and a 12-row checklist.
+
+### Phase 5 (database)
+- **Ran the entire suite on a real PostgreSQL 18.4** (free `pixeltable-pgserver` in a temp venv, nothing installed system-wide): all tests pass on both SQLite and PostgreSQL. No app-code difference was found; only two of my new tests needed PostgreSQL-safe SQL. Test mode `DB_NULL_POOL` (set automatically with `TEST_DATABASE_URL`) because asyncpg connections cannot cross the suite's event loops. Recipe in `docs/POSTGRES_TESTING.md` (also the Neon-branch way).
+- `scripts/backup_db.py` + `backup_db.ps1`: URL from an environment variable only, `postgresql+asyncpg://` -> plain, `-Direct` strips `-pooler`, password passed via PG* env vars, custom format, `--no-owner`, newest 4 kept, errors scrubbed. `scripts/restore_test.py`: refuses production (pooled or direct host), the same variable, or no `--confirm`. Tested for real (dump, retention, restore, row counts). `docs/BACKUP.md` in numbered steps.
+- Column guards: `tests/test_migrations.py` builds the pre-change schema with data, runs startup three times (SQLite and PostgreSQL): columns added with defaults, rows intact, idempotent, queries and the chest work on old rows.
+- Indexes: users PK, ledger by user, counters (unique user/action/day), cache (unique kind/key) were already covered; added `ix_readings_user_kind_variant` (the "do they own this reading" lookup) with a startup guard for existing tables.
+- Note: the real Neon pg_dump needs a client of the same or newer major version (docs/BACKUP.md).
 
 ## Open questions for the owner
 (none yet)

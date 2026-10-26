@@ -49,6 +49,9 @@ class Settings(BaseSettings):
     init_data_max_age: int = 86400
 
     database_url: str = "sqlite+aiosqlite:///./data/astro.db"
+    # true = no connection pool (every query connects anew). Only for the test suite against PostgreSQL: its tests start
+    # several event loops and an asyncpg connection cannot move between loops. Never set it in production.
+    db_null_pool: bool = False
 
     ai_provider: str = "groq"
     groq_api_key: str = ""
