@@ -12,6 +12,7 @@ from app.db import get_session
 from app.models import Reading, User
 from app.security import current_user
 from app.services import economy
+from app.services.content import cached_ai
 
 router = APIRouter(prefix="/api/tarot", tags=["tarot"])
 
@@ -48,9 +49,16 @@ async def draw(body: TarotDrawRequest, user: User = Depends(current_user),
         drawn = [{**c.to_dict(get_settings().public_base_url.rstrip("/"), rev), "local_name": tarot.card_name(c.slug, user.lang)}
                  for c, rev in tarot.draw(len(positions))]
         sign = astro.zodiac_sign(user.birth_date) if user.birth_date else None
-        system, prompt = P.tarot_prompt(user.lang, body.spread, drawn, positions, sign, body.question)
+        shared = body.spread == "daily" and not body.question   # one card, no question: the same text for everyone
+        system, prompt = P.tarot_prompt(user.lang, body.spread, drawn, positions, None if shared else sign, body.question)
         try:
-            ai = await get_ai().complete_json(system, prompt, P.TarotAI, max_tokens=700 + 300 * len(positions))
+            if shared:   # 78 cards x 2 orientations x 3 languages in all, whatever the number of people
+                async def gen():
+                    return (await get_ai().complete_json(system, prompt, P.TarotAI, max_tokens=1000)).model_dump()
+                key = f"{drawn[0]['id']}:{int(bool(drawn[0]['reversed']))}:{user.lang}"
+                ai = P.TarotAI.model_validate((await cached_ai(session, "tarot_daily", key, gen))[0])
+            else:
+                ai = await get_ai().complete_json(system, prompt, P.TarotAI, max_tokens=700 + 300 * len(positions))
         except AIError:
             await economy.release_counter(session, uid, "tarot_daily" if body.spread == "daily" else "ai:tarot")
             await session.commit()

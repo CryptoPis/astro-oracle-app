@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai import prompts as P
-from app.ai.provider import get_ai
+from app.ai.provider import AIError, get_ai
 from app.api.common import quota_exceeded
 from app.core.chart import Place, chart_summary, compute_chart
 from app.api.limits import ai_rate_limit
@@ -44,16 +44,24 @@ async def kundli(user: User = Depends(current_user), session: AsyncSession = Dep
     birth = economy.birth_key(user)
     owned = await economy.owns(session, user.telegram_id, "kundli", birth)
     async with economy.bill(session, user.telegram_id, "kundli", owned=owned) as b:
+        took_slot = False
         if not await is_cached(session, "kundli", key):
             if not await economy.consume_ai_quota(session, user.telegram_id, "kundli"):
                 raise quota_exceeded("kundli")
             await session.commit()
+            took_slot = True
 
         async def gen():
             system, prompt = P.kundli_prompt(user.lang, summary)
             return (await get_ai().complete_json(system, prompt, P.KundliAI, max_tokens=1000)).model_dump()
 
-        reading, _ = await cached_ai(session, "kundli", key, gen)
+        try:
+            reading, _ = await cached_ai(session, "kundli", key, gen)
+        except AIError:   # busy or down: the daily slot goes back, nothing is charged
+            if took_slot:
+                await economy.release_counter(session, user.telegram_id, "ai:kundli")
+                await session.commit()
+            raise
         b.ok()
     if not owned:
         session.add(Reading(user_id=user.telegram_id, kind="kundli", variant=birth, day=economy.today_utc(),

@@ -12,6 +12,10 @@ from datetime import datetime, timezone
 log = logging.getLogger(__name__)
 KIND = "ai_stats"
 
+# The plain counters besides "call:<schema>.<lang>" (all of them are only counts, never user data)
+PLAIN = ("requests", "rate_limited", "fallback", "timeouts", "server_errors", "queue_timeouts", "busy", "failed",
+         "cache_hit", "cache_miss")
+
 _pending: Counter = Counter()
 _locks: dict[int, asyncio.Lock] = {}   # one per event loop (a Lock is bound to the loop that first uses it)
 _tasks: set[asyncio.Task] = set()
@@ -72,11 +76,22 @@ async def today() -> dict:
     return dict(out)
 
 
+def cache_hit_rate(counters: dict) -> int | None:
+    hit, miss = counters.get("cache_hit", 0), counters.get("cache_miss", 0)
+    return round(100 * hit / (hit + miss)) if hit + miss else None
+
+
 def format_line(counters: dict) -> str:
     calls = sum(v for k, v in counters.items() if k.startswith("call:"))
     requests = counters.get("requests", 0)
     top = sorted(((k[5:], v) for k, v in counters.items() if k.startswith("call:")), key=lambda x: -x[1])[:6]
-    return f"{calls} AI calls, {requests} model requests" + (" · " + ", ".join(f"{k} {v}" for k, v in top) if top else "")
+    extra = [f"{counters[k]} {label}" for k, label in (("rate_limited", "x429"), ("fallback", "fallbacks"), ("busy", "busy"))
+             if counters.get(k)]
+    rate = cache_hit_rate(counters)
+    if rate is not None:
+        extra.append(f"cache {rate}%")
+    return (f"{calls} AI calls, {requests} model requests" + (" · " + ", ".join(extra) if extra else "")
+            + (" · " + ", ".join(f"{k} {v}" for k, v in top) if top else ""))
 
 
 class CountingProvider:

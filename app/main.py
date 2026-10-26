@@ -16,7 +16,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.ai.provider import AIError
+from app.ai.provider import AIBusy, AIError
 from app.api import dreams, horoscope, kundli, practices, practices2, share, sky, tarot, user, wallet
 from app.config import get_settings
 from app.db import init_models, ping
@@ -130,8 +130,21 @@ async def security_headers(request: Request, call_next):
     return response
 
 
+BUSY_TEXT = {   # Medea, when the free AI is rate-limited: short, in her voice, never an error code
+    "en": "Medea is with other guests right now. Ask again in a minute.",
+    "ka": "მედეა ახლა სხვა სტუმრებთანაა. სცადე ერთ წუთში.",
+    "ru": "Медея сейчас с другими гостями. Спроси снова через минуту.",
+}
+
+
 @app.exception_handler(AIError)
-async def ai_error_handler(_: Request, exc: AIError):
+async def ai_error_handler(request: Request, exc: AIError):
+    """503 with a distinct code: ai_busy / ai_timeout (rate limits, queue, time budget: retry soon) or ai_unavailable.
+    Nothing was charged and the free slot was given back before this runs (economy.bill)."""
+    if isinstance(exc, AIBusy):
+        lang = getattr(request.state, "lang", "en")
+        return JSONResponse(status_code=503, headers={"Retry-After": str(min(exc.retry_after, 120))}, content={"detail": {
+            "code": exc.code, "retry_after": min(exc.retry_after, 120), "message": BUSY_TEXT.get(lang, BUSY_TEXT["en"])}})
     return JSONResponse(status_code=503, content={"detail": {
         "code": "ai_unavailable", "message": "The stars are clouded right now. Please try again in a moment."}})
 

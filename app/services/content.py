@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai import prompts as P
-from app.ai import quality
+from app.ai import quality, stats
 from app.ai.provider import get_ai
 from app.core import astro, transits
 from app.models import AICache
@@ -36,10 +36,13 @@ async def cached_ai(session: AsyncSession, kind: str, key: str, generate) -> tup
     key = vkey(kind, key)
     q = select(AICache.payload).where(AICache.kind == kind, AICache.cache_key == key)
     if (hit := await session.scalar(q)) is not None:
+        stats.count("cache_hit")
         return hit, True
     async with _locks[f"{kind}:{key}"]:
         if (hit := await session.scalar(q)) is not None:
+            stats.count("cache_hit")
             return hit, True
+        stats.count("cache_miss")
         token = quality.fallback_used.set(False)
         try:
             payload = await generate()

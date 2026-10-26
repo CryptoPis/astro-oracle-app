@@ -58,7 +58,9 @@ class Settings(BaseSettings):
     groq_vision_model: str = "qwen/qwen3.8-27b"
     # Tried in order if a model is retired or unavailable (comma-separated).
     groq_fallback_models: Annotated[list[str], NoDecode] = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
-    ai_timeout_seconds: float = 40
+    ai_timeout_seconds: float = 25        # one request to the model
+    ai_total_timeout_seconds: float = 50  # the whole answer: retries and model fallbacks included
+    ai_max_concurrency: int = 3           # Groq requests in flight at once, across the whole app (free tier is org-wide)
     # Per-language Groq model (empty = the text/fast models above). Picked with scripts/ai_benchmark.py.
     groq_model_ka: str = ""
     groq_model_ru: str = ""

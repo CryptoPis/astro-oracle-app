@@ -48,12 +48,10 @@ async def cmd_start(message: Message, command: CommandObject):
 
 @router.message(Command("stats"), F.func(is_admin))
 async def cmd_stats(message: Message):
+    from app.services import report
     async with SessionLocal() as s:
-        total = await s.scalar(select(func.count()).select_from(User))
-        coins = await s.scalar(select(func.coalesce(func.sum(User.astro_coins), 0)))
-        langs = (await s.execute(select(User.lang, func.count()).group_by(User.lang))).all()
-    lines = "\n".join(f"• {(l or '?').upper()}: {c}" for l, c in langs)
-    await message.answer(f"📊 <b>Stats</b>\n👥 Users: <b>{total}</b>\n🪐 $AST in circulation: <b>{coins:,}</b>\n{lines}")
+        data = await report.build(s)
+    await message.answer(report.format_text(data))
 
 
 @router.message(Command("send"), F.func(is_admin))

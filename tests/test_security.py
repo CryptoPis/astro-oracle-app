@@ -99,7 +99,7 @@ def test_burst_limit_on_home_screen_texts(client, monkeypatch):
 def test_redact_hides_secrets():
     from app.guard import RedactFilter, redact
     assert "s3cret" not in redact("GET /cron/morning?key=s3cret HTTP/1.1")
-    assert "pw123" not in redact("postgresql://u:pw123@host/db")
+    assert "pw123" not in redact("postgresql://u:pw123@host/db")  # secrets-ok
     rec = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s"', ("1.2.3.4", "GET", "/cron/morning?key=s3cret"), None)
     RedactFilter().filter(rec)
     assert "s3cret" not in rec.getMessage()

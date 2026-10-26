@@ -121,7 +121,7 @@ async def require_init_data(request: Request) -> InitData:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, f"invalid initData: {e}") from e
 
 
-async def current_user(init: InitData = Depends(require_init_data),
+async def current_user(request: Request, init: InitData = Depends(require_init_data),
                        session: AsyncSession = Depends(get_session)) -> User:
     from app.services.users import upsert_user  # avoid import cycle
     user = await session.get(User, init.user_id)
@@ -130,4 +130,5 @@ async def current_user(init: InitData = Depends(require_init_data),
         await session.commit()
     if user.is_blocked:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "account blocked")
+    request.state.lang = user.lang   # lets error handlers answer in the person's language
     return user

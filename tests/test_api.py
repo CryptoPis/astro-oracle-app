@@ -732,7 +732,7 @@ def test_ai_call_counters_have_no_user_data(client):
         return await stats.today()
     today = asyncio.run(one_call())
     assert today.get("call:EnergyAI.ka", 0) >= 1
-    assert all(k == "requests" or k.startswith("call:") for k in today)       # only feature names and counts
+    assert all(k in stats.PLAIN or k.startswith("call:") for k in today)       # only feature names and counts
     assert "AI calls" in stats.format_line(today)
 
 
