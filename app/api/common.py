@@ -5,10 +5,11 @@ from fastapi import HTTPException, status
 from pydantic import BaseModel, Field, field_validator
 
 from app.core import astro
+from app.i18n import LANGUAGES
 from app.models import User
 from app.services.economy import today_utc
 
-Lang = Literal["ka", "ru", "en"]
+Lang = Literal[tuple(LANGUAGES)]   # the registry in app/i18n.py
 Period = Literal["day", "week", "month"]
 Spread = Literal["daily", "single", "three"]
 

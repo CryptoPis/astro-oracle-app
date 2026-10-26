@@ -17,6 +17,7 @@ from app.bot.handlers import open_app_kb
 from app.config import get_settings
 from app.core import astro
 from app.db import SessionLocal
+from app.i18n import DEFAULT_LANG, LANGUAGES, pick
 from app.models import User
 from app.services import content, economy
 
@@ -39,8 +40,8 @@ async def warm_cache(session, langs: set[str], day) -> None:
 async def send_morning_horoscopes(bot: Bot) -> None:
     day = economy.today_utc()
     async with SessionLocal() as session:
-        langs = set((await session.scalars(select(User.lang).distinct())).all()) or {"ka"}
-        await warm_cache(session, {l for l in langs if l in ("ka", "en", "ru")}, day)
+        langs = set((await session.scalars(select(User.lang).distinct())).all()) or {DEFAULT_LANG}
+        await warm_cache(session, {l for l in langs if l in LANGUAGES}, day)
         users = (await session.execute(select(User.telegram_id, User.lang, User.birth_date)
                                        .where(User.birth_date.is_not(None), User.is_blocked.is_(False)))).all()
         sent = 0
@@ -51,7 +52,7 @@ async def send_morning_horoscopes(bot: Bot) -> None:
             except Exception:
                 log.exception("horoscope generation failed for %s/%s", sign, lang)
                 continue
-            text = (f"<b>{HEADER.get(lang, HEADER['en'])}</b>\n"
+            text = (f"<b>{pick(HEADER, lang)}</b>\n"
                     f"{astro.SIGN_EMOJI[sign]} <b>{html.escape(astro.SIGN_NAMES[sign][lang])}</b>\n\n"
                     f"<i>{html.escape(h['title'])}</i>\n{html.escape(h['summary'])}")
             try:

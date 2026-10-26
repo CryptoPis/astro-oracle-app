@@ -4,16 +4,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.core import astro
+from app.i18n import normalize
 from app.models import Referral, User
 from app.security import InitData
 from app.services import economy
 
-SUPPORTED_LANGS = ("ka", "ru", "en")
-
-
-def guess_lang(code: str | None) -> str:
-    code = (code or "").lower()[:2]
-    return code if code in SUPPORTED_LANGS else "en"
+guess_lang = normalize   # Telegram language_code -> a supported code, else English (app/i18n.py)
 
 
 def parse_ref(start_param: str | None) -> int | None:

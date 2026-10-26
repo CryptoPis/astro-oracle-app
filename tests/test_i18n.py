@@ -172,12 +172,12 @@ def test_boot_language_follows_the_server_over_a_stale_device_choice():
              [None, None, "ru", "en"],    # nothing stored: the account's language
              ["ka", None, None, "en"],    # before the server answers: the stored choice
              [None, None, None, "ru"],    # first visit: Telegram's language
-             [None, None, None, "de"],    # an unsupported one: Georgian
+             [None, None, None, "de"],    # an unsupported one: English
              ["ka", "ka", "en", "en"],    # a switch to Georgian whose save failed: kept, and sent again
              ["ka", "ka", "ka", "en"],    # the server already has it: nothing to send
              ["en", "", "ka", "en"])      # a cleared pending flag counts as none
     assert r == [{"lang": "ka", "push": False}, {"lang": "ru", "push": False}, {"lang": "ka", "push": False},
-                 {"lang": "ru", "push": False}, {"lang": "ka", "push": False}, {"lang": "ka", "push": True},
+                 {"lang": "ru", "push": False}, {"lang": "en", "push": False}, {"lang": "ka", "push": True},
                  {"lang": "ka", "push": False}, {"lang": "ka", "push": False}]
 
 
@@ -218,8 +218,9 @@ def test_first_entry_language_picker():
     assert r["guess"] == ["ka", "ru", "en", "en", "en", "en"]
     t = i18n()
     assert GEORGIAN.search(t["ka"]["pickLang"]) and CYRILLIC.search(t["ru"]["pickLang"]) and t["en"]["pickLang"]
-    for lang, native in (("ka", "ქართული"), ("en", "English"), ("ru", "Русский")):
-        assert f'<button class="lp-opt" type="button" data-lang="{lang}" lang="{lang}">{native}</button>' in src
+    # the buttons of the picker and of Profile are built from the one registry line per language
+    assert 'const LANGUAGES = [{ code: "ka", name: "ქართული" }, { code: "en", name: "English" }, { code: "ru", name: "Русский" }];' in src
+    assert "renderLangButtons();" in src and 'const DEFAULT_LANG = "en";' in src
     assert "setLang(b.dataset.lang).catch(" in src and "await setLang(b.dataset.lang); } catch (err) { showError(err); }" in src
     assert 'if (!pick) store.set("astro.lang", S.lang);' in src   # closed at the picker: it asks again next time
     assert "function goBack() { if (S.langPick) return;" in src and "tg.BackButton.onClick(goBack)" in src

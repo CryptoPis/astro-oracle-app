@@ -428,6 +428,8 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 [data-tier="full"] #giftBtn:not([disabled]) { position: relative; overflow: hidden; }
 [data-tier="full"] #giftBtn:not([disabled])::after { content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 45%;
   background: linear-gradient(105deg, transparent, rgba(255,255,255,.45), transparent); animation: sweep 4.5s var(--ease) infinite; }
+#langSeg { flex-wrap: wrap; }
+#langSeg button { flex: 1 1 30%; }
 .seg button { transition: background var(--t2) var(--ease), color var(--t2) var(--ease), box-shadow var(--t2) var(--ease); }
 .seg button[aria-pressed="true"] { background: linear-gradient(180deg, rgba(226,189,106,.16), rgba(226,189,106,.05)); color: var(--ivory);
   box-shadow: inset 0 0 0 1px rgba(226,189,106,.42), 0 6px 18px -10px rgba(226,189,106,.6); }
@@ -713,7 +715,7 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 .lp-seal { display: block; width: 30px; height: 30px; margin: 0 auto 10px; fill: none; stroke: #8a5f22; stroke-width: 2.4; stroke-linejoin: round; }
 .lp-head { margin: 0 0 16px; display: grid; gap: 3px; font: italic 500 1.08rem/1.25 var(--oracle); color: #4a3018; }
 .lp-head :lang(ka) { font-style: normal; font-family: "Noto Serif Georgian", var(--oracle); font-size: .98rem; }
-.lp-opts { display: grid; gap: 10px; }
+.lp-opts { display: grid; gap: 10px; max-height: min(46vh, 330px); overflow-y: auto; overscroll-behavior: contain; padding: 2px; margin: -2px; }   /* a long list of languages scrolls inside the card */
 .lp-opt { min-height: 52px; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(110,76,30,.38); background: rgba(255,250,236,.42);
   color: #3d2814; font: 500 1.12rem/1.2 var(--oracle); cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
   transition: background var(--t1) var(--ease), border-color var(--t1) var(--ease), box-shadow var(--t1) var(--ease), color var(--t1) var(--ease); }
@@ -745,12 +747,8 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
   <div class="lp-art" aria-hidden="true"></div><div class="lp-veil" aria-hidden="true"></div>
   <div class="lp-card">
     <svg class="lp-seal" viewBox="60 60 80 76" aria-hidden="true"><path d="M100.0 64.0L115.6 132.4L71.9 77.6L135.1 108.0L64.9 108.0L128.1 77.6L84.4 132.4Z"/></svg>
-    <h1 class="lp-head" id="lpHead"><span lang="ka"></span><span lang="en"></span><span lang="ru"></span></h1>
-    <div class="lp-opts">
-      <button class="lp-opt" type="button" data-lang="ka" lang="ka">ქართული</button>
-      <button class="lp-opt" type="button" data-lang="en" lang="en">English</button>
-      <button class="lp-opt" type="button" data-lang="ru" lang="ru">Русский</button>
-    </div>
+    <h1 class="lp-head" id="lpHead"></h1>
+    <div class="lp-opts" role="group" aria-labelledby="lpHead"></div>
   </div>
 </div>
 <div id="scroller">
@@ -925,11 +923,7 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
       </form>
       <div class="form-row">
         <span class="label" data-i18n="language"></span>
-        <div class="seg" id="langSeg">
-          <button data-lang="ka" aria-pressed="false">ქართული</button>
-          <button data-lang="en" aria-pressed="false">English</button>
-          <button data-lang="ru" aria-pressed="false">Русский</button>
-        </div>
+        <div class="seg" id="langSeg"></div>
       </div>
       <div class="form-row">
         <span class="label" data-i18n="soundLabel"></span>
@@ -1045,7 +1039,7 @@ const I18N = {
     dreamShort:"დაწერე ცოტა მეტი: მინიმუმ 10 სიმბოლო.", symbols:"სიმბოლოები", journal:"სიზმრების დღიური",
     journalEmpty:"დღიური ცარიელია. ახსნილი სიზმრები აქ შეინახება.", remove:"წაშლა", removed:"სიზმარი წაიშალა",
     streakDays:"დღის სერია", lifePath:"ბედისწერის რიცხვი", birthDate:"დაბადების თარიღი", save:"შენახვა", saved:"შენახულია", saving:"ვინახავ…", savedHome:"შენახულია. მთავარი გვერდი უკვე განახლდა.",
-    language:"ენა", pickLang:"რომელ ენაზე გესაუბრო?", inviteTitle:"მოიწვიე მეგობარი", inviteSub:"შენ მიიღებ 250 $AST-ს, მეგობარი კი 100-ს.",
+    language:"ენა", pickLang:"რომელ ენაზე გესაუბრო?", inviteTitle:"მოიწვიე მეგობარი", inviteSub:"შენც მიიღებ 50 $AST-ს და მეგობარიც 50-ს, მისი პირველი მკითხაობის შემდეგ.",
     share:"გაზიარება", copy:"კოპირება", copied:"ბმული დაკოპირდა", earnTitle:"როგორ დავაგროვო $AST", perDay:"დღეში {n}-ჯერ",
     obTitle:"როდის დაიბადე?", obSub:"თარიღით გავიგებთ შენს ზოდიაქოს ნიშანს და ბედისწერის რიცხვს.", continue:"გაგრძელება",
     badDate:"მიუთითე სწორი თარიღი.", element:"სტიქია",
@@ -1121,9 +1115,9 @@ const I18N = {
     takePhoto:"ფოტოს გადაღება", fromGallery:"გალერეიდან", retake:"ხელახლა", usePhoto:"ფოტოს გამოყენება", modeSelfie:"სელფი", modePalm:"ხელის გული", camHintFace:"მოათავსე სახე ოქროს ოვალში", camHintPalm:"მოათავსე ხელის გული ჩარჩოში", camHintCup:"ფინჯანი ზემოდან, წრის შიგნით", camShot:"გადაღება", camFlip:"კამერის შეცვლა", camNative:"ტელეფონის კამერა", camDenied:"კამერაზე წვდომა არ არის. ნება დართე Telegram-ს კამერის გამოყენება ტელეფონის პარამეტრებში, ან გადაიღე ტელეფონის კამერით, ან აირჩიე ფოტო გალერეიდან.", camFail:"კამერა ვერ ჩაირთო. სცადე ტელეფონის კამერა ან გალერეა.", photoUnreadable:"ფოტო ვერ გაიხსნა. სცადე სხვა ფოტო."
   },
   en: {
-    waking:"The sky is waking…", wakeSlow:"The server is waking up. This can take up to half a minute.", wakeFail:"Couldn't reach the stars.", retry:"Try again",
+    waking:"The sky is waking…", wakeSlow:"The room is waking up. This can take up to half a minute.", wakeFail:"Couldn't reach the stars.", retry:"Try again",
     energy:"Energy of the day", lucky:"Numbers of the day", giftTitle:"Daily gift", focusLbl:"Theme of the day",
-    giftBtn:"Claim +{n} $AST", giftDone:"Today's gift is claimed. Come back tomorrow.", streak:"Streak: {n} days",
+    giftBtn:"Claim +{n} $AST", giftDone:"Today's gift is yours. Come back tomorrow.", streak:"Streak: {n} days",
     cardOfDay:"Card of the day", open:"Open",
     day:"Hello", evening:"Good evening", night:"Good night", illum:"{n}% illuminated",
     horoTitle:"Horoscope", horoSub:"Choose a sign and a period.", pDay:"Day", pWeek:"Week", pMonth:"Month", yours:"yours",
@@ -1138,12 +1132,12 @@ const I18N = {
     dreamShort:"Write a little more: at least 10 characters.", symbols:"Symbols", journal:"Dream journal",
     journalEmpty:"Your journal is empty. Interpreted dreams are saved here.", remove:"Delete", removed:"Dream deleted",
     streakDays:"day streak", lifePath:"life path", birthDate:"Birth date", save:"Save", saved:"Saved", saving:"Saving…", savedHome:"Saved. Home is already updated.",
-    language:"Language", pickLang:"In which tongue shall I speak to you?", inviteTitle:"Invite a friend", inviteSub:"You get 250 $AST, your friend gets 100.",
+    language:"Language", pickLang:"In which tongue shall I speak to you?", inviteTitle:"Invite a friend", inviteSub:"You each get 50 $AST once your friend has had a first reading.",
     share:"Share", copy:"Copy", copied:"Link copied", earnTitle:"How to earn $AST", perDay:"{n}× a day",
     obTitle:"When were you born?", obSub:"Your birth date tells us your zodiac sign and life path number.", continue:"Continue",
     badDate:"Enter a valid date.", element:"Element", fire:"Fire", earth:"Earth", air:"Air", water:"Water",
-    e_slow:"Not so fast. Let the candles settle, then try again.", e_busy:"Medea is with other guests. Try again in a minute.", e_ai:"The stars are clouded right now. Try again in a moment.", e_quota:"Daily limit reached. Try again tomorrow.",
-    e_auth:"Session expired. Close and reopen the app.", e_net:"No connection. Check your internet.", e_generic:"Something went wrong. Try again.",
+    e_slow:"Not so fast. Let the candles settle, then try again.", e_busy:"Medea is with other guests. Try again in a minute.", e_ai:"The stars are clouded right now. Try again in a moment.", e_quota:"That's enough for today. Come back tomorrow.",
+    e_auth:"Your session has ended. Close Astro Room and open it again.", e_net:"No connection. Check your internet.", e_generic:"Something went wrong. Try again.",
     a_horoscope_day:"Daily horoscope", a_horoscope_week:"Weekly horoscope", a_horoscope_month:"Monthly horoscope", a_tarot:"Tarot", a_dream:"Dream reading",
     a_daily:"Daily gift", a_ref:"Invite a friend (after their first reading)", a_share:"Share a reading to your story", a_q_profile:"Complete profile (date, time, city)", a_q_channel:"Join the channel",
     
@@ -1162,7 +1156,7 @@ const I18N = {
     communication:"Communication", trust:"Trust", growth:"Growth", 
     advTitle:"AI astrologer", advSub:"Ask anything. Answers draw on your sign and today's sky.",
     advPh:"Type a question…", send:"Send", advLeft:"Questions left today: {n}",
-    advHello:"Hello, I'm your astrologer. What would you like to talk about: love, work, or what's on your mind today?",
+    advHello:"I'm your astrologer. Ask about love, work, or whatever weighs on you today.",
     q1:"What awaits me in love?", q2:"How can I improve my finances?", q3:"What is today's moon telling me?", q4:"Which career direction should I choose?",
     auraTitle:"Aura", auraSub:"Take a selfie or a photo of your palm to see the colors of your energy.", auraHint:"A selfie with your face clearly visible, in good light.",
     coffeeTitle:"Coffee reading", coffeeSub:"The grounds in your cup tell your story.", coffeeHint:"Turn the cup over, let it dry, then photograph it from above.",
@@ -1230,7 +1224,7 @@ const I18N = {
     dreamShort:"Напиши чуть больше: минимум 10 символов.", symbols:"Символы", journal:"Дневник снов",
     journalEmpty:"Дневник пуст. Истолкованные сны сохраняются здесь.", remove:"Удалить", removed:"Сон удалён",
     streakDays:"дней подряд", lifePath:"число судьбы", birthDate:"Дата рождения", save:"Сохранить", saved:"Сохранено", saving:"Сохраняю…", savedHome:"Сохранено. Главная уже обновлена.",
-    language:"Язык", pickLang:"На каком языке мне говорить с тобой?", inviteTitle:"Пригласи друга", inviteSub:"Ты получишь 250 $AST, друг получит 100.",
+    language:"Язык", pickLang:"На каком языке мне говорить с тобой?", inviteTitle:"Пригласи друга", inviteSub:"Вы оба получите по 50 $AST после первого гадания друга.",
     share:"Поделиться", copy:"Копировать", copied:"Ссылка скопирована", earnTitle:"Как заработать $AST", perDay:"{n} раз в день",
     obTitle:"Когда ты родился?", obSub:"По дате рождения мы узнаем твой знак зодиака и число судьбы.", continue:"Продолжить",
     badDate:"Укажи правильную дату.", element:"Стихия", fire:"Огонь", earth:"Земля", air:"Воздух", water:"Вода",
@@ -1306,7 +1300,7 @@ const I18N = {
   }
 };
 
-const S = { lang: "ka", user: null, moon: null, economy: null, demo: false, view: "home", dailyGen: 0, dailyLoaded: false, saving: false,
+const S = { lang: "en", user: null, moon: null, economy: null, demo: false, view: "home", dailyGen: 0, dailyLoaded: false, saving: false,
             sign: null, period: "day", spread: "daily", loaded: {} };
 const t = (k, vars) => { let s = (I18N[S.lang] && I18N[S.lang][k]) ?? I18N.en[k] ?? k;
   if (vars) for (const v in vars) s = s.replace(`{${v}}`, vars[v]); return s; };
@@ -1335,23 +1329,30 @@ const CHAMBER_URL = "./static/chamber/main.js?v=__CHV__";
    wins over this device's stored choice, which can be stale (another device switched since): otherwise the app's own
    texts and the server-written ones (readings, rituals) came in two languages. A switch whose save failed is kept
    as pending and sent again instead of being overwritten. Before the server answers: pending, stored, Telegram's. */
+/* the languages the app speaks, in picker order: ONE line each (docs/I18N.md). `name` is shown in its own script;
+   `rtl: true` sets dir="rtl" (the layout itself is not mirrored yet). Add a line only when I18N, TX/TX2 and the server's
+   tables have the language (python -m scripts.lang_check). English is the default and the fallback for any missing text. */
+const LANGUAGES = [{ code: "ka", name: "ქართული" }, { code: "en", name: "English" }, { code: "ru", name: "Русский" }];
+const DEFAULT_LANG = "en";
+const isLang = (l) => LANGUAGES.some((x) => x.code === l);
 function pickLang(stored, pending, server, tgLang) {
-  const ok = (l) => ["ka", "en", "ru"].includes(l);
+  const ok = isLang;
   if (ok(pending)) return { lang: pending, push: ok(server) && pending !== server };
   if (ok(server)) return { lang: server, push: false };
   if (ok(stored)) return { lang: stored, push: false };
-  return { lang: ok(tgLang) ? tgLang : "ka", push: false };
+  return { lang: ok(tgLang) ? tgLang : DEFAULT_LANG, push: false };
 }
 /* the first entry asks for the language (#langPick): only when neither this device (a stored or pending choice) nor
    the account (user.lang_chosen, from a pick on any device) has one. The picker's highlighted guess: Telegram's, else English */
 function needLangPick(stored, pending, user) {
-  const ok = (l) => ["ka", "en", "ru"].includes(l);
+  const ok = isLang;
   return !ok(stored) && !ok(pending) && !(user && user.lang_chosen);
 }
-function guessLang(tgLang) { const l = String(tgLang || "").slice(0, 2).toLowerCase(); return ["ka", "en", "ru"].includes(l) ? l : "en"; }
+function guessLang(tgLang) { const l = String(tgLang || "").slice(0, 2).toLowerCase(); return isLang(l) ? l : DEFAULT_LANG; }
 /* /PICK_LANG */
 function applyI18n() {
   document.documentElement.lang = S.lang;
+  document.documentElement.dir = (LANGUAGES.find((x) => x.code === S.lang) || {}).rtl ? "rtl" : "ltr";
   document.querySelectorAll("[data-i18n]").forEach((n) => { n.textContent = t(n.dataset.i18n); });
   document.querySelectorAll("[data-i18n-ph]").forEach((n) => { n.placeholder = t(n.dataset.i18nPh); });
   document.querySelectorAll("[data-i18n-aria]").forEach((n) => { n.setAttribute("aria-label", t(n.dataset.i18nAria)); });
@@ -2744,11 +2745,21 @@ $("#shareBtn").addEventListener("click", () => { const link = $("#refLink").valu
    own names, Telegram's guess highlighted. Any tap confirms (the highlighted one too): the language is applied at once
    through setLang and ask() resolves; the room then starts as on any visit, and close() fades the picker with the
    splash. Selectable at once, with no poster yet or none at all. Closing the app here asks first; Back does nothing. */
+/* the language buttons (picker and Profile) come from the registry: nothing to edit here for a new language */
+function renderLangButtons() {
+  const mk = (l, cls) => { const b = document.createElement("button"); b.type = "button"; b.dataset.lang = l.code; b.lang = l.code; b.textContent = l.name;
+    if (cls) b.className = cls; else b.setAttribute("aria-pressed", "false"); return b; };
+  $("#langPick .lp-opts").replaceChildren(...LANGUAGES.map((l) => mk(l, "lp-opt")));
+  $("#langSeg").replaceChildren(...LANGUAGES.map((l) => mk(l)));
+}
+renderLangButtons();
 const LangPick = (() => {
   const box = $("#langPick");
   function ask(pre, posterP) {
     S.langPick = true;
-    box.querySelectorAll(".lp-head [lang]").forEach((s) => { s.textContent = I18N[s.lang].pickLang; });
+    /* the question in every tongue while there are few; with many: English and the guess */
+    const shown = LANGUAGES.length <= 3 ? LANGUAGES.map((l) => l.code) : [...new Set([pre, DEFAULT_LANG])].filter(isLang);
+    box.querySelector(".lp-head").replaceChildren(...shown.map((c) => { const sp = document.createElement("span"); sp.lang = c; sp.textContent = (I18N[c] && I18N[c].pickLang) || I18N.en.pickLang; return sp; }));
     box.querySelectorAll(".lp-opt").forEach((b) => b.classList.toggle("pre", b.dataset.lang === pre));
     Promise.resolve(posterP).then((u) => { if (!u || !S.langPick) return;
       const im = new Image(); im.onload = () => { box.querySelector(".lp-art").style.backgroundImage = `url("${u}")`; box.classList.add("art"); }; im.src = u; });

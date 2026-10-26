@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 
 from app.config import get_settings
 from app.db import SessionLocal
+from app.i18n import pick
 from app.models import User
 from app.services.users import apply_referral, get_or_create, parse_ref
 
@@ -28,7 +29,7 @@ OPEN_BTN = {"ka": "🔮 Astro Room-ის გახსნა", "ru": "🔮 От�
 
 def open_app_kb(lang: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text=OPEN_BTN.get(lang, OPEN_BTN["en"]), web_app=WebAppInfo(url=settings.webapp_url))]])
+        InlineKeyboardButton(text=pick(OPEN_BTN, lang), web_app=WebAppInfo(url=settings.webapp_url))]])
 
 
 def is_admin(m: Message) -> bool:
@@ -43,7 +44,7 @@ async def cmd_start(message: Message, command: CommandObject):
             await apply_referral(session, user, parse_ref(command.args))
         await session.commit()
         lang = user.lang
-    await message.answer(WELCOME.get(lang, WELCOME["en"]), reply_markup=open_app_kb(lang))
+    await message.answer(pick(WELCOME, lang), reply_markup=open_app_kb(lang))
 
 
 @router.message(Command("stats"), F.func(is_admin))
