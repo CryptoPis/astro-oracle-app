@@ -69,7 +69,7 @@ def validate_init_data(init_data: str, bot_token: str, max_age: int) -> InitData
         raise InitDataError("hash missing")
 
     expected = hmac.new(_secret_key(bot_token), _check_string(pairs).encode(), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected, received):
+    if not hmac.compare_digest(expected.encode(), received.encode()):
         raise InitDataError("bad signature")
 
     try:

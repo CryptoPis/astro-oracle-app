@@ -20,11 +20,15 @@ from app.ai.provider import AIError
 from app.api import dreams, horoscope, kundli, practices, practices2, share, sky, tarot, user, wallet
 from app.config import get_settings
 from app.db import init_models, ping
+from app.guard import BodyLimitMiddleware, IpLimiter, RedactFilter
 from app.services import economy
 
 settings = get_settings()
 logging.basicConfig(level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("astro")
+for _name in ("uvicorn.access", "uvicorn.error", "astro"):
+    logging.getLogger(_name).addFilter(RedactFilter())   # /cron/morning?key=... must not reach the logs
+ip_limiter = IpLimiter(settings.ip_rate_per_minute, settings.ip_fail_per_minute)
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 WEBHOOK_PATH = "/telegram/webhook"
@@ -82,6 +86,7 @@ app = FastAPI(title="Astro Room API", version="2.0.0", lifespan=lifespan,
               docs_url="/docs" if settings.is_dev else None, redoc_url=None)
 
 app.add_middleware(GZipMiddleware, minimum_size=1024)   # index.html ~100 KB -> ~25 KB
+app.add_middleware(BodyLimitMiddleware)                  # 413 for oversized bodies (photos 9 MB, JSON 64 KB)
 
 if settings.cors_origins:
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False,
@@ -91,12 +96,24 @@ if settings.cors_origins:
 CHAMBER_MEDIA = (".mp4", ".webm", ".webp", ".m4a")
 
 
+_LIMITED = ("/api/", "/share/", "/cron/")
+
+
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
+    path = request.url.path
+    ip = request.client.host if request.client else "?"
+    guarded = path.startswith(_LIMITED)
+    if guarded and not ip_limiter.allow(ip):
+        return JSONResponse(status_code=429, headers={"Retry-After": "30"},
+                            content={"detail": {"code": "slow_down", "retry_after": 30, "message": "Too many requests."}})
     response = await call_next(request)
+    if guarded and response.status_code in (401, 403):
+        ip_limiter.failed(ip)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    path = request.url.path
+    # No frame-ancestors / script-src here: Telegram Web embeds the app in an iframe and the page uses inline scripts.
+    response.headers.setdefault("Content-Security-Policy", "object-src 'none'; base-uri 'self'")
     if path.startswith("/api/"):
         response.headers.setdefault("Cache-Control", "no-store")
     elif path.startswith("/static/img/"):
@@ -138,7 +155,7 @@ for r in (user.auth_router, user.user_router, horoscope.router, tarot.router, dr
 @app.post(WEBHOOK_PATH, include_in_schema=False)
 async def telegram_webhook(request: Request):
     token = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
-    if not settings.webhook_secret or not hmac.compare_digest(token, settings.webhook_secret):
+    if not settings.webhook_secret or not hmac.compare_digest(token.encode(), settings.webhook_secret.encode()):
         raise HTTPException(403)
     from aiogram.types import Update
     bot, dp = request.app.state.bot, request.app.state.dp
@@ -162,15 +179,15 @@ async def health(deep: bool = False):
 
 
 def _check_cron(key: str) -> None:
-    if not settings.cron_secret or not hmac.compare_digest(key or "", settings.cron_secret):
+    if not settings.cron_secret or not hmac.compare_digest((key or "").encode(), settings.cron_secret.encode()):
         raise HTTPException(403)
 
 
 @app.api_route("/cron/morning", methods=["GET", "POST"], include_in_schema=False)
-async def cron_morning(key: str = ""):
+async def cron_morning(request: Request, key: str = ""):
     """Called once a day by an outside cron (cron-job.org): sends the morning horoscope and warms the AI cache.
     Returns immediately; the work continues in the background."""
-    _check_cron(key)
+    _check_cron(request.headers.get("X-Cron-Key") or key)   # the header keeps the secret out of URLs and logs
     from app.bot.scheduler import send_morning_horoscopes
     bot = getattr(app.state, "bot", None)
     if bot is None:

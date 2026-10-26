@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.ai.provider import AIError
 from app.api.common import Period, resolve_sign, sign_info
 from app.astro_kb.context import day_correspondence
+from app.api.limits import ai_burst_limit
 from app.core import astro, transits
 from app.db import get_session
 from app.models import Reading, User
@@ -29,7 +30,7 @@ async def natal_of(session: AsyncSession, user: User) -> dict:
     return transits.natal_chart(user.birth_date, user.birth_time, place)
 
 
-@router.get("/horoscope")
+@router.get("/horoscope", dependencies=[Depends(ai_burst_limit)])
 async def horoscope(period: Period = "day", sign: str | None = Query(None, description="e.g. Leo; defaults to the user's sign"),
                     user: User = Depends(current_user), session: AsyncSession = Depends(get_session)):
     sign = resolve_sign(user, sign)
@@ -98,7 +99,7 @@ async def horoscope_chart(period: Period = "day", user: User = Depends(current_u
             "transits": items, "retrograde": tr["retrograde"], "moon_sign": tr["moon_sign"]}
 
 
-@router.get("/daily/energy")
+@router.get("/daily/energy", dependencies=[Depends(ai_burst_limit)])
 async def daily_energy(sign: str | None = None, user: User = Depends(current_user),
                        session: AsyncSession = Depends(get_session)):
     """Home screen: energy quote, affirmation, lucky numbers, moon."""
