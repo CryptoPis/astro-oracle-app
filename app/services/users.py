@@ -7,7 +7,7 @@ from app.core import astro
 from app.i18n import normalize
 from app.models import Referral, User
 from app.security import InitData
-from app.services import economy
+from app.services import economy, erasure
 
 guess_lang = normalize   # Telegram language_code -> a supported code, else English (app/i18n.py)
 
@@ -41,7 +41,8 @@ async def get_or_create(session: AsyncSession, tg_user: dict) -> tuple[User, boo
                     streak=0, last_seen_at=now)
         session.add(user)
         await session.flush()
-        await economy.credit(session, uid, economy.WELCOME_BONUS, "welcome")
+        if not await erasure.was_deleted(session, uid):   # someone who deleted their data and came back gets no second welcome gift
+            await economy.credit(session, uid, economy.WELCOME_BONUS, "welcome")
         is_new = True
     else:
         is_new = False

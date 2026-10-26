@@ -309,6 +309,7 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 
 .photo-pick img.preview { width: min(260px, 100%); aspect-ratio: auto; max-height: 46vh; object-fit: contain; border-radius: 16px; box-shadow: 0 0 0 1px rgba(226,189,106,.45), 0 14px 40px rgba(0,0,0,.45); }
 
+.legal-links a { color: inherit; text-decoration: underline; text-underline-offset: 3px; margin: 0 10px; }
 .about-line { font-size: .82rem; line-height: 1.45; text-align: center; margin: 22px 8px 6px; }
 /* the live camera: full screen, a gold guide frame, the outside dimmed */
 .cam { position: fixed; inset: 0; z-index: 60; background: #05030f; opacity: 0; transition: opacity var(--t1) var(--ease); overflow: hidden; }
@@ -977,6 +978,8 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
         <table class="ledger"><tbody id="ledger"></tbody></table>
       </div>
       <p class="muted about-line" data-i18n="aboutLine"></p>
+      <p class="muted about-line legal-links" id="legalLinks" hidden><a id="linkPrivacy" data-i18n="privacyLink" target="_blank" rel="noopener" hidden></a><a id="linkTerms" data-i18n="termsLink" target="_blank" rel="noopener" hidden></a></p>
+      <p class="muted about-line" data-i18n="deleteHint"></p>
     </section>
     <!-- the panel's own content for the room's objects (a stage's reading, the gift chest) -->
     <section class="view" id="v-chamber" hidden><div id="chPanel">
@@ -1082,6 +1085,7 @@ const I18N = {
     auraTitle:"აურა", auraSub:"გადაიღე სელფი ან ხელის გული და გაიგე, რა ფერისაა შენი ენერგია.", auraHint:"სელფი, სახე კარგად უნდა ჩანდეს, კარგ განათებაში.",
     coffeeTitle:"ყავაზე მკითხაობა", coffeeSub:"ფინჯნის ნალექი შენს ისტორიას ყვება.", coffeeHint:"გადმოაბრუნე ფინჯანი, დაელოდე გაშრობას და გადაუღე ზემოდან.",
     photoPrivacy:"ფოტო მხოლოდ წაკითხვისთვის გამოიყენება და არ ინახება.",
+    privacyLink:"კონფიდენციალურობა", termsLink:"გამოყენების პირობები", deleteHint:"მონაცემების წასაშლელად ბოტს გაუგზავნე /delete_me.",
     aboutLine:"გასართობად და საკუთარ თავზე დასაფიქრებლად; ეს არ არის წინასწარმეტყველება ან რჩევა.",
     energyL:"ენერგია", e_photo:"ფოტო ამ კითხვას არ შეესაბამება. სცადე სხვა ფოტო.", e_large:"ფოტო ძალიან დიდია. აირჩიე 8 მბ-ზე ნაკლები.",
     kundliTitle:"კუნდლი", kundliSub:"შენი ვედური დაბადების რუკა, გამოთვლილი პლანეტების რეალური მდებარეობით.",
@@ -1174,6 +1178,7 @@ const I18N = {
     auraTitle:"Aura", auraSub:"Take a selfie or a photo of your palm to see the colors of your energy.", auraHint:"A selfie with your face clearly visible, in good light.",
     coffeeTitle:"Coffee reading", coffeeSub:"The grounds in your cup tell your story.", coffeeHint:"Turn the cup over, let it dry, then photograph it from above.",
     photoPrivacy:"The photo is used only for the reading and is not stored.",
+    privacyLink:"Privacy policy", termsLink:"Terms of use", deleteHint:"To delete your data, send /delete_me to the bot.",
     aboutLine:"For entertainment and self-reflection, not a prediction or advice.",
     energyL:"Energy", e_photo:"This photo doesn't fit the reading. Try another one.", e_large:"The photo is too large. Choose one under 8 MB.",
     kundliTitle:"Kundli", kundliSub:"Your Vedic birth chart, computed from real planetary positions.",
@@ -1266,6 +1271,7 @@ const I18N = {
     auraTitle:"Аура", auraSub:"Сделай селфи или фото ладони и узнай цвета своей энергии.", auraHint:"Селфи, где хорошо видно лицо, при хорошем освещении.",
     coffeeTitle:"Гадание на кофе", coffeeSub:"Гуща в чашке рассказывает твою историю.", coffeeHint:"Переверни чашку, дай гуще подсохнуть и сфотографируй сверху.",
     photoPrivacy:"Фото используется только для чтения и не сохраняется.",
+    privacyLink:"Конфиденциальность", termsLink:"Условия использования", deleteHint:"Чтобы удалить свои данные, отправь боту /delete_me.",
     aboutLine:"Для развлечения и размышлений о себе, а не предсказание или совет.",
     energyL:"Энергия", e_photo:"Это фото не подходит для чтения. Попробуй другое.", e_large:"Фото слишком большое. Выбери до 8 МБ.",
     kundliTitle:"Кундли", kundliSub:"Твоя ведическая натальная карта по реальным положениям планет.",
@@ -2703,6 +2709,10 @@ function loadProfile() {
   $("#birthInput").value = u.birth_date || ""; $("#birthInput").max = new Date().toISOString().slice(0, 10);
   $("#birthTime").value = u.birth_time || ""; $("#birthCity").value = u.birth_city || "";
   $("#refLink").value = u.referral_link || "";
+  const links = S.links || {}; let anyLink = false;
+  for (const [id, key] of [["#linkPrivacy", "privacy"], ["#linkTerms", "terms"]]) { const a = $(id), url = links[key];
+    a.hidden = !url; if (url) { a.href = url; anyLink = true; } }
+  $("#legalLinks").hidden = !anyLink;
   $("#langSeg").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === S.lang)));
   syncSound();
   const e = (S.economy && S.economy.earn) || {}, ch = e.chest || { min: 10, max: 25 }, rows = [["a_daily", `${ch.min}–${ch.max}`, 1],
@@ -2738,6 +2748,7 @@ async function setLang(l) {
   S.lang = l; store.set("astro.lang", S.lang); store.set("astro.langPending", S.lang); applyI18n(); paintBacks(); syncDrawBtn(); renderGift();
   await api("PATCH", "/api/user/profile", { lang: S.lang }); store.set("astro.langPending", "");
 }
+$("#legalLinks").addEventListener("click", (e) => { const a = e.target.closest("a"); if (a && a.href && tg && tg.openLink && !S.demo) { e.preventDefault(); tg.openLink(a.href); } });   // inside Telegram: its own browser sheet
 $("#langSeg").addEventListener("click", async (e) => { const b = e.target.closest("button"); if (!b || b.dataset.lang === S.lang) return;
   try { await setLang(b.dataset.lang); } catch (err) { showError(err); }
   finally { afterProfileChange(); loadProfile(); } });   // after the PATCH, so Home's texts come in the new language
@@ -2855,7 +2866,7 @@ async function boot() {
   $("#ball").innerHTML = practiceArt("sphere", { live: true }) + '<canvas class="mist" aria-hidden="true"></canvas>';
   Mist.attach($("#ball .mist"));
   let pick = false;
-  try { const r = await wakeAndVerify(); S.economy = r.economy;
+  try { const r = await wakeAndVerify(); S.economy = r.economy; S.links = r.links || {};
     pick = needLangPick(store.get("astro.lang"), store.get("astro.langPending"), r.user);
     const pl = pickLang(store.get("astro.lang"), store.get("astro.langPending"), r.user && r.user.lang, tgLang);
     if (pl.lang !== S.lang) { S.lang = pl.lang; applyI18n(); paintBacks(); }

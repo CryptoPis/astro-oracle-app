@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.common import ProfileUpdate
+from app.config import get_settings
 from app.core import astro
 from app.db import get_session
 from app.models import User
@@ -24,7 +25,9 @@ async def verify(request: Request, init: InitData = Depends(require_init_data),
     await session.commit()
     if user.is_blocked:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "account blocked")
-    return {"ok": True, **flags, "user": await profile_payload(session, user),
+    cfg = get_settings()
+    links = {k: u for k, u in (("privacy", cfg.privacy_url), ("terms", cfg.terms_url)) if u.startswith("https://")}
+    return {"ok": True, **flags, "links": links, "user": await profile_payload(session, user),
             "moon": astro.moon_phase(user.lang),
             "economy": {**await wallet(session, user), "streak_rewards": economy.STREAK_REWARDS}}
 

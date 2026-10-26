@@ -126,3 +126,12 @@ class Referral(Base):
     # this rule were paid at join, so the column is added to old tables with DEFAULT TRUE (db.ADDED_COLUMNS).
     rewarded: Mapped[bool] = mapped_column(default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class DeletedAccount(Base):
+    """A person who asked for their data to be deleted. Only a keyed hash of their Telegram id (no name, no data), so the
+    welcome bonus cannot be collected again by deleting and returning. Created by services/erasure.py."""
+    __tablename__ = "deleted_accounts"
+
+    id_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    deleted_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

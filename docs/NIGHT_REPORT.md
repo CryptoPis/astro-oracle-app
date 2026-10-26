@@ -10,7 +10,7 @@ Baseline: 189 pytest tests passed (pytest installed into the venv; listed in req
 - [x] 4 Telegram Mini App readiness: DONE (fd64fa0)
 - [x] 5 Database, backup, Postgres confidence: DONE
 - [x] 6 Release readiness: DONE (prepared, nothing executed)
-- [ ] 7 Legal and privacy drafts
+- [x] 7 Legal and privacy drafts: DONE (drafts, not legal advice)
 - [ ] 8 Quality sweep
 - [ ] 9 Stars payments behind a flag
 
@@ -61,6 +61,11 @@ Baseline: 189 pytest tests passed (pytest installed into the venv; listed in req
 - `docs/DEPLOY.md`: English release guide added on top (the Georgian first-install guide stays below): env var names, DB changes, render.yaml review, cron-job.org jobs (keep-alive every 10 minutes on `/healthz` without `?deep`; morning job with the secret in an `X-Cron-Key` header), Render/Neon/Groq free-plan facts (your numbers; "check in the console"), merge sequence, copy-paste ROLLBACK, kill switches.
 - render.yaml: reviewed, no change needed except `STARS_ENABLED: "false"` (Phase 9). Residual risk noted in DEPLOY.md: `--forwarded-allow-ips "*"` lets a client pick its X-Forwarded-For, so the per-IP limit is only a speed bump; per-user limits are the real ones. Proposal for later: put Render's proxy hop count into the IP logic instead.
 - Facts to verify yourself (I could not): Neon free storage (1 GB per your note vs 0.5 GB in the old Georgian text) and "one free service per workspace" on Render.
+
+### Phase 7 (legal, privacy)
+- `docs/legal/PRIVACY_POLICY.md`, `docs/legal/TERMS.md` (DRAFT banners, [placeholders] for names, contact, ages, periods) and `docs/legal/REVIEW_LIST.md` (what a lawyer / accountant must review). Facts checked in the code: photos are processed in memory, re-encoded, sent to Groq, **never stored**; shared story cards live in memory up to 1 h; typed tarot questions, dream text (if saved), compat partner name/date and birth data are stored; advisor chat is not stored; birth city goes to Open-Meteo; fonts load from Google.
+- `/privacy` and `/terms` bot commands (link button from `PRIVACY_URL` / `TERMS_URL`, https only; honest "being prepared" text while unset) and hidden-until-set links on the Profile; verify returns them as `links`.
+- `/delete_me` (private chat only, asks first with two buttons): `services/erasure.py` removes profile, birth data, readings, dream journal, counters; coin ledger (and payments when they exist) moves to a one-off random negative pseudonymous account; referral rows are repointed; coins left are lost. A keyed hash of the id goes into `deleted_accounts` so returning gets a fresh account **without a second welcome bonus**. Decision for you/lawyer: keep that one-way hash or drop it (REVIEW_LIST item 5). Tests: data really gone, ledger kept, idempotent, other users untouched, bot flows in ka/en/ru, links.
 
 ## Open questions for the owner
 (none yet)

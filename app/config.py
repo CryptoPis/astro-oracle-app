@@ -89,6 +89,10 @@ class Settings(BaseSettings):
     # admin there to check membership.
     quest_channel: str = ""
 
+    # Public pages (https://...) for the policy and the terms: shown in the app and by /privacy and /terms when set
+    privacy_url: str = ""
+    terms_url: str = ""
+
     bot_enabled: bool = True          # false = API only (tests, frontend dev)
     # internal = APScheduler inside the app; external = an outside cron (cron-job.org) calls /cron/morning;
     # off = no morning push.
