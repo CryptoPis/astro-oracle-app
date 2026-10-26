@@ -193,4 +193,4 @@ def test_stats_report_counts_only(client):
     text = report.format_text(data)
     assert "429s" in text and "cache hit rate" in text and "Languages" in text
     assert str(uid) not in text and "U9" not in text           # no ids or names
-    assert set(data) == {"users", "coins_in_circulation", "new_24h", "new_7d", "langs", "spent", "ai"}
+    assert set(data) == {"users", "coins_in_circulation", "new_24h", "new_7d", "langs", "spent", "ai", "client_errors"}

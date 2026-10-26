@@ -2836,6 +2836,27 @@ const Resume = (() => {
   return { away, back };
 })();
 
+/* ERRWATCH: one global net for what nothing else caught (a script error, an unhandled promise rejection). It reports WHERE
+   (a file and line in our code), the open screen and the build: never the message or anything typed. At most 5 per page
+   load, each place once; the server counts them (/stats) and rate-limits by IP. Silent for the person. */
+const ErrWatch = (() => {
+  const sent = new Set();
+  const place = (url, line) => { const m = String(url || "").match(/\/((?:static\/[\w./-]+|index\.html|preview\.html))(?:\?[^:\s)]*)?/); return m ? m[1] + (line ? ":" + line : "") : ""; };
+  function fromStack(stack) { const m = String(stack || "").match(/(https?:\/\/[^\s)]+?):(\d+):\d+/); return m ? place(m[1], m[2]) : ""; }
+  function report(kind, src) {
+    try {
+      if (S.demo || sent.size >= 5 || sent.has(kind + src)) return; sent.add(kind + src);
+      const v = (String(CHAMBER_URL).match(/v=([0-9a-f]+)/) || [])[1] || "";
+      fetch("/api/client-error", { method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
+        body: JSON.stringify({ kind, src, view: String(S.view || "").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 20), v }) }).catch(() => {});
+    } catch {}
+  }
+  addEventListener("error", (e) => report("error", place(e.filename, e.lineno)));
+  addEventListener("unhandledrejection", (e) => report("rejection", fromStack(e.reason && e.reason.stack)));
+  return { place, fromStack, report };
+})();
+/* /ERRWATCH */
+
 /* ═════════════ boot ═════════════ */
 /* Telegram's Back (and the scripts' back): nothing on the first-entry picker, else the innermost thing open closes */
 function goBack() { if (S.langPick) return; if (S.camOpen) Cam.close(); else if (S.sheetOpen) Sheet.close(); else if (S.onBack && S.onBack()) return; else go("home"); }

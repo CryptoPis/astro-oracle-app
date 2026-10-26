@@ -29,7 +29,9 @@ async def build(session: AsyncSession) -> dict:
             .group_by(CoinTransaction.reason))).all()
         spent[label] = {r[len("spend_"):]: int(n) for r, n in rows}
     ai = await ai_stats.today()
-    return {"users": total, "coins_in_circulation": int(coins), "new_24h": new_24h, "new_7d": new_7d, "langs": langs,
+    cerr = {k[5:]: v for k, v in ai.items() if k.startswith("cerr:")}
+    return {"client_errors": {"total": ai.get("cerr_total", 0), "top": sorted(cerr.items(), key=lambda x: -x[1])[:5]},
+            "users": total, "coins_in_circulation": int(coins), "new_24h": new_24h, "new_7d": new_7d, "langs": langs,
             "spent": spent, "ai": ai}
 
 
@@ -50,4 +52,6 @@ def format_text(r: dict) -> str:
         f"   429s: {ai.get('rate_limited', 0)} · fallbacks: {ai.get('fallback', 0)} · busy answers: {ai.get('busy', 0)}"
         f" · timeouts: {ai.get('timeouts', 0)} · cache hit rate: {'-' if rate is None else str(rate) + '%'}",
     ]
+    ce = r.get("client_errors") or {}
+    lines.append(f"🐞 App errors today: <b>{ce.get('total', 0)}</b>" + "".join(f"\n   {html.escape(k)}: {v}" for k, v in ce.get("top", [])))
     return "\n".join(lines)

@@ -7,13 +7,13 @@
 <title>Astro Room</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#0d0a24">
-<link rel="modulepreload" href="./static/chamber/main.js?v=b3d8f22b59">
-<link rel="modulepreload" href="./static/chamber/budget.js?v=b3d8f22b59">
-<link rel="modulepreload" href="./static/chamber/stations.js?v=b3d8f22b59">
-<link rel="modulepreload" href="./static/chamber/room2.js?v=b3d8f22b59">
-<link rel="modulepreload" href="./static/chamber/living.js?v=b3d8f22b59">
-<link rel="modulepreload" href="./static/chamber/ghost.js?v=b3d8f22b59">
-<link rel="modulepreload" href="./static/chamber/magic.js?v=b3d8f22b59">
+<link rel="modulepreload" href="./static/chamber/main.js?v=9a0ebd5a65">
+<link rel="modulepreload" href="./static/chamber/budget.js?v=9a0ebd5a65">
+<link rel="modulepreload" href="./static/chamber/stations.js?v=9a0ebd5a65">
+<link rel="modulepreload" href="./static/chamber/room2.js?v=9a0ebd5a65">
+<link rel="modulepreload" href="./static/chamber/living.js?v=9a0ebd5a65">
+<link rel="modulepreload" href="./static/chamber/ghost.js?v=9a0ebd5a65">
+<link rel="modulepreload" href="./static/chamber/magic.js?v=9a0ebd5a65">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant:ital,wght@0,500;0,600;1,500;1,600&family=Jost:wght@300;400;500;600&family=Manrope:wght@400;500;600;700&family=Noto+Sans+Georgian:wdth,wght@62.5..100,300..700&family=Noto+Serif+Georgian:wght@400;500&family=Noto+Sans+Symbols:wght@400;500&display=swap">
@@ -1342,7 +1342,7 @@ const PERF = (() => {
   return { tier, lite: tier === "lite", plat, fps: tier === "lite" ? 30 : 60 };
 })();
 /* the room (static/chamber/) is the interface: its module is loaded at boot; the build stamps a content hash */
-const CHAMBER_URL = "./static/chamber/main.js?v=b3d8f22b59";
+const CHAMBER_URL = "./static/chamber/main.js?v=9a0ebd5a65";
 
 /* PICK_LANG: the interface language at boot. The server's user.lang (written by every explicit switch, on any device)
    wins over this device's stored choice, which can be stale (another device switched since): otherwise the app's own
@@ -2848,6 +2848,27 @@ const Resume = (() => {
   try { tg.onEvent("deactivated", away); tg.onEvent("activated", back); } catch {}
   return { away, back };
 })();
+
+/* ERRWATCH: one global net for what nothing else caught (a script error, an unhandled promise rejection). It reports WHERE
+   (a file and line in our code), the open screen and the build: never the message or anything typed. At most 5 per page
+   load, each place once; the server counts them (/stats) and rate-limits by IP. Silent for the person. */
+const ErrWatch = (() => {
+  const sent = new Set();
+  const place = (url, line) => { const m = String(url || "").match(/\/((?:static\/[\w./-]+|index\.html|preview\.html))(?:\?[^:\s)]*)?/); return m ? m[1] + (line ? ":" + line : "") : ""; };
+  function fromStack(stack) { const m = String(stack || "").match(/(https?:\/\/[^\s)]+?):(\d+):\d+/); return m ? place(m[1], m[2]) : ""; }
+  function report(kind, src) {
+    try {
+      if (S.demo || sent.size >= 5 || sent.has(kind + src)) return; sent.add(kind + src);
+      const v = (String(CHAMBER_URL).match(/v=([0-9a-f]+)/) || [])[1] || "";
+      fetch("/api/client-error", { method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
+        body: JSON.stringify({ kind, src, view: String(S.view || "").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 20), v }) }).catch(() => {});
+    } catch {}
+  }
+  addEventListener("error", (e) => report("error", place(e.filename, e.lineno)));
+  addEventListener("unhandledrejection", (e) => report("rejection", fromStack(e.reason && e.reason.stack)));
+  return { place, fromStack, report };
+})();
+/* /ERRWATCH */
 
 /* ═════════════ boot ═════════════ */
 /* Telegram's Back (and the scripts' back): nothing on the first-entry picker, else the innermost thing open closes */

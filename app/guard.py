@@ -16,6 +16,8 @@ def body_limit_for(path: str) -> int:
         return UPLOAD_LIMIT
     if path == "/telegram/webhook":
         return WEBHOOK_LIMIT
+    if path == "/api/client-error":
+        return 2048
     return BODY_LIMIT
 
 

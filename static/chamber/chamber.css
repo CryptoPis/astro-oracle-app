@@ -256,7 +256,7 @@ html #scroller { border-top-color: rgba(226,189,106,.62); box-shadow: 0 -24px 70
 @keyframes r2-smoke { 0% { opacity: 0; filter: blur(8px); letter-spacing: .28em; transform: translate(-50%, -78%); }
   26% { opacity: 1; filter: blur(0); letter-spacing: .02em; transform: translate(-50%, -100%); } 78% { opacity: 1; filter: blur(0); }
   100% { opacity: 0; filter: blur(5px); transform: translate(-50%, -118%); } }
-.r2-ui { position: absolute; z-index: 4; top: calc(var(--ch-top) + 10px); right: max(12px, env(safe-area-inset-right, 0px)); display: flex; gap: 6px; }
+.r2-ui { position: absolute; z-index: 4; top: calc(var(--ch-top) + 10px); right: max(12px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; }
 .r2-ic, .t2-back { width: 38px; height: 38px; padding: 9px; border: 0; border-radius: 50%; background: rgba(8,6,14,.3); color: rgba(240,210,142,.8);
   -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); -webkit-tap-highlight-color: transparent; }
 .r2-ic svg, .t2-back svg { display: block; width: 100%; height: 100%; }
@@ -901,3 +901,17 @@ html #scroller { border-top-color: rgba(226,189,106,.62); box-shadow: 0 -24px 70
 .x2-circle span { flex: 1 1 100%; order: 3; font: italic .88rem/1.35 var(--oracle); opacity: .8; }
 .x2-circle small { opacity: .7; }
 .x2-need.on ~ .x2-price { visibility: hidden; }
+
+/* ── accessibility: 44 px tap targets without changing how anything looks (an invisible hit area around the small controls),
+      containers that take focus show no ring, a visible ring for the keyboard on the rest ── */
+.r2-ic, .ch-btn, .ch-roombtn, .s2-keep { position: relative; }
+.r2-ic::after, .ch-btn::after, .ch-roombtn::after, .t2-back::after, .x2-price::after, .s2-keep::after, .d2-ribbon::after {
+  content: ""; position: absolute; left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2));
+  top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); }
+.x2-price::after { top: -5px; bottom: -16px; }   /* the chip sits under the moons: its extra height goes downward */
+.x2:focus, .t2:focus, .s2:focus, .x2-need:focus { outline: 0; }
+.ch-roombtn:focus-visible, .x2-price:focus-visible, .s2-keep:focus-visible, .d2-ribbon:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+/* more small controls: the card choices (3 px short), the question quill, the twelve signs and the three periods of the dome */
+.t2-choice::before, .t2-qbtn::before, .h2-medal::before, .h2-star::before {
+  content: ""; position: absolute; left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2));
+  top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); }

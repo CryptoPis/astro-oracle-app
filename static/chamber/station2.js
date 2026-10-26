@@ -262,6 +262,10 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
   });
 
   /* ── the interface main.js expects ── */
+  /* focus: a station takes it when it opens (keyboard and screen readers land inside) and gives it back to what had it */
+  let giveBack = null;
+  const takeFocus = (h) => { const prev = document.activeElement; h.tabIndex = -1; try { h.focus({ preventScroll: true }); } catch {}
+    giveBack = () => { if (prev && prev !== document.body && prev.isConnected) { try { prev.focus({ preventScroll: true }); } catch {} } giveBack = null; }; };
   function face({ onShow, onHide, back: own = () => false, setTexts: texts = () => {}, extra = {} }) {
     const setTexts = () => { host.setAttribute("aria-label", T("st_" + name)); back.setAttribute("aria-label", T("toRoom")); texts(); };
     const goBack = () => (need.close() || closeScroll() || own());
@@ -278,6 +282,7 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
         if (B.Wallet) B.Wallet.refresh();   // today's free uses and prices, fresh for the badge
         await onShow();
         await new Promise((r) => requestAnimationFrame(() => { host.classList.add("on"); setTimeout(r, B.reduced ? 0 : 440); }));   // in, over the room
+        takeFocus(host);
         hintLater();
       },
       back: goBack,
@@ -286,6 +291,7 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
         hideTip(); hideHint(); hush(); calmError(); scroll.classList.remove("on"); need.close();
         if (onHide) onHide();
         await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); host.hidden = true; lv.hide();
+        if (giveBack) giveBack();
       },
       setLife(level) { lv.setLife(level); },
       dispose() { lv.dispose(); host.remove(); },

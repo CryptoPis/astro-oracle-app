@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.ai.provider import AIBusy, AIError
-from app.api import dreams, horoscope, kundli, practices, practices2, share, sky, tarot, user, wallet
+from app.api import client_error, dreams, horoscope, kundli, practices, practices2, share, sky, tarot, user, wallet
 from app.config import get_settings
 from app.db import init_models, ping
 from app.guard import BodyLimitMiddleware, IpLimiter, RedactFilter
@@ -161,7 +161,7 @@ async def in_progress_handler(_: Request, exc: economy.InProgress):
     return JSONResponse(status_code=409, content={"detail": {"code": "in_progress", "message": "Already reading this."}})
 
 
-for r in (user.auth_router, user.user_router, horoscope.router, tarot.router, dreams.router, practices.router, practices2.router, kundli.router, sky.router, share.router, wallet.router):
+for r in (user.auth_router, user.user_router, horoscope.router, tarot.router, dreams.router, practices.router, practices2.router, kundli.router, sky.router, share.router, wallet.router, client_error.router):
     app.include_router(r)
 
 

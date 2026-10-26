@@ -410,6 +410,7 @@ export function createTarot2({ root, B, T, V, L, St, life, conn, sound, onClose 
   }
   setTexts();
 
+  let giveBack = null;
   return {
     el: t2, ready: lv.ready, setTexts, living: lv,
     get state() { return state; }, get open() { return !t2.hidden; }, get hint() { return hintOn && hintOn.k; }, get cur() { return cur; },
@@ -418,6 +419,8 @@ export function createTarot2({ root, B, T, V, L, St, life, conn, sound, onClose 
       if (sound && sound.setScene) sound.setScene("tarot");
       if (state === "off") { reset(); speak("t2_hello"); setTimeout(() => { if (state === "choose") speak("t2_choose"); }, 2800); }
       await new Promise((r) => requestAnimationFrame(() => { t2.classList.add("on"); setTimeout(r, B.reduced ? 0 : 440); }));   // in, over the room
+      { const prev = document.activeElement; t2.tabIndex = -1; try { t2.focus({ preventScroll: true }); } catch {}   // focus goes in, and back out on hide
+        giveBack = () => { if (prev && prev !== document.body && prev.isConnected) { try { prev.focus({ preventScroll: true }); } catch {} } giveBack = null; }; }
       hintLater();
     },
     /* Back: the scroll first; false = nothing left to close here */
@@ -426,6 +429,7 @@ export function createTarot2({ root, B, T, V, L, St, life, conn, sound, onClose 
       if (t2.hidden) return; t2.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
       if (holdAt) holdEnd(false); scroll.classList.remove("on"); purse.close(); hideTip(); hideHint();
       await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); t2.hidden = true; lv.hide();
+      if (giveBack) giveBack();
       if (["wait", "reveal", "shown", "rest"].includes(state)) reset();   // a fresh table next time
     },
     setLife(level) { lv.setLife(level); },

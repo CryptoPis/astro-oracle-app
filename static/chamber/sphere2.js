@@ -279,6 +279,7 @@ export function createSphere2({ root, B, T, V, L, St, life, conn, sound, onClose
   }
   setTexts();
 
+  let giveBack = null;
   return {
     el: s2, ready: lv.ready, setTexts, living: lv,
     get state() { return state; }, get open() { return !s2.hidden; }, get hint() { return hintOn && hintOn.k; },
@@ -291,6 +292,8 @@ export function createSphere2({ root, B, T, V, L, St, life, conn, sound, onClose
       else if (state === "off" || state === "limit") { s2.classList.remove("dim"); speak("s2_hello"); setState("hello");
         setTimeout(() => { if (state === "hello" && !s2.hidden) invite("s2_ask"); }, 2400); }
       await new Promise((r) => requestAnimationFrame(() => { s2.classList.add("on"); setTimeout(r, B.reduced ? 0 : 440); }));   // in, over the room
+      { const prev = document.activeElement; s2.tabIndex = -1; try { s2.focus({ preventScroll: true }); } catch {}   // focus goes in, and back out on hide
+        giveBack = () => { if (prev && prev !== document.body && prev.isConnected) { try { prev.focus({ preventScroll: true }); } catch {} } giveBack = null; }; }
       hintLater();
     },
     back() { return purse.close(); },
@@ -298,6 +301,7 @@ export function createSphere2({ root, B, T, V, L, St, life, conn, sound, onClose
       if (s2.hidden) return; s2.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
       hideTip(); hideHint(); calm(); purse.close();
       await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); s2.hidden = true; lv.hide();
+      if (giveBack) giveBack();
     },
     setLife(level) { lv.setLife(level); },
     dispose() { lv.dispose(); s2.remove(); },
