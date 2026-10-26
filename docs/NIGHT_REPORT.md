@@ -96,4 +96,5 @@ Baseline: 189 pytest tests passed (pytest installed into the venv; listed in req
 - Chest 20-hour gap: a claim at 23:50 cannot be repeated at 00:10 (by design).
 
 ## Final run
-(see the end of this file after the last commit)
+`scripts.release_check` (2026-10-26, end of run): ALL CHECKS PASSED. build_frontend; pytest 285 passed + 2 PostgreSQL-only skipped on SQLite (287 passed on a real local PostgreSQL 18.4); chamber_check; room regression 360x780 and 412x915, FULL and LITE; size budget (first paint 173 of 200 KB gzip); secrets scan clean; env docs; migration guards. Also green: a11y_check, offline_check, overflow_check, stars_check.
+Note: one commit ("Night report: open questions, known limits") lacks the Co-Authored-By line; it was not amended because history is not rewritten.
