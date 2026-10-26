@@ -34,5 +34,13 @@ Baseline: 189 pytest tests passed (pytest installed into the venv; listed in req
 - `/stats` (admin): users, new 24h/7d, language split, coins in circulation, coins spent per station (24h/7d), AI answers/requests, 429s, fallbacks, busy answers, timeouts, cache hit rate. No PII.
 - Tests: `tests/test_groq_resilience.py` (fake Groq client: 429 then success, 429 forever, timeout, fallback model, daily cap, concurrency cap, no charge/slot release, stats). New env vars (names): `AI_MAX_CONCURRENCY`, `AI_TOTAL_TIMEOUT_SECONDS`, `IP_RATE_PER_MINUTE`, `IP_FAIL_PER_MINUTE`; `AI_TIMEOUT_SECONDS` default 40 -> 25.
 
+### Phase 3 (i18n, global)
+- `docs/I18N_AUDIT.md` (audit, ten stiffest strings) and `docs/I18N.md` (checklist to add a language). No language added.
+- Registry: `app/i18n.py` (server) and `LANGUAGES` in `frontend/app.html` (one line per language); picker and Profile buttons are built from it; English is the default everywhere (boot default, unknown Telegram locale, scheduler, `<html lang>`) and the fallback for any missing key. A test checks both registries match and that every registered language is complete (`python -m scripts.lang_check [code]` lists the gaps of a candidate language). Picker heading shows all languages while there are 3 or fewer, else English + the guess; the list scrolls inside the card (checked with 15 languages).
+- ka/ru key parity was already complete (tests/test_i18n.py), nothing to fill. English rewrites: 12 strings (same keys); fixed stale invite copy (250/100 -> 50 each after the friend's first reading, in ka/en/ru).
+- `scripts/overflow_check.py`: texts +40% at 360x780 (picker, room, 6 stations, coin parchment, profile): no clipping found, so no CSS change was needed.
+- Timezone: the app sends `X-Timezone` (IANA) on every request; the server validates (`economy.valid_timezone`), stores `users.tz`, and `today_utc()` (name kept for the tests) follows the person's calendar day during their request (UTC for background jobs). Chest: 20 h between claims (`users.last_daily_claim_at`), timezone changes once per 7 days (`users.tz_changed_at`; the first report is free, the first change too). New nullable columns `tz`, `tz_changed_at`, `last_daily_claim_at` via `db.ADDED_COLUMNS` (additive). Tests: New York/Tokyo, DST both directions, abuse by switching timezone, existing rows without a timestamp. Note: the shared AI caches are keyed by the person's local date.
+- Decision: a chest claimed at 23:50 local cannot be reopened at 00:10 (20 h rule from the spec); the UI shows it as already opened until 20 h have passed.
+
 ## Open questions for the owner
 (none yet)
