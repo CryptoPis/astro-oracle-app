@@ -79,4 +79,21 @@ Baseline: 189 pytest tests passed (pytest installed into the venv; listed in req
 - Telegram facts I could not verify offline (check before real use): the exact aiogram call shapes were used as documented (`create_invoice_link`, `refund_star_payment`, `get_star_transactions`) but never ran against Telegram; Stars withdrawal rules/hold periods change.
 
 ## Open questions for the owner
-(none yet)
+1. **Medea's Circle**: numbers (price, days, daily coins, discount) and whether to build it. Not built.
+2. **Languages to add next** (`docs/I18N.md`; about 660 UI strings + knowledge base + reading the AI output per language).
+3. **Legal**: lawyer/accountant review of `docs/legal/` (`REVIEW_LIST.md`); fill the [brackets]; set `PRIVACY_URL`, `TERMS_URL`, `SUPPORT_CONTACT`.
+4. **After `/delete_me`**: keep the one-way hash that blocks a second welcome gift, or drop it?
+5. **Chest gap**: 20 hours between chests also across midnight (your spec). Keep?
+6. **Room "confirm close"**: I read it as the closing confirmation while a paid reading is in progress (plus the language picker's), not on every close of the room. Say if you want a confirmation on every close.
+7. **Verify yourself**: Neon free storage (1 GB per your note, 0.5 GB in the old Georgian text), "one free service per workspace" on Render, Telegram's Stars withdrawal rules, the Neon/Render regions named in the privacy draft.
+8. **Never run against real Telegram/Groq/Neon here**: the Stars calls, `set_bot_texts --apply`, `pg_dump` against Neon, and the new retry code against the real Groq 429 shape (parsed from Groq's documented "try again in 7m12s" text and the Retry-After header) are covered by fakes and a local PostgreSQL only.
+
+## Known limits and residual risks
+- `--forwarded-allow-ips "*"` on Render lets a client choose its X-Forwarded-For, so the per-IP limiter is only a speed bump.
+- Zodiac medals (ring) and the two card choices are 40-41 px tap targets (hit areas would overlap).
+- The demo mock answers in `frontend/app.html` exist only in ka/en (demo only).
+- Georgian month names in dates; `fmtDate` uses Intl for the other languages.
+- Chest 20-hour gap: a claim at 23:50 cannot be repeated at 00:10 (by design).
+
+## Final run
+(see the end of this file after the last commit)
