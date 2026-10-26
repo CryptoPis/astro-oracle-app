@@ -1,3 +1,64 @@
+# Release guide: room-v2 to production (English)
+
+> The Georgian setup guide for a first-time Neon + Render + cron-job.org installation follows below this section.
+> **Nothing here has been run.** Merging to `main` redeploys production **at once** (`autoDeploy: true` in `render.yaml`): do it only when you say "approved".
+
+## 0. Facts about the free plans (check them in each console; limits change)
+- **Render free web service:** 750 instance hours a month (a 24/7 service uses about 730), the service **sleeps after 15 minutes** without traffic and takes about 50 seconds to wake. Your note says only **one free service per workspace**: the app and the bot already share one service, so keep it that way.
+- **Neon free:** about **1 GB** of storage per project (your note; the Neon console shows the current figure), a monthly allowance of compute hours (it suspends when idle and wakes in about a second), and a **6-hour restore window** (point-in-time restore). That is why you take a dump or a branch before every deploy (docs/BACKUP.md).
+- **Groq free:** about 30 requests a minute and about 12k tokens a minute for the big model, plus daily caps. The app limits itself (3 requests in flight, retries, fallback to the small model, shared caches); when Groq says no the reader sees "Medea is with other guests".
+- **cron-job.org free:** enough for the two jobs below.
+
+## 1. Environment variables (names only; values live in the Render dashboard)
+Required (already in `render.yaml`): `BOT_TOKEN`, `GROQ_API_KEY`, `DATABASE_URL`, `ADMIN_IDS` (`sync: false`: you type them once), `WEBHOOK_SECRET`, `CRON_SECRET` (generated), `ENV=production`, `BOT_USERNAME`, `MINI_APP_SHORT_NAME`, `MORNING_PUSH_MODE=external`, `ECONOMY_CHARGING=true`, `STARS_ENABLED=false`.
+Optional, with safe defaults (add in Render -> Environment only if you want to change them):
+- `PRIVACY_URL`, `TERMS_URL`: the policy and terms links in the app and the bot's /privacy and /terms (hidden/placeholder when unset). Needed before real users: see docs/legal.
+- `AI_MAX_CONCURRENCY` (3), `AI_TIMEOUT_SECONDS` (25), `AI_TOTAL_TIMEOUT_SECONDS` (50), `AI_RATE_PER_MINUTE` (8), `AI_DAILY_TOTAL` (80), `IP_RATE_PER_MINUTE` (300), `IP_FAIL_PER_MINUTE` (30), `QUEST_CHANNEL`, `GROQ_*` model names, `LOG_LEVEL`, `CORS_ORIGINS`.
+`python -m scripts.release_check` checks that `.env.example` and `render.yaml` stay in step with the code.
+
+## 2. Database changes in this release (all additive, applied automatically at start; existing rows are kept)
+- `users.lang_chosen` (BOOLEAN, default false), `users.tz`, `users.tz_changed_at`, `users.last_daily_claim_at`, `users.push_blocked` (BOOLEAN, default false).
+- `referrals.rewarded` (BOOLEAN; old rows get TRUE so no invite is ever paid twice).
+- New index `ix_readings_user_kind_variant`.
+- New table `payments` (Stars: used only when `STARS_ENABLED=true`; empty otherwise).
+- Nothing is dropped or rewritten. `tests/test_migrations.py` proves it on a populated pre-change database (SQLite and PostgreSQL).
+
+## 3. render.yaml review
+Free plan, Frankfurt, `healthCheckPath: /healthz`, one worker, `--proxy-headers`. Fine as it is. Notes: (a) `--forwarded-allow-ips "*"` lets a client choose its own X-Forwarded-For, so the per-IP limit is only a speed bump (the per-user limits are the real ones); (b) there is no secret value in the file; (c) merging to `main` redeploys immediately.
+
+## 4. cron-job.org (two jobs)
+1. **Keep-alive:** `GET https://<your-render-url>/healthz` **every 10 minutes, 24/7**, **without** `?deep` (a deep check wakes the database and burns Neon compute).
+2. **Morning push:** `GET https://<your-render-url>/cron/morning` daily at 09:00 (Asia/Tbilisi). Put the secret in a **request header** `X-Cron-Key: <CRON_SECRET>` (cron-job.org -> job -> Advanced -> Headers). `?key=<CRON_SECRET>` still works but ends up in access logs (they are redacted in the app, not in cron-job.org's history).
+
+## 5. The merge sequence (only after you say "approved")
+1. Backup tag: `git tag backup-before-release-2026-xx-xx main` (the commit production runs now).
+2. Database backup: a Neon branch **and** a dump (`docs/BACKUP.md`, steps 3-7).
+3. On `night-run`/`room-v2` (whichever you approved): `.\.venv\Scripts\python.exe -m scripts.release_check` must end with ALL CHECKS PASSED.
+4. `git switch main`, `git merge --no-ff room-v2 -m "Release: Astro Room v2"` (no force, no rebase). Review `git log --oneline -3`.
+5. `git push origin main`. Render builds (3-5 minutes) and starts; the old version keeps serving until the new one is healthy.
+6. Live check: open `https://<your-render-url>/healthz` (`{"ok":true}`); in Telegram send the bot `/diag` (every line green: token, Groq, database, webhook) and open the app on your phone; claim the chest, do one free reading.
+7. Read `/stats` after an hour: AI answers, 429 count, fallbacks, busy answers, cache hit rate, new users, coins spent.
+8. Keep the dump and the Neon branch for a week.
+
+## 6. ROLLBACK (copy and paste what you need)
+**Fastest, no Git (Render dashboard):** your service -> **Events/Deploys** -> the last good deploy -> **Rollback** (redeploys that commit; the database stays as it is, and the new columns are harmless to the old code).
+
+**Git:** revert the merge commit and push (a new commit; history stays):
+```powershell
+git switch main
+git log --oneline -5                       # find the merge commit (it has two parents)
+git revert -m 1 <merge-commit-hash>        # undoes the release as one new commit
+git push origin main                       # Render redeploys the old behaviour
+```
+**Kill switches (Render -> Environment -> change -> save; the service restarts, no build):**
+- `ECONOMY_CHARGING=false`: every reading is free, nothing is charged, no 402.
+- `STARS_ENABLED=false`: no invoice can be created, packs show "coming soon". (Payments already made stay credited; refunds are an admin command.)
+- `MORNING_PUSH_MODE=off`: no morning push.
+
+**Database:** do not restore over production unless data is damaged. If it is: restore the dump or branch into a **new** Neon project/branch (`docs/BACKUP.md`), check it, then change `DATABASE_URL` on Render. Neon's own restore works within 6 hours on the free plan.
+
+---
+
 # სერვერზე გაშვება: Neon + Render + cron-job.org
 
 სულ დაახლოებით 30 წუთი. სამივე სერვისი უფასოა.

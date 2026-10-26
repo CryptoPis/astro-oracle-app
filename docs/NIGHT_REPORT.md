@@ -9,7 +9,7 @@ Baseline: 189 pytest tests passed (pytest installed into the venv; listed in req
 - [ ] 3 i18n and global readiness
 - [x] 4 Telegram Mini App readiness: DONE (fd64fa0)
 - [x] 5 Database, backup, Postgres confidence: DONE
-- [ ] 6 Release readiness
+- [x] 6 Release readiness: DONE (prepared, nothing executed)
 - [ ] 7 Legal and privacy drafts
 - [ ] 8 Quality sweep
 - [ ] 9 Stars payments behind a flag
@@ -55,6 +55,12 @@ Baseline: 189 pytest tests passed (pytest installed into the venv; listed in req
 - Column guards: `tests/test_migrations.py` builds the pre-change schema with data, runs startup three times (SQLite and PostgreSQL): columns added with defaults, rows intact, idempotent, queries and the chest work on old rows.
 - Indexes: users PK, ledger by user, counters (unique user/action/day), cache (unique kind/key) were already covered; added `ix_readings_user_kind_variant` (the "do they own this reading" lookup) with a startup guard for existing tables.
 - Note: the real Neon pg_dump needs a client of the same or newer major version (docs/BACKUP.md).
+
+### Phase 6 (release readiness)
+- `python -m scripts.release_check [--quick]`: build_frontend, pytest, chamber_check, room regression, size budget (8 limits: first paint 170/200 KB gzip, JS, CSS, videos, pictures, sounds), secrets scan, env docs (every setting in `.env.example`; render.yaml has no secret values and declares the required ones; `STARS_ENABLED`/`ECONOMY_CHARGING` flags), migration guards; PASS/FAIL table, exit 1 on failure. Run it with the venv Python (`.\.venv\Scripts\python.exe -m scripts.release_check`); the browser steps use whichever Python has Playwright.
+- `docs/DEPLOY.md`: English release guide added on top (the Georgian first-install guide stays below): env var names, DB changes, render.yaml review, cron-job.org jobs (keep-alive every 10 minutes on `/healthz` without `?deep`; morning job with the secret in an `X-Cron-Key` header), Render/Neon/Groq free-plan facts (your numbers; "check in the console"), merge sequence, copy-paste ROLLBACK, kill switches.
+- render.yaml: reviewed, no change needed except `STARS_ENABLED: "false"` (Phase 9). Residual risk noted in DEPLOY.md: `--forwarded-allow-ips "*"` lets a client pick its X-Forwarded-For, so the per-IP limit is only a speed bump; per-user limits are the real ones. Proposal for later: put Render's proxy hop count into the IP logic instead.
+- Facts to verify yourself (I could not): Neon free storage (1 GB per your note vs 0.5 GB in the old Georgian text) and "one free service per workspace" on Render.
 
 ## Open questions for the owner
 (none yet)
