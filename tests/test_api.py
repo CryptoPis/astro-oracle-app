@@ -10,6 +10,7 @@ os.environ.update({
     "DATABASE_URL": os.environ.get("TEST_DATABASE_URL") or f"sqlite+aiosqlite:///{_tmp}/test.db", "ENV": "production",
     "PUBLIC_BASE_URL": "https://astro.test", "CRON_SECRET": "cron-test-secret", "MORNING_PUSH_MODE": "off",
     "AI_RATE_PER_MINUTE": "1000", "AI_DAILY_TOTAL": "100000",   # the rate limit has its own tests (test_economy)
+    "IP_RATE_PER_MINUTE": "0",                                # the per-IP limit has its own tests (test_security)
 })
 
 import pytest  # noqa: E402

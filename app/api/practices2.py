@@ -126,7 +126,7 @@ async def _advise(session: AsyncSession, user: User, body: AdvisorRequest):
     if user.birth_date:
         sign = astro.zodiac_sign(user.birth_date)
         profile = (f"sun sign {sign} ({astro.SIGN_ELEMENT[sign]}), born {user.birth_date.isoformat()}"
-                   f"{', ' + user.birth_city if user.birth_city else ''}, life path {astro.life_path_number(user.birth_date)}")
+                   f"{', ' + P.clean_user_text(user.birth_city, 128) if user.birth_city else ''}, life path {astro.life_path_number(user.birth_date)}")
     else:
         profile = "birth date unknown"
     profile += f"; today {economy.today_utc().isoformat()}, moon: {moon['name']}"
@@ -142,6 +142,7 @@ async def _advise(session: AsyncSession, user: User, body: AdvisorRequest):
 
 # ───────────────────────── Photo readings ─────────────────────────
 MAX_UPLOAD = 8 * 1024 * 1024
+MAX_PIXELS = 40_000_000   # ~ a 7000x5700 photo; phone cameras stay well below
 VISION = {"aura": (P.aura_prompt, P.AuraAI), "coffee": (P.coffee_prompt, P.CoffeeAI)}
 
 
@@ -150,6 +151,8 @@ def prepare_image(raw: bytes) -> bytes:
     from PIL import Image, ImageOps, UnidentifiedImageError
     try:
         im = Image.open(io.BytesIO(raw))
+        if im.width * im.height > MAX_PIXELS or min(im.size) < 8:   # checked before any decoding: no decompression bombs
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, {"code": "bad_photo", "message": "Image size is not supported."})
         im.verify()
         im = ImageOps.exif_transpose(Image.open(io.BytesIO(raw))).convert("RGB")
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as e:
