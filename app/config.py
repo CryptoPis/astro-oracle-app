@@ -81,8 +81,8 @@ class Settings(BaseSettings):
     economy_charging: bool = True
     # Anti-abuse on the AI readings, per person: calls a minute and a hard daily total (each reading also has its cap)
     # Per client IP (0 = off): API requests a minute, and failed logins a minute (401/403)
-    ip_rate_per_minute: int = 300
-    ip_fail_per_minute: int = 30
+    ip_rate_per_minute: int = 600
+    ip_fail_per_minute: int = 60
     ai_rate_per_minute: int = 8
     ai_daily_total: int = 80
     # Coin packs for Telegram Stars (services/stars.py). false = no invoice can be created and the packs show "coming soon".
