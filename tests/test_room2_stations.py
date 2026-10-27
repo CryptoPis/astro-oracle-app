@@ -299,7 +299,6 @@ def test_only_posters_come_while_the_room_idles():
     for f in ("tarot2.js", "sphere2.js", "station2.js"):
         assert "lazy: true" in (CH / f).read_text(encoding="utf-8"), f      # every scene's video waits for its first show
     g = (CH / "tour.js").read_text(encoding="utf-8")
-    assert 'bub.addEventListener("click", () => { if (mode === "tour") next(); });' in g   # a tap on the tour's words goes on
     b = (ROOT / "scripts" / "build_frontend.py").read_text(encoding="utf-8")
     assert '(*CHAMBER_DIRS, "static/img/tarot2")' in b                                  # the preview serves the deck's list (no 404)
 

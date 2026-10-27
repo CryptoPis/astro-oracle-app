@@ -221,7 +221,7 @@ def test_room2_texts_in_three_languages():
     assert keys["ka"].keys() == keys["en"].keys() == keys["ru"].keys() and len(keys["en"]) >= 27 + 24
     used = set(re.findall(r'"((?:t2|s2|obj|tour)_\w+)"', "".join((CH / f).read_text(encoding="utf-8") for f in ("tarot2.js", "room2.js", "sphere2.js", "tour.js"))))
     used |= {f"t2_whisper{i}" for i in (1, 2, 3)} | {"obj_cat", "obj_raven"} | {f"t2_s_{k}" for k in ("choose", "hold", "flip")}
-    used |= {f"tour_{k}" for k in ("hi", "tarot", "sphere", "gift", "last", "skip")}
+    used |= {f"tour_{k}" for k in ("tarot", "sphere", "gift", "coffee", "moon", "dream", "aura", "horo", "num", "chart", "advisor", "replay")}
     used |= {f"s2_whisper{i}" for i in (1, 2, 3)} | {f"s2_s_{k}" for k in ("ask", "hold", "answer")} | {f"s2_t_{k}" for k in ("yes", "wait", "no")}
     assert used - {"t2_whisper", "t2_s_", "s2_whisper", "s2_s_", "s2_t_", "tour_"} <= set(keys["en"]), used - set(keys["en"])
     assert all(re.search("[Ⴀ-ჿ]", v) for v in keys["ka"].values()) and all(re.search("[Ѐ-ӿ]", v) for v in keys["ru"].values())
@@ -391,30 +391,24 @@ def test_the_sphere_ritual_states_limit_and_sound():
     assert "if (!on || !sfxOn) return { set() {}, stop() {} };" in snd   # the effects switch silences the hum
 
 
-def test_the_tour_is_a_wisp_not_a_character():
-    """Medea's first-visit tour (tour.js): bubbles near each object and a small wisp of light, CSS only (no video, no canvas, no
-    rAF loop), in the room only. The guide raven (sprites, flight, peeks, caw bubbles, the pumpkin, its profile switch) is gone."""
+def test_the_tour_is_a_finger_guide():
+    """The tour (tour.js): a small pointing hand (inline SVG, CSS transitions) that stops beside each station with a whispered line, in
+    the room only. No image, video, canvas or rAF loop; the end is kept in astro.ghTour; any tap ends it; at most 3 idle nudges."""
     g = (CH / "tour.js").read_text(encoding="utf-8")
     room = (CH / "room2.js").read_text(encoding="utf-8")
     main = (CH / "main.js").read_text(encoding="utf-8")
     css = (CH / "chamber.css").read_text(encoding="utf-8")
-    html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
-    assert "<video" not in g and "<canvas" not in g and 'createElement("canvas")' not in g and "requestAnimationFrame(" in g and g.count("requestAnimationFrame(") == 1
-    assert 'const STEPS = ["hi", "tarot", "sphere", "gift", "last"];' in g and 'B.store.set("astro.ghTour", "1")' in g
-    assert 'bub.addEventListener("click", () => { if (mode === "tour") next(); });' in g and "skip.addEventListener" in g
-    assert not re.search(r"sprite|peek|perch|float\(|halloween|jack-o|pump|\.animate\(", g)
-    assert "TR.createTour({ host: rv," in room and "if (tour) tour.stop(); }," in room and 'load("tour")' in main
+    assert "<video" not in g and "<canvas" not in g and 'createElement("canvas")' not in g and "requestAnimationFrame" not in g and "<img" not in g
+    assert 'const STEPS = ["tarot", "sphere", "gift", "coffee", "moon"];' in g and 'B.store.set("astro.ghTour", "1")' in g
+    assert "IDLE_MS = 25000" in g and "MAX_NUDGES = 3" in g and 'veil.addEventListener("click"' in g and "openAt(e.clientX, e.clientY)" in g
+    assert 'document.addEventListener("visibilitychange"' in g and "clearAll()" in g
+    assert "TR.createTour({ host: rv," in room and "tour.stop(); }" in room and 'load("tour")' in main and "replayTour" in main
     assert "const canTour = () => state.room && !state.tarot && !state.sphere && !state.scene && !state.panel && !state.stage && !state.compass" in main
-    assert ".tr-core" in css and "@media (prefers-reduced-motion: reduce) { .tr-core { animation: none; }" in css and ".tr-layer.lite .tr-core" in css
+    assert ".tr-hand" in css and ".tr-layer.soft .tr-hand" in css and "@media (prefers-reduced-motion: reduce) { .tr-hand" in css
     assert css.index("/* ── the tour (tour.js)") < css.index("/* ── the tarot ritual (tarot2.js)")
-    # the wisp is about 16 px wide and takes no tap; the raven's files and wording are gone, in all three languages
-    assert "width: 14px; height: 22px" in css and "pointer-events: none" in css[css.index(".tr-wisp {"):css.index(".tr-wisp {") + 300]
-    assert not (CH / "ghost.js").exists() and not (CH / "guide").exists() and not (ROOT / "scripts" / "raven_assets.py").exists()
-    assert not re.search(r"ghostSeg|ghostLabel|astro:ghost|gh-layer|gh-say", html + css + room + main)
+    assert "pointer-events: none" in css[css.index(".tr-hand {"):css.index(".tr-hand {") + 300]
+    assert not (CH / "ghost.js").exists() and not (CH / "guide").exists()
     st = (CH / "stations.js").read_text(encoding="utf-8")
-    assert not re.search(r"\bgh_\w+:", st) and st.count("tour_hi:") == 3 and st.count("tour_skip:") == 3
-    assert "ghost" not in (R2 / "room3.json").read_text(encoding="utf-8")
+    assert not re.search(r"gh_\w+:|tour_hi|tour_last|tour_skip", st) and st.count("tour_replay:") == 3 and st.count("tour_chart:") == 3
     for tour_text in ("It never lies… mostly.", "ის არასდროს ტყუის… თითქმის.", "Он никогда не врёт… почти."):
         assert tour_text in st
-
-

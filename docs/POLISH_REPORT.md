@@ -55,3 +55,10 @@ A first version of the idle audio pre-decode made the stations' first frame 0.5-
 - `ARGS` of the check scripts now include Chrome's fake camera (the aura selfie is live only; `scripts/aura_check.py`, `live_selfie()` in room2_stations.py, with a fake detector that is honoured only in demo builds).
 - The tour's skip link got a 44 px hit area (a11y_check).
 - Reduced-motion "calm" life layer shows one flame glow and one window glow at most (not literally one element).
+
+## Clean stations and the finger guide (phone test)
+
+- **No outlines.** The always-visible station cues (outline, ring, particles, seam, steam) are gone in FULL, LITE and demo; a station's hit area is invisible. A finger down (pointerdown) lights a brief soft radial glow, opacity only, no border (`scripts/hints_check.py`: opacity 0 at rest, no child, border, outline or shadow, takes no taps).
+- **Finger guide** (`tour.js`, replaces the wisp): an inline-SVG pointing hand walks table, ball, chest, cup, moon window with a whisper bubble (`tour_<station>` lines in ka/en/ru). The hand/bubble sit below the object (above if there is no room), inside the safe area, never over the middle half of the object (`scripts/finger_check.py`, 360x780, 358x800, 412x915, FULL and LITE). Key `astro.ghTour` is reused, so nobody sees it twice; the compass has "show me around again" (`tour_replay`).
+- Any tap ends it at once and opens the station if one was tapped. Idle nudge: 25 s without a touch, one unopened station, fade, at most 3 per session, never over a station/sheet/hidden app. Reduced motion and LITE: fade only (no travel, no pulse). All timers are cleared on leave and while hidden; no rAF.
+- The old skip link and `tour_hi/last/skip` texts are removed (a tap anywhere is the skip).

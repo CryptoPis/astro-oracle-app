@@ -101,7 +101,7 @@ export async function start(B) {
     <button class="ch-catch" id="chCatch" type="button" hidden></button>
     <div class="ch-compass" id="chCompass" role="dialog" aria-modal="true" hidden>
       <div class="ch-compass-in"><div class="ch-compass-head"><h2 id="chCompassTitle"></h2><button class="ch-btn" id="chCompassX" type="button">${ICON.x}</button></div>
-      <div class="ch-list" id="chList"></div></div>
+      <div class="ch-list" id="chList"></div><button class="ch-replay" id="chReplay" type="button"></button></div>
     </div>`;
   document.body.prepend(root);
   const scroller = $("#scroller");
@@ -267,7 +267,7 @@ export async function start(B) {
   /* ── labels ── */
   const stationName = (s) => T("st_" + s.id);
   function texts() {
-    $("#chCompassBtn").setAttribute("aria-label", T("compass")); $("#chCompassTitle").textContent = T("compass");
+    $("#chCompassBtn").setAttribute("aria-label", T("compass")); $("#chCompassTitle").textContent = T("compass"); $("#chReplay").textContent = T("tour_replay");
     $("#chCompassX").setAttribute("aria-label", T("close")); $("#chPClose").setAttribute("aria-label", T("toRoom"));
     $("#chMe").setAttribute("aria-label", T("profile"));
     $("#chCatch").setAttribute("aria-label", T("toRoom"));
@@ -459,6 +459,10 @@ export async function start(B) {
 
 
   /* ── wiring ── */
+  $("#chReplay").addEventListener("click", async () => {   // the finger guide again, in the room
+    closeCompass(); if (!state.room) await goRoom();
+    const go = () => rview && rview.replayTour && rview.replayTour(); setTimeout(go, 500);
+  });
   $("#chCompassBtn").addEventListener("click", () => (state.compass ? closeCompass() : openCompass()));
   $("#chCompassX").addEventListener("click", closeCompass);
   $("#chCompass").addEventListener("click", (e) => { if (e.target.id === "chCompass") closeCompass(); });

@@ -10,7 +10,7 @@
    - the cat: a tap, its eyes catch the light and it purrs. The raven, rarely, caws; a tap: it caws.
    Screen readers get one hidden button per object. The same interface as the room before it (main.js): ready, show,
    hide, layout, setTexts, setNew, setLife, dispose.
-   The tour (tour.js, TR) lives here: Medea's first-visit bubbles with a small wisp of light at each object; never in a station. */
+   The tour (tour.js, TR) lives here: the finger guide that points at each object in turn with a whispered line; never in a station. */
 
 const ICON = {
   menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M5 7.5h14M7 12h10M9 16.5h6"/></svg>',
@@ -31,7 +31,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
   ui.append(mute, menu); name.setAttribute("aria-hidden", "true");
   rv.append(touch, name, ui, sr);
   const hotRim = (id, on) => { const h = lv.json && lv.json.hotspots.find((x) => x.id === id); if (h) rim(h, on); };
-  const tour = TR ? TR.createTour({ host: rv, B, T, lv, sound, glow: hotRim, life, canShow: () => canTour() && !busy && rv.classList.contains("on"), onTourEnd: () => pulseAll() }) : null;
+  const tour = TR ? TR.createTour({ host: rv, B, T, lv, sound, glow: hotRim, life, openAt: (x, y) => { const p = lv.toArt(x, y), h = lv.hitAt(p.x, p.y); if (h) tap(h); }, canShow: () => canTour() && !busy && rv.classList.contains("on"), onTourEnd: () => pulseAll() }) : null;
 
   /* ── the creatures ── */
   let glintAt = -1e9;
@@ -114,7 +114,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     pick(h);
   }
   async function pick(h) {
-    busy = true; last = h; B.haptic.tap(); rim(h, true); if (sound) sound.play("whoosh"); if (tour) tour.stop();
+    busy = true; last = h; B.haptic.tap(); rim(h, true); if (sound) sound.play("whoosh"); if (tour) { tour.opened(h.station); tour.stop(); }
     await new Promise((r) => setTimeout(r, B.reduced ? 0 : 220));
     if (SCENES.has(h.station)) return into(h);
     await lv.dolly(h.x + h.w / 2, h.y + h.h / 2, 1);
@@ -174,6 +174,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     },
     hide() { rv.classList.remove("on", "out"); rv.hidden = true; lv.hide(); creatures(false); if (tour) tour.stop(); },
     get tour() { return tour; },
+    replayTour() { if (tour) { tour.replay(); return true; } return false; },
     setNew() {},   // no badges on the painting: what is new today glows when the room is first touched
     setLife(level) { lv.setLife(level); if (tour) tour.setLife(level); },
     tap(id) { const h = lv.json && lv.json.hotspots.find((x) => x.id === id); if (h) tap(h); },   // scripts and tests
