@@ -126,10 +126,10 @@ export async function start(B) {
   const conn = BG.connection(navigator.connection);
   const lifeLevel = () => B.reduced || conn === "save" || ["weak", "noWebgl"].includes(liteWhy)
     ? "static" : html.dataset.ctier === "full" ? "full" : "lite";
-  /* the guide raven (ghost.js) lives in the room only, and shows itself only when nothing else is over the room */
-  const canGhost = () => state.room && !state.tarot && !state.sphere && !state.scene && !state.panel && !state.stage && !state.compass && !state.intro && !B.S.sheetOpen && !B.S.onboarding;
-  const roomP = Promise.all([load("room2"), load("living"), load("ghost")])
-    .then(([RV, L, G]) => RV.createRoom2({ root, B, T, V, L, G, life: lifeLevel(), conn, onPick: pickFromRoom, onWarm: (id) => warmScene(id, true), onCool: (id) => { if (!busyPick(id)) warmScene(id, false); }, onMenu: () => openCompass(), sound, canGhost }))
+  /* the tour (tour.js) lives in the room only, and shows itself only when nothing else is over the room */
+  const canTour = () => state.room && !state.tarot && !state.sphere && !state.scene && !state.panel && !state.stage && !state.compass && !state.intro && !B.S.sheetOpen && !B.S.onboarding;
+  const roomP = Promise.all([load("room2"), load("living"), load("tour")])
+    .then(([RV, L, TR]) => RV.createRoom2({ root, B, T, V, L, TR, life: lifeLevel(), conn, onPick: pickFromRoom, onWarm: (id) => warmScene(id, true), onCool: (id) => { if (!busyPick(id)) warmScene(id, false); }, onMenu: () => openCompass(), sound, canTour }))
     .catch((e) => { console.warn("room view", e); return null; });
   let rview = null;
 

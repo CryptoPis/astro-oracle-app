@@ -58,7 +58,7 @@ def chamber_version() -> str:
 # The chamber modules the room needs before it is ready: main.js loads them with load() one level at a time, so each
 # level would cost a round trip. <link rel="modulepreload"> for them fetches the whole set in parallel from the page's
 # head (tests/test_chamber_static.py keeps this list equal to what main.js loads at boot).
-BOOT_MODULES = ("main", "budget", "stations", "room2", "living", "ghost", "magic")
+BOOT_MODULES = ("main", "budget", "stations", "room2", "living", "tour", "magic")
 
 
 def modulepreload(version: str) -> str:

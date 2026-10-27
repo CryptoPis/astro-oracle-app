@@ -3,8 +3,7 @@
     python -m scripts.build_frontend
     python -m scripts.room3_check      # 360x780, 390x844, 412x915: a shot each (dist/motion/room2/shots/room3-*.png);
                                        #   every object on screen, the chest, the cup and the scroll whole and clear of
-                                       #   the corner icons, a finger's size each (44 px), and every ghost peek clear of
-                                       #   every object; exit code 1 on a failure
+                                       #   the corner icons, a finger's size each (44 px); exit code 1 on a failure
 """
 import json
 import sys
@@ -38,23 +37,7 @@ def check(page, vp, fails):
             fails.append(f"{tag}: {k} is cut by the screen's edge {[round(v) for v in (x0, y0, x1, y1)]}")
         if hit((x0, y0, x1, y1), ui):
             fails.append(f"{tag}: {k} lies under the corner icons")
-    n = page.evaluate("window.__chamber.roomView.ghost.peeks.length")
-    for i in range(n):
-        page.evaluate(f"window.__chamber.roomView.ghost.peek({i})")
-        page.wait_for_timeout(2000)
-        g = page.evaluate("(() => { const b = window.__chamber.roomView.ghost.box; return [b.x0, b.y0, b.x1, b.y1]; })()")
-        spot = json.dumps(page.evaluate(f"window.__chamber.roomView.ghost.peeks[{i}]"))
-        host = page.evaluate(f"window.__chamber.roomView.ghost.peeks[{i}]")
-        over = [k for k, r in R.items() if hit(g, r, 2) and k != host]   # its own object: the one it rises from behind
-        if g[2] - g[0] < 8 or g[3] - g[1] < 8:
-            fails.append(f"{tag}: peek {spot}: the ghost is not seen {g}")
-        if over:
-            fails.append(f"{tag}: peek {spot} covers {over}")
-        if i == 0:
-            page.screenshot(path=str(SHOTS / f"room3-{tag}-peek.png"))
-        page.wait_for_timeout(2600)   # it sinks or floats away
-        page.wait_for_function("window.__chamber.roomView.ghost.mode === 'idle'", timeout=6000)
-    print(tag, "objects", len(R), "peeks", n, flush=True)
+    print(tag, "objects", len(R), flush=True)
 
 
 def main():

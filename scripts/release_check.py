@@ -31,7 +31,7 @@ BUDGET = {
     "largest picture (.webp)": 200_000,
     "all sounds (.m4a)": 3_000_000,
 }
-BOOT = ["main", "stations", "budget", "room2", "living", "ghost", "magic"]   # what main.js loads before the Room shows
+BOOT = ["main", "stations", "budget", "room2", "living", "tour", "magic"]   # what main.js loads before the Room shows
 
 
 def gz(p: Path) -> int:

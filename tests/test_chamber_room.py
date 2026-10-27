@@ -34,7 +34,7 @@ def test_both_scenes_are_video_loops_over_their_posters():
         j = scene(name)
         assert j["size"] == size and j["layers"] == [] and "hit" not in j, name
         v = j["video"]
-        assert v["file"] == name and [v["w"], v["h"]] == size and v["fps"] <= 30 and 3 < v["dur"] < (17 if v.get("loop") == "pingpong" else 7)
+        assert v["file"] == name and [v["w"], v["h"]] == size and v["fps"] <= 30 and 3 < v["dur"] < 9 and v.get("loop") == "once" and v["last"] == "last.webp"
         for ext in ("webm", "mp4"):
             f = R2 / name / f"{name}.{ext}"
             assert f.exists() and 100_000 < f.stat().st_size <= cap, f
@@ -42,7 +42,7 @@ def test_both_scenes_are_video_loops_over_their_posters():
             assert list(im.size) == size and im.mode == "RGB"
         assert (R2 / name / j["lq"]).stat().st_size < 4000
         # the old cut-out layers (the still paintings) are gone: they no longer match the videos
-        assert sorted(f.name for f in (R2 / name).iterdir()) == sorted(["plate-lq.webp", "plate.webp", f"{name}.mp4", f"{name}.webm"])
+        assert sorted(f.name for f in (R2 / name).iterdir()) == sorted(["last.webp", "plate-lq.webp", "plate.webp", f"{name}.mp4", f"{name}.webm"])
 
 
 def test_the_tarot_table_is_set_over_the_video():
@@ -116,7 +116,8 @@ def test_flames_and_creatures_are_in_the_painting():
 
 
 def test_the_slice_downloads_under_5_mb_and_the_originals_stay_outside():
-    images = sum(f.stat().st_size for f in R2.rglob("*") if f.suffix in (".webp", ".png", ".json") )
+    images = sum(f.stat().st_size for f in R2.rglob("*") if f.suffix in (".webp", ".png", ".json") and f.name != "last.webp")   # a last frame comes with its video, not while the room idles
+    assert sum(f.stat().st_size for f in R2.rglob("last.webp")) < 1_800_000
     room = max((R2 / LIVE / f"{LIVE}.{ext}").stat().st_size for ext in ("webm", "mp4"))
     audio = sum(f.stat().st_size for f in (CH / "audio").glob("*.m4a"))
     assert images < 1_500_000 and audio < 3 * 1024 * 1024   # all eleven stations' posters come while the room idles (lazy videos)
@@ -129,7 +130,7 @@ def test_the_slice_downloads_under_5_mb_and_the_originals_stay_outside():
 
 def test_the_room_video_falls_back_to_its_poster():
     living = (CH / "living.js").read_text(encoding="utf-8")
-    assert 'return painted && life === "full" && conn !== "save" && !B.reduced && (!lazy || shown || warmed);' in living   # LITE, Data Saver, reduced motion: the poster; no video before the poster is painted
+    assert 'return painted && !done && life === "full" && conn !== "save" && !B.reduced && (!lazy || shown || warmed);' in living   # LITE, Data Saver, reduced motion: the poster; no video before the poster is painted
     assert "v.requestVideoFrameCallback(on1)" in living and 'v.classList.add("on")' in living   # shown once its first frame is presented
     assert "else { base.pause();" in living   # paused when hidden
     assert "if (lazy && shown) { shown = false; baseVideo(false); }" in living   # a station lets its video go when it hides
@@ -216,14 +217,13 @@ def test_room2_texts_in_three_languages():
     for lang in ("ka", "en", "ru"):
         i = src.index(f"\n  {lang}: {{")
         j = src.index("\n  },", i)
-        keys[lang] = dict(re.findall(r'((?:t2|s2|obj|gh)_\w+|sound(?:On|Off)): "([^"]+)"', src[i:j]))
+        keys[lang] = dict(re.findall(r'((?:t2|s2|obj|tour)_\w+|sound(?:On|Off)): "([^"]+)"', src[i:j]))
     assert keys["ka"].keys() == keys["en"].keys() == keys["ru"].keys() and len(keys["en"]) >= 27 + 24
-    used = set(re.findall(r'"((?:t2|s2|obj|gh)_\w+)"', "".join((CH / f).read_text(encoding="utf-8") for f in ("tarot2.js", "room2.js", "sphere2.js", "ghost.js"))))
+    used = set(re.findall(r'"((?:t2|s2|obj|tour)_\w+)"', "".join((CH / f).read_text(encoding="utf-8") for f in ("tarot2.js", "room2.js", "sphere2.js", "tour.js"))))
     used |= {f"t2_whisper{i}" for i in (1, 2, 3)} | {"obj_cat", "obj_raven"} | {f"t2_s_{k}" for k in ("choose", "hold", "flip")}
-    used |= {f"gh_{k}" for k in ("hi", "tarot", "sphere", "gift", "last")}
-    used |= {f"gh_h_{k}" for k in ("tarot", "sphere", "moon", "aura", "num", "dream", "coffee", "advisor", "gift", "chart", "horo")}
+    used |= {f"tour_{k}" for k in ("hi", "tarot", "sphere", "gift", "last", "skip")}
     used |= {f"s2_whisper{i}" for i in (1, 2, 3)} | {f"s2_s_{k}" for k in ("ask", "hold", "answer")} | {f"s2_t_{k}" for k in ("yes", "wait", "no")}
-    assert used - {"t2_whisper", "t2_s_", "s2_whisper", "s2_s_", "s2_t_", "gh_", "gh_h_"} <= set(keys["en"]), used - set(keys["en"])
+    assert used - {"t2_whisper", "t2_s_", "s2_whisper", "s2_s_", "s2_t_", "tour_"} <= set(keys["en"]), used - set(keys["en"])
     assert all(re.search("[Ⴀ-ჿ]", v) for v in keys["ka"].values()) and all(re.search("[Ѐ-ӿ]", v) for v in keys["ru"].values())
 
 
@@ -231,18 +231,18 @@ def test_modules_load_in_node():
     node = shutil.which("node")
     if not node:
         return
-    for m in ("living", "room2", "tarot2", "sphere2", "sound", "ghost"):
+    for m in ("living", "room2", "tarot2", "sphere2", "sound", "tour"):
         js = f"import({json.dumps((CH / f'{m}.js').as_uri())}).then((x) => console.log(Object.keys(x).join(',')))"
         r = subprocess.run([node, "--input-type=module", "-e", js], capture_output=True, text=True, timeout=30)
         assert r.returncode == 0, r.stderr
-        assert {"living": "createLiving", "room2": "createRoom2", "tarot2": "createTarot2", "sphere2": "createSphere2", "sound": "createSound", "ghost": "createGhost"}[m] in r.stdout
+        assert {"living": "createLiving", "room2": "createRoom2", "tarot2": "createTarot2", "sphere2": "createSphere2", "sound": "createSound", "tour": "createTour"}[m] in r.stdout
 
 
-def test_tarot_loop_is_a_pingpong_and_the_cards_lie_still():
+def test_tarot_plays_once_and_the_cards_lie_still():
     src = (ROOT / "scripts" / "room2_assets.py").read_text(encoding="utf-8")
-    assert '"pingpong"),' in src and "def pingpong(fr, E=TURN_EASE):" in src and "TURN_EASE = 4" in src
+    assert '"once"),' in src and "pingpong" not in src and "def crossfade" not in src
     vid = json.loads((CH / "room2" / "tarot.json").read_text(encoding="utf-8"))["video"]
-    assert vid["loop"] == "pingpong" and vid["dur"] > 8   # forward and back: twice the clip
+    assert vid["loop"] == "once" and 4 < vid["dur"] < 9   # the clip as made, forward once
     for ext in ("webm", "mp4"):
         assert (CH / "room2" / "tarot" / f"tarot.{ext}").stat().st_size <= 2.5 * 1024 * 1024
     liv = (CH / "living.js").read_text(encoding="utf-8")
@@ -348,7 +348,7 @@ def test_tarot_deck_dark_antique_and_new_deck_support():
 
 def test_the_crystal_ball_is_set_over_its_video():
     j = scene("sphere")
-    assert j["video"]["loop"] == "pingpong" and j["flames"] == []   # its candles are real; first and last frames differ
+    assert j["video"]["loop"] == "once" and j["flames"] == []   # its candles are real
     b, hot = j["ball"], {h["id"]: h for h in j["hotspots"]}
     assert abs(b["x"] - .507) < .02 and abs(b["y"] - .652) < .02 and .15 < b["r"] < .2   # the glass, measured on the first frame
     assert set(hot) == {"woman", "raven"} and not inside({"x": b["x"], "y": b["y"]}, hot["woman"])   # the glass is its own button
@@ -356,7 +356,7 @@ def test_the_crystal_ball_is_set_over_its_video():
     say = j["say"]; face = (.40, .27, .62, .45)   # her lines: in the window beside her, never over her hood or face
     assert say["x"] + say["w"] <= face[0] and say["y"] > .19 and j["answer"]["y"] > b["y"] + b["r"] * 720 / 1280 + .02   # the advice under the glass
     src = (ROOT / "scripts" / "room2_assets.py").read_text(encoding="utf-8")
-    assert '"sphere": (src2("sphere-loop"), "scale=720:-2:flags=lanczos", .8, CAP, "pingpong")' in src and "CAP = int(2.5 * 1024 * 1024)" in src
+    assert '"sphere": (src2("sphere-loop"), "scale=720:-2:flags=lanczos", .8, CAP, "once")' in src and "CAP = int(2.5 * 1024 * 1024)" in src
     assert '"-an"' in src   # every scene is muted: the source's sound track is dropped
 
 
@@ -391,86 +391,30 @@ def test_the_sphere_ritual_states_limit_and_sound():
     assert "if (!on || !sfxOn) return { set() {}, stop() {} };" in snd   # the effects switch silences the hum
 
 
-def test_ghost_guide_in_the_room():
-    """The guide, Medea's raven: painted sprites moved by CSS and the Web Animations API (no video, no canvas, no rAF), in the
-    room only, a first-visit tour (the table, the ball, the chest), a peek after 15 s untouched (once a minute at most), a
-    caw with one bubble (5 s), Halloween's lantern, the profile's switch, reduced motion and LITE."""
-    g = (CH / "ghost.js").read_text(encoding="utf-8")
+def test_the_tour_is_a_wisp_not_a_character():
+    """Medea's first-visit tour (tour.js): bubbles near each object and a small wisp of light, CSS only (no video, no canvas, no
+    rAF loop), in the room only. The guide raven (sprites, flight, peeks, caw bubbles, the pumpkin, its profile switch) is gone."""
+    g = (CH / "tour.js").read_text(encoding="utf-8")
     room = (CH / "room2.js").read_text(encoding="utf-8")
     main = (CH / "main.js").read_text(encoding="utf-8")
     css = (CH / "chamber.css").read_text(encoding="utf-8")
     html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
-    assert "guide/raven-${p}${lite" in g and "<video" not in g and "<canvas" not in g and "createElement(\"canvas\")" not in g
-    assert "requestAnimationFrame(" in g and g.count("requestAnimationFrame(") == 1   # only the bubble's placement, once, never a loop
-    assert not re.search(r"gh-svg|gh-sheet|gh-arm|svg\.pauseAnimations|attributeName=", g + css)   # the code-drawn ghost is gone
-    assert 'const TOUR = ["hi", "tarot", "sphere", "gift", "last"];' in g and "IDLE_MS = 15000, PEEK_GAP = 60000, BUBBLE_MS = 5000" in g
-    assert 'B.store.set("astro.ghTour", "1")' in g and 'B.store.get("astro.ghost") !== "off"' in g and '"astro.ghTried"' in g
-    assert 'play("raven", { gain: .45' in g and "boo()" not in (CH / "sound.js").read_text(encoding="utf-8")   # a caw: the effects switch rules it
-    assert "E.lucky_numbers" in g and "E.quote" in g and "B.S && B.S.energy" in g   # the day's omen: no new request
-    # in the room only: made by room2.js, stopped when the room hides or an object is picked; shown only when nothing is over the room
-    assert "G.createGhost({ host: rv," in room and "if (ghost) ghost.stop(); }," in room and "ghost.tried(h.station); ghost.stop();" in room
-    assert "const canGhost = () => state.room && !state.tarot && !state.sphere && !state.scene && !state.panel && !state.stage && !state.compass" in main
-    assert 'load("ghost")' in main
-    assert ".gh-layer.still .gh-can" in css and "@media (prefers-reduced-motion: reduce) { .gh-can" in css and ".gh-layer.lite .gh-can" in css
-    assert css.index("/* ── the guide (ghost.js)") < css.index("/* ── the tarot ritual (tarot2.js)")
-    # the profile's switch (the raven, in the three languages)
-    assert 'id="ghostSeg" data-key="astro.ghost"' in html and 'new CustomEvent("astro:ghost"' in html and '"astro:ghost"' in room
-    for lab in ('ghostLabel:"მედეას ყორანი"', "ghostLabel:\"Medea's raven\"", 'ghostLabel:"Ворон Медеи"'):
-        assert lab in html
-    node = shutil.which("node")
-    if node:   # Halloween: Oct 25 - Nov 1 by the person's own date
-        js = (f"import({json.dumps((CH / 'ghost.js').as_uri())}).then(({{ halloween: h }}) => console.log(JSON.stringify("
-              "[h(new Date(2026, 9, 24)), h(new Date(2026, 9, 25)), h(new Date(2026, 9, 31)), h(new Date(2026, 10, 1)), h(new Date(2026, 10, 2))])))")
-        r = subprocess.run([node, "--input-type=module", "-e", js], capture_output=True, text=True, timeout=30)
-        assert r.returncode == 0, r.stderr
-        assert json.loads(r.stdout) == [False, True, True, True, False]
-
-
-def test_the_raven_is_a_raven_in_all_three_languages():
-    """The tour, hints and aria wording say raven (ყორანი / raven / ворон), never ghost or spirit."""
+    assert "<video" not in g and "<canvas" not in g and 'createElement("canvas")' not in g and "requestAnimationFrame(" in g and g.count("requestAnimationFrame(") == 1
+    assert 'const STEPS = ["hi", "tarot", "sphere", "gift", "last"];' in g and 'B.store.set("astro.ghTour", "1")' in g
+    assert 'bub.addEventListener("click", () => { if (mode === "tour") next(); });' in g and "skip.addEventListener" in g
+    assert not re.search(r"sprite|peek|perch|float\(|halloween|jack-o|pump|\.animate\(", g)
+    assert "TR.createTour({ host: rv," in room and "if (tour) tour.stop(); }," in room and 'load("tour")' in main
+    assert "const canTour = () => state.room && !state.tarot && !state.sphere && !state.scene && !state.panel && !state.stage && !state.compass" in main
+    assert ".tr-core" in css and "@media (prefers-reduced-motion: reduce) { .tr-core { animation: none; }" in css and ".tr-layer.lite .tr-core" in css
+    assert css.index("/* ── the tour (tour.js)") < css.index("/* ── the tarot ritual (tarot2.js)")
+    # the wisp is about 16 px wide and takes no tap; the raven's files and wording are gone, in all three languages
+    assert "width: 14px; height: 22px" in css and "pointer-events: none" in css[css.index(".tr-wisp {"):css.index(".tr-wisp {") + 300]
+    assert not (CH / "ghost.js").exists() and not (CH / "guide").exists() and not (ROOT / "scripts" / "raven_assets.py").exists()
+    assert not re.search(r"ghostSeg|ghostLabel|astro:ghost|gh-layer|gh-say", html + css + room + main)
     st = (CH / "stations.js").read_text(encoding="utf-8")
-    for name, word in (("მედეას ყორანი", "კარ!"), ("Medea's raven", "Caw!"), ("Ворон Медеи", "Кар!")):
-        assert f'gh_name: "{name}"' in st and f'gh_boo: "{word}"' in st
-    guide = "".join(re.findall(r'\n\s+gh_\w+: "[^"]*"', st))
-    assert guide.count("gh_name") == 3
-    assert not re.search(r"(?i)ghost|spirit|სული|дух|привиден|\bboo\b|ბუ!|\bбу\b", guide)
+    assert not re.search(r"\bgh_\w+:", st) and st.count("tour_hi:") == 3 and st.count("tour_skip:") == 3
+    assert "ghost" not in (R2 / "room3.json").read_text(encoding="utf-8")
+    for tour_text in ("It never lies… mostly.", "ის არასდროს ტყუის… თითქმის.", "Он никогда не врёт… почти."):
+        assert tour_text in st
 
 
-def test_the_raven_sprites_match_their_manifest_and_budget():
-    """static/chamber/guide/ (scripts/raven_assets.py): six poses, FULL <= 256 px tall and LITE <= 128, all together under 150 KB,
-    the manifest's numbers are the ones ghost.js and the css carry, and the sheet itself is never in the repository."""
-    from PIL import Image
-    d = CH / "guide"
-    man = json.loads((d / "raven.json").read_text(encoding="utf-8"))
-    names = ["perched", "tilt", "half", "up", "down", "lean"]
-    assert list(man["poses"]) == names
-    total = 0
-    for level, tall in (("", 256), ("-lite", 128)):
-        for n in names:
-            f = d / f"raven-{n}{level}.webp"
-            total += f.stat().st_size
-            im = Image.open(f)
-            assert im.mode == "RGBA" and im.size[1] == tall and im.size[0] == round(man["canvas"][0] * tall / 256), (f.name, im.size)
-            assert im.getchannel("A").getextrema()[0] == 0   # real alpha
-    assert total < 150 * 1024, total
-    assert sorted(p.name for p in d.iterdir()) == sorted([f"raven-{n}{s}.webp" for n in names for s in ("", "-lite")] + ["raven.json"])
-    g = (CH / "ghost.js").read_text(encoding="utf-8")
-    css = (CH / "chamber.css").read_text(encoding="utf-8")
-    n = lambda v: f"{v:g}".replace("0.", ".", 1)   # the code writes .5287, not 0.5287
-    assert f"ax: {n(man['anchor'][0])}, ay: {n(man['anchor'][1])}" in g and f"--ax: {n(man['anchor'][0])}; --ay: {n(man['anchor'][1])};" in css
-    for k in names:
-        assert f"{k}: [{', '.join(n(v) for v in man['poses'][k]['box'])}]" in g, k
-    p = man["poses"]["perched"]["box"]
-    assert f"left: calc(var(--cw) * {n(p[0])}); top: calc(var(--ch) * {n(p[1])});" in css   # the tap box is the perched raven's own box
-    assert not any(ROOT.rglob("raven_1_perched*"))   # the original sheet stays outside the repository
-
-
-def test_the_guide_keeps_away_from_the_painted_raven_and_cat():
-    """The painted raven (beam) and cat (window) are in room3's video: the guide's perches at the table and the ball are the
-    room's own (ghost.perch), set clear of both; the geometry itself is measured, in the guide raven's own widths, by
-    scripts/ghost_spots.py."""
-    import json
-    j = json.loads((R2 / "room3.json").read_text(encoding="utf-8"))
-    assert j["ghost"]["perch"] == {"tarot": {"fx": .85, "fy": .55}, "sphere": {"fx": .85, "fy": 0}}   # the table's lower right, the ball's top right
-    assert "ghost.perch" in (CH / "ghost.js").read_text(encoding="utf-8").replace("lv.json.ghost.perch", "ghost.perch")
-    assert {"raven", "cat"} <= {h["id"] for h in j["hotspots"]}

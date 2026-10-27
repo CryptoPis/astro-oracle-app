@@ -415,7 +415,7 @@ USED 56.29 MB · LEGACY 12.20 MB · UNSURE 0.32 MB
 | static/chamber/dream2.js | 13,474 | USED | boot path (main.js) or a station scene |
 | static/chamber/full.js | 36,531 | LEGACY | old 3D/2.5D room (engine, stages, textures, tiers): never reached since room v2 |
 | static/chamber/fx.js | 16,385 | LEGACY | old 3D/2.5D room (engine, stages, textures, tiers): never reached since room v2 |
-| static/chamber/ghost.js | 17,664 | USED | boot path (main.js) or a station scene |
+| static/chamber/tour.js | (new) | USED | boot path (main.js); replaced ghost.js |
 | static/chamber/gift2.js | 14,638 | USED | boot path (main.js) or a station scene |
 | static/chamber/hero.js | 16,857 | LEGACY | old 3D/2.5D room (engine, stages, textures, tiers): never reached since room v2 |
 | static/chamber/hero/advisor-m.glb | 34,156 | LEGACY | GLB hero models of the 3D room |

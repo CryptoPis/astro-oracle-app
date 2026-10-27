@@ -317,17 +317,17 @@ def record(browser, base, sids):
 PHONES = ({"width": 360, "height": 780}, {"width": 412, "height": 915})
 
 
-def ghost_tour(page):
-    """The first visit: the guide spirit's tour, a tap for each of its words, until it rests."""
-    gh = "window.__chamber.roomView.ghost"
-    page.wait_for_function(f"window.__chamber.roomView && {gh} && {gh}.mode === 'tour'", timeout=20000)
-    page.wait_for_selector(".gh-say.on", timeout=8000)
+def tour_walk(page):
+    """The first visit: Medea's tour, a tap for each of its bubbles, until it rests."""
+    tr = "window.__chamber.roomView.tour"
+    page.wait_for_function(f"window.__chamber.roomView && {tr} && {tr}.mode === 'tour'", timeout=20000)
+    page.wait_for_selector(".tr-say.on", timeout=8000)
     w = page.viewport_size["width"]
     for k in range(4):
         page.wait_for_timeout(900); tap(page, w / 2, 470)
-        page.wait_for_function(f"{gh}.step === {k + 1} && document.querySelector('.gh-say.on')", timeout=8000)
+        page.wait_for_function(f"{tr}.step === {k + 1} && document.querySelector('.tr-say.on')", timeout=8000)
     page.wait_for_timeout(900); tap(page, w / 2, 470)
-    page.wait_for_function(f"{gh}.mode === 'idle'", timeout=8000)
+    page.wait_for_function(f"{tr}.mode === 'idle'", timeout=8000)
 
 
 def from_room(page, sid):
@@ -454,7 +454,7 @@ LP_WATCH = ("window.__lpSeen = false; new MutationObserver((ms) => { for (const 
 def lang_pick(browser, base, vp, tier):
     """The first entry: a fresh phone sees the language picker (Telegram's guess, else English, highlighted; the three
     lines in their languages; 48 px targets; Back does nothing) while the room's painting comes (the video on FULL only);
-    a tap applies the language and opens the room, the ghost's tour after it as before; the choice is stored and sent
+    a tap applies the language and opens the room, Medea's tour after it as before; the choice is stored and sent
     (nothing left pending). A second open never shows the picker, nor does a new phone whose account already chose."""
     tag, fails = f"{vp['width']}x{vp['height']} {tier} picker", []
     ctx = browser.new_context(viewport=vp, is_mobile=True, has_touch=True, device_scale_factor=2)
@@ -495,11 +495,11 @@ def lang_pick(browser, base, vp, tier):
                            "title: document.querySelector('[data-i18n=language]') && document.querySelector('[data-i18n=language]').textContent })")
         check(st["html"] == "ru" and st["lang"] == "ru" and st["title"] == "Язык", f"the choice was not applied: {st}")
         check(not st["pending"], "the choice was not saved (still pending)")
-        gh = "window.__chamber.roomView.ghost"
+        gh = "window.__chamber.roomView.tour"
         try:
             page.wait_for_function(f"window.__chamber.roomView && {gh} && {gh}.mode === 'tour'", timeout=20000)
         except Exception:   # noqa: BLE001
-            fails.append(f"{tag}: the ghost's tour did not begin after the picker")
+            fails.append(f"{tag}: Medea's tour did not begin after the picker")
         page.reload()
         page.wait_for_function("window.__chamber && document.getElementById('splash').hidden", timeout=30000)
         check(not page.evaluate("window.__lpSeen") and page.evaluate("document.documentElement.lang") == "ru", "a returning visit showed the picker")
@@ -532,7 +532,7 @@ def regress(browser, base):
             if "--lang" in sys.argv:   # the picker alone
                 continue
             ctx = browser.new_context(viewport=vp, is_mobile=True, has_touch=True, device_scale_factor=2)
-            ctx.add_init_script("try { localStorage.setItem('astro.lang', 'ka'); localStorage.setItem('astro.chIntro', '1'); } catch (e) {}")   # the ghost's tour: on
+            ctx.add_init_script("try { localStorage.setItem('astro.lang', 'ka'); localStorage.setItem('astro.chIntro', '1'); } catch (e) {}")   # the tour: on
             page = ctx.new_page()
             errors, size = [], {}
             page.on("console", lambda m, errors=errors: errors.append(f"{m.text} {(m.location or {}).get('url', '')}") if m.type == "error"
@@ -544,9 +544,9 @@ def regress(browser, base):
             page.goto(f"{base}&tier={tier}")
             page.wait_for_function("window.__chamber && document.getElementById('splash').hidden", timeout=30000)
             try:
-                ghost_tour(page)
+                tour_walk(page)
             except Exception as e:   # noqa: BLE001 - a stall fails the check, not the run
-                fails.append(f"{tag}: the ghost's tour stalled: {str(e).splitlines()[0]}")
+                fails.append(f"{tag}: Medea's tour stalled: {str(e).splitlines()[0]}")
             page.wait_for_timeout(12000)   # the room idles: every station's poster comes meanwhile
             idle = sum(size.values())
             first = None

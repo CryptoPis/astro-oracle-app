@@ -16,7 +16,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 CH = ROOT / "static" / "chamber"
 NODE = shutil.which("node")
-BOOT = ["main", "stations", "budget", "room2", "living", "ghost", "magic"]   # what main.js loads before the Room shows
+BOOT = ["main", "stations", "budget", "room2", "living", "tour", "magic"]   # what main.js loads before the Room shows
 GONE = ["room", "full", "shell", "post", "tex", "fx", "hero", "adapt", "lite", "scenes", "labels", "reflect", "tier",
         "stage-tarot", "stage-sphere", "stage-gift", "stage-horo", "stage-moon", "stage-coffee"]
 

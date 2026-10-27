@@ -41,11 +41,11 @@ def test_every_station_is_a_muted_loop_over_its_poster():
         j, d = scene(sid), R2 / sid
         v = j["video"]
         assert j["size"] == [v["w"], v["h"]] and v["w"] == 720 and 1240 <= v["h"] <= 1290, sid   # upscaled to 720 wide, the shape kept
-        assert v["loop"] in ("pingpong", "crossfade") and v["fps"] == 24 and 4 < v["dur"] < 16, sid
+        assert v["loop"] == "once" and v["last"] == "last.webp" and v["fps"] == 24 and 4 < v["dur"] < 16, sid
         for f in (f"{sid}.webm", f"{sid}.mp4"):
             assert (d / f).stat().st_size <= CAP, f
         assert (d / "plate.webp").stat().st_size < 200 * 1024 and (d / "plate-lq.webp").stat().st_size < 4 * 1024
-        assert sorted(p.name for p in d.iterdir()) == sorted(["plate.webp", "plate-lq.webp", f"{sid}.webm", f"{sid}.mp4"])
+        assert sorted(p.name for p in d.iterdir()) == sorted(["plate.webp", "plate-lq.webp", "last.webp", f"{sid}.webm", f"{sid}.mp4"])
 
 
 def test_the_sources_are_processed_as_asked():
@@ -53,9 +53,9 @@ def test_the_sources_are_processed_as_asked():
     assert 'UP = "scale=720:-2:flags=lanczos,unsharp=5:5:.55:5:5:0,noise=c0s=3:c0f=t"' in src   # Grok: lanczos, unsharp, grain
     assert 'VIDU = "crop=iw*.94:ih*.94:0:0,scale=720:-2:flags=lanczos"' in src                # Vidu: its mark cropped off
     for sid in ("gift", "coffee", "advisor", "dream", "moon"):
-        assert f'"{sid}": (src2("{sid}-loop"), UP, .8, CAP, "pingpong")' in src
+        assert f'"{sid}": (src2("{sid}-loop"), UP, .8, CAP, "once")' in src
     for sid in ("aura", "horo"):
-        assert re.search(rf'"{sid}": \(src2\("{sid}-loop"\), VIDU[^)]*, "auto"\)', src)   # a crossfade if the ends meet, else the ping-pong
+        assert re.search(rf'"{sid}": \(src2\("{sid}-loop"\), VIDU[^)]*, "once"\)', src)
     assert 'for name in (f"{stem}.mp4", f"{stem}.mp4.mp4")' in src and '"-an"' in src
 
 
@@ -298,8 +298,8 @@ def test_the_dome_reads_the_sign_on_the_ring():
 def test_only_posters_come_while_the_room_idles():
     for f in ("tarot2.js", "sphere2.js", "station2.js"):
         assert "lazy: true" in (CH / f).read_text(encoding="utf-8"), f      # every scene's video waits for its first show
-    g = (CH / "ghost.js").read_text(encoding="utf-8")
-    assert 'bub.addEventListener("click", () => { if (mode === "tour") next(); });' in g   # a tap on the ghost's words goes on
+    g = (CH / "tour.js").read_text(encoding="utf-8")
+    assert 'bub.addEventListener("click", () => { if (mode === "tour") next(); });' in g   # a tap on the tour's words goes on
     b = (ROOT / "scripts" / "build_frontend.py").read_text(encoding="utf-8")
     assert '(*CHAMBER_DIRS, "static/img/tarot2")' in b                                  # the preview serves the deck's list (no 404)
 

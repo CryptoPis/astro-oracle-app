@@ -40,7 +40,7 @@ Open the test bot -> `/start` -> the **Open Astro Room** button; also the menu b
 | # | Do this | Expected |
 |---|---|---|
 | 1 | First open on a fresh account | Language picker over the blurred room; Telegram's Back does nothing; closing asks "Close this window?" |
-| 2 | Pick a language | Room appears, the raven's tour starts; the language stays on the next open |
+| 2 | Pick a language | Room appears, Medea's tour starts; the language stays on the next open |
 | 3 | Touch each object | Telegram's back arrow appears in the header; it returns to the room; in the room there is no arrow |
 | 4 | **BackButton inside a station** with a parchment open (the "not enough coins" sheet) | Back closes the sheet first, then the ritual, then the room |
 | 5 | **Paid reading in progress**: the astrologer's second question of the day, or a dream (hold the seal), and immediately swipe down / tap X | Telegram asks before closing; after the answer arrives closing is silent again |
