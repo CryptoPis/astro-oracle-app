@@ -21,7 +21,7 @@ const SVG = "http://www.w3.org/2000/svg";
 const HOLD_MS = 520;
 const SCENES = new Set(["tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura", "horo", "num", "chart"]);   // Medea's own scenes: the walk crossfades straight into them
 
-export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, sound, canTour = () => true, onWarm = () => {}, onCool = () => {} }) {
+export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, sound, canTour = () => true, onWarm = () => {}, onCool = () => {}, onDown = () => {} }) {
   const el = B.el;
   const rv = el("div", "r2"); rv.id = "chRoom"; rv.hidden = true;
   root.querySelector(".ch-stage").after(rv);
@@ -85,7 +85,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     if (busy) return; const p = lv.toArt(e.clientX, e.clientY), h = lv.hitAt(p.x, p.y);
     down = { h, x: e.clientX, y: e.clientY, held: false }; if (!h) return;
     rim(h, true); try { touch.setPointerCapture(e.pointerId); } catch {}
-    if (h.station) onWarm(h.station);   // the glow starts: the station's video starts downloading (cancelled if the tap is not completed)
+    if (h.station) { onWarm(h.station); onDown(h.station); }   // the glow starts: the station's video starts downloading (cancelled if the tap is not completed), its own sound at once
     holdT = setTimeout(() => { if (down && down.h === h) { down.held = true; B.haptic.soft && B.haptic.soft(); showName(h); } }, HOLD_MS);
   });
   touch.addEventListener("pointermove", (e) => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) { clearTimeout(holdT); rim(down.h, false); if (down.h.station) onCool(down.h.station); down = null; } });
@@ -122,7 +122,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     const { x, y } = aim(h), walk = lv.dolly(x, y, 1, 1050, 0);
     await new Promise((r) => setTimeout(r, B.reduced ? 0 : 520));
     const ok = await onPick(h.station); await walk; rim(h, false);
-    if (ok === false) { last = null; await lv.dolly(x, y, -1, 1050, 0); busy = false; return; }
+    if (ok === false) { last = null; if (sound && sound.setScene) sound.setScene("room"); await lv.dolly(x, y, -1, 1050, 0); busy = false; return; }
     rv.classList.remove("on", "out"); rv.hidden = true; lv.hide(); creatures(false); busy = false;
   }
 
@@ -135,7 +135,10 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     for (const [id, b] of buttons) { const h = lv.json.hotspots.find((x) => x.id === id); b.textContent = T(NAME(h)); }
     menu.setAttribute("aria-label", T("compass")); syncMute(); if (tour) tour.setTexts();
   }
-  function syncMute() { const on = B.store.get("astro.sound") !== "off"; mute.classList.toggle("muted", !on); mute.setAttribute("aria-label", T(on ? "soundOff" : "soundOn")); mute.setAttribute("aria-pressed", String(!on)); }
+  /* a faint pulse on the sound button until the audio runs (a muted profile has none) */
+  const waiting = () => B.store.get("astro.sound") !== "off" && document.documentElement.dataset.audio !== "running";
+  document.addEventListener("astro:audio", () => mute.classList.toggle("wait", waiting()));
+  function syncMute() { const on = B.store.get("astro.sound") !== "off"; mute.classList.toggle("muted", !on); mute.classList.toggle("wait", waiting()); mute.setAttribute("aria-label", T(on ? "soundOff" : "soundOn")); mute.setAttribute("aria-pressed", String(!on)); }
   mute.addEventListener("click", () => { const on = B.store.get("astro.sound") === "off"; B.store.set("astro.sound", on ? "on" : "off"); B.haptic.tap(); syncMute();
     document.dispatchEvent(new CustomEvent("astro:sound", { detail: on })); });
   menu.addEventListener("click", () => { B.haptic.tap(); onMenu(); });

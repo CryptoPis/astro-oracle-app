@@ -7,13 +7,13 @@
 <title>Astro Room</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#0d0a24">
-<link rel="modulepreload" href="./static/chamber/main.js?v=ac6e581efa">
-<link rel="modulepreload" href="./static/chamber/budget.js?v=ac6e581efa">
-<link rel="modulepreload" href="./static/chamber/stations.js?v=ac6e581efa">
-<link rel="modulepreload" href="./static/chamber/room2.js?v=ac6e581efa">
-<link rel="modulepreload" href="./static/chamber/living.js?v=ac6e581efa">
-<link rel="modulepreload" href="./static/chamber/tour.js?v=ac6e581efa">
-<link rel="modulepreload" href="./static/chamber/magic.js?v=ac6e581efa">
+<link rel="modulepreload" href="./static/chamber/main.js?v=fcaba4972f">
+<link rel="modulepreload" href="./static/chamber/budget.js?v=fcaba4972f">
+<link rel="modulepreload" href="./static/chamber/stations.js?v=fcaba4972f">
+<link rel="modulepreload" href="./static/chamber/room2.js?v=fcaba4972f">
+<link rel="modulepreload" href="./static/chamber/living.js?v=fcaba4972f">
+<link rel="modulepreload" href="./static/chamber/tour.js?v=fcaba4972f">
+<link rel="modulepreload" href="./static/chamber/magic.js?v=fcaba4972f">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant:ital,wght@0,500;0,600;1,500;1,600&family=Jost:wght@300;400;500;600&family=Manrope:wght@400;500;600;700&family=Noto+Sans+Georgian:wdth,wght@62.5..100,300..700&family=Noto+Serif+Georgian:wght@400;500&family=Noto+Sans+Symbols:wght@400;500&display=swap">
@@ -1334,8 +1334,33 @@ const PERF = (() => {
   document.documentElement.dataset.tier = tier;
   return { tier, lite: tier === "lite", plat, fps: tier === "lite" ? 30 : 60 };
 })();
+/* the audio gate: the app's ONE AudioContext is made and resumed inside the first gesture of any kind (the language
+   picker's tap included, or the first touch anywhere for a returning person), so the room's ambience can start at once;
+   chamber/main.js adopts it (window.__astroAudio.ctx) and tells the gate's listeners when it is running. A muted
+   profile (astro.sound = off) never makes one. pointerdown alone does not count as a user activation for audio in
+   Chrome on Android: the activation events (pointerup, touchend, click, keydown) are listened to as well. */
+window.__astroAudio = (() => {
+  const A = { ctx: null, at: 0 };
+  const muted = () => { try { return localStorage.getItem("astro.sound") === "off"; } catch { return false; } };
+  const EVENTS = ["pointerdown", "pointerup", "touchend", "click", "keydown"];
+  function gesture() {
+    if (muted()) return;
+    try {
+      if (!A.ctx) {
+        try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch {}
+        A.ctx = new (window.AudioContext || window.webkitAudioContext)(); A.at = performance.now();
+        const b = A.ctx.createBuffer(1, 1, 22050), s = A.ctx.createBufferSource(); s.buffer = b; s.connect(A.ctx.destination); s.start(0);   // a silent buffer unlocks it
+      }
+      if (A.ctx.state !== "running") A.ctx.resume().catch(() => {});
+    } catch { return; }
+    document.dispatchEvent(new CustomEvent("astro:gesture"));
+    if (A.ctx && A.ctx.state === "running") for (const t of EVENTS) removeEventListener(t, gesture, true);
+  }
+  for (const t of EVENTS) addEventListener(t, gesture, true);
+  return A;
+})();
 /* the room (static/chamber/) is the interface: its module is loaded at boot; the build stamps a content hash */
-const CHAMBER_URL = "./static/chamber/main.js?v=ac6e581efa";
+const CHAMBER_URL = "./static/chamber/main.js?v=fcaba4972f";
 
 /* PICK_LANG: the interface language at boot. The server's user.lang (written by every explicit switch, on any device)
    wins over this device's stored choice, which can be stale (another device switched since): otherwise the app's own

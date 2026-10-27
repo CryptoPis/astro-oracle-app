@@ -115,9 +115,16 @@ def test_sound_mixer():
     for name in ("tap", "whoosh", "shuffle", "flip", "page", "candle", "shimmer", "chest", "coin", "reveal"):
         assert f"    {name}() {{" in snd, name
     main = (CH / "main.js").read_text(encoding="utf-8")
-    unlock = main[main.index("function unlock()"):main.index("async function soundOn()")]
+    unlock = main[main.index("function unlock()"):main.index("function audioState()")]
     assert "await" not in unlock and "new (window.AudioContext || window.webkitAudioContext)()" in unlock and "src.start(0)" in unlock
     assert 'addEventListener("touchend", firstTouch, true)' in main and 'B.store.get("astro.sound") === "off"' in main
+    # the audio gate (app.html): the context is made inside the first gesture, the language picker's tap included; main.js adopts it
+    app0 = (ROOT / "frontend" / "app.html").read_text(encoding="utf-8")
+    assert "window.__astroAudio = (() => {" in app0 and 'const EVENTS = ["pointerdown", "pointerup", "touchend", "click", "keydown"]' in app0
+    assert "window.__astroAudio && window.__astroAudio.ctx" in main and 'document.addEventListener("astro:gesture", () => unlock())' in main
+    # the room's bed is decoded while the room idles (FULL only) and handed to sound.js; the station's sound is on pointerdown
+    assert "async function warmSound()" in main and 'html.dataset.ctier !== "full"' in main and "pre: preSound" in main and "onDown(h.station)" in (CH / "room2.js").read_text(encoding="utf-8")
+    assert "if (pre && !noPre && pre.has(name) && conn !== \"save\")" in snd
     app = (ROOT / "frontend" / "app.html").read_text(encoding="utf-8")
     assert 'id="musicSeg" data-key="astro.music"' in app and 'id="sfxSeg" data-key="astro.sfx"' in app
     assert 'new CustomEvent("astro:reward"' in app

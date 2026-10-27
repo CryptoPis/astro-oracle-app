@@ -17,7 +17,7 @@ const SCENES = { room: { fire: .55, rain: .38 }, tarot: { fire: .4, rain: .62 },
   gift: { fire: .48, rain: .4 }, coffee: { fire: .5, rain: .42 }, advisor: { fire: .36, rain: .58 }, dream: { fire: .3, rain: .5 },
   moon: { fire: .18, rain: .3 }, aura: { fire: .34, rain: .46 }, horo: { fire: .22, rain: .3 } };   // her other stations (station2.js)
 
-export function createSound({ ctx, B, conn = "ok", files = {} }) {
+export function createSound({ ctx, B, conn = "ok", files = {}, pre = null }) {
   const now = () => ctx.currentTime, url = (f) => new URL(`./audio/${f}${new URL(import.meta.url).search}`, import.meta.url).href;
   const master = ctx.createGain(), music = ctx.createGain(), amb = ctx.createGain(), sfx = ctx.createGain();
   for (const g of [master, music, amb, sfx]) g.gain.value = 0;
@@ -35,9 +35,13 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
 
   /* ── recorded sound: fetched and decoded once (never on Data Saver / 2G) ── */
   const meta = (name) => (name === "music" ? files.music : (files.amb || {})[name] || (files.sfx || {})[name]);
-  function decode(name) {
+  function decode(name, noPre) {
     if (buffers.has(name)) return buffers.get(name);
     const m = meta(name);
+    if (pre && !noPre && pre.has(name) && conn !== "save") {   // decoded while the room idled (main.js warmSound): ready at once; if that failed, the normal way
+      const p = pre.get(name).then((b) => { if (b) { status[name] = `ok ${b.duration.toFixed(1)}s (idle)`; return b; } buffers.delete(name); return decode(name, true); });
+      buffers.set(name, p); return p;
+    }
     status[name] = !m ? "no file" : conn === "save" ? "skipped (Data Saver)" : "loading";
     const p = !m || conn === "save" ? Promise.resolve(null)
       : fetch(url(m.file)).then((r) => { if (!r.ok) throw new Error("http " + r.status); return r.arrayBuffer(); })

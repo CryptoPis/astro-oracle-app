@@ -129,7 +129,7 @@ export async function start(B) {
   /* the tour (tour.js) lives in the room only, and shows itself only when nothing else is over the room */
   const canTour = () => state.room && !state.tarot && !state.sphere && !state.scene && !state.panel && !state.stage && !state.compass && !state.intro && !B.S.sheetOpen && !B.S.onboarding;
   const roomP = Promise.all([load("room2"), load("living"), load("tour")])
-    .then(([RV, L, TR]) => RV.createRoom2({ root, B, T, V, L, TR, life: lifeLevel(), conn, onPick: pickFromRoom, onWarm: (id) => warmScene(id, true), onCool: (id) => { if (!busyPick(id)) warmScene(id, false); }, onMenu: () => openCompass(), sound, canTour }))
+    .then(([RV, L, TR]) => RV.createRoom2({ root, B, T, V, L, TR, life: lifeLevel(), conn, onPick: pickFromRoom, onWarm: (id) => warmScene(id, true), onCool: (id) => { if (!busyPick(id)) warmScene(id, false); }, onDown: (id) => sound.play(OPEN_FX[id] || "pick"), onMenu: () => openCompass(), sound, canTour }))
     .catch((e) => { console.warn("room view", e); return null; });
   let rview = null;
 
@@ -172,6 +172,7 @@ export async function start(B) {
   const busyPick = (id) => state.tarot && id === "tarot" || state.sphere && id === "sphere" || state.scene === id;
   function warmScene(id, on) { const s = sceneOf(id); if (s && s.living) s.living[on ? "warm" : "cool"](); }
   function pickFromRoom(id) {
+    sound.setScene(id);   // her room's own bed fades in as the walk begins, not when her scene has shown
     if (id === "tarot") return openTarot();   // the Room stays under her scene until it has faded in
     if (id === "sphere") return openSphere();
     if (SCENE2[id]) return openScene(id);   // the chest, the cup, the candle...: her other stations
@@ -352,25 +353,53 @@ export async function start(B) {
   function unlock() {
     if (B.store.get("astro.sound") === "off") return;
     try {
-      if (!actx) { try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch {}
-        actx = new (window.AudioContext || window.webkitAudioContext)();
-        const b = actx.createBuffer(1, 1, 22050), src = actx.createBufferSource(); src.buffer = b; src.connect(actx.destination); src.start(0); }
+      if (!actx) {
+        actx = window.__astroAudio && window.__astroAudio.ctx;   // made by the gate (app.html) inside the first gesture, the picker's tap included
+        if (!actx) { try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch {}
+          actx = new (window.AudioContext || window.webkitAudioContext)();
+          const b = actx.createBuffer(1, 1, 22050), src = actx.createBufferSource(); src.buffer = b; src.connect(actx.destination); src.start(0); }
+        actx.addEventListener("statechange", audioState);
+      }
       if (actx.state !== "running") actx.resume();
     } catch { return; }
-    soundOn();
+    audioState(); soundOn();
   }
+  /* what the sound button shows (a faint pulse until the audio runs): html[data-audio] and astro:audio */
+  function audioState() { const s = actx ? actx.state : "none"; if (html.dataset.audio !== s) { html.dataset.audio = s; document.dispatchEvent(new CustomEvent("astro:audio", { detail: s })); } }
+  /* the room's bed (the fire, the rain, then the music) fetched and decoded while the room idles, in a context of its own
+     (a decoded buffer plays in any context), so that the first gesture starts it at once. FULL only: LITE and Data Saver
+     fetch on the gesture, as before. The module and its list come along. */
+  const preSound = new Map();
+  async function warmSound() {
+    if (B.store.get("astro.sound") === "off" || html.dataset.ctier !== "full" || BG.connection(navigator.connection) === "save" || preSound.size) return;
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!OAC) return;
+    try {
+      load("sound"); const files = await fetch(new URL(`./audio/audio.json?v=${V}`, import.meta.url).href).then((r) => r.json());
+      const get = (n) => (n === "music" ? files.music : (files.amb || {})[n]);
+      for (const n of ["fire", "rain", "music"]) {
+        const m = get(n); if (!m) continue;
+        preSound.set(n, fetch(new URL(`./audio/${m.file}?v=${V}`, import.meta.url).href).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+          .then((a) => new Promise((res, rej) => new OAC(1, 1, 44100).decodeAudioData(a, res, rej))).catch(() => null));
+        await preSound.get(n);   // one at a time: the small loops first, the music last
+      }
+    } catch {}
+  }
+  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
+  if (rview) rview.ready.then(() => idle(() => warmSound(), { timeout: 4000 }));
   async function soundOn() {
     if (!actx) return unlock();
     if (!soundLoading) soundLoading = (async () => {
       const [mod, BG, files] = await Promise.all([load("sound"), load("budget"),
         fetch(new URL(`./audio/audio.json?v=${V}`, import.meta.url).href).then((r) => r.json()).catch(() => ({}))]);
-      soundMod = mod.createSound({ ctx: actx, B, conn: BG.connection(navigator.connection), files });
+      soundMod = mod.createSound({ ctx: actx, B, conn: BG.connection(navigator.connection), files, pre: preSound });
       if (sceneNow !== "room") soundMod.setScene(sceneNow, .1);
     })();
     await soundLoading; await soundMod.enable(mix());
   }
   const firstTouch = () => { unlock(); if (actx && actx.state === "running") { removeEventListener("pointerdown", firstTouch, true); removeEventListener("touchend", firstTouch, true); } };
   addEventListener("pointerdown", firstTouch, true); addEventListener("touchend", firstTouch, true);
+  document.addEventListener("astro:gesture", () => unlock());
+  if (window.__astroAudio && window.__astroAudio.ctx) unlock();   // a gesture before the room was ready (the language picker's tap): start now
   document.addEventListener("astro:sound", (e) => { if (e.detail) unlock(); else if (soundMod) soundMod.disable(); });
   document.addEventListener("astro:mix", () => { if (soundMod) { const m = mix(); soundMod.setMusic(m.music); soundMod.setSfx(m.sfx); } });
   document.addEventListener("astro:reward", () => sound.play("coin"));
@@ -472,7 +501,7 @@ export async function start(B) {
 
   // scripts (demo only) can drive the chamber
   if (B.S.demo) window.__chamber = { open, close: () => B.go("home"),
-    compass: () => openCompass(), room: () => goRoom(), get roomView() { return rview; }, get tarot2() { return tarot2; }, tarotScene, get sphere2() { return sphere2; }, sphereScene, scenes, stationScene, openScene, closeScene, SCENE2, state, tier: () => html.dataset.ctier, why: () => liteWhy, STATIONS, get sound() { return soundMod; }, get audio() { return actx; } };
+    compass: () => openCompass(), room: () => goRoom(), get roomView() { return rview; }, get snd() { return { ctx: actx && actx.state, mod: soundMod, pre: preSound }; }, get tarot2() { return tarot2; }, tarotScene, get sphere2() { return sphere2; }, sphereScene, scenes, stationScene, openScene, closeScene, SCENE2, state, tier: () => html.dataset.ctier, why: () => liteWhy, STATIONS, get sound() { return soundMod; }, get audio() { return actx; } };
   performance.mark("chamber-ready");
   return { tier: html.dataset.ctier };
 }

@@ -902,3 +902,7 @@ button.x2-buy:focus-visible { outline: 2px solid var(--gold); outline-offset: 2p
 @keyframes lvflick { 0% { opacity: .32; transform: translate(-50%, -50%) scale(.92); } 40% { opacity: .7; transform: translate(-50%, -52%) scale(1.1); } 100% { opacity: .45; transform: translate(-50%, -50%) scale(.98); } }
 @keyframes lvbreath { from { opacity: .16; transform: translate(-50%, -50%) scale(1); } to { opacity: .38; transform: translate(-50%, -50%) scale(1.07); } }
 @keyframes lvmote { 0% { opacity: 0; transform: translate(-50%, -50%); } 20% { opacity: .75; } 80% { opacity: .5; } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx, 0)), calc(-50% + var(--dy, -4vh))); } }
+/* the sound button breathes faintly until the audio runs (room2.js: html[data-audio]); still under reduced motion */
+.r2-ic.wait { animation: r2-wait 2.4s ease-in-out infinite; }
+@keyframes r2-wait { 0%, 100% { opacity: .62; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .r2-ic.wait { animation: none; } }
