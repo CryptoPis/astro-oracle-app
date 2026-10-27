@@ -27,10 +27,10 @@ For real Telegram behaviour (BackButton, camera, keyboard, share, referral link,
 | `PRIVACY_URL`, `TERMS_URL` | empty | links hidden; `/privacy` and `/terms` say "being prepared" |
 | `SUPPORT_CONTACT` | empty | `/paysupport` says support is being set up |
 | `ECONOMY_CHARGING` | true | the kill switch: false = every reading free |
-| Medea's Circle | not built | only shown as "coming soon" text |
+| Medea's Circle | not built | only shown as "coming soon" text; approved numbers in `economy.CIRCLE_*`: 299 Stars / 30 days, +20 coins daily, −30%, 15 free astrologer questions a day |
 
 ## Open decisions for the owner
-1. **Medea's Circle:** numbers (price, days, daily coins, discount) and whether to build it.
+1. **Medea's Circle:** numbers approved (recorded in `economy.CIRCLE_*`); whether to build it.
 2. **Languages to add next** (`docs/I18N.md`): each is about 660 UI strings, the knowledge base and a read-through of the AI's output.
 3. **Legal:** a lawyer and an accountant must review `docs/legal/` (list: `docs/legal/REVIEW_LIST.md`): controller, ages, retention periods, refunds, Stars income/VAT. Fill the [brackets], then publish and set the URLs.
 4. **After `/delete_me`:** keep the one-way hash that prevents a second welcome gift, or drop it?

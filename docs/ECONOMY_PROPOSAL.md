@@ -85,7 +85,7 @@ Server rules:
 ## 6. Stars plan (not built in this phase)
 
 - Packs: 50 / 150 / 400 / 1000 Stars → 100 / 330 / 950 / 2600 coins.
-- **Medea's Circle**: 299 Stars / 30 days: +60 coins daily (taken from the chest, so the person opens the app), −50% prices, extras. Stored in a new `users.circle_until`; `is_premium` stays Telegram's flag.
+- **Medea's Circle**: 299 Stars / 30 days: +20 coins daily (taken from the chest, so the person opens the app), −30% prices, 15 free astrologer questions a day (approved numbers; `economy.CIRCLE_*`). Stored in a new `users.circle_until`; `is_premium` stays Telegram's flag.
 - Flow: server `createInvoiceLink` (currency `XTR`, empty provider token; Circle with `subscription_period` 30 days) → `Telegram.WebApp.openInvoice` → bot answers `pre_checkout_query` (checks payload/price) → on `successful_payment` credits coins.
 - New `payments` table, unique on `telegram_payment_charge_id`: a repeated update credits nothing (idempotent).
 - Refunds: admin command calls `refundStarPayment` and writes a negative ledger row; balance may go to 0, not below.
@@ -97,5 +97,5 @@ Server rules:
 2. **Repeat charges on reopen.** *Recommend: one charge per result (per birth data, per period, per partner); reopen free.*
 3. **Unlisted prices**: tarot single-card question, other-sign horoscopes. *Recommend: single card 5, other signs free (shared cached text).*
 4. **Chest and streak amounts.** *Recommend: random 10–25 weighted low, streak +15/+40/+150.*
-5. **Circle vs packs.** 299 Stars gives ~1800 coins plus half prices, more than the 1000-Star pack. *Recommend: keep the +60 tied to the daily chest so it rewards return visits; watch revenue for a month.*
+5. **Circle vs packs.** 299 Stars gives ~600 coins plus 30% off, less than the 1000-Star pack. *Recommend: keep the +20 tied to the daily chest so it rewards return visits; watch revenue for a month.*
 6. **Telegram rules.** Digital goods must be sold in Stars and coins must never be withdrawable; the legacy "$AST" name sounds like a token. *Recommend: show "coins" in the UI and never offer cash-out.*

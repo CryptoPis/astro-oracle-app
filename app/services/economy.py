@@ -48,10 +48,18 @@ ALWAYS_FREE = ("horoscope_day", "tarot_daily", "moon")
 PACKS = {"s50": {"stars": 50, "coins": 100}, "s150": {"stars": 150, "coins": 330},
          "s400": {"stars": 400, "coins": 950}, "s1000": {"stars": 1000, "coins": 2600}}
 
+# Medea's Circle: the owner's approved numbers. Recorded only, the feature is not built and never for sale yet.
+CIRCLE_PRICE_STARS = 299
+CIRCLE_PERIOD_DAYS = 30
+CIRCLE_DAILY_COINS = 20
+CIRCLE_DISCOUNT_PCT = 30
+CIRCLE_ASTROLOGER_FREE_PER_DAY = 15
+
 # Shown on the "not enough coins" parchment: the packs as "coming soon" while STARS_ENABLED is false (the app shows them as
-# buttons when it is true); Medea's Circle is not approved and is never for sale.
+# buttons when it is true); Medea's Circle is not built and is never for sale.
 COMING_SOON = {"packs": [{"stars": p["stars"], "coins": p["coins"]} for p in PACKS.values()],
-               "circle": {"stars": 299, "days": 30, "daily_coins": 60, "discount": 50}}
+               "circle": {"stars": CIRCLE_PRICE_STARS, "days": CIRCLE_PERIOD_DAYS, "daily_coins": CIRCLE_DAILY_COINS,
+                          "discount": CIRCLE_DISCOUNT_PCT}}
 
 # Hard caps on paid AI calls per user per day (cost control, separate from prices)
 AI_DAILY_CAPS = {"tarot": 10, "dream": 10, "advisor": 15, "horoscope": 40, "vision": 8, "compat": 10, "kundli": 5,
