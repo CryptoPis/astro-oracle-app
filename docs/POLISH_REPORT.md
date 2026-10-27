@@ -33,3 +33,25 @@ Backup tag: `backup-before-polish` (the night-run tip before this work). Nothing
 - Phase 6 (c): the verdict lines are Medea's ("I see you." / "I cannot see you clearly yet. Face the light and turn slowly, left, then right.", ka and ru too) with a retry button; a failed check sends nothing and costs nothing. If the library does not load (offline/slow, 12 s), one live frame goes with `liveness=unavailable`; the server counts `liveness_unavailable` / `liveness_ok` per day and /stats shows them.
 - Phase 6 (d), honest: a client-side check is a deterrent and a cost guard, not security: anyone who controls their own phone can bypass it (fake camera, a modified page); the server's strict AI face check stays the real gate for what is accepted. PRIVACY_POLICY.md now says the frames are checked on the device and one frame is sent and never stored.
 - Phase 6 (e): tests: tests/test_liveness.py (tracker in Node, flow wiring, station options, library size/licence, words in 3 languages), tests/test_api.py (non-live source rejected without charge, counters in /stats), scripts/aura_check.py (real browser: no gallery, success sends one request, no turn / no face / one side send nothing and retry works, library failure fallback, the REAL library loads lazily and runs on Chrome's fake camera). offline_check and a11y_check pass (the tour's skip link got a 44 px hit area). The check on a real camera and a real face is the owner's phone test.
+
+## Numbers (python -m scripts.measure_stations fast3g: 412x915, 4x CPU slowdown, cold cache; before = tag backup-before-polish)
+
+| | before | after |
+|---|---|---|
+| first paint | 1844 ms | 1820 ms |
+| room poster painted | 4785 ms | 4808 ms |
+| room interactive | 5443 ms | 5417 ms |
+| room video first frame | 6832 ms | 6495 ms |
+| bytes at room ready | 697 KB | 632 KB |
+| station: open -> interactive | 504-584 ms | 531-600 ms |
+| station: open -> video first frame | 1225-1546 ms (tarot 1555) | 1232-1540 ms (tarot 1564) |
+| video bytes, all 12 (webm+mp4) | 27.2 MB | 13.3 MB (one clip, forward) |
+
+A first version of the idle audio pre-decode made the stations' first frame 0.5-1.0 s slower (the 1.7 MB music download competed with the station video on a slow link, and the held-frame still was fetched beside the video's first bytes). Fixed: only the fire and rain (0.55 MB) are pre-decoded, at low priority, after the room's own video has arrived, and dropped the moment a finger is on a station; the music comes with the gesture as before; `last.webp` is fetched once the video plays. After the fix the numbers above.
+
+## Other decisions and fixes made while verifying
+
+- The room-to-scene crossfade could show a one-frame dark gap on a slow frame (the room left 110 ms after her scene was fully opaque). The room now stays 520 ms longer under her scene (invisible: it is covered). The regression is green at 360x780, 412x915 and 358x800, FULL and LITE (`--phone 358x800` runs one size).
+- `ARGS` of the check scripts now include Chrome's fake camera (the aura selfie is live only; `scripts/aura_check.py`, `live_selfie()` in room2_stations.py, with a fake detector that is honoured only in demo builds).
+- The tour's skip link got a 44 px hit area (a11y_check).
+- Reduced-motion "calm" life layer shows one flame glow and one window glow at most (not literally one element).

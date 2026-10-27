@@ -324,7 +324,10 @@ def record(browser, base, sids):
 
 
 # ───────────── the regression: every station, two phones, both tiers ─────────────
-PHONES = ({"width": 360, "height": 780}, {"width": 412, "height": 915})
+PHONES = ({"width": 360, "height": 780}, {"width": 412, "height": 915}, {"width": 358, "height": 800})   # the last: Chrome on Android with its toolbar
+if "--phone" in sys.argv:   # --phone 358x800: only that one (the full regression takes about 25 minutes)
+    _w, _h = sys.argv[sys.argv.index("--phone") + 1].split("x")
+    PHONES = tuple(p for p in PHONES if (p["width"], p["height"]) == (int(_w), int(_h)))
 
 
 def tour_walk(page):
@@ -334,9 +337,9 @@ def tour_walk(page):
     page.wait_for_selector(".tr-say.on", timeout=8000)
     w = page.viewport_size["width"]
     for k in range(4):
-        page.wait_for_timeout(900); tap(page, w / 2, 470)
+        page.wait_for_timeout(900); tap(page, 20, 740)   # the veil's far corner: never on a bubble or its skip link
         page.wait_for_function(f"{tr}.step === {k + 1} && document.querySelector('.tr-say.on')", timeout=8000)
-    page.wait_for_timeout(900); tap(page, w / 2, 470)
+    page.wait_for_timeout(900); tap(page, 20, 740)
     page.wait_for_function(f"{tr}.mode === 'idle'", timeout=8000)
 
 
@@ -590,7 +593,7 @@ def regress(browser, base):
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    want = [a for a in sys.argv[1:] if not a.startswith("--")] or list(FLOWS)
+    want = [a for a in sys.argv[1:] if not a.startswith("--") and not a[:1].isdigit()] or list(FLOWS)
     httpd = serve()
     base = f"http://127.0.0.1:{httpd.server_address[1]}/preview.html?demo=1"
     ok = True

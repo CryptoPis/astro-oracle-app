@@ -178,8 +178,9 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     if (!J || !J.video || !!base === on) return;
     if (!on) { release(base); base = null; yielded = false; for (const o of paintings) if (o !== me) o.resume(); return; }
     const v = base = video(`${name}/${J.video.file}`, ""); v.className = "lv-base";
-    if (J.video.last && !last.src) { last.decoding = "async"; last.src = url(`${name}/${J.video.last}`); }   // the held frame, fetched with the video
-    v.addEventListener("ended", () => finish(v));
+    const fetchLast = () => { if (J.video.last && !last.src) { last.decoding = "async"; last.src = url(`${name}/${J.video.last}`); } };
+    v.addEventListener("playing", fetchLast, { once: true });   // the held frame is fetched once the video plays: never beside the video's own first bytes
+    v.addEventListener("ended", () => { fetchLast(); finish(v); });
     const on1 = () => { if (base === v) v.classList.add("on"); };
     v.addEventListener("playing", () => (v.requestVideoFrameCallback ? v.requestVideoFrameCallback(on1) : on1()), { once: true });
     v.addEventListener("playing", () => { if (base === v) for (const o of paintings) if (o !== me) o.yield(); });
@@ -192,8 +193,10 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     if (base !== v) return;
     done = true;
     const hold = () => { if (base !== v) return; last.classList.add("on"); drawExt(); lifeSync(); requestAnimationFrame(() => { if (base !== v) return; release(base); base = null; yielded = false; for (const o of paintings) if (o !== me) o.resume(); }); };
-    if (!last.src) return hold();
-    (last.decode ? last.decode() : Promise.resolve()).then(hold, hold);
+    const decoded = () => (last.decode ? last.decode() : Promise.resolve()).then(hold, hold);
+    if (!J.video.last) return hold();
+    if (last.complete && last.naturalWidth) decoded();
+    else last.addEventListener("load", decoded, { once: true });   // a slow link: the ended video holds its own last frame until the still is there
   }
   /* a video let go: paused, its sources out and load(), so the decoder and its buffers go now, not at some later GC */
   function release(v) {

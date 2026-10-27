@@ -129,7 +129,7 @@ export async function start(B) {
   /* the tour (tour.js) lives in the room only, and shows itself only when nothing else is over the room */
   const canTour = () => state.room && !state.tarot && !state.sphere && !state.scene && !state.panel && !state.stage && !state.compass && !state.intro && !B.S.sheetOpen && !B.S.onboarding;
   const roomP = Promise.all([load("room2"), load("living"), load("tour")])
-    .then(([RV, L, TR]) => RV.createRoom2({ root, B, T, V, L, TR, life: lifeLevel(), conn, onPick: pickFromRoom, onWarm: (id) => warmScene(id, true), onCool: (id) => { if (!busyPick(id)) warmScene(id, false); }, onDown: (id) => sound.play(OPEN_FX[id] || "pick"), onMenu: () => openCompass(), sound, canTour }))
+    .then(([RV, L, TR]) => RV.createRoom2({ root, B, T, V, L, TR, life: lifeLevel(), conn, onPick: pickFromRoom, onWarm: (id) => { warmCtl.abort(); warmScene(id, true); }, onCool: (id) => { if (!busyPick(id)) warmScene(id, false); }, onDown: (id) => sound.play(OPEN_FX[id] || "pick"), onMenu: () => openCompass(), sound, canTour }))
     .catch((e) => { console.warn("room view", e); return null; });
   let rview = null;
 
@@ -366,26 +366,32 @@ export async function start(B) {
   }
   /* what the sound button shows (a faint pulse until the audio runs): html[data-audio] and astro:audio */
   function audioState() { const s = actx ? actx.state : "none"; if (html.dataset.audio !== s) { html.dataset.audio = s; document.dispatchEvent(new CustomEvent("astro:audio", { detail: s })); } }
-  /* the room's bed (the fire, the rain, then the music) fetched and decoded while the room idles, in a context of its own
-     (a decoded buffer plays in any context), so that the first gesture starts it at once. FULL only: LITE and Data Saver
-     fetch on the gesture, as before. The module and its list come along. */
-  const preSound = new Map();
+  /* the room's bed (the fire and the rain; the music, the big file, comes with the gesture) fetched and decoded while the room
+     idles, in a context of its own (a decoded buffer plays in any context), so that the first gesture starts it at once.
+     FULL only: LITE and Data Saver fetch on the gesture, as before. It never competes with what the person is waiting for:
+     it starts once the room's own video has arrived, runs at low priority and is dropped the moment a finger is on a station
+     (its video starts downloading); a dropped file is simply fetched on the gesture, as before. */
+  const preSound = new Map(), warmCtl = new AbortController();
   async function warmSound() {
     if (B.store.get("astro.sound") === "off" || html.dataset.ctier !== "full" || BG.connection(navigator.connection) === "save" || preSound.size) return;
     const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!OAC) return;
     try {
       load("sound"); const files = await fetch(new URL(`./audio/audio.json?v=${V}`, import.meta.url).href).then((r) => r.json());
       const get = (n) => (n === "music" ? files.music : (files.amb || {})[n]);
-      for (const n of ["fire", "rain", "music"]) {
-        const m = get(n); if (!m) continue;
-        preSound.set(n, fetch(new URL(`./audio/${m.file}?v=${V}`, import.meta.url).href).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      for (const n of ["fire", "rain"]) {
+        const m = get(n); if (!m || warmCtl.signal.aborted) continue;
+        preSound.set(n, fetch(new URL(`./audio/${m.file}?v=${V}`, import.meta.url).href, { signal: warmCtl.signal, priority: "low" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
           .then((a) => new Promise((res, rej) => new OAC(1, 1, 44100).decodeAudioData(a, res, rej))).catch(() => null));
-        await preSound.get(n);   // one at a time: the small loops first, the music last
+        await preSound.get(n);   // one at a time
       }
     } catch {}
   }
   const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
-  if (rview) rview.ready.then(() => idle(() => warmSound(), { timeout: 4000 }));
+  if (rview) rview.ready.then(async () => {   // after the room's own video has arrived (or 12 s), then when the browser is idle
+    const lv = rview.living, t0 = performance.now();
+    while (performance.now() - t0 < 12000 && !(lv.ended || (lv.video && lv.video.readyState >= 3))) await new Promise((r) => setTimeout(r, 400));
+    idle(() => warmSound(), { timeout: 4000 });
+  });
   async function soundOn() {
     if (!actx) return unlock();
     if (!soundLoading) soundLoading = (async () => {

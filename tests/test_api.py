@@ -226,14 +226,17 @@ def test_aura_rejects_a_photo_that_is_not_from_the_live_camera(client):
     assert c.status_code == 200
 
 
-def test_liveness_counters_reach_the_admin_stats(client):
+def test_liveness_counters_reach_the_admin_stats(client, monkeypatch):
     import asyncio
     from app.ai import stats
     from app.services import report
+
+    async def keep(*a, **k):   # the counts stay in memory (today() adds them): no background flush racing the test's own loop
+        return None
+    monkeypatch.setattr(stats, "flush", keep)
     a = client.post("/api/vision/aura", headers=auth(7102), data={"source": "live", "liveness": "unavailable"}, files={"file": ("me.png", _png(), "image/png")})
     b = client.post("/api/vision/aura", headers=auth(7103), data={"source": "live", "liveness": "ok"}, files={"file": ("me.png", _png(), "image/png")})
     assert a.status_code == 200 and b.status_code == 200, (a.text, b.text)
-    asyncio.run(stats.flush())
     today = asyncio.run(stats.today())
     assert today.get("liveness_unavailable", 0) >= 1 and today.get("liveness_ok", 0) >= 1
     text = report.format_text({"ai": today, "langs": {}, "spent": {"24h": {}, "7d": {}}, "users": 0, "coins_in_circulation": 0, "new_24h": 0, "new_7d": 0})
