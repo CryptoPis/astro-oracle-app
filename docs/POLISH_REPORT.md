@@ -9,7 +9,7 @@ Backup tag: `backup-before-polish` (the night-run tip before this work). Nothing
 | 1a-d,f | Video plays once and holds (assets rebuilt forward-only, last-frame stills, living.js, end-frame sheets, tests) | DONE | see git log |
 | 1e | "Life" layer on held frames (flicker, motes, glow) | DONE | see git log |
 | 2 | Remove the guide raven; wisp pointer | DONE | see git log |
-| 3 | Horoscope dome bug | TODO | |
+| 3 | Horoscope dome bug | DONE | see git log |
 | 4 | Sound starts late | TODO | |
 | 5 | Per-station hints | TODO | |
 | 6 | Aura selfie: live camera + head-turn check | TODO | |
@@ -25,3 +25,4 @@ Backup tag: `backup-before-polish` (the night-run tip before this work). Nothing
 
 - Video bytes (webm + mp4, all 12): 27.2 MB before, 13.3 MB after (cap was 25.9 MB).
 - Poster/last stills: 12 x ~100 KB `last.webp`, fetched with their video only, not while the room idles.
+- Phase 3: reproduced at 358x800, 360x780, 412x915 and 358x640 (toolbar): (a) the month star lay over the Pisces medallion (z-index) so a tap on Pisces opened a reading instead of choosing; (b) the reading's parchment (66% of the height, anchored at the bottom) covered the ring's lowest medallions (Virgo, Capricorn, Aquarius, Pisces) so no other sign could be chosen while it was open. Fixed: one click handler gives the touch to the nearest centre; the scroll opens below the ring (`--h2-top`); a medallion closes an open reading and chooses. I could not reproduce a literally cut-off top in headless Chrome; if the phone still shows one, send a screenshot.

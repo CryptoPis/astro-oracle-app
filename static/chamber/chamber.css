@@ -723,6 +723,7 @@ html #scroller { border-top-color: rgba(226,189,106,.62); box-shadow: 0 -24px 70
 .h2-star svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .h2-star path { fill: rgba(40,30,20,.35); stroke: currentColor; stroke-width: 1.2; stroke-linejoin: round; filter: drop-shadow(0 1px 0 rgba(0,0,0,.8)) drop-shadow(0 -1px 0 rgba(255,236,190,.25)); }
 .h2-star.on { color: #ffe3a0; transform: scale(1.15); } .h2-star.on path { fill: rgba(255,214,140,.55); filter: drop-shadow(0 0 4px rgba(255,200,110,.95)) drop-shadow(0 0 10px rgba(255,170,60,.6)); }
+.x2-horo .x2-scroll { max-height: calc(100% - var(--h2-top, 34%) - var(--ch-bottom, 0px) - 8px); }   /* below the ring: every medallion stays tappable while a reading is open */
 .x2-horo[data-state="period"] .h2-star, .x2-horo[data-state="reading"] .h2-star, .x2-horo[data-state="wait"] .h2-star { opacity: 1; pointer-events: auto; }
 .h2-star:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 50%; }
 .h2-sky { position: absolute; z-index: 3; margin: 0; transform: translateX(-50%); text-align: center; pointer-events: none; opacity: 0; text-wrap: balance;

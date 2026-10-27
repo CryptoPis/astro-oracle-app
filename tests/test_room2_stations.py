@@ -356,3 +356,12 @@ def test_station_prices_come_from_the_server():
     assert js(demo.group(1)) == PRICES and js(demo.group(2)) == FREE_DAILY
     assert 'always_free: ["horoscope_day", "tarot_daily", "moon"]' in app and list(ALWAYS_FREE) == ["horoscope_day", "tarot_daily", "moon"]
     assert [p["coins"] for p in COMING_SOON["packs"]] == [100, 330, 950, 2600] and COMING_SOON["circle"]["stars"] == 299
+
+
+def test_the_dome_keeps_every_sign_choosable():
+    """A star and a medallion can overlap (Pisces / the month star): the nearest centre takes the touch; a reading's scroll opens
+    below the ring and a medallion closes it and chooses (scripts/horo_check.py measures it on four phones)."""
+    h = (CH / "horo2.js").read_text(encoding="utf-8")
+    css = (CH / "chamber.css").read_text(encoding="utf-8")
+    assert "function nearest(x, y, own)" in h and 'host.addEventListener("click"' in h and 'S.state === "reading") S.closeScroll()' in h
+    assert '"--h2-top"' in h and ".x2-horo .x2-scroll { max-height: calc(100% - var(--h2-top, 34%)" in css

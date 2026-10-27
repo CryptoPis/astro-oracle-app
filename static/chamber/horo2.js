@@ -33,6 +33,8 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
     for (const [s, n] of medal) { const p = j.signs && j.signs[s.toLowerCase()]; if (!p) { n.hidden = true; continue; }
       const c = S.at(p[0], p[1]); Object.assign(n.style, { left: c.x - R + "px", top: c.y - R + "px", width: R * 2 + "px", height: R * 2 + "px" }); }
     (j.stars || []).forEach((p, i) => { const c = S.at(p[0], p[1]), r = Math.max(15, R * .55); Object.assign(stars[i].style, { left: c.x - r + "px", top: c.y - r + "px", width: r * 2 + "px", height: r * 2 + "px" }); });
+    const low = Math.max(...Object.values(j.signs || {}).map((p) => p[1]), 0);   // the ring's lowest medallion: the scroll opens below it
+    host.style.setProperty("--h2-top", (S.at(0, low).y + R + 8).toFixed(0) + "px");
     const sk = j.sky ? S.at(j.sky.x, j.sky.y) : { x: W / 2, y: 120 }, ow = j.opening ? S.wpx(j.opening.r * 1.75) : W * .6;
     Object.assign(skyLine.style, { left: Math.max(ow / 2 + 8, Math.min(W - ow / 2 - 8, sk.x)) + "px", top: sk.y + "px", width: ow + "px" });
     mark();
@@ -67,10 +69,27 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
     n.addEventListener("contextmenu", (e) => e.preventDefault());
     return () => long;
   }
+  /* a star and a medallion can overlap (Pisces and the month's star): a touch goes to the nearest centre among the
+     targets it lies on, never to whichever is on top; a keyboard click (no coordinates) goes to its own target */
+  const acts = new Map();
   stars.forEach((b) => { const wasLong = longPress(b, () => T("h2_p_" + b.dataset.p));
-    b.addEventListener("click", () => { if (wasLong()) return; B.haptic.tap(); period = b.dataset.p; syncStars(); read(); }); });
+    acts.set(b, { wasLong, run: () => { if (S.state === "wait") return; B.haptic.tap(); period = b.dataset.p; syncStars(); read(); } }); });
   for (const [s, b] of medal) { const wasLong = longPress(b, () => `${B.g(s)} ${B.sname(s)}`);
-    b.addEventListener("click", () => { if (wasLong() || S.state === "wait") return; B.haptic.tap(); choose(s); }); }
+    acts.set(b, { wasLong, run: () => { if (S.state === "wait") return; if (S.state === "reading") S.closeScroll(); B.haptic.tap(); choose(s); } }); }
+  function nearest(x, y, own) {
+    let best = own, bd = Infinity;
+    for (const b of acts.keys()) {
+      if (b.hidden) continue; const r = b.getBoundingClientRect(), rad = r.width / 2, d = Math.hypot(x - (r.x + rad), y - (r.y + rad));
+      if (d <= rad * 1.15 && d / rad < bd) { bd = d / rad; best = b; }
+    }
+    return best;
+  }
+  host.addEventListener("click", (e) => {
+    const t = e.target.closest(".h2-star, .h2-medal"); if (!t || !acts.has(t)) return;
+    if (acts.get(t).wasLong()) return;
+    const n = e.clientX || e.clientY ? nearest(e.clientX, e.clientY, t) : t;
+    acts.get(n).run();
+  });
 
   /* ── the reading ── */
   let gen = 0;
