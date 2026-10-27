@@ -68,11 +68,11 @@ const paintings = new Set();
 export function createLiving({ B, V, name, life, host, conn = "ok", camera = true, lazy = false }) {   // camera: false = no drift, no breath (things laid over the scene stay put on it)
   const el = B.el, url = (f) => new URL(`./room2/${f}?v=${V}`, import.meta.url).href;
   const root = el("div", "lv"); root.dataset.life = life; root.setAttribute("aria-hidden", "true");
-  const bgImg = el("img", "lv-bg"), art = el("div", "lv-art"), lq = el("img", "lv-lq"), plate = el("img", "lv-plate");
-  bgImg.alt = lq.alt = plate.alt = ""; plate.decoding = "async";
+  const bgImg = el("img", "lv-bg"), art = el("div", "lv-art"), lq = el("img", "lv-lq"), plate = el("img", "lv-plate"), last = el("img", "lv-last");
+  bgImg.alt = lq.alt = plate.alt = last.alt = ""; plate.decoding = "async";
   bgImg.src = lq.src = url(`${name}/plate-lq.webp`); plate.src = url(`${name}/plate.webp`);
   const groups = { plate: el("div", "lv-g") };
-  groups.plate.append(lq, plate);
+  groups.plate.append(lq, plate, last);
   art.append(groups.plate);
   for (const g of GROUPS) groups[g] = el("div", "lv-g");
   const cv = el("canvas", "lv-fx"), veil = el("div", "lv-veil");
@@ -85,7 +85,8 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
   let ext = null, vig = null, vA = 0;   // a video scene: the extension above and below, the vignette, the drift's reach
   const imgs = new Map(), draws = [], ticks = [];
   let dpr = 1, g2 = null, flames = [], motes = [], running = false, raf = 0, t0 = performance.now(), visible = false, shown = false;
-  let painted = false, warmed = false, yielded = false;   // painted: the poster decoded and laid out (no video before it)
+  let painted = false, warmed = false, yielded = false, done = false;   // done: the video played once to its end, its last frame (last.webp) is the scene now
+    // painted: the poster decoded and laid out (no video before it)
   const me = {
     yield() { if (base && !base.paused) { base.pause(); yielded = true; } },
     resume() { if (yielded) { yielded = false; if (running) playVideos(true); } },
@@ -146,10 +147,11 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     const { W, H, ax, ay, aw, ah } = box, k = .25, c = ext.getContext("2d"), top = Math.max(0, ay), bot = Math.max(0, H - ay - ah), r = IH / ah;
     const o = 16;   // drawn past the screen's edges: the blur never fades them
     ext.width = Math.ceil((W + 2 * o) * k); ext.height = Math.ceil((H + 2 * o) * k); c.setTransform(k, 0, 0, k, o * k, o * k);
-    const cs = Math.max(W / IW, H / IH) * 1.1; c.drawImage(plate, (W - IW * cs) / 2, (H - IH * cs) / 2, IW * cs, IH * cs);
-    c.drawImage(plate, ax, ay, aw, ah);
-    if (top) { c.save(); c.translate(0, ay); c.scale(1, -1); c.drawImage(plate, 0, 0, IW, Math.min(IH, (top + 8) * r), ax, 0, aw, Math.min(ah, top + 8)); c.restore(); }
-    if (bot) { c.save(); c.translate(0, ay + ah); c.scale(1, -1); const h = Math.min(ah, bot + 8); c.drawImage(plate, 0, IH - h * r, IW, h * r, ax, -h, aw, h); c.restore(); }
+    const P0 = last.classList.contains("on") && last.naturalWidth ? last : plate;   // the picture as it is now: the held last frame once the video is done
+    const cs = Math.max(W / IW, H / IH) * 1.1; c.drawImage(P0, (W - IW * cs) / 2, (H - IH * cs) / 2, IW * cs, IH * cs);
+    c.drawImage(P0, ax, ay, aw, ah);
+    if (top) { c.save(); c.translate(0, ay); c.scale(1, -1); c.drawImage(P0, 0, 0, IW, Math.min(IH, (top + 8) * r), ax, 0, aw, Math.min(ah, top + 8)); c.restore(); }
+    if (bot) { c.save(); c.translate(0, ay + ah); c.scale(1, -1); const h = Math.min(ah, bot + 8); c.drawImage(P0, 0, IH - h * r, IW, h * r, ax, -h, aw, h); c.restore(); }
     const f = Math.max(24, ah * .05), m = `linear-gradient(to bottom, #000 0, #000 ${top + o}px, transparent ${top + o + f}px, transparent ${H + o - bot - f}px, #000 ${H + o - bot}px, #000 100%)`;
     ext.style.webkitMaskImage = ext.style.maskImage = top || bot ? m : "linear-gradient(transparent, transparent)";
     const P = "7,5,12";   // the vignette: darker toward the screen's ends, a little at the sides
@@ -166,21 +168,32 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
       flip: Math.random() < .5, v: i % 2, k: 1, layer: f.layer, g: f.layer ? (J.layers.find((l) => l.id === f.layer) || {}).group || "plate" : "plate" }));
     const n = level === "full" ? 34 : level === "lite" ? 10 : 0;
     motes = Array.from({ length: n }, () => ({ x: .08 + Math.random() * .84, y: .2 + Math.random() * .75, ph: Math.random() * 6.3, sp: .004 + Math.random() * .006, r: .6 + Math.random() * 1.2 }));
-    baseVideo(wantVideo());
+    baseVideo(wantVideo()); lifeSync();
     if (running) playVideos(true);
   }
-  function wantVideo() { return painted && life === "full" && conn !== "save" && !B.reduced && (!lazy || shown || warmed); }
+  function wantVideo() { return painted && !done && life === "full" && conn !== "save" && !B.reduced && (!lazy || shown || warmed); }
   /* the video painting over its poster: shown from its first presented frame (the poster is that frame: no flash, no
      jump), gone on LITE */
   function baseVideo(on) {
     if (!J || !J.video || !!base === on) return;
     if (!on) { release(base); base = null; yielded = false; for (const o of paintings) if (o !== me) o.resume(); return; }
     const v = base = video(`${name}/${J.video.file}`, ""); v.className = "lv-base";
+    if (J.video.last && !last.src) { last.decoding = "async"; last.src = url(`${name}/${J.video.last}`); }   // the held frame, fetched with the video
+    v.addEventListener("ended", () => finish(v));
     const on1 = () => { if (base === v) v.classList.add("on"); };
     v.addEventListener("playing", () => (v.requestVideoFrameCallback ? v.requestVideoFrameCallback(on1) : on1()), { once: true });
     v.addEventListener("playing", () => { if (base === v) for (const o of paintings) if (o !== me) o.yield(); });
     base.addEventListener("error", () => baseVideo(false), true);   // a source failed: the poster stays
     plate.after(base);
+  }
+  /* the video's one forward play is over: its last frame (a still) holds the scene, the video and its decoder go.
+     Nothing ever plays again backwards, loops or restarts by itself; a station's next visit plays its intro once more */
+  function finish(v) {
+    if (base !== v) return;
+    done = true;
+    const hold = () => { if (base !== v) return; last.classList.add("on"); drawExt(); lifeSync(); requestAnimationFrame(() => { if (base !== v) return; release(base); base = null; yielded = false; for (const o of paintings) if (o !== me) o.resume(); }); };
+    if (!last.src) return hold();
+    (last.decode ? last.decode() : Promise.resolve()).then(hold, hold);
   }
   /* a video let go: paused, its sources out and load(), so the decoder and its buffers go now, not at some later GC */
   function release(v) {
@@ -188,16 +201,41 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     v.remove();
   }
   function video(n, dir = "") {
-    const v = document.createElement("video"); v.muted = true; v.loop = true; v.playsInline = true; v.preload = "auto"; v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
+    const v = document.createElement("video"); v.muted = true; v.loop = false; v.playsInline = true; v.preload = "auto"; v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
     v.disableRemotePlayback = true;
     const w = document.createElement("source"); w.src = url(`${dir}${n}.webm`); w.type = 'video/webm; codecs="vp9"';
     const m = document.createElement("source"); m.src = url(`${dir}${n}.mp4`); m.type = "video/mp4";
     v.append(w, m); return v;
   }
   function playVideos(on) {
-    if (!base) return;
+    if (!base || done) return;
     if (on) { yielded = false; const p = base.play(); if (p && p.catch) p.catch(() => {}); }
     else { base.pause(); for (const o of paintings) if (o !== me) o.resume(); }
+  }
+
+  /* ── the held frame's life (a station's json `life`: flames, glows, motes found on its last frame) ──
+     CSS transform/opacity only, no canvas: soft candle flicker at the flames, a slow glow breath on the lit windows and
+     the crystal, a few drifting dust motes (at most 8 / 3 / 10). It shows once the video is done (the scene is then a
+     still); on LITE or reduced motion it is one calm static glow at once and no motes. Paused when the app is hidden.
+     It never takes a tap (pointer-events: none) and sits under every control. */
+  let lifeEl = null;
+  const LIFE_MAX = { flames: 8, glows: 3, motes: 10 };
+  function lifeBuild() {
+    const L = J && J.life; if (lifeEl || !L) return;
+    lifeEl = el("div", "lv-life"); lifeEl.setAttribute("aria-hidden", "true");
+    const at = (x, y, w, k) => { const i = el("i", k); i.style.cssText = `left:${(x * 100).toFixed(2)}%;top:${(y * 100).toFixed(2)}%;width:${(w * 100).toFixed(2)}%`; lifeEl.append(i); return i; };
+    (L.glows || []).slice(0, LIFE_MAX.glows).forEach((q, i) => { const e = at(q.x, q.y, q.r * 3.4, "lg " + q.kind); e.style.animationDelay = `${(-i * 2.3).toFixed(1)}s`; });
+    (L.flames || []).slice(0, LIFE_MAX.flames).forEach((f, i) => { const e = at(f.x, f.y, Math.max(.05, f.s * IH / IW * 5), "lf");
+      e.style.animationDuration = `${(.9 + (i * .37) % .9).toFixed(2)}s`; e.style.animationDelay = `${(-(i * .53) % 1.7).toFixed(2)}s`; });
+    (L.motes || []).slice(0, LIFE_MAX.motes).forEach((m) => { const e = at(m.x, m.y, .007, "lm"); e.style.setProperty("--dx", `${(m.dx * 100).toFixed(1)}vw`); e.style.setProperty("--dy", `${(-m.dy * 100).toFixed(1)}vh`);
+      e.style.animationDuration = `${m.t}s`; e.style.animationDelay = `${-m.d}s`; });
+    groups.plate.append(lifeEl);
+  }
+  /* the layer's state: full + the video done = alive; LITE / static / reduced motion = one calm static glow; else hidden */
+  function lifeSync() {
+    if (!J || !J.video || !J.life) return; lifeBuild();
+    const calm = life !== "full" || B.reduced, on = calm || done;
+    lifeEl.dataset.mode = calm ? "calm" : "alive"; lifeEl.classList.toggle("on", on); lifeEl.classList.toggle("off", !(running || calm));
   }
 
   /* ── the tilt: the gyroscope when it speaks, else a slow drift ── */
@@ -269,7 +307,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
   function loop(now) { if (!running) return; frame(now); raf = requestAnimationFrame(loop); }
   function run(on) {
     on = on && visible && !document.hidden;
-    if (on === running) return; running = on;
+    if (on === running) return; running = on; lifeSync();
     if (on) { raf = requestAnimationFrame(loop); playVideos(true); gyro(true); }
     else { cancelAnimationFrame(raf); playVideos(false); gyro(false); }
   }
@@ -280,7 +318,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
   return {
     el: root, ready, layout, setLife, dolly, imgs, groups,
     get json() { return J; }, get box() { return box; }, get life() { return life; }, get flames() { return flames; },
-    get dollied() { return dol.p > .5; }, get video() { return base; },
+    get dollied() { return dol.p > .5; }, get video() { return base; }, get ended() { return done; },
     onDraw(f) { draws.push(f); }, onTick(f) { ticks.push(f); },
     /* the painting's units under a screen point, and the object there (nearest first) */
     toArt(cx, cy) { const r = root.getBoundingClientRect(); return { x: (cx - r.left - box.ax) / box.aw, y: (cy - r.top - box.ay) / box.ah }; },
@@ -290,8 +328,10 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
       if (!hit) return J.hotspots.find((h) => x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) || null;   // boxes (a video scene)
       const i = hit.a[Math.floor(y * hit.h) * hit.w + Math.floor(x * hit.w)] - 1; return i >= 0 ? J.hotspots[i] || null : null;
     },
-    show() { visible = true; if (lazy && !shown) { shown = true; warmed = false; baseVideo(wantVideo()); } layout(); run(true); },
-    hide() { visible = false; run(false); if (lazy && shown) { shown = false; baseVideo(false); } },   // a station: its video goes (comes again on show)
+    show() { visible = true; if (lazy && !shown) { shown = true; warmed = false; done = false; last.classList.remove("on"); lifeSync(); baseVideo(wantVideo()); } layout(); run(true); },
+    /* a station's video goes (its intro plays once again on the next show); the room's, if its intro is not over, jumps
+       to the held last frame: coming back it is never replayed */
+    hide() { visible = false; run(false); if (lazy && shown) { shown = false; baseVideo(false); } else if (!lazy && base) finish(base); },   // a station: its video goes (comes again on show)
     /* a lazy station, before its show(): the finger is down on its object in the room (the glow), so its video starts
        downloading now (not played: only the room's video decodes); cool(): the tap was not completed, it goes again */
     warm() { if (lazy && !shown && !warmed) { warmed = true; baseVideo(wantVideo()); } },

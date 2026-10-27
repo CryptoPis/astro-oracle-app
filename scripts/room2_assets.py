@@ -5,11 +5,11 @@ Build time only, in a separate tool environment (never an app dependency):
     python -m venv %LOCALAPPDATA%\\astro-tools && %LOCALAPPDATA%\\astro-tools\\Scripts\\pip install numpy pillow opencv-python-headless imageio-ffmpeg
 The originals stay outside the repository (../art-reference, override with ASTRO_ART). Outputs (static/chamber/room2/):
 - room3/room3.webm + .mp4 + plate.webp, room3.json: the wider room (the start screen; video2/room3-loop.mp4, Kling,
-  720 x 1280, no mark: a ping-pong under 2 MB), its tap areas ROOM3_HOT, the ball and the ghost's peeks set by hand.
+  720 x 1280, no mark: played once, forward, under 2 MB), its tap areas ROOM3_HOT, the ball set by hand.
 - tarot/tarot.webm + .mp4 + plate.webp, the same way from the tarot loop (video2/tarot2-loop.mp4: Medea at her table,
-  400 x 736 scaled up to 720 wide), but as a ping-pong (forward, then back, eased at both turns: her pose never jumps); tarot.json: her tap areas, the zone of her spoken lines, the velvet's plane (the
+  400 x 736 scaled up to 720 wide), played once forward and held on its last frame (last.webp); tarot.json: her tap areas, the zone of her spoken lines, the velvet's plane (the
   cards lie on it in perspective) and the deck's place.
-- sphere/sphere.webm + .mp4 + plate.webp, the same way (a ping-pong) from the crystal ball loop (video2/sphere-loop.mp4:
+- sphere/sphere.webm + .mp4 + plate.webp, the same way (played once) from the crystal ball loop (video2/sphere-loop.mp4:
   Medea behind the glowing ball); sphere.json: her tap areas, the zone of her lines, the ball's circle, the advice's place.
 - audio (static/chamber/audio/): AAC .m4a, loudness-normalised as a phone's speaker plays it (above 250 Hz; the rumble
   under the drone, the fire and the purr cut); the music and the ambience loops seamless (the seam is
@@ -54,16 +54,8 @@ ROOM3_HOT = {
 ROOM3_FLAMES = [dict(x=.507, y=.684, s=.016)]   # the black candle's (thin, in its dark surround)
 ROOM3_EYES = [dict(x=.1788, y=.3652, r=.0016), dict(x=.1917, y=.3658, r=.0016)]
 ROOM3_SKIP = [(.07, .57, .33, .61), (.76, .29, .84, .36)]   # the cards on the table; the armillary's gilt glint
-# set by hand: the ball's glass (the detector finds only its brightest swirl); the guide raven's peeks (ghost.js): from behind
-# the ball, the cup and the table (each with a free stretch above it), up from the floor between the candle and the
-# chest, and in from both screen edges under the bench and the chest: a peek never covers another object. The painted
-# raven (beam above the moon window) and cat (in the window) stay at least a raven's width from every place the guide
-# stands, in units of the guide raven's own width (scripts/ghost_spots.py): its perches are the table's lower right (above the table the
-# mirror and the ball are in the way, the cat too close; the raven's tap box is cut off over any object, ghost.js trim()) and the
-# ball's top right, between the cat and the raven
-ROOM3_EXTRA = dict(ball=dict(x=.524, y=.491, r=.07),
-                   ghost=dict(peeks=["sphere", "coffee", "tarot", dict(x=.6, y=.985), dict(side="left", y=1.02), dict(side="right", y=1.02)],
-                              perch=dict(tarot=dict(fx=.85, fy=.55), sphere=dict(fx=.85, fy=0))))
+# set by hand: the ball's glass (the detector finds only its brightest swirl)
+ROOM3_EXTRA = dict(ball=dict(x=.524, y=.491, r=.07))
 ROOMS = {"room3": (ROOM3_HOT, ROOM3_FLAMES, ROOM3_EYES, ROOM3_SKIP)}
 
 
@@ -278,9 +270,8 @@ def write(frames, size, path, codec, q, fps=24, gop=None, kbps=None):
 
 
 # ───────────────────────── the room: the living painting (one AI-animated video loop) ─────────────────────────
-# the scenes' videos (AI-animated loops): name -> source, ffmpeg filters (to 720 wide, its shape kept), the crossfade (s),
-# the size cap per file, the loop: "pingpong" (forward, then back; the default: an AI clip's last frame never matches its
-# first, and a crossfade between two poses still reads as a jump) or "crossfade" (only for a clip that ends where it began)
+# the scenes' videos (AI-animated clips): name -> source, ffmpeg filters (to 720 wide, its shape kept), (unused), the size
+# cap per file, "once": each plays forward once and holds its last frame (nothing loops, nothing runs backwards)
 # - the room: its marks are "AI" in the top-left corner and "Dreamina AI" in the bottom-right one, each within 4% of its
 #   edge: 5% comes off the top, the bottom and the right, nothing off the left (the moon window and the cat stay whole)
 # - the tarot table (Medea): 400 x 736, no mark: scaled up (lanczos, a light unsharp, a fine film grain over the
@@ -298,27 +289,25 @@ def src2(stem):
 #   lanczos, a light unsharp, a fine film grain over the upscale's smoothness)
 # - the mirror and the dome (Vidu, HEVC): a small "Vidu AI" mark in the bottom-right corner (inside the bottom 4% and
 #   the right 16%): 6% off the bottom and 6% off the right, the top and the left kept; their first and last frames are
-#   close: "auto" tries a crossfade and falls back to the ping-pong when the two ends differ too much
+#   (the clip as made, forward only)
 UP = "scale=720:-2:flags=lanczos,unsharp=5:5:.55:5:5:0,noise=c0s=3:c0f=t"
 VIDU = "crop=iw*.94:ih*.94:0:0,scale=720:-2:flags=lanczos"
 CAP = int(2.5 * 1024 * 1024)
 SCENE_VIDEOS = {
-    "room3": (src2("room3-loop"), "scale=720:-2:flags=lanczos", .8, 2 * 1024 * 1024, "pingpong"),   # Kling, 720 x 1280, no mark
-    "tarot": (src2("tarot2-loop"), UP, .8, CAP, "pingpong"),
-    "sphere": (src2("sphere-loop"), "scale=720:-2:flags=lanczos", .8, CAP, "pingpong"),
-    "gift": (src2("gift-loop"), UP, .8, CAP, "pingpong"),
-    "coffee": (src2("coffee-loop"), UP, .8, CAP, "pingpong"),
-    "advisor": (src2("advisor-loop"), UP, .8, CAP, "pingpong"),
-    "dream": (src2("dream-loop"), UP, .8, CAP, "pingpong"),
-    "moon": (src2("moon-loop"), UP, .8, CAP, "pingpong"),
-    "aura": (src2("aura-loop"), VIDU, 1.0, CAP, "auto"),
-    "horo": (src2("horo-loop"), VIDU + ",unsharp=5:5:.4:5:5:0,noise=c0s=2:c0f=t", 1.0, CAP, "auto"),
-    "num": (src2("num-loop"), "scale=720:-2:flags=lanczos", .8, CAP, "pingpong"),     # Kling, 720 x 1280, no mark
-    "chart": (src2("chart-loop"), "scale=720:-2:flags=lanczos", .8, CAP, "pingpong"), # Kling, 720 x 1280, no mark
+    "room3": (src2("room3-loop"), "scale=720:-2:flags=lanczos", .8, 2 * 1024 * 1024, "once"),   # Kling, 720 x 1280, no mark
+    "tarot": (src2("tarot2-loop"), UP, .8, CAP, "once"),
+    "sphere": (src2("sphere-loop"), "scale=720:-2:flags=lanczos", .8, CAP, "once"),
+    "gift": (src2("gift-loop"), UP, .8, CAP, "once"),
+    "coffee": (src2("coffee-loop"), UP, .8, CAP, "once"),
+    "advisor": (src2("advisor-loop"), UP, .8, CAP, "once"),
+    "dream": (src2("dream-loop"), UP, .8, CAP, "once"),
+    "moon": (src2("moon-loop"), UP, .8, CAP, "once"),
+    "aura": (src2("aura-loop"), VIDU, 1.0, CAP, "once"),
+    "horo": (src2("horo-loop"), VIDU + ",unsharp=5:5:.4:5:5:0,noise=c0s=2:c0f=t", 1.0, CAP, "once"),
+    "num": (src2("num-loop"), "scale=720:-2:flags=lanczos", .8, CAP, "once"),     # Kling, 720 x 1280, no mark
+    "chart": (src2("chart-loop"), "scale=720:-2:flags=lanczos", .8, CAP, "once"), # Kling, 720 x 1280, no mark
 }
-AUTO_SEAM = 3.0   # "auto": a crossfade when the clip's two ends differ by at most this many frame steps, else the ping-pong
 SCENE_FPS = 24   # both sources' real frame rate (the room's 121 distinct frames in 5 s are stamped 60): more would only repeat
-TURN_EASE = 4    # pingpong: frames over which the playhead slows to a stop at each end, and sets off again
 # the encode (perf report fix 1): ~0.8 Mbit/s, about half the old 1.5-2 Mbit/s, so a station's loop arrives 1-3 s sooner
 # over a slow link. A scene in SCENE_KBPS gets a higher ceiling: one that showed banding, blocky smoke or lost candle
 # glow at the default in the old-vs-new frame check (dist/motion/room2/compare/)
@@ -339,51 +328,47 @@ def seam(a, b):
     return float(np.abs(a.astype(np.float32) - b.astype(np.float32)).mean())
 
 
-def crossfade(fr, F):
-    """A loop of len(fr) - F frames: the tail crossfades into the head."""
-    n = len(fr) - F
-    loopd = fr[:n].copy()
-    for i in range(F):
-        t = (i + .5) / F
-        loopd[i] = np.clip(fr[i].astype(np.float32) * t + fr[n + i].astype(np.float32) * (1 - t) + .5, 0, 255).astype(np.uint8)
-    return loopd
+# per-video trim: the last good frame (exclusive end index) when an AI clip ends in a blur, a glitch or a drift; the
+# contact sheets (python -m scripts.room2_assets endframes -> dist/motion/room2/endframes/) show first vs last frames
+TRIM = {}
 
 
-def pingpong(fr, E=TURN_EASE):
-    """Forward, then back: no seam at all (each turn is the same frame). The playhead's speed ramps linearly from 1 to 0
-    over the last E frames before a turn and back up over the first E after it, so the motion settles and sets off
-    rather than bouncing. Fractional times blend their two neighbours. One way: E ramping up + the middle + E ramping
-    down covers the clip's D = N - 1 steps in L = D + E frames; the loop is 2L frames."""
-    N = len(fr); D = N - 1; L = D + E
-    v = np.ones(L); r = (np.arange(E) + .5) / E; v[:E] = r; v[-E:] = r[::-1]
-    t = np.concatenate([[0.], np.cumsum(v)[:-1]])   # t[0] = 0 ... t[L-1] = D - v[-1]: the turn frame itself is t = D
-    times = np.concatenate([t, D - t])
-    out = np.empty((len(times),) + fr.shape[1:], np.uint8)
-    for k, x in enumerate(times):
-        i = min(int(x), D - 1); a = x - i
-        out[k] = fr[i] if a < 1e-3 else np.clip(fr[i].astype(np.float32) * (1 - a) + fr[i + 1].astype(np.float32) * a + .5, 0, 255).astype(np.uint8)
-    return out
+def sharp(f):
+    return float(cv2.Laplacian(cv2.cvtColor(f, cv2.COLOR_RGB2GRAY), cv2.CV_32F).var())
+
+
+def endframes():
+    """First vs last frame of every video as a contact sheet, with a sharpness curve and the suggested trim: the last
+    frame whose sharpness is at least 70% of the clip's median and which does not follow a frame-to-frame jump."""
+    d = ROOT / "dist" / "motion" / "room2" / "endframes"
+    d.mkdir(parents=True, exist_ok=True)
+    for name, (src, vf, *_rest) in SCENE_VIDEOS.items():
+        fr, size = scene_frames(src, vf)
+        sh = np.array([sharp(f) for f in fr]); med = float(np.median(sh))
+        steps = np.array([seam(fr[i], fr[i + 1]) for i in range(len(fr) - 1)]); st = float(np.median(steps)) or 1.0
+        good = len(fr)
+        while good > 8 and (sh[good - 1] < .7 * med or (good > 1 and steps[good - 2] > 4 * st)):
+            good -= 1
+        k = TRIM.get(name, len(fr))
+        print(f"{name}: {len(fr)} frames, sharp first {sh[0]:.0f} last {sh[-1]:.0f} median {med:.0f}, last step {steps[-1]:.2f} (median {st:.2f}); suggested end {good}; used {k}")
+        w = 240; h = round(w * size[1] / size[0])
+        tiles = [fr[0], fr[max(0, k - 12)], fr[k - 1], fr[-1]]
+        sheet = np.concatenate([np.array(Image.fromarray(t).resize((w, h), Image.LANCZOS)) for t in tiles], axis=1)
+        Image.fromarray(sheet).save(d / f"{name}.png")
 
 
 def scene_video(name):
-    """name/name.webm (VP9) + .mp4 (H.264), muted, a seamless loop (pingpong or crossfade, SCENE_VIDEOS), under the cap;
-    name/plate.webp (+ plate-lq.webp): the loop's first frame, the poster (the first paint, and the whole scene when the
-    video cannot play). The scene's old files (cut-out layers, hit map) go: they no longer match the video."""
-    src, vf, fade, cap, mode = SCENE_VIDEOS[name]
+    """name/name.webm (VP9) + .mp4 (H.264), muted, played ONCE forward (the clip as made, trimmed at TRIM's last good frame)
+    and held on its last frame: name/last.webp is that held frame (the app shows it after the video, no decoder);
+    name/plate.webp (+ plate-lq.webp): the first frame, the poster (the first paint, and the whole scene when the video
+    cannot play). The scene's old files (cut-out layers, hit map) go: they no longer match the video."""
+    src, vf, _fade, cap, _mode = SCENE_VIDEOS[name]
     out = OUT / name
     out.mkdir(parents=True, exist_ok=True)
     fr, size = scene_frames(src, vf)
-    N, F = len(fr), int(round(fade * SCENE_FPS))
-    step = np.mean([seam(fr[i], fr[i + 1]) for i in range(0, N - 1, 6)])
-    # "auto": what a crossfade would blend (head frame i over tail frame N - F + i): the double exposure it would show
-    ends = float(np.mean([seam(fr[i], fr[N - F + i]) for i in range(F)])) if mode == "auto" else seam(fr[0], fr[-1])
-    print(f"{name}: {N} frames {size} at {SCENE_FPS} fps; first/last differ by {ends:.2f} (a frame step: {step:.2f})")
-    if mode == "auto":
-        mode = "crossfade" if ends <= AUTO_SEAM * step else "pingpong"
-        print(f"{name}: auto -> {mode}")
-    loopd = pingpong(fr) if mode == "pingpong" else crossfade(fr, F)
+    loopd = fr[:TRIM.get(name, len(fr))]
     n = len(loopd)
-    print(f"{name}: {mode} loop of {n} frames; its seam (last -> first) differs by {seam(loopd[-1], loopd[0]):.2f}")
+    print(f"{name}: {len(fr)} frames {size} at {SCENE_FPS} fps; forward once, {n} frames kept")
     sizes = {}
     kbps = SCENE_KBPS.get(name, VIDEO_KBPS)
     for codec, ext, q in (("vp9", "webm", VP9_CRF), ("h264", "mp4", H264_CRF)):
@@ -392,11 +377,12 @@ def scene_video(name):
         if sizes[ext] > cap:
             print(f"WARNING {name}.{ext} is over its {cap // 1024} KB cap")
     save_webp(loopd[0].astype(np.float32), out / "plate.webp", 82)
+    save_webp(loopd[-1].astype(np.float32), out / "last.webp", 82)
     Image.fromarray(loopd[0]).resize((48, round(48 * size[1] / size[0])), Image.LANCZOS).save(out / "plate-lq.webp", "WEBP", quality=50)
     for old in out.glob("*"):
-        if old.name not in ("plate.webp", "plate-lq.webp", f"{name}.webm", f"{name}.mp4"):
+        if old.name not in ("plate.webp", "plate-lq.webp", "last.webp", f"{name}.webm", f"{name}.mp4"):
             old.unlink()
-    return dict(file=name, w=size[0], h=size[1], fps=SCENE_FPS, dur=round(n / SCENE_FPS, 3), loop=mode)
+    return dict(file=name, w=size[0], h=size[1], fps=SCENE_FPS, dur=round(n / SCENE_FPS, 3), loop="once", last="last.webp")
 
 
 def room_map(vid=None, name="room3"):
@@ -428,6 +414,66 @@ def room_map(vid=None, name="room3"):
 
 def load_any(path):
     return np.asarray(Image.open(path).convert("RGB")).astype(np.float32)
+
+
+# ───────────────────────── the held frame's "life" (living.js: CSS flicker, glow breath, dust motes) ─────────────────────
+LIFE_SCENES = ("tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura", "horo", "num", "chart")   # not the room: its canvas light pools already live
+LIFE_MAX = dict(flames=8, glows=3, motes=10)
+
+
+def life_data(name):
+    """Where a station's held last frame (last.webp) can breathe: its candle flames (small white-hot warm cores: the
+    flames() detector), its lit windows / the moon (large cold bright blobs) and a crystal's glow (violet), and a few dust
+    motes seeded round the flames. Positions in the painting's units; sizes and phases are set in living.js."""
+    full = load_any(OUT / name / "last.webp")
+    H, W = full.shape[:2]
+    fl = sorted(flames(full, W, H, hot=(232, 190, 200), warm=60), key=lambda f: -f["s"])
+    keep = []
+    for f in fl:   # spaced: no two flames on one wick
+        if all(abs(f["x"] - g["x"]) * W > 22 or abs(f["y"] - g["y"]) * H > 30 for g in keep):
+            keep.append(f)
+    keep = keep[:LIFE_MAX["flames"]]
+    r, g, b = full[..., 0], full[..., 1], full[..., 2]
+    glows = []
+    for kind, m in (("window", (full.mean(2) > 205) & (b >= r - 8)), ("crystal", (b > 150) & (r > 95) & (g < 150) & (b - g > 45))):
+        n, lab, st, cen = cv2.connectedComponentsWithStats(m.astype(np.uint8), 8)
+        for i in sorted(range(1, n), key=lambda i: -st[i][4])[:2]:
+            a = st[i][4]
+            if 500 <= a <= 14000:
+                glows.append(dict(x=r4(cen[i][0] / W), y=r4(cen[i][1] / H), r=r4(np.sqrt(a / np.pi) / W), kind=kind))
+    glows = sorted(glows, key=lambda q: -q["r"])[:LIFE_MAX["glows"]]
+    rng = np.random.default_rng(sum(map(ord, name)))
+    motes = []
+    for i in range(LIFE_MAX["motes"]):
+        c = keep[i % len(keep)] if keep else dict(x=.5, y=.7)
+        motes.append(dict(x=r4(float(np.clip(c["x"] + rng.normal(0, .07), .04, .96))), y=r4(float(np.clip(c["y"] + rng.normal(0, .05), .12, .96))),
+                          dx=r4(float(rng.normal(0, .02))), dy=r4(float(.04 + rng.random() * .06)), t=r4(float(9 + rng.random() * 7)), d=r4(float(rng.random() * 9))))
+    return dict(flames=[dict(x=f["x"], y=f["y"], s=f["s"]) for f in keep], glows=glows, motes=motes)
+
+
+def life():
+    """Writes `life` into each station's json (run after the stations are built: their json is written whole)."""
+    for name in LIFE_SCENES:
+        f = OUT / f"{name}.json"
+        j = json.loads(f.read_text(encoding="utf-8"))
+        j["life"] = life_data(name)
+        f.write_text(json.dumps(j, separators=(",", ":")), encoding="utf-8")
+        print(f"{name}: life {len(j['life']['flames'])} flames, {len(j['life']['glows'])} glows, {len(j['life']['motes'])} motes")
+
+
+def life_sheets():
+    """dist/motion/room2/life/<name>-detected.png: the held frame with the detected flames (orange rings), glows (blue) marked, for review."""
+    d = ROOT / "dist" / "motion" / "room2" / "life"
+    d.mkdir(parents=True, exist_ok=True)
+    for name in LIFE_SCENES:
+        full = load_any(OUT / name / "last.webp").astype(np.uint8).copy()
+        H, W = full.shape[:2]
+        L = json.loads((OUT / f"{name}.json").read_text(encoding="utf-8"))["life"]
+        for f in L["flames"]:
+            cv2.circle(full, (int(f["x"] * W), int(f["y"] * H)), 12, (255, 120, 0), 2)
+        for q in L["glows"]:
+            cv2.circle(full, (int(q["x"] * W), int(q["y"] * H)), max(14, int(q["r"] * W)), (0, 160, 255), 2)
+        Image.fromarray(full).save(d / f"{name}-detected.png")
 
 
 def room3():
@@ -543,7 +589,7 @@ def main():
         elif w.endswith("map") and w[:-3] in STATIONS2:
             station(w[:-3], encode=False)
         else:
-            {"room3": room3, "room3map": lambda: room_map(name="room3"), "tarot": tarot, "sphere": sphere, "stations": stations, "audio": audio}[w]()
+            {"room3": room3, "room3map": lambda: room_map(name="room3"), "tarot": tarot, "sphere": sphere, "stations": stations, "audio": audio, "endframes": endframes, "life": life, "lifesheets": life_sheets}[w]()
 
 
 if __name__ == "__main__":

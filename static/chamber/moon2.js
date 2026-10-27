@@ -57,13 +57,14 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
   const kb = fetch(url("kb.json")).then((r) => r.json()).catch(() => ({}));
 
   let MN = { x: .356, y: .184, r: .062 }, SKY = { x: .47, y: .29 }, TRACK = [];
-  /* the painted moon pans with the video (a slow push there and back: moon.json `track`, [time, dx, dy] in the
+  /* the painted moon pans with the video (a slow push, once: moon.json `track`, [time, dx, dy] in the
      painting's units, measured on its frames); the shadow and the glow follow it. The poster (LITE, or before the
      video plays) has it at rest. */
   const drift = () => {
-    const v = S.lv.video, n = TRACK.length;
-    if (!v || n < 2 || !v.classList.contains("on")) return [0, 0];
-    const t = v.currentTime; let i = 1; while (i < n - 1 && TRACK[i][0] < t) i++;
+    const v = S.lv.video, n = TRACK.length, J = S.lv.json;
+    if (n < 2 || !(S.lv.ended || (v && v.classList.contains("on")))) return [0, 0];
+    const t = S.lv.ended ? (J.video.dur || 0) : v.currentTime;   // the video plays once and holds its last frame: the moon holds its last offset
+    let i = 1; while (i < n - 1 && TRACK[i][0] < t) i++;
     const a = TRACK[i - 1], b = TRACK[i], k = Math.max(0, Math.min(1, (t - a[0]) / ((b[0] - a[0]) || 1)));
     return [a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
   };
