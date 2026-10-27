@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright
 from scripts.chamber_check import ARGS
 from scripts.devserver import serve
 from scripts.room_flows import back
-from scripts.room2_stations import S, center, give_photo, hold, wait_state
+from scripts.room2_stations import S, center, give_photo, hold, live_selfie, wait_state
 
 VP = {"width": 360, "height": 780}
 WATCH = ("window.__bad = []; addEventListener('error', (e) => window.__bad.push('error: ' + e.message));"
@@ -76,7 +76,7 @@ def main() -> int:
                 else:
                     wait_state(page, sid, "face", 30000)
                     page.wait_for_timeout(800)
-                    give_photo(page, sid)
+                    live_selfie(page, sid) if sid == "aura" else give_photo(page, sid)
                     page.wait_for_timeout(5000)
                 line = says(page, sid)
                 check(f"{sid} offline: says something calm", bool(line.strip()), "Medea said nothing")

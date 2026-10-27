@@ -18,7 +18,8 @@ from playwright.sync_api import sync_playwright
 from scripts.devserver import serve
 
 VP = {"width": 390, "height": 844}
-ARGS = ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11", "--enable-unsafe-swiftshader"]
+ARGS = ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11", "--enable-unsafe-swiftshader",
+        "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]   # a test pattern as the camera (the aura selfie is live only)
 STATIONS = ["tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura", "horo", "num", "chart"]
 ROUNDS = 10
 

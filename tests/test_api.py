@@ -208,12 +208,44 @@ def test_advisor(client):
     assert client.post("/api/advisor", headers=auth(100), json={"message": "x"}).status_code == 422
 
 
+LIVE = {"source": "live", "liveness": "ok"}   # the aura selfie is the live camera only (the client sets the marker)
+
+
+def test_aura_rejects_a_photo_that_is_not_from_the_live_camera(client):
+    """A gallery photo, a file-picker photo or a missing marker: 422 bad_source before any coin or AI quota is touched."""
+    from app.services.economy import PRICES
+    uid = 7101
+    before = client.get("/api/user/profile", headers=auth(uid)).json()["user"]["coins"]
+    for data in ({}, {"source": "gallery"}, {"source": "file"}, {"source": ""}):
+        r = client.post("/api/vision/aura", headers=auth(uid), data=data, files={"file": ("me.png", _png(), "image/png")})
+        assert r.status_code == 422 and r.json()["detail"]["code"] == "bad_source", (data, r.text)
+    assert client.get("/api/user/profile", headers=auth(uid)).json()["user"]["coins"] == before
+    ok = client.post("/api/vision/aura", headers=auth(uid), data={"source": "live", "liveness": "unavailable"}, files={"file": ("me.png", _png(), "image/png")})
+    assert ok.status_code == 200 and ok.json()["charge"]["charged"] == PRICES["aura"]
+    c = client.post("/api/vision/coffee", headers=auth(uid), files={"file": ("cup.png", _png(), "image/png")})   # the cup keeps its normal upload
+    assert c.status_code == 200
+
+
+def test_liveness_counters_reach_the_admin_stats(client):
+    import asyncio
+    from app.ai import stats
+    from app.services import report
+    a = client.post("/api/vision/aura", headers=auth(7102), data={"source": "live", "liveness": "unavailable"}, files={"file": ("me.png", _png(), "image/png")})
+    b = client.post("/api/vision/aura", headers=auth(7103), data={"source": "live", "liveness": "ok"}, files={"file": ("me.png", _png(), "image/png")})
+    assert a.status_code == 200 and b.status_code == 200, (a.text, b.text)
+    asyncio.run(stats.flush())
+    today = asyncio.run(stats.today())
+    assert today.get("liveness_unavailable", 0) >= 1 and today.get("liveness_ok", 0) >= 1
+    text = report.format_text({"ai": today, "langs": {}, "spent": {"24h": {}, "7d": {}}, "users": 0, "coins_in_circulation": 0, "new_24h": 0, "new_7d": 0})
+    assert "Aura liveness" in text and "unavailable" in text
+
+
 def test_vision(client, monkeypatch):
-    r = client.post("/api/vision/aura", headers=auth(100), files={"file": ("me.png", _png(), "image/png")}).json()
+    r = client.post("/api/vision/aura", headers=auth(100), data=LIVE, files={"file": ("me.png", _png(), "image/png")}).json()
     assert r["reading"]["colors"][0]["hex"].startswith("#") and r["charge"]["charged"] == 30
     c = client.post("/api/vision/coffee", headers=auth(100), files={"file": ("cup.png", _png(), "image/png")}).json()
     assert c["reading"]["symbols"] and c["charge"]["charged"] == 30
-    bad = client.post("/api/vision/aura", headers=auth(100), files={"file": ("x.png", b"not an image", "image/png")})
+    bad = client.post("/api/vision/aura", headers=auth(100), data=LIVE, files={"file": ("x.png", b"not an image", "image/png")})
     assert bad.status_code == 422 and bad.json()["detail"]["code"] == "bad_photo"
     assert client.post("/api/vision/palm", headers=auth(100), files={"file": ("x.png", _png(), "image/png")}).status_code == 422
     from app.ai import provider, prompts as P
@@ -285,7 +317,7 @@ def test_refused_photo_charges_nothing(client, monkeypatch, kind, answer):
                 raise AIError("vision model down")
             return schema.model_validate(answer)
     monkeypatch.setattr(provider, "_provider", Validator())
-    r = client.post(f"/api/vision/{kind}", headers=auth(uid), files={"file": ("p.png", _png(), "image/png")})
+    r = client.post(f"/api/vision/{kind}", headers=auth(uid), data=LIVE, files={"file": ("p.png", _png(), "image/png")})
     assert r.status_code in (422, 503), r.text
     if r.status_code == 422:
         assert r.json()["detail"]["code"] == "bad_photo"
@@ -330,7 +362,7 @@ def test_vision_photo_is_used_once_and_never_stored(client, monkeypatch):
             seen["image"] = k.get("image")
             return await super().complete_json(system, user, schema, **k)
     monkeypatch.setattr(provider, "_provider", Recorder())
-    r = client.post("/api/vision/aura", headers=auth(321), files={"file": ("me.jpg", raw, "image/jpeg")})
+    r = client.post("/api/vision/aura", headers=auth(321), data=LIVE, files={"file": ("me.jpg", raw, "image/jpeg")})
     assert r.status_code == 200, r.text
     sent = seen["image"]
     assert sent and sent[:2] == b"\xff\xd8" and sent != raw

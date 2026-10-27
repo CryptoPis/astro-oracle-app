@@ -77,6 +77,16 @@ def photo_file(sid):
     return str(out)
 
 
+def live_selfie(page, sid):
+    """The aura selfie is the live camera only, checked by a head turn: Chrome's fake camera and a fake detector (the demo build's
+    test hook, scripts/aura_check.py) whose face turns left, then right. Returns when the camera has closed with the frame."""
+    from scripts.aura_check import FAKE, TURN
+    page.evaluate("(() => {" + (FAKE % "{}") + f"; window.__astroLiveFake.sched = {TURN}; }})()")
+    page.locator(f"#{watch_id(sid)} .x2-photo .x2-pick").first.click()
+    page.wait_for_selector("#cam.on.auto", timeout=8000)
+    page.wait_for_function("!document.querySelector('#cam.on')", timeout=20000)
+
+
 def give_photo(page, sid):
     page.set_input_files(f"#{watch_id(sid)} .x2-photo input[type=file]:not([capture])", photo_file(sid))
 
@@ -165,7 +175,7 @@ def aura_flow(page, sid, shot, hint):
     page.wait_for_timeout(900)
     hint and hint("face")
     shot("face")
-    give_photo(page, sid)
+    live_selfie(page, sid)
     wait_state(page, sid, "colours", 5000)
     page.wait_for_timeout(1500); shot("colours")
     wait_state(page, sid, "bands", 12000)

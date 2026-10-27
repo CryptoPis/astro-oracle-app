@@ -14,7 +14,7 @@ KIND = "ai_stats"
 
 # The plain counters besides "call:<schema>.<lang>" (all of them are only counts, never user data)
 PLAIN = ("requests", "rate_limited", "fallback", "timeouts", "server_errors", "queue_timeouts", "busy", "failed",
-         "cache_hit", "cache_miss", "cerr_total")   # and "call:<schema>.<lang>", "cerr:<where>" (client errors)
+         "cache_hit", "cache_miss", "cerr_total", "liveness_unavailable", "liveness_ok")   # and "call:<schema>.<lang>", "cerr:<where>" (client errors)
 
 _pending: Counter = Counter()
 _locks: dict[int, asyncio.Lock] = {}   # one per event loop (a Lock is bound to the loop that first uses it)

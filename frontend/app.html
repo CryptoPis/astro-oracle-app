@@ -320,6 +320,14 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 .cam-err { position: absolute; left: 16px; right: 16px; top: 34%; display: grid; gap: 14px; padding: 20px 18px; border-radius: 20px; text-align: center; color: var(--ivory);
   border: 1px solid transparent; background: var(--surf) padding-box, var(--hair) border-box; box-shadow: var(--inner); }
 .cam-err-row { display: grid; gap: 10px; }
+/* the aura selfie: the live camera only, checked on the phone (liveness.js): no shutter, no flip, no phone camera, no gallery */
+.cam.auto #camShot, .cam.auto #camFlip, .cam.auto .cam-err-row { display: none; }
+.cam.auto .cam-bar { justify-content: center; }
+.cam-turn { position: absolute; left: 0; right: 0; top: 43%; display: flex; justify-content: space-between; padding: 0 12px; transform: translateY(-50%); pointer-events: none; }
+.cam-turn i { position: relative; width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid rgba(226,189,106,.4); opacity: .6; transition: opacity var(--t1) var(--ease), background var(--t1) var(--ease), box-shadow var(--t1) var(--ease); }
+.cam-turn i::before { content: ""; position: absolute; inset: 12px; border: solid #f0d28e; border-width: 0 2px 2px 0; transform: rotate(135deg) translate(-2px, -2px); }
+.cam-turn i[data-s="r"]::before { transform: rotate(-45deg) translate(-2px, -2px); }
+.cam-turn i.on { opacity: 1; background: rgba(226,189,106,.28); border-color: #f0d28e; box-shadow: 0 0 14px rgba(226,189,106,.6); }
 .cam.flash::after { content: ""; position: absolute; inset: 0; background: #fff8e8; pointer-events: none; animation: cam-flash .4s ease-out forwards; }
 @keyframes cam-flash { from { opacity: .85; } to { opacity: 0; } }
 
@@ -986,9 +994,11 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 <div class="cam" id="cam" role="dialog" aria-modal="true" hidden>
   <video id="camVideo" playsinline muted autoplay></video>
   <svg class="cam-guide" id="camGuide" aria-hidden="true"></svg>
+  <div class="cam-turn" id="camTurn" aria-hidden="true" hidden><i data-s="l"></i><i data-s="r"></i></div>
   <p class="cam-hint" id="camHint" aria-live="polite"></p>
   <div class="cam-err" id="camErr" hidden>
     <p id="camErrText"></p>
+    <button class="btn" id="camRetry" type="button" data-i18n="camRetry" hidden></button>
     <div class="cam-err-row"><button class="btn" id="camNative" type="button" data-i18n="camNative"></button><button class="btn ghost" id="camGallery" type="button" data-i18n="fromGallery"></button></div>
   </div>
   <div class="cam-bar">
@@ -1064,7 +1074,7 @@ const I18N = {
     q1:"რა მელის სიყვარულში?", q2:"როგორ გავაუმჯობესო ფინანსები?", q3:"რას მეუბნება დღევანდელი მთვარე?", q4:"რომელი მიმართულება ავირჩიო კარიერაში?",
     auraTitle:"აურა", auraSub:"გადაიღე სელფი ან ხელის გული და გაიგე, რა ფერისაა შენი ენერგია.", auraHint:"სელფი, სახე კარგად უნდა ჩანდეს, კარგ განათებაში.",
     coffeeTitle:"ყავაზე მკითხაობა", coffeeSub:"ფინჯნის ნალექი შენს ისტორიას ყვება.", coffeeHint:"გადმოაბრუნე ფინჯანი, დაელოდე გაშრობას და გადაუღე ზემოდან.",
-    photoPrivacy:"ფოტო მხოლოდ წაკითხვისთვის გამოიყენება და არ ინახება.",
+    photoPrivacy:"ფოტო მხოლოდ წაკითხვისთვის გამოიყენება და არ ინახება.", photoPrivacyLive:"კამერა შემოწმდება შენს ტელეფონზე. წასაკითხად იგზავნება მხოლოდ ერთი კადრი და ის არ ინახება.", 
     privacyLink:"კონფიდენციალურობა", termsLink:"გამოყენების პირობები", deleteHint:"მონაცემების წასაშლელად ბოტს გაუგზავნე /delete_me.",
     aboutLine:"გასართობად და საკუთარ თავზე დასაფიქრებლად; ეს არ არის წინასწარმეტყველება ან რჩევა.",
     energyL:"ენერგია", e_photo:"ფოტო ამ კითხვას არ შეესაბამება. სცადე სხვა ფოტო.", e_large:"ფოტო ძალიან დიდია. აირჩიე 8 მბ-ზე ნაკლები.",
@@ -1109,7 +1119,7 @@ const I18N = {
     birthData:"დაბადების მონაცემები", birthTime:"დაბადების დრო (არასავალდებულო)", birthCity:"დაბადების ქალაქი (არასავალდებულო)", birthCityPh:"მაგ. თბილისი",
     birthHint:"დრო და ქალაქი კუნდლისთვის გვჭირდება: ლაგნასა და სახლებს ზუსტად ისინი განსაზღვრავს.",
     roomFail:"ოთახი ვერ ჩაიტვირთა. შეამოწმე ინტერნეტი და სცადე თავიდან.",
-    takePhoto:"ფოტოს გადაღება", fromGallery:"გალერეიდან", retake:"ხელახლა", usePhoto:"ფოტოს გამოყენება", modeSelfie:"სელფი", modePalm:"ხელის გული", camHintFace:"მოათავსე სახე ოქროს ოვალში", camHintPalm:"მოათავსე ხელის გული ჩარჩოში", camHintCup:"ფინჯანი ზემოდან, წრის შიგნით", camShot:"გადაღება", camFlip:"კამერის შეცვლა", camNative:"ტელეფონის კამერა", camDenied:"კამერაზე წვდომა არ არის. ნება დართე Telegram-ს კამერის გამოყენება ტელეფონის პარამეტრებში, ან გადაიღე ტელეფონის კამერით, ან აირჩიე ფოტო გალერეიდან.", camFail:"კამერა ვერ ჩაირთო. სცადე ტელეფონის კამერა ან გალერეა.", photoUnreadable:"ფოტო ვერ გაიხსნა. სცადე სხვა ფოტო."
+    takePhoto:"ფოტოს გადაღება", fromGallery:"გალერეიდან", retake:"ხელახლა", usePhoto:"ფოტოს გამოყენება", modeSelfie:"სელფი", modePalm:"ხელის გული", camHintFace:"მოათავსე სახე ოქროს ოვალში", camHintPalm:"მოათავსე ხელის გული ჩარჩოში", camHintCup:"ფინჯანი ზემოდან, წრის შიგნით", camShot:"გადაღება", camFlip:"კამერის შეცვლა", camNative:"ტელეფონის კამერა", camDenied:"კამერაზე წვდომა არ არის. ნება დართე Telegram-ს კამერის გამოყენება ტელეფონის პარამეტრებში, ან გადაიღე ტელეფონის კამერით, ან აირჩიე ფოტო გალერეიდან.", camFail:"კამერა ვერ ჩაირთო. სცადე ტელეფონის კამერა ან გალერეა.", camLiveHint:"შემომხედე… ნელა შემოაბრუნე სახე მარცხნივ, მერე მარჯვნივ.", camLiveHold:"გაჩერდი… გიყურებ.", camLiveOk:"ვხედავ შენ.", camLiveFail:"ჯერ ვერ გხედავ ნათლად. მიუბრუნდი სინათლეს და ნელა შემოაბრუნე სახე მარცხნივ, მერე მარჯვნივ.", camLiveOnly:"მე მხოლოდ ცოცხალ სახეს ვხედავ. ტელეფონის პარამეტრებში ნება დართე Telegram-ს კამერის გამოყენება და სცადე ისევ.", camRetry:"კიდევ ერთხელ", photoUnreadable:"ფოტო ვერ გაიხსნა. სცადე სხვა ფოტო."
   },
   en: {
     waking:"The sky is waking…", wakeSlow:"The room is waking up. This can take up to half a minute.", wakeFail:"Couldn't reach the stars.", retry:"Try again",
@@ -1157,7 +1167,7 @@ const I18N = {
     q1:"What awaits me in love?", q2:"How can I improve my finances?", q3:"What is today's moon telling me?", q4:"Which career direction should I choose?",
     auraTitle:"Aura", auraSub:"Take a selfie or a photo of your palm to see the colors of your energy.", auraHint:"A selfie with your face clearly visible, in good light.",
     coffeeTitle:"Coffee reading", coffeeSub:"The grounds in your cup tell your story.", coffeeHint:"Turn the cup over, let it dry, then photograph it from above.",
-    photoPrivacy:"The photo is used only for the reading and is not stored.",
+    photoPrivacy:"The photo is used only for the reading and is not stored.", photoPrivacyLive:"Your camera is checked on your phone. Only one frame is sent for the reading, and it is never stored.", 
     privacyLink:"Privacy policy", termsLink:"Terms of use", deleteHint:"To delete your data, send /delete_me to the bot.",
     aboutLine:"For entertainment and self-reflection, not a prediction or advice.",
     energyL:"Energy", e_photo:"This photo doesn't fit the reading. Try another one.", e_large:"The photo is too large. Choose one under 8 MB.",
@@ -1202,7 +1212,7 @@ const I18N = {
     birthData:"Birth details", birthTime:"Birth time (optional)", birthCity:"Birth city (optional)", birthCityPh:"e.g. Tbilisi",
     birthHint:"Time and city are used for your kundli: they fix the lagna and the houses.",
     roomFail:"The room could not load. Check the connection and try again.",
-    takePhoto:"Take photo", fromGallery:"From gallery", retake:"Retake", usePhoto:"Use photo", modeSelfie:"Selfie", modePalm:"Palm", camHintFace:"Place your face inside the golden oval", camHintPalm:"Place your palm inside the frame", camHintCup:"The cup from above, inside the circle", camShot:"Take the picture", camFlip:"Switch camera", camNative:"Phone camera", camDenied:"No access to the camera. Allow Telegram to use the camera in your phone's settings, take the photo with the phone camera, or choose one from the gallery.", camFail:"The camera didn't start. Try the phone camera or the gallery.", photoUnreadable:"Couldn't open this photo. Try another one."
+    takePhoto:"Take photo", fromGallery:"From gallery", retake:"Retake", usePhoto:"Use photo", modeSelfie:"Selfie", modePalm:"Palm", camHintFace:"Place your face inside the golden oval", camHintPalm:"Place your palm inside the frame", camHintCup:"The cup from above, inside the circle", camShot:"Take the picture", camFlip:"Switch camera", camNative:"Phone camera", camDenied:"No access to the camera. Allow Telegram to use the camera in your phone's settings, take the photo with the phone camera, or choose one from the gallery.", camFail:"The camera didn't start. Try the phone camera or the gallery.", camLiveHint:"Look at me… slowly turn your face to the left, then to the right.", camLiveHold:"Hold still… I am looking.", camLiveOk:"I see you.", camLiveFail:"I cannot see you clearly yet. Face the light and turn slowly, left, then right.", camLiveOnly:"I can only look at a live face. Allow Telegram to use the camera in your phone's settings, then try again.", camRetry:"Try again", photoUnreadable:"Couldn't open this photo. Try another one."
   },
   ru: {
     waking:"Небо просыпается…", wakeSlow:"Сервер просыпается. Это может занять до полуминуты.", wakeFail:"Не удалось связаться со звёздами.", retry:"Повторить",
@@ -1250,7 +1260,7 @@ const I18N = {
     q1:"Что меня ждёт в любви?", q2:"Как улучшить финансы?", q3:"Что говорит мне сегодняшняя Луна?", q4:"Какое направление в карьере выбрать?",
     auraTitle:"Аура", auraSub:"Сделай селфи или фото ладони и узнай цвета своей энергии.", auraHint:"Селфи, где хорошо видно лицо, при хорошем освещении.",
     coffeeTitle:"Гадание на кофе", coffeeSub:"Гуща в чашке рассказывает твою историю.", coffeeHint:"Переверни чашку, дай гуще подсохнуть и сфотографируй сверху.",
-    photoPrivacy:"Фото используется только для чтения и не сохраняется.",
+    photoPrivacy:"Фото используется только для чтения и не сохраняется.", photoPrivacyLive:"Камера проверяется на твоём телефоне. Для чтения уходит только один кадр, он не сохраняется.", 
     privacyLink:"Конфиденциальность", termsLink:"Условия использования", deleteHint:"Чтобы удалить свои данные, отправь боту /delete_me.",
     aboutLine:"Для развлечения и размышлений о себе, а не предсказание или совет.",
     energyL:"Энергия", e_photo:"Это фото не подходит для чтения. Попробуй другое.", e_large:"Фото слишком большое. Выбери до 8 МБ.",
@@ -1295,7 +1305,7 @@ const I18N = {
     birthData:"Данные рождения", birthTime:"Время рождения (необязательно)", birthCity:"Город рождения (необязательно)", birthCityPh:"напр. Тбилиси",
     birthHint:"Время и город нужны для кундли: они определяют лагну и дома.",
     roomFail:"Комната не загрузилась. Проверь интернет и попробуй снова.",
-    takePhoto:"Сделать фото", fromGallery:"Из галереи", retake:"Переснять", usePhoto:"Использовать фото", modeSelfie:"Селфи", modePalm:"Ладонь", camHintFace:"Помести лицо в золотой овал", camHintPalm:"Помести ладонь в рамку", camHintCup:"Чашку сверху, внутри круга", camShot:"Снять", camFlip:"Сменить камеру", camNative:"Камера телефона", camDenied:"Нет доступа к камере. Разреши Telegram использовать камеру в настройках телефона, сними камерой телефона или выбери фото из галереи.", camFail:"Камера не включилась. Попробуй камеру телефона или галерею.", photoUnreadable:"Не удалось открыть фото. Попробуй другое."
+    takePhoto:"Сделать фото", fromGallery:"Из галереи", retake:"Переснять", usePhoto:"Использовать фото", modeSelfie:"Селфи", modePalm:"Ладонь", camHintFace:"Помести лицо в золотой овал", camHintPalm:"Помести ладонь в рамку", camHintCup:"Чашку сверху, внутри круга", camShot:"Снять", camFlip:"Сменить камеру", camNative:"Камера телефона", camDenied:"Нет доступа к камере. Разреши Telegram использовать камеру в настройках телефона, сними камерой телефона или выбери фото из галереи.", camFail:"Камера не включилась. Попробуй камеру телефона или галерею.", camLiveHint:"Посмотри на меня… медленно поверни голову влево, потом вправо.", camLiveHold:"Замри… я смотрю.", camLiveOk:"Я тебя вижу.", camLiveFail:"Я пока не вижу тебя ясно. Повернись к свету и медленно поверни голову сначала влево, потом вправо.", camLiveOnly:"Я вижу только живое лицо. Разреши Telegram использовать камеру в настройках телефона и попробуй снова.", camRetry:"Ещё раз", photoUnreadable:"Не удалось открыть фото. Попробуй другое."
   }
 };
 
@@ -1633,6 +1643,7 @@ const Guard = {
 async function api(method, path, body, timeout) {
   document.dispatchEvent(new CustomEvent("astro:busy", { detail: { path, on: true } }));   // the room reacts while the oracle thinks
   const guarded = Guard.on(path);
+  if (S.demo) (window.__apiLog = window.__apiLog || []).push({ method, path, form: body instanceof FormData ? Object.fromEntries([...body].map(([k, v]) => [k, v instanceof Blob ? "blob:" + v.size : v])) : null });   // demo only: what the checks assert on
   let data;
   try { if (S.demo && S.offline) throw new ApiError(0, "network");   // demo only: the checks make the network fail
     data = S.demo ? await Demo.handle(method, path, body) : await realApi(method, path, body, timeout); }
@@ -2637,7 +2648,7 @@ async function prepPhoto(file) {
    The camera is released the moment the shot is taken, the camera is closed or the app goes to the background. */
 const Cam = (() => {
   const box = $("#cam"), video = $("#camVideo"), guide = $("#camGuide");
-  let stream = null, facing = "user", shape = "face", resolve = null, native = null, gallery = null, starting = 0;
+  let stream = null, facing = "user", shape = "face", resolve = null, native = null, gallery = null, starting = 0, runHook = null, runId = 0, meta = null;   // runHook: the auto mode (the aura selfie, liveness.js)
   const supported = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && window.isSecureContext !== false;
   const stop = () => { if (stream) { stream.getTracks().forEach((tr) => tr.stop()); stream = null; } video.srcObject = null; box.classList.remove("live"); };
   const star = (x, y, r) => `<path d="M${x} ${y - r}L${x + r * .28} ${y - r * .28} ${x + r} ${y} ${x + r * .28} ${y + r * .28} ${x} ${y + r} ${x - r * .28} ${y + r * .28} ${x - r} ${y} ${x - r * .28} ${y - r * .28}Z"/>`;
@@ -2660,27 +2671,44 @@ const Cam = (() => {
     stop(); $("#camErr").hidden = true; const my = ++starting;
     /* a WebView that never answers (no prompt, no error: some Telegram builds): after 6 s the way out shows anyway, the
        phone's own camera and the gallery */
-    const watch = setTimeout(() => { if (my === starting && S.camOpen && !stream) { $("#camErrText").textContent = t("camFail"); $("#camErr").hidden = false; } }, 6000);
+    const watch = setTimeout(() => { if (my === starting && S.camOpen && !stream) { $("#camErrText").textContent = t(runHook ? "camLiveOnly" : "camFail"); $("#camRetry").hidden = !runHook; $("#camErr").hidden = false; } }, 6000);
     try {
       const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
       if (!S.camOpen || my !== starting) { s.getTracks().forEach((tr) => tr.stop()); return; }   // closed (or switched) while asking
       stream = s; video.srcObject = s; video.classList.toggle("mirror", facing === "user");
       await video.play().catch(() => {}); box.classList.add("live"); $("#camErr").hidden = true; clearTimeout(watch);
+      if (runHook) runHook(apiFor(++runId));
     } catch (e) { clearTimeout(watch); if (my !== starting || !S.camOpen) return; stop();
       const denied = e && ["NotAllowedError", "SecurityError", "PermissionDeniedError"].includes(e.name);
-      $("#camErrText").textContent = t(denied ? "camDenied" : "camFail"); $("#camErr").hidden = false; haptic.err(); }
+      $("#camErrText").textContent = t(runHook ? "camLiveOnly" : denied ? "camDenied" : "camFail"); $("#camRetry").hidden = !runHook; $("#camErr").hidden = false; haptic.err(); }
   }
   function open(o) {
-    S.camOpen = true; coverRoom(); facing = o.facing; shape = o.shape; native = o.native; gallery = o.gallery;
+    S.camOpen = true; coverRoom(); facing = o.facing; shape = o.shape; native = o.native; gallery = o.gallery; runHook = o.run || null; meta = null; runId++;
+    box.classList.toggle("auto", !!runHook); $("#camTurn").hidden = !runHook; $("#camRetry").hidden = true; api.mark(false, false);
     $("#camHint").textContent = t(o.hint); box.hidden = false; drawGuide(); requestAnimationFrame(() => box.classList.add("on"));
     try { tg.BackButton.show(); } catch {}
     start(); return new Promise((r) => { resolve = r; });
   }
   function close(result = null) {
-    if (!S.camOpen) return; S.camOpen = false; starting++; coverRoom(); stop(); box.classList.remove("on");
+    if (!S.camOpen) return; S.camOpen = false; starting++; runId++; coverRoom(); stop(); box.classList.remove("on");
     setTimeout(() => { if (!S.camOpen) box.hidden = true; }, 320); if (S.syncBack) S.syncBack();
-    const r = resolve; resolve = null; if (r) r(result);
+    const r = resolve; resolve = null; runHook = null; setTimeout(() => { if (!S.camOpen) box.classList.remove("auto"); }, 340); if (r) r(result);
   }
+  /* the auto mode's helper (liveness.js guide): one per run; `stopped` once the camera closed or a newer run began */
+  const frame = async () => {
+    if (!stream || !video.videoWidth) return null;
+    const [w, h] = fitSize(video.videoWidth, video.videoHeight, 1280), c = document.createElement("canvas"); c.width = w; c.height = h;
+    c.getContext("2d").drawImage(video, 0, 0, w, h);
+    const b = await new Promise((r) => c.toBlob(r, "image/jpeg", .88)); c.width = c.height = 0; return b;
+  };
+  const api = { mark(l, r) { $("#camTurn [data-s=l]").classList.toggle("on", !!l); $("#camTurn [data-s=r]").classList.toggle("on", !!r); } };
+  function apiFor(id) {
+    return { video, snap: frame, mark: api.mark, get stopped() { return !S.camOpen || id !== runId || !stream; },
+      say(k) { $("#camHint").textContent = t(k); },
+      done(blob, m) { if (id !== runId) return; meta = m || null; haptic.ok(); close(blob); },
+      fail(k) { if (id !== runId) return; api.mark(false, false); $("#camErrText").textContent = t(k); $("#camRetry").hidden = false; $("#camErr").hidden = false; haptic.err(); } };
+  }
+  $("#camRetry").addEventListener("click", () => { haptic.tap(); $("#camErr").hidden = true; if (stream) { if (runHook) runHook(apiFor(++runId)); } else start(); });
   async function shoot() {
     if (!stream || !video.videoWidth) return; haptic.flip();
     const [w, h] = fitSize(video.videoWidth, video.videoHeight, 1280), c = document.createElement("canvas"); c.width = w; c.height = h;
@@ -2696,7 +2724,7 @@ const Cam = (() => {
   $("#camGallery").addEventListener("click", () => { const f = gallery; close(null); if (f) f(); });
   addEventListener("resize", () => { if (S.camOpen) drawGuide(); });
   document.addEventListener("visibilitychange", () => { if (!S.camOpen) return; if (document.hidden) stop(); else start(); });   // never filming in the background
-  return { supported, open, close, get on() { return !!S.camOpen; } };
+  return { supported, open, close, get on() { return !!S.camOpen; }, get meta() { return meta; } };
 })();
 
 function auraView(a) { const root = el("div", "reading"), sw = el("div", "swatches");

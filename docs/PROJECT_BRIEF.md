@@ -67,9 +67,14 @@ their render helpers are shared. Sound: Web Audio, one AudioContext, asleep whil
 and tap maps: `scripts/room2_assets.py`. The old 3D room (three.js, stages, hero models) was removed on 2026-10-25
 (tag `backup-before-cleanup` keeps it; `docs/CLEANUP_PLAN.md`).
 
-**Photo practices (aura: a selfie, the face must show; coffee: the cup with its grounds).** "Take photo" opens an
+**Photo practices (coffee: the cup with its grounds; aura: a live selfie).** Coffee: "Take photo" opens an
 in-app live camera with a gold guide frame where the WebView allows it (if it never answers, after 6 s the phone's own
-camera, `<input capture>`), else the phone's own camera; "From gallery" opens the gallery. The photo goes straight to
+camera, `<input capture>`), else the phone's own camera; "From gallery" opens the gallery. **Aura is the live front camera
+only**: no gallery, no file picker, and if the WebView has no live camera a kind message with the steps to allow it. On the phone a
+head-turn check (`static/chamber/liveness.js`, self-hosted BlazeFace + TensorFlow.js in `static/chamber/vendor/liveness/`, Apache-2.0,
+loaded only inside the aura station, about 0.65 MB gzipped) asks her visitor to turn slowly left, then right within about 6 s; only the one
+frontal frame is sent (`source=live`, `liveness=ok`); a failed check sends nothing and costs nothing; if the library cannot load, one
+live frame goes with `liveness=unavailable`, counted in `/stats`. It is a deterrent and a cost guard, not security. The photo goes straight to
 Medea; a photo that does not fit is refused (no coins, the quota returned). The photo is turned upright (EXIF), scaled to 1280 px and
 compressed on the phone, re-encoded in memory on the server, sent to the vision model and never stored (tested).
 

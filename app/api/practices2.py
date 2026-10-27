@@ -3,11 +3,12 @@ import io
 from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai import prompts as P
+from app.ai import stats as ai_stats
 from app.ai.provider import AIError, get_ai
 from app.api.common import quota_exceeded, sign_info
 from app.core import astro
@@ -164,8 +165,15 @@ def prepare_image(raw: bytes) -> bytes:
 
 
 @router.post("/vision/{kind}", dependencies=[Depends(ai_rate_limit)])
-async def vision(kind: Literal["aura", "coffee"], file: UploadFile = File(...), user: User = Depends(current_user),
-                 session: AsyncSession = Depends(get_session)):
+async def vision(kind: Literal["aura", "coffee"], file: UploadFile = File(...), source: str = Form(""), liveness: str = Form(""),
+                 user: User = Depends(current_user), session: AsyncSession = Depends(get_session)):
+    if kind == "aura":   # the aura selfie is the live camera only (a marker the client sets; a deterrent, the face check below stays strict)
+        if source != "live":
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, {"code": "bad_source", "message": "The aura reading needs a live camera photo."})
+        if liveness == "unavailable":   # the on-device head-turn check could not load: counted for the admin /stats (counts only)
+            ai_stats.count("liveness_unavailable")
+        elif liveness == "ok":
+            ai_stats.count("liveness_ok")
     raw = await file.read(MAX_UPLOAD + 1)
     if len(raw) > MAX_UPLOAD:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, {"code": "too_large", "message": "Photo is larger than 8 MB."})

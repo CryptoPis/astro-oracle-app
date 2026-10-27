@@ -117,7 +117,7 @@ def test_photo_practices_offer_camera_and_gallery():
     assert '{ facing: "user", shape: "face"' in (ROOT / "static" / "chamber" / "aura2.js").read_text(encoding="utf-8")
     cam = s[s.index("const Cam = (() => {"):]
     cam = cam[:cam.index("\n})();") + 6]
-    assert '["NotAllowedError", "SecurityError", "PermissionDeniedError"].includes(e.name)' in cam and 't(denied ? "camDenied" : "camFail")' in cam
+    assert '["NotAllowedError", "SecurityError", "PermissionDeniedError"].includes(e.name)' in cam and 't(runHook ? "camLiveOnly" : denied ? "camDenied" : "camFail")' in cam
     assert "if (document.hidden) stop()" in cam and "stream.getTracks().forEach((tr) => tr.stop())" in cam
     assert "const watch = setTimeout(" in cam and "clearTimeout(watch)" in cam   # a WebView that never answers: the way out after 6 s
     assert "if (S.camOpen) Cam.close();" in s   # Telegram's Back closes the camera first

@@ -75,7 +75,7 @@ STATIONS = [
 
 def call(client, uid, method, path, body=None, photo=None):
     if photo:
-        return client.post(path, headers=auth(uid), files={"file": ("p.png", _png(), "image/png")})
+        return client.post(path, headers=auth(uid), data={"source": "live", "liveness": "ok"}, files={"file": ("p.png", _png(), "image/png")})
     return client.request(method, path, headers=auth(uid), json=body)
 
 

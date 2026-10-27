@@ -118,7 +118,7 @@ export function needCoins({ B, T, host, play }) {
 const HAND = '<b class="t2-hdot"></b><svg class="t2-hring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/></svg>'
   + '<svg class="t2-hsvg" viewBox="0 0 64 80"><path d="M16 44V11a6 6 0 0 1 12 0v21c0-3 2.4-5 5-5s5 2 5 5v2c0-3 2.4-5 5-5s5 2 5 5v3c0-2.6 2.1-4.5 4.5-4.5S57 34.4 57 37v15c0 10.5-7.5 19-18.5 19h-5c-6.5 0-10.5-2.5-14.5-8L5.5 49c-1.9-2.7-1.3-6.2 1.3-7.7s6-.8 7.8 1.7z"/><path class="t2-hk" d="M28 32v6M38 34v5M48 37v4"/></svg>';
 /* an error, said by her: the app's error codes to her lines (x2_e_*) */
-const ERR = { ai_unavailable: "ai", ai_busy: "busy", ai_timeout: "busy", daily_quota: "quota", bad_photo: "photo", too_large: "large", network: "net", slow_down: "slow", in_progress: "slow" };
+const ERR = { ai_unavailable: "ai", ai_busy: "busy", ai_timeout: "busy", daily_quota: "quota", bad_photo: "photo", live_only: "live", too_large: "large", network: "net", slow_down: "slow", in_progress: "slow" };
 
 export function createStation({ root, B, T, V, L, life, conn, sound, onClose, name, px, steps, done, hints = () => null, creatures = {}, errs = {}, price = () => null }) {
   const el = B.el, play = (n, o) => sound && sound.play(n, o);
@@ -251,28 +251,37 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
   /* ── a photo (the cup, the face): a parchment with a camera and a gallery, their names under them, the privacy line.
      The app's own way (B.Cam: the live camera with its guide where it can, else the phone's camera; B.prepPhoto: upright,
      at most 1280 px, JPEG); onBlob gets the photo, used once and dropped ── */
-  function photoParch({ facing, shape, hint, cam = "camera", onBlob }) {
+  function photoParch({ facing, shape, hint, cam = "camera", onBlob, live = null }) {
     const p = el("div", "x2-parch x2-photo"), row = el("div", "x2-picks"), note = el("p", "x2-note");
     const take = el("button", "x2-pick"), gal = el("button", "x2-pick"), camIn = el("input"), galIn = el("input");
     take.type = gal.type = "button"; take.innerHTML = ICON[cam] + "<span></span>"; gal.innerHTML = ICON.gallery + "<span></span>";
     for (const i of [camIn, galIn]) { i.type = "file"; i.accept = "image/*"; i.hidden = true; }
     camIn.setAttribute("capture", facing);
-    row.append(take, gal); p.append(row, note, camIn, galIn); host.append(p);
+    /* live: the app's live camera only, its frames checked on the phone by `live(c)` (the aura selfie: a head turn, liveness.js);
+       no gallery, no phone-camera file picker, nothing else can put a photo in; without a live camera a kind refusal */
+    if (live) row.append(take); else row.append(take, gal);
+    p.append(row, note); if (!live) p.append(camIn, galIn); host.append(p);
     let busy = false;
-    async function accept(file) {
+    async function accept(file, meta) {
       if (busy) return; busy = true;
-      try { const b = await B.prepPhoto(file); onBlob(b); } catch { oops({ code: "bad_photo" }); }
+      try { const b = live ? file : await B.prepPhoto(file); onBlob(b, meta); } catch { oops({ code: "bad_photo" }); }
       busy = false;
     }
     const native = () => camIn.click(), gallery = () => galIn.click();
     take.addEventListener("click", async () => { B.haptic.tap(); calmError();
+      if (live) {
+        if (!B.Cam || !B.Cam.supported()) return void oops({ code: "live_only" });
+        const shot = await B.Cam.open({ facing, shape, hint, run: live }); if (shot) accept(shot, B.Cam.meta); return;
+      }
       if (!B.Cam || !B.Cam.supported()) return native();
       const shot = await B.Cam.open({ facing, shape, hint, native, gallery }); if (shot) accept(shot); });
-    gal.addEventListener("click", () => { B.haptic.tap(); calmError(); gallery(); });
-    for (const i of [camIn, galIn]) i.addEventListener("change", () => { const f = i.files && i.files[0]; i.value = ""; if (f) accept(f); });
+    if (!live) {
+      gal.addEventListener("click", () => { B.haptic.tap(); calmError(); gallery(); });
+      for (const i of [camIn, galIn]) i.addEventListener("change", () => { const f = i.files && i.files[0]; i.value = ""; if (f) accept(f); });
+    }
     return { el: p, take, gal,
       setTexts() { take.lastChild.textContent = T(px + "_cam"); gal.lastChild.textContent = T(px + "_gal"); take.setAttribute("aria-label", T(px + "_cam"));
-        gal.setAttribute("aria-label", T(px + "_gal")); note.textContent = T("photoPrivacy"); } };
+        gal.setAttribute("aria-label", T(px + "_gal")); note.textContent = T(live ? "photoPrivacyLive" : "photoPrivacy"); } };
   }
 
   /* ── her, and the creatures: a tap on her, a whisper; the raven caws; the station's own creatures ── */

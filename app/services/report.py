@@ -60,6 +60,8 @@ def format_text(r: dict) -> str:
         packs = ", ".join(f"{k} x{n}" for k, n in sorted((sv.get("packs30") or {}).items()))
         lines.append(f"⭐ Stars: today <b>{sv.get('today', 0)}</b> · 30 days <b>{sv.get('days30', 0)}</b> · payers {sv.get('payers30', 0)}"
                      f" · packs {html.escape(packs) or '-'} · refunded {sv.get('refunded30', 0)}" + (f" · <b>{sv['review']} to review</b>" if sv.get("review") else ""))
+    if ai.get("liveness_unavailable") or ai.get("liveness_ok"):   # the aura selfie's on-device head-turn check
+        lines.append(f"🪞 Aura liveness today: ok {ai.get('liveness_ok', 0)} · unavailable (library did not load) {ai.get('liveness_unavailable', 0)}")
     ce = r.get("client_errors") or {}
     lines.append(f"🐞 App errors today: <b>{ce.get('total', 0)}</b>" + "".join(f"\n   {html.escape(k)}: {v}" for k, v in ce.get("top", [])))
     return "\n".join(lines)
