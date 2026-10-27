@@ -58,19 +58,50 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
   function ravenCaw() { if (sound) sound.play("raven", { gain: .55, pan: .4 }); }
 
   /* ── touch: a rim of light, a long press for the name, a tap ── */
-  const glows = new Map();   // a soft rim of light in the object's shape (an ellipse, or a polygon in its box)
-  function rim(h, on) {
-    if (!h) return;
-    let g = glows.get(h.id);
-    if (!g) {
-      g = el("i", "r2-glow"); Object.assign(g.style, { left: h.x * 100 + "%", top: h.y * 100 + "%", width: h.w * 100 + "%", height: h.h * 100 + "%" });
-      const svg = document.createElementNS(SVG, "svg"); svg.setAttribute("viewBox", "0 0 100 100"); svg.setAttribute("preserveAspectRatio", "none");
-      const poly = Array.isArray(h.shape), s = document.createElementNS(SVG, poly ? "polygon" : "ellipse");
+  /* each station's own magic (data driven: the object's role, from stations.js): a thin cue that follows the object's outline
+     (its json shape: an ellipse or a polygon in its box; never a fill), at most .3 opaque at rest and full on a finger or the
+     tour, with 2-4 small particles. CSS transform and opacity only (chamber.css, "station hints"); LITE: one soft pulse, no
+     particles; reduced motion: a still soft glow. k: the look, p: [the particle kind, how many] */
+  const LOOKS = {
+    tarot: { k: "halo", p: ["ember", 4] },     // the round table: a warm candle halo, embers rising
+    advisor: { k: "flame", p: ["ember", 3] },  // the black candle (Medea's counsellor): a dark flame, violet-gold, a few embers
+    sphere: { k: "pulse", p: ["orbit", 3] },   // the crystal ball: a violet breath, tiny sparks orbiting
+    gift: { k: "seam", p: ["mote", 3] },       // the chest: light leaking from the lid's seam, gold motes (the only gold)
+    coffee: { k: "steam", p: ["wisp", 3] },    // the cup: thin amber steam
+    dream: { k: "page", p: ["lift", 4] },      // the open book: silver-blue sparks lifting off the page
+    moon: { k: "glass", p: ["dust", 3] },      // the moon window: a cool shimmer on the glass, moonbeam dust
+    aura: { k: "iris", p: ["spark", 3] },      // the mirror: an iridescent violet-teal ripple
+    horo: { k: "stars", p: ["star", 4] },      // the dome: star twinkles, a slow thin constellation line
+    num: { k: "brass", p: ["glint", 3] },      // the armillary: thin brass ring glints, turning
+    chart: { k: "ink", p: ["ink", 3] },        // the scroll: sepia-gold ink shimmer along its edge
+  };
+  const seed = (id) => [...id].reduce((a, c) => a + c.charCodeAt(0), 0);
+  const glows = new Map();   // a hint in the object's shape
+  function makeHint(h) {
+    const look = LOOKS[h.station] || { k: "plain", p: null }, g = el("i", `r2-glow hk-${look.k}`); g.dataset.k = h.station || h.id;
+    Object.assign(g.style, { left: h.x * 100 + "%", top: h.y * 100 + "%", width: h.w * 100 + "%", height: h.h * 100 + "%" });
+    const svg = document.createElementNS(SVG, "svg"); svg.setAttribute("viewBox", "0 0 100 100"); svg.setAttribute("preserveAspectRatio", "none");
+    const poly = Array.isArray(h.shape), shape = (cls) => {
+      const s = document.createElementNS(SVG, poly ? "polygon" : "ellipse"); s.setAttribute("class", cls);
       if (poly) s.setAttribute("points", h.shape.map(([x, y]) => `${(4 + x * 92).toFixed(1)},${(4 + y * 92).toFixed(1)}`).join(" "));
       else { s.setAttribute("cx", "50"); s.setAttribute("cy", "50"); s.setAttribute("rx", "46"); s.setAttribute("ry", "46"); }
-      s.setAttribute("vector-effect", "non-scaling-stroke"); svg.append(s); g.append(svg);
-      lv.groups.plate.append(g); glows.set(h.id, g);
-    }
+      s.setAttribute("vector-effect", "non-scaling-stroke"); return s;
+    };
+    svg.append(shape("hk-edge"));
+    if (look.k === "iris") svg.append(shape("hk-edge hk-b"), shape("hk-ring"));   // the second colour, and a ripple going out
+    if (look.k === "stars") { const l = document.createElementNS(SVG, "polyline"); l.setAttribute("class", "hk-line"); l.setAttribute("points", "16,64 34,38 52,50 70,22 86,34"); l.setAttribute("vector-effect", "non-scaling-stroke"); svg.append(l); }
+    g.append(svg);
+    if (look.p) { const [kind, n] = look.p, sd = seed(h.id + (h.station || ""));
+      for (let i = 0; i < n; i++) { const p = el("b", `pt ${kind}`);
+        p.style.cssText = `--x:${14 + (i * 37 + sd * 13) % 70}%;--y:${22 + (i * 29 + sd * 7) % 56}%;--d:${(-(i * 1.3 + sd % 3)).toFixed(1)}s;--t:${(3.6 + ((i + sd) % 4) * .6).toFixed(1)}s;--a:${(i * 360 / n).toFixed(0)}deg`;
+        g.append(p); } }
+    lv.groups.plate.append(g); glows.set(h.id, g); return g;
+  }
+  lv.ready.then((ok) => { if (ok) for (const h of lv.json.hotspots) if (h.station) makeHint(h); });
+  document.addEventListener("visibilitychange", () => rv.classList.toggle("still", document.hidden));   // the cues rest while the app is hidden
+  function rim(h, on) {
+    if (!h) return;
+    const g = glows.get(h.id) || makeHint(h);
     g.classList.toggle("on", on);
   }
   let down = null, holdT = 0, nameT = 0, busy = false, last = null;

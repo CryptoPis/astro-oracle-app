@@ -365,3 +365,22 @@ def test_the_dome_keeps_every_sign_choosable():
     css = (CH / "chamber.css").read_text(encoding="utf-8")
     assert "function nearest(x, y, own)" in h and 'host.addEventListener("click"' in h and 'S.state === "reading") S.closeScroll()' in h
     assert '"--h2-top"' in h and ".x2-horo .x2-scroll { max-height: calc(100% - var(--h2-top, 34%)" in css
+
+
+def test_station_hints_are_css_only_and_each_has_its_own_look():
+    """room2.js makeHint: every station its own look (a data table), a thin cue on the object's outline (never a fill), 2-4 particles,
+    the keyframes animate transform and opacity only; LITE one soft pulse, reduced motion still (scripts/hints_check.py measures it)."""
+    import re
+    room = (CH / "room2.js").read_text(encoding="utf-8")
+    css = (CH / "chamber.css").read_text(encoding="utf-8")
+    looks = re.search(r"const LOOKS = \{(.*?)\n  \};", room, re.S).group(1)
+    assert sorted(re.findall(r"^\s+(\w+): \{ k:", looks, re.M)) == sorted(["tarot", "advisor", "sphere", "gift", "coffee", "dream", "moon", "aura", "horo", "num", "chart"])
+    assert len(set(re.findall(r'k: "(\w+)"', looks))) == 11   # eleven different looks
+    for n in re.findall(r'p: \["\w+", (\d)\]', looks):
+        assert 2 <= int(n) <= 4
+    for name, body in re.findall(r"@keyframes (hk-[\w-]+) \{(.*?)\n(?=@|\.|/\*)", css, re.S):
+        props = set(re.findall(r"([a-z-]+)\s*:", body))
+        assert props <= {"opacity", "transform"}, (name, props)
+    assert ".r2-glow svg > * { fill: none;" in css and "canvas" not in room[room.index("const LOOKS"):room.index("function rim(h, on)")]
+    assert '.lv[data-life="lite"] .r2-glow .pt, .lv[data-life="static"] .r2-glow .pt { display: none; }' in css
+    assert "@media (prefers-reduced-motion: reduce) { .r2-glow, .r2-glow *" in css
