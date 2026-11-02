@@ -33,17 +33,28 @@ export function createTour({ host, B, T, lv, sound, glow, openAt = () => {}, can
     return { l: a.x - r.left, t: a.y - r.top, r: b.x - r.left, b: b.y - r.top }; };
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-  /* the finger and its bubble beside the object: below it pointing up, else above it pointing down (the bubble beyond the
-     hand), always off the object's middle */
+  /* the fingertip touches the station's own visual anchor (a point of its hit box, fractions of it; the middle when none); the
+     hand comes from below (pointing up) or from above (pointing down), whichever keeps the hand and the bubble farther from the
+     OTHER stations' middles (their middle half), inside the safe area */
+  const ANCHOR = { tarot: [0.38, 0.12], gift: [0.58, 0.46] };   // tarot: the cards on the round table; gift: the lock on the chest front
+  const keyOf = (q) => { const w = q.r - q.l, hh = q.b - q.t; return { l: q.l + w / 4, t: q.t + hh / 4, r: q.r - w / 4, b: q.b - hh / 4 }; };
+  const cover = (a, k) => a.l < k.r && k.l < a.r && a.t < k.b && k.t < a.b;
   function place(s, text) {
     const h = spot(s); if (!h) return null;
-    const q = box(h), cx = (q.l + q.r) / 2, fx = clamp(cx, SIDE + HAND_W / 2, W() - SIDE - HAND_W / 2);
+    const q = box(h), an = ANCHOR[s] || [0.5, 0.5];
+    const ax = q.l + (q.r - q.l) * an[0], ay = q.t + (q.b - q.t) * an[1], fx = clamp(ax, SIDE + HAND_W / 2, W() - SIDE - HAND_W / 2);
     btx.textContent = text; bub.style.maxWidth = Math.min(232, W() - 2 * SIDE) + "px";
-    const bw = bub.offsetWidth, bh = bub.offsetHeight, need = HAND_H + GAP + 8 + bh + 4;
-    const below = H() - SAFE_BOT - q.b >= need || q.t - SAFE_TOP < need;   // below unless only the top has the room
-    const hy = below ? Math.min(q.b + GAP, H() - SAFE_BOT - need) : Math.max(q.t - GAP - HAND_H, SAFE_TOP + bh + 12);
-    const by = below ? hy + HAND_H + 8 : hy - 8 - bh, bx = clamp(fx - bw / 2, SIDE, W() - SIDE - bw);
-    return { h, fx, hy, by, bx, bw, bh, below };
+    const bw = bub.offsetWidth, bh = bub.offsetHeight, bx = clamp(fx - bw / 2, SIDE, W() - SIDE - bw);
+    const others = lv.json.hotspots.filter((o) => o.station && o.station !== s).map((o) => keyOf(box(o)));
+    const side = (below) => {   // the hand and the bubble for one side, scored: lower is better
+      const hy = below ? ay : ay - HAND_H, by = below ? hy + HAND_H + 8 : hy - 8 - bh;
+      const hr = { l: fx - HAND_W / 2, t: hy, r: fx + HAND_W / 2, b: hy + HAND_H }, br = { l: bx, t: by, r: bx + bw, b: by + bh };
+      const out = Math.max(0, SAFE_TOP - Math.min(hr.t, br.t)) + Math.max(0, Math.max(hr.b, br.b) - (H() - SAFE_BOT));
+      const hits = others.reduce((n, k) => n + (cover(hr, k) ? 3 : 0) + (cover(br, k) ? 1 : 0), 0);
+      return { hy, by, score: out * 10 + hits };
+    };
+    const dn = side(true), up = side(false), below = dn.score <= up.score, c = below ? dn : up;
+    return { h, fx, hy: c.hy, by: c.by, bx, bw, bh, below };
   }
   let g = 0, timers = [], mode = "off", step = -1, lit = null, active = false, nudges = 0, pending = null;
   const later = (fn, ms) => { const t = setTimeout(() => { timers = timers.filter((x) => x !== t); fn(); }, ms); timers.push(t); return t; };
@@ -140,6 +151,7 @@ export function createTour({ host, B, T, lv, sound, glow, openAt = () => {}, can
     start() { launch(false); },
     replay() { if (mode === "tour") return; if (mode === "nudge") endNudge(); launch(true); },
     stop,
+    peek(s) { if (!lv.json || !spot(s)) return; ++g; clearAll(); mode = "nudge"; layer.classList.add("on"); visit(s, null); },   // the checks look at any station
     opened(s) { if (!s) return; const l = opened(); if (!l.includes(s)) { l.push(s); B.store.set("astro.fgOpened", JSON.stringify(l)); } },
     setLife(l) { level = l; syncSoft(); },
     next() { if (mode === "tour") finish(false); },

@@ -5,8 +5,8 @@
 
 Per phone and mode: the first-visit tour stops at each station with the hand and the bubble inside the safe area and clear of
 the station's key area (its middle half); a tap ends the tour at once and sets astro.ghTour. Also: a tap on a station during
-the tour opens it; the idle nudge visits one unopened station and a touch ends it. Shots: the room at rest (no outlines), the
-finger at three stations, a nudge.
+the tour opens it; the idle nudge visits one unopened station and a touch ends it. Each stop: the fingertip is inside its own station's hit area and inside no other, and the hand stays off the other
+stations' middles. All 11 stations are checked (the tour's five, the rest with tour.peek); shots at 412x915 FULL.
 """
 import sys
 
@@ -17,16 +17,26 @@ from scripts.devserver import DIST, serve
 
 OUT = DIST / "motion" / "room2" / "finger"
 PHONES = ({"width": 360, "height": 780}, {"width": 358, "height": 800}, {"width": 412, "height": 915})
-SHOT_AT = ("tarot", "gift", "moon")
-STOPS = ["tarot", "sphere", "gift", "coffee", "moon"]
+STOPS = ["tarot", "sphere", "gift", "coffee", "moon"]   # the first-visit tour; the others are shown with tour.peek
+OTHERS = ["dream", "aura", "horo", "num", "chart", "advisor"]
 READY = ("window.__chamber && document.getElementById('splash').hidden && window.__chamber.roomView "
          "&& window.__chamber.roomView.living.json && window.__chamber.state.room")
 INIT = "try { localStorage.setItem('astro.lang', 'en'); localStorage.setItem('astro.chIntro', '1'); localStorage.setItem('astro.r2Seen', '1'); %s } catch (e) {}"
 STATE = """(sid) => { const r = window.__chamber.roomView, lv = r.living, t = r.tour, q = (s) => { const e = document.querySelector(s); if (!e) return null;
     const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; };
-  const hs = lv.json.hotspots.find((h) => h.station === sid), o = {};
-  if (hs) { const a = lv.toScreen(hs.x, hs.y), b = lv.toScreen(hs.x + hs.w, hs.y + hs.h); o.box = [a.x, a.y, b.x, b.y]; }
-  return { mode: t.mode, step: t.step, hand: q('.tr-pose'), bubble: q('.tr-say.on'), box: o.box, ghTour: localStorage.getItem('astro.ghTour') }; }"""
+  const sc = (h) => { const a = lv.toScreen(h.x, h.y), b = lv.toScreen(h.x + h.w, h.y + h.h); return [a.x, a.y, b.x, b.y]; };
+  const inside = (h, px, py) => { const [l, tp, rr, bb] = sc(h), u = (px - l) / (rr - l), v = (py - tp) / (bb - tp);
+    if (h.shape === "ellipse") return ((u - .5) / .5) ** 2 + ((v - .5) / .5) ** 2 <= 1;
+    if (!Array.isArray(h.shape)) return u >= 0 && u <= 1 && v >= 0 && v <= 1;
+    let c = false; const P = h.shape; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j];
+      if ((yi > v) !== (yj > v) && u < (xj - xi) * (v - yi) / (yj - yi) + xi) c = !c; } return c; };
+  const hot = lv.json.hotspots.filter((h) => h.station), hs = hot.find((h) => h.station === sid), o = {}, hand = q('.tr-pose');
+  if (hs) o.box = sc(hs);
+  let tip = null, inn = [], keys = {};
+  if (hand) { const up = document.querySelector('.tr-pose.up'); tip = [(hand[0] + hand[2]) / 2, up ? hand[3] : hand[1]];
+    inn = hot.filter((h) => inside(h, tip[0], tip[1])).map((h) => h.station); }
+  hot.forEach((h) => { const k = sc(h), w = k[2] - k[0], hh = k[3] - k[1]; keys[h.station] = [k[0] + w / 4, k[1] + hh / 4, k[2] - w / 4, k[3] - hh / 4]; });
+  return { mode: t.mode, step: t.step, hand, bubble: q('.tr-say.on'), box: o.box, tip, inn, keys, ghTour: localStorage.getItem('astro.ghTour') }; }"""
 
 
 def hit(a, b):
@@ -42,6 +52,28 @@ def page_for(browser, vp, extra, errors):
     return ctx, page
 
 
+def judge(page, tag, sid, W, H, fails, shot=None):
+    s = page.evaluate(STATE, sid)
+    h, b, k = s["hand"], s["bubble"], s["box"]
+    if not (h and b and k):
+        fails.append(f"{tag} {sid}: no hand/bubble/box {s}")
+        return
+    for name, r in (("hand", h), ("bubble", b)):
+        if r[0] < 15 or r[2] > W - 15 or r[3] > H - 20 or r[1] < 60:
+            fails.append(f"{tag} {sid}: {name} outside the safe area {[round(v) for v in r]}")
+    if sid not in s["inn"]:
+        fails.append(f"{tag} {sid}: the fingertip {[round(v) for v in s['tip']]} is not inside its own area")
+    if [x for x in s["inn"] if x != sid]:
+        fails.append(f"{tag} {sid}: the fingertip is inside another station's hit area {s['inn']}")
+    for other, key in s["keys"].items():
+        if other == sid:
+            continue
+        if hit(h, key):   # the hand never covers another station's middle (the bubble only prefers the side away from them)
+            fails.append(f"{tag} {sid}: hand {[round(v) for v in h]} covers {other}'s middle {[round(v) for v in key]}")
+    if shot:
+        page.screenshot(path=str(OUT / shot))
+
+
 def run(browser, base, vp, mode, fails, errors):
     tag = f"{vp['width']}x{vp['height']} {mode}"
     ctx, page = page_for(browser, vp, "", errors)
@@ -49,24 +81,11 @@ def run(browser, base, vp, mode, fails, errors):
     page.wait_for_function(READY, timeout=30000)
     page.wait_for_function("window.__chamber.roomView.tour.mode === 'tour'", timeout=15000)
     W, H = vp["width"], vp["height"]
+    shots = (W, H, mode) == (412, 915, "full")
     for i, sid in enumerate(STOPS):
         page.wait_for_function(f"window.__chamber.roomView.tour.step === {i} && document.querySelector('.tr-say.on')", timeout=15000)
         page.wait_for_timeout(500)
-        s = page.evaluate(STATE, sid)
-        h, b, k = s["hand"], s["bubble"], s["box"]
-        if not (h and b and k):
-            fails.append(f"{tag} {sid}: no hand/bubble/box {s}")
-            continue
-        for name, r in (("hand", h), ("bubble", b)):
-            if r[0] < 15 or r[2] > W - 15 or r[3] > H - 20 or r[1] < 60:
-                fails.append(f"{tag} {sid}: {name} outside the safe area {[round(v) for v in r]}")
-        w, hh = k[2] - k[0], k[3] - k[1]
-        key = [k[0] + w / 4, k[1] + hh / 4, k[2] - w / 4, k[3] - hh / 4]
-        for name, r in (("hand", h), ("bubble", b)):
-            if hit(r, key):
-                fails.append(f"{tag} {sid}: {name} {[round(v) for v in r]} covers the key area {[round(v) for v in key]}")
-        if sid in SHOT_AT:
-            page.screenshot(path=str(OUT / f"finger-{W}x{H}-{mode}-{sid}.png"))
+        judge(page, tag, sid, W, H, fails, f"finger-{W}x{H}-full-{sid}.png" if shots else None)
     page.mouse.click(W / 2, 40)
     page.wait_for_timeout(200)
     s = page.evaluate(STATE, "moon")
@@ -75,6 +94,14 @@ def run(browser, base, vp, mode, fails, errors):
     page.wait_for_timeout(1200)
     if mode == "full":
         page.screenshot(path=str(OUT / f"rest-{W}x{H}.png"))
+    for sid in OTHERS:
+        page.evaluate(f"window.__chamber.roomView.tour.peek('{sid}')")
+        page.wait_for_function("document.querySelector('.tr-say.on')", timeout=8000)
+        page.wait_for_timeout(500)
+        judge(page, tag, sid, W, H, fails, f"finger-{W}x{H}-full-{sid}.png" if shots else None)
+        page.evaluate("window.__chamber.roomView.tour.stop()")
+        page.wait_for_timeout(200)
+        page.evaluate("window.__chamber.roomView.tour.start()")
     ctx.close()
 
 
