@@ -34,15 +34,17 @@ def test_both_scenes_are_video_loops_over_their_posters():
         j = scene(name)
         assert j["size"] == size and j["layers"] == [] and "hit" not in j, name
         v = j["video"]
-        assert v["file"] == name and [v["w"], v["h"]] == size and v["fps"] <= 30 and 3 < v["dur"] < 9 and v.get("loop") == "once" and v["last"] == "last.webp"
+        assert v["file"] == name and [v["w"], v["h"]] == size and v["fps"] <= 30 and 2 < v["dur"] < 9 and v.get("loop") == "once" and v["last"] == "last.webp"
+        assert v["idle"]["file"] == f"{name}-idle" and 2 < v["idle"]["dur"] < 3
         for ext in ("webm", "mp4"):
             f = R2 / name / f"{name}.{ext}"
             assert f.exists() and 100_000 < f.stat().st_size <= cap, f
+            assert 100_000 < (R2 / name / f"{name}-idle.{ext}").stat().st_size <= cap, name   # the idle tail
         with Image.open(R2 / name / j["plate"]) as im:   # the poster: the loop's first frame
             assert list(im.size) == size and im.mode == "RGB"
         assert (R2 / name / j["lq"]).stat().st_size < 4000
         # the old cut-out layers (the still paintings) are gone: they no longer match the videos
-        assert sorted(f.name for f in (R2 / name).iterdir()) == sorted(["last.webp", "plate-lq.webp", "plate.webp", f"{name}.mp4", f"{name}.webm"])
+        assert sorted(f.name for f in (R2 / name).iterdir()) == sorted(["last.webp", "plate-lq.webp", "plate.webp", f"{name}.mp4", f"{name}.webm", f"{name}-idle.mp4", f"{name}-idle.webm"])
 
 
 def test_the_tarot_table_is_set_over_the_video():
@@ -130,7 +132,7 @@ def test_the_slice_downloads_under_5_mb_and_the_originals_stay_outside():
 
 def test_the_room_video_falls_back_to_its_poster():
     living = (CH / "living.js").read_text(encoding="utf-8")
-    assert 'return painted && !done && life === "full" && conn !== "save" && !B.reduced && (!lazy || shown || warmed);' in living   # LITE, Data Saver, reduced motion: the poster; no video before the poster is painted
+    assert 'if (!(painted && life === "full" && conn !== "save" && !B.reduced)) return false;' in living and "hasIdle() && visible" in living   # LITE, Data Saver, reduced motion: the poster; no video before the poster is painted
     assert "v.requestVideoFrameCallback(on1)" in living and 'v.classList.add("on")' in living   # shown once its first frame is presented
     assert "else { base.pause();" in living   # paused when hidden
     assert "if (lazy && shown) { shown = false; baseVideo(false); }" in living   # a station lets its video go when it hides
@@ -242,7 +244,7 @@ def test_tarot_plays_once_and_the_cards_lie_still():
     src = (ROOT / "scripts" / "room2_assets.py").read_text(encoding="utf-8")
     assert '"once"),' in src and "pingpong" not in src and "def crossfade" not in src
     vid = json.loads((CH / "room2" / "tarot.json").read_text(encoding="utf-8"))["video"]
-    assert vid["loop"] == "once" and 4 < vid["dur"] < 9   # the clip as made, forward once
+    assert vid["loop"] == "once" and 2 < vid["dur"] < 9   # the intro as made, forward once (then its idle tail)
     for ext in ("webm", "mp4"):
         assert (CH / "room2" / "tarot" / f"tarot.{ext}").stat().st_size <= 2.5 * 1024 * 1024
     liv = (CH / "living.js").read_text(encoding="utf-8")

@@ -65,7 +65,7 @@ def run(name, tmp):
         subprocess.run([ffmpeg(), "-v", "error", "-y", "-i", str(src), "-filter_complex", fc, "-map", "[o]", "-r", str(FPS)] + enc(codec) + [str(d / f"{name}-idle.{ext}")], check=True)
     jf = OUT / f"{name}.json"
     j = json.loads(jf.read_text(encoding="utf-8"))
-    j["video"].update(dur=round(k / FPS, 3), idle={"file": f"{name}-idle", "dur": round((SRC - DISS) / FPS, 3)})
+    j["video"].update(dur=round(k / FPS, 3), idle={"file": f"{name}-idle", "dur": round((SRC - DISS) / FPS, 3), "mid": (SRC - 2 * DISS) / FPS, "blend": DISS / FPS, "out": round((n - DISS) / FPS, 3), "in": round(a / FPS, 3)})
     jf.write_text(json.dumps(j, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     sz = {p.name: p.stat().st_size // 1024 for p in (OUT / name).glob(f"{name}*.*") if p.suffix in (".mp4", ".webm")}
     print(name, f"{n} frames, intro {k}, idle 60;", sz)

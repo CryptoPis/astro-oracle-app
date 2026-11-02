@@ -41,11 +41,11 @@ def test_every_station_is_a_muted_loop_over_its_poster():
         j, d = scene(sid), R2 / sid
         v = j["video"]
         assert j["size"] == [v["w"], v["h"]] and v["w"] == 720 and 1240 <= v["h"] <= 1290, sid   # upscaled to 720 wide, the shape kept
-        assert v["loop"] == "once" and v["last"] == "last.webp" and v["fps"] == 24 and 4 < v["dur"] < 16, sid
+        assert v["loop"] == "once" and v["last"] == "last.webp" and v["fps"] == 24 and 2 < v["dur"] < 16 and v["idle"]["file"] == f"{sid}-idle", sid
         for f in (f"{sid}.webm", f"{sid}.mp4"):
             assert (d / f).stat().st_size <= CAP, f
         assert (d / "plate.webp").stat().st_size < 200 * 1024 and (d / "plate-lq.webp").stat().st_size < 4 * 1024
-        assert sorted(p.name for p in d.iterdir()) == sorted(["plate.webp", "plate-lq.webp", "last.webp", f"{sid}.webm", f"{sid}.mp4"])
+        assert sorted(p.name for p in d.iterdir()) == sorted(["plate.webp", "plate-lq.webp", "last.webp", f"{sid}.webm", f"{sid}.mp4", f"{sid}-idle.webm", f"{sid}-idle.mp4"])
 
 
 def test_the_sources_are_processed_as_asked():
