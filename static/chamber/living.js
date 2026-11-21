@@ -133,6 +133,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     s *= 1.03;   // the margin the tilt moves in
     if (J && J.video) s = Math.min(W / IW, H / IH * 1.1) * 1.015;   // the width, 1.5% spare (a screen wider than the video: its height)
     const aw = IW * s, ah = IH * s; box = { ax: (W - aw) / 2, ay: (H - ah) / 2, aw, ah, W, H };
+    if (J && J.pin === "top" && ah > H) box.ay = 0;   // a scene whose important part is at its top (the star dome's ring) on a short screen: cut from the bottom, never the top
     vA = Math.max(0, Math.min(aw * .009, (aw - W) / 2 - aw * .0027));   // the drift's reach: inside the margin, the breath too
     Object.assign(art.style, { left: box.ax + "px", top: box.ay + "px", width: aw + "px", height: ah + "px" });
     dpr = Math.min(devicePixelRatio || 1, root.dataset.life === "full" ? 1.5 : 1);

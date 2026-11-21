@@ -15,15 +15,18 @@ from scripts.devserver import DIST, serve
 from scripts.room_flows import back, tap
 
 OUT = DIST / "motion" / "room2" / "horo"
-PHONES = ({"width": 358, "height": 800}, {"width": 360, "height": 780}, {"width": 412, "height": 915}, {"width": 358, "height": 640})
+PHONES = ({"width": 358, "height": 800}, {"width": 360, "height": 780}, {"width": 412, "height": 915}, {"width": 358, "height": 640},
+          {"width": 360, "height": 560}, {"width": 360, "height": 600}, {"width": 360, "height": 680}, {"width": 393, "height": 700},
+          {"width": 412, "height": 760}, {"width": 320, "height": 568})
 SIGNS = ["Libra", "Leo", "Pisces"]
 PROBE = """() => { const out = [], tg = [...document.querySelectorAll('.h2-star, .h2-medal')].filter((n) => !n.hidden);
   const nearest = (x, y, own) => { let best = own, bd = Infinity;
     for (const n of tg) { const r = n.getBoundingClientRect(), rad = r.width / 2, d = Math.hypot(x - (r.x + rad), y - (r.y + rad)); if (d <= rad * 1.15 && d / rad < bd) { bd = d / rad; best = n; } }
     return best; };
   for (const b of document.querySelectorAll('.h2-medal')) { if (b.hidden) continue; const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+    const vis = Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) / (r.width * r.height);
     const top = document.elementFromPoint(x, y), mine = top && top.closest('.h2-star, .h2-medal');   // what takes a tap at its centre, as horo2.js resolves it
-    out.push({ sign: b.dataset.sign, x, y, w: r.width, h: r.height, inside: x > 0 && y > 0 && x < innerWidth && y < innerHeight,
+    out.push({ sign: b.dataset.sign, x, y, w: r.width, h: r.height, inside: x > 0 && y > 0 && x < innerWidth && y < innerHeight && vis >= .75,   // the centre on screen and at least 75% of the button (the painted ring touches the screen's right edge by a few px on every phone)
       hit: !!mine && nearest(x, y, mine) === b, cover: top && (typeof top.className === 'string' ? top.className : top.tagName) }); }
   return out; }"""
 
