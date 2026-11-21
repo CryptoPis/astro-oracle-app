@@ -331,15 +331,12 @@ if "--phone" in sys.argv:   # --phone 358x800: only that one (the full regressio
 
 
 def tour_walk(page):
-    """The first visit: Medea's tour, a tap for each of its bubbles, until it rests."""
+    """The first visit: the finger guide (tour.js) starts with a bubble; any tap ends it at once (its own checks: finger_check)."""
     tr = "window.__chamber.roomView.tour"
     page.wait_for_function(f"window.__chamber.roomView && {tr} && {tr}.mode === 'tour'", timeout=20000)
     page.wait_for_selector(".tr-say.on", timeout=8000)
-    w = page.viewport_size["width"]
-    for k in range(4):
-        page.wait_for_timeout(900); tap(page, 20, 740)   # the veil's far corner: never on a bubble or its skip link
-        page.wait_for_function(f"{tr}.step === {k + 1} && document.querySelector('.tr-say.on')", timeout=8000)
-    page.wait_for_timeout(900); tap(page, 20, 740)
+    page.wait_for_timeout(900)
+    page.evaluate(f"{tr}.next()")   # what a tap on the veil does, without opening a station under it
     page.wait_for_function(f"{tr}.mode === 'idle'", timeout=8000)
 
 
