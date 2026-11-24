@@ -509,6 +509,9 @@ export async function start(B) {
   if (birthday && B.store.get("astro.chBday") !== day) { B.store.set("astro.chBday", day); setTimeout(() => B.toast(T("birthday")), 1600); }
   if (!rview) openCompass();   // the Room could not load: the list of practices is the way in
 
+  /* ?debug=vp: the viewport / horoscope-scene readout (a phone test); never loaded otherwise */
+  try { if (/(^|&)debug=vp(&|$)/.test(location.search.slice(1))) load("vpdebug").then((m) => m.startVpDebug()).catch(() => {}); } catch {}
+
   // scripts (demo only) can drive the chamber
   if (B.S.demo) window.__chamber = { open, close: () => B.go("home"),
     compass: () => openCompass(), room: () => goRoom(), get roomView() { return rview; }, get snd() { return { ctx: actx && actx.state, mod: soundMod, pre: preSound }; }, get tarot2() { return tarot2; }, tarotScene, get sphere2() { return sphere2; }, sphereScene, scenes, stationScene, openScene, closeScene, SCENE2, state, tier: () => html.dataset.ctier, why: () => liteWhy, STATIONS, get sound() { return soundMod; }, get audio() { return actx; } };
