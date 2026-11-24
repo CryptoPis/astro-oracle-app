@@ -106,7 +106,7 @@ def main() -> None:
         print("built static/index.html")
         return
     preview = re.sub(r"(static/img/[\w/.-]+\.webp)", inline, src).replace("<!--BODY-->", "")
-    preview = preview.replace("/*DEMO_KB*/null", demo_kb())
+    preview = preview.replace("/*DEMO_KB*/null", demo_kb()).replace("/*PREVIEW*/false", "true")
     # without a charset a page served over HTTP is read as Windows-1252 (Georgian and ♌ become mojibake)
     preview = ('<!doctype html>\n<meta charset="utf-8">\n'
                '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n' + preview)

@@ -1331,6 +1331,7 @@ const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls)
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const tg = window.Telegram && window.Telegram.WebApp;
+const PREVIEW = /*PREVIEW*/false;   // true only in dist/preview.html: always the demo, even under a stand-in Telegram (tg_insets_check)
 
 /* Effects tier of the panel's views, chosen once at boot (the room picks its own, static/chamber/main.js). "lite"
    (desktop clients, weak phones, reduced motion): fewer particles, still pictures, canvases at 24-30 fps. "full":
@@ -2923,7 +2924,7 @@ const ErrWatch = (() => {
 /* Telegram's Back (and the scripts' back): nothing on the first-entry picker, else the innermost thing open closes */
 function goBack() { if (S.langPick) return; if (S.camOpen) Cam.close(); else if (S.sheetOpen) Sheet.close(); else if (S.onBack && S.onBack()) return; else go("home"); }
 async function boot() {
-  S.demo = !(tg && tg.initData);
+  S.demo = PREVIEW || !(tg && tg.initData);
   /* the app has one dark palette of its own (no light theme): Telegram's bars take it, and again if the theme changes */
   const paintBars = () => { try { tg.setHeaderColor("#0d0a24"); tg.setBackgroundColor("#0d0a24"); tg.setBottomBarColor && tg.setBottomBarColor("#0d0a24"); } catch {} };
   if (tg) { try { tg.ready(); tg.expand(); tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch {} paintBars(); try { tg.onEvent("themeChanged", paintBars); } catch {} }
@@ -2984,7 +2985,7 @@ function splashFail(e) {
   b.onclick = () => { b.hidden = true; if (e.code === "room") location.reload(); else boot(); };   // a half-started room is never started twice
 }
 boot();
-if (!(tg && tg.initData)) window.__astro = { go, offline: (on) => { S.offline = !!on; }, back: goBack };   // demo only: lets scripts/screenshots.py navigate
+if (PREVIEW || !(tg && tg.initData)) window.__astro = { go, offline: (on) => { S.offline = !!on; }, back: goBack };   // demo only: lets scripts/screenshots.py navigate
 })();
 </script>
 </body>
