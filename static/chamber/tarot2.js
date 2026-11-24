@@ -109,7 +109,7 @@ export function createTarot2({ root, B, T, V, L, St, life, conn, sound, onClose 
     for (const [k, v] of [["--cw", CW], ["--ch", CH], ["--pw", PW], ["--ph", PH], ["--tilt", PLANE.tilt]]) t2.style.setProperty(k, k === "--tilt" ? v + "deg" : v + "px");
     t2.style.setProperty("--dv", DECK.v);
     const W = t2.clientWidth, H = t2.clientHeight, z = (lv.json && lv.json.say) || { x: .05, y: .06, w: .36 };   // her lines: never over her face
-    const sayTop = Math.max(b.ay + b.ah * z.y, 64);
+    const sayTop = Math.max(b.ay + b.ah * z.y, L.safeTop() + 64);   // under the insets and our top controls (the back arrow, the moons)
     Object.assign(say.style, { left: Math.max(16, b.ax + b.aw * z.x) + "px", top: sayTop + "px", width: Math.min(W - 32, b.aw * z.w) + "px" });
     Object.assign(qBtn.style, { left: Math.max(12, b.ax + b.aw * .06) + "px", top: Math.min(H - 64, b.ay + b.ah * PLANE.front - 50) + "px" });   // the table's near-left corner
     const top = sayTop + 44 + 30, bottom = H - 128;   // the position over the card, its name, keywords, dots and the cue under it

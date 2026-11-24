@@ -87,6 +87,24 @@ export async function start(B) {
   /* inside Telegram its own Back (in its header) is the only back: our "<" arrow is hidden (html[data-tgback]); in a
      plain browser the arrow stays. Both run the same path (B.S.onBack: the station's own step back first, then out) */
   try { if (tg && tg.initData && tg.BackButton && tg.isVersionAtLeast && tg.isVersionAtLeast("6.1")) html.dataset.tgback = "1"; } catch {}
+  /* Telegram's insets (Bot API 8.0+): the device's (status bar, cutout) and its own header's in full screen. They come
+     late and change (full screen on/off, a turn), so they are written here as the --tg-* variables --ch-top is made of
+     (the SDK writes the same ones; an older SDK does not) and every change becomes one "resize", which every scene,
+     station and the room already follow to lay out again (her lines, the medallions, the tour's bubble) */
+  if (tg && tg.initData) {
+    let key = "";
+    const syncInsets = () => {
+      try {
+        const s = tg.safeAreaInset || {}, c = tg.contentSafeAreaInset || {}, v = [];
+        for (const [p, o] of [["safe", s], ["content-safe", c]]) for (const k of ["top", "bottom", "left", "right"])
+          if (Number.isFinite(o[k])) { html.style.setProperty(`--tg-${p}-area-inset-${k}`, Math.max(0, o[k]) + "px"); v.push(o[k]); }
+        html.toggleAttribute("data-tgfull", !!tg.isFullscreen);
+        const k = v.join() + (tg.isFullscreen ? "f" : ""); if (k !== key) { key = k; requestAnimationFrame(() => dispatchEvent(new Event("resize"))); }
+      } catch {}
+    };
+    syncInsets();
+    for (const ev of ["safeAreaChanged", "contentSafeAreaChanged", "fullscreenChanged", "viewportChanged"]) try { tg.onEvent(ev, syncInsets); } catch {}
+  }
 
   const giftBox = B.GIFT;   // the gift block: shown in the chest's panel
 

@@ -38,7 +38,7 @@
   --surf: linear-gradient(180deg, rgba(42,32,96,.74), rgba(17,12,46,.86));
   --hair: linear-gradient(155deg, rgba(240,210,142,.62), rgba(226,189,106,.07) 34%, rgba(139,108,255,.10) 68%, rgba(226,189,106,.38));
   --inner: inset 0 1px 0 rgba(255,240,210,.08), inset 0 0 28px rgba(139,108,255,.07);
-  --top-safe: max(env(safe-area-inset-top, 0px), var(--tg-content-safe-area-inset-top, 0px));
+  --top-safe: calc(max(env(safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px));
   color-scheme: dark;
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -705,7 +705,7 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 
 /* ── the first entry: the language, over the room's painting blurred (above the splash, which waits under it) ── */
 #langPick { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; overflow: hidden; opacity: 0;
-  padding: calc(var(--tg-safe-area-inset-top, env(safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px) + 16px)
+  padding: calc(var(--top-safe) + 16px)
     max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 16px) max(16px, env(safe-area-inset-left, 0px));
   background: radial-gradient(70% 50% at 50% 42%, #221a55, var(--void) 70%); transition: opacity .7s var(--ease); }
 #langPick.on { opacity: 1; }

@@ -38,6 +38,16 @@ function sprite(stops, size = 128) {   // a radial light, drawn once and scaled
 
 /* the phone's tilt: Telegram's DeviceOrientation (Bot API 8.0, radians) or the browser's event (degrees). The rest
    position follows the hand slowly, so holding the phone at any angle is the centre. */
+/* the top inset in px: --ch-top (the status bar / cutout and Telegram's header in full screen: env safe-area, Telegram's
+   safeAreaInset + contentSafeAreaInset, kept live by main.js) read through a padding. Nothing of ours (text, a control)
+   starts above it; things laid at a fixed distance from the top add it to that distance */
+let tp = null;
+export function safeTop() {
+  if (typeof document === "undefined") return 0;
+  if (!tp || !tp.isConnected) { tp = document.createElement("i"); tp.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:var(--ch-top,0px)"; document.body.append(tp); }
+  return parseFloat(getComputedStyle(tp).paddingTop) || 0;
+}
+
 export function tilt(B, onTilt) {
   const tg = B.tg; let base = null, stop = () => {};
   const feed = (beta, gamma) => {
@@ -126,9 +136,6 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
   }).catch((e) => { console.warn("living painting", name, e); return false; });
 
   /* ── layout: cover the host (contain when cover would hide over a fifth: desktop, landscape), a little extra for the parallax ── */
-  let tp = null;   // the top inset in px: --ch-top (env safe-area + Telegram's) read through a padding
-  const safeTop = () => { if (!tp) { tp = document.createElement("i"); tp.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:var(--ch-top,0px)"; document.body.append(tp); }
-    return parseFloat(getComputedStyle(tp).paddingTop) || 0; };
   function layout() {
     const W = root.clientWidth, H = root.clientHeight; if (!W || !H) return;
     let s = Math.max(W / IW, H / IH);
@@ -354,7 +361,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
   try { if (B.tg && B.tg.onEvent) { B.tg.onEvent("deactivated", () => run(false)); B.tg.onEvent("activated", onVis); } } catch {}
 
   return {
-    el: root, ready, layout, setLife, dolly, imgs, groups,
+    el: root, ready, layout, setLife, dolly, imgs, groups, safeTop,
     get json() { return J; }, get box() { return box; }, get life() { return life; }, get flames() { return flames; },
     get dollied() { return dol.p > .5; }, get video() { return base; }, get ended() { return done; },
     onDraw(f) { draws.push(f); }, onTick(f) { ticks.push(f); },

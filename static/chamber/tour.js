@@ -49,7 +49,7 @@ export function createTour({ host, B, T, lv, sound, glow, openAt = () => {}, can
     const side = (below) => {   // the hand and the bubble for one side, scored: lower is better
       const hy = below ? ay : ay - HAND_H, by = below ? hy + HAND_H + 8 : hy - 8 - bh;
       const hr = { l: fx - HAND_W / 2, t: hy, r: fx + HAND_W / 2, b: hy + HAND_H }, br = { l: bx, t: by, r: bx + bw, b: by + bh };
-      const out = Math.max(0, SAFE_TOP - Math.min(hr.t, br.t)) + Math.max(0, Math.max(hr.b, br.b) - (H() - SAFE_BOT));
+      const out = Math.max(0, lv.safeTop() + SAFE_TOP - Math.min(hr.t, br.t)) + Math.max(0, Math.max(hr.b, br.b) - (H() - SAFE_BOT));
       const hits = others.reduce((n, k) => n + (cover(hr, k) ? 3 : 0) + (cover(br, k) ? 1 : 0), 0);
       return { hy, by, score: out * 10 + hits };
     };

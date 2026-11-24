@@ -7,13 +7,13 @@
 <title>Astro Room</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#0d0a24">
-<link rel="modulepreload" href="./static/chamber/main.js?v=bedded1183">
-<link rel="modulepreload" href="./static/chamber/budget.js?v=bedded1183">
-<link rel="modulepreload" href="./static/chamber/stations.js?v=bedded1183">
-<link rel="modulepreload" href="./static/chamber/room2.js?v=bedded1183">
-<link rel="modulepreload" href="./static/chamber/living.js?v=bedded1183">
-<link rel="modulepreload" href="./static/chamber/tour.js?v=bedded1183">
-<link rel="modulepreload" href="./static/chamber/magic.js?v=bedded1183">
+<link rel="modulepreload" href="./static/chamber/main.js?v=3391027ce3">
+<link rel="modulepreload" href="./static/chamber/budget.js?v=3391027ce3">
+<link rel="modulepreload" href="./static/chamber/stations.js?v=3391027ce3">
+<link rel="modulepreload" href="./static/chamber/room2.js?v=3391027ce3">
+<link rel="modulepreload" href="./static/chamber/living.js?v=3391027ce3">
+<link rel="modulepreload" href="./static/chamber/tour.js?v=3391027ce3">
+<link rel="modulepreload" href="./static/chamber/magic.js?v=3391027ce3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant:ital,wght@0,500;0,600;1,500;1,600&family=Jost:wght@300;400;500;600&family=Manrope:wght@400;500;600;700&family=Noto+Sans+Georgian:wdth,wght@62.5..100,300..700&family=Noto+Serif+Georgian:wght@400;500&family=Noto+Sans+Symbols:wght@400;500&display=swap">
@@ -50,7 +50,7 @@
   --surf: linear-gradient(180deg, rgba(42,32,96,.74), rgba(17,12,46,.86));
   --hair: linear-gradient(155deg, rgba(240,210,142,.62), rgba(226,189,106,.07) 34%, rgba(139,108,255,.10) 68%, rgba(226,189,106,.38));
   --inner: inset 0 1px 0 rgba(255,240,210,.08), inset 0 0 28px rgba(139,108,255,.07);
-  --top-safe: max(env(safe-area-inset-top, 0px), var(--tg-content-safe-area-inset-top, 0px));
+  --top-safe: calc(max(env(safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px));
   color-scheme: dark;
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -717,7 +717,7 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 
 /* ── the first entry: the language, over the room's painting blurred (above the splash, which waits under it) ── */
 #langPick { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; overflow: hidden; opacity: 0;
-  padding: calc(var(--tg-safe-area-inset-top, env(safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px) + 16px)
+  padding: calc(var(--top-safe) + 16px)
     max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 16px) max(16px, env(safe-area-inset-left, 0px));
   background: radial-gradient(70% 50% at 50% 42%, #221a55, var(--void) 70%); transition: opacity .7s var(--ease); }
 #langPick.on { opacity: 1; }
@@ -1370,7 +1370,7 @@ window.__astroAudio = (() => {
   return A;
 })();
 /* the room (static/chamber/) is the interface: its module is loaded at boot; the build stamps a content hash */
-const CHAMBER_URL = "./static/chamber/main.js?v=bedded1183";
+const CHAMBER_URL = "./static/chamber/main.js?v=3391027ce3";
 
 /* PICK_LANG: the interface language at boot. The server's user.lang (written by every explicit switch, on any device)
    wins over this device's stored choice, which can be stale (another device switched since): otherwise the app's own

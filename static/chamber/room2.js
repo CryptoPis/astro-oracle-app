@@ -87,7 +87,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
   function showName(h) {
     const { x, y } = lv.toScreen(h.x + h.w / 2, h.y), r = rv.getBoundingClientRect();
     name.textContent = T(NAME(h)); name.style.left = Math.max(70, Math.min(r.width - 70, x - r.left)) + "px";
-    name.style.top = Math.max(r.top + 70, y - r.top - 8) + "px";
+    name.style.top = Math.max(r.top + lv.safeTop() + 70, y - r.top - 8) + "px";   // under the insets and the header
     name.classList.remove("on"); void name.offsetWidth; name.classList.add("on");
     clearTimeout(nameT); nameT = setTimeout(() => name.classList.remove("on"), 2200);
   }

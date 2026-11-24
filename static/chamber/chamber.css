@@ -1,7 +1,7 @@
 /* Astro Room: the room's styles. Same motion language as the app:
    one curve (--ease), 240 / 480 / 900 ms, calm and weightful. Deep indigo, candle gold, violet only for magic. */
 
-html { --ch-top: calc(var(--tg-safe-area-inset-top, env(safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px));
+html { --ch-top: calc(max(env(safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px));
   --ch-bottom: max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px)); --gold-hi: #f0d28e; }
 html body { background: #0d0a24; }
 
