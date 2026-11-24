@@ -270,7 +270,7 @@ export function createSphere2({ root, B, T, V, L, St, life, conn, sound, onClose
     if (h.id === "woman") { speak("s2_whisper" + (whisper++ % 3 + 1)); play("breath"); }
     if (h.id === "raven") play("raven", { gain: .5, pan: .5 });
   });
-  back.addEventListener("click", () => { B.haptic.tap(); onClose(); });
+  back.addEventListener("click", () => { B.haptic.tap(); if (!purse.close()) onClose(); });   // the same path as Telegram's Back
   lv.ready.then((ok) => { if (ok) place(); });
 
   function setTexts() {

@@ -468,6 +468,7 @@ html #scroller { border-top-color: rgba(226,189,106,.62); box-shadow: 0 -24px 70
 .t2-row { display: flex; justify-content: center; padding: 4px 0 14px; }
 .t2-link { padding: 8px 14px; border: 0; background: none; font: italic 600 1.15rem var(--oracle); color: #6a4416; text-decoration: underline; text-decoration-color: rgba(106,68,22,.4); text-underline-offset: 4px; }
 .t2-back { position: absolute; z-index: 5; top: calc(var(--ch-top) + 10px); left: max(12px, env(safe-area-inset-left, 0px)); padding: 8px; }
+html[data-tgback] .t2-back { display: none; }   /* inside Telegram: its header's Back is the one back */
 /* ── the crystal ball (sphere2.js): Medea behind the glass; the glass is the interface ── */
 .s2-orb { position: absolute; z-index: 2; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; touch-action: none;
   -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }

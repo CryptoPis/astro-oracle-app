@@ -84,6 +84,9 @@ export async function start(B) {
   const tg = B.tg;
   try { if (tg && tg.initData) { tg.setHeaderColor("#0d0a24"); tg.setBackgroundColor("#0d0a24"); tg.disableVerticalSwipes && tg.disableVerticalSwipes();
     if (tg.requestFullscreen && tg.isVersionAtLeast && tg.isVersionAtLeast("8.0") && ["android", "ios"].includes(tg.platform)) tg.requestFullscreen(); } } catch {}
+  /* inside Telegram its own Back (in its header) is the only back: our "<" arrow is hidden (html[data-tgback]); in a
+     plain browser the arrow stays. Both run the same path (B.S.onBack: the station's own step back first, then out) */
+  try { if (tg && tg.initData && tg.BackButton && tg.isVersionAtLeast && tg.isVersionAtLeast("6.1")) html.dataset.tgback = "1"; } catch {}
 
   const giftBox = B.GIFT;   // the gift block: shown in the chest's panel
 
@@ -337,6 +340,7 @@ export async function start(B) {
   };
   B.S.onBack = () => {
     if (state.compass) { closeCompass(); return true; }
+    if (state.tarot || state.sphere || state.scene) B.haptic.tap();   // as our arrow did
     if (state.tarot) { if (!(tarot2 && tarot2.back())) closeTarot(); return true; }
     if (state.sphere) { closeSphere(); return true; }
     if (state.scene) { const s = scenes[state.scene]; if (!(s && s.back())) closeScene(); return true; }

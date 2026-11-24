@@ -399,7 +399,7 @@ export function createTarot2({ root, B, T, V, L, St, life, conn, sound, onClose 
     if (h.id === "woman") { speak("t2_whisper" + (whisper++ % 3 + 1)); play("breath"); }
     if (h.id === "raven") play("raven", { gain: .5, pan: .5 });
   });
-  back.addEventListener("click", () => { B.haptic.tap(); if (!closeScroll()) onClose(); });
+  back.addEventListener("click", () => { B.haptic.tap(); if (!(purse.close() || closeScroll())) onClose(); });   // the same path as Telegram's Back
 
   function setTexts() {
     t2.setAttribute("aria-label", T("t2_name")); back.setAttribute("aria-label", T("toRoom")); qIn.placeholder = T("t2_qPh"); qIn.setAttribute("aria-label", T("t2_qPh"));
