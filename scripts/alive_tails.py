@@ -21,6 +21,8 @@ TAG = "backup-before-alive"
 FPS, SRC, DISS = 24, 96, 36
 NAMES = ["room3", "tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura", "horo", "num", "chart"]
 CRF = {"h264": 28, "vp9": 40}
+ART = ROOT.parent / "art-reference"
+FRESH = {"horo": ART / "horo-outpaint" / "horo_new.mp4"}   # scripts/room2_assets.py HORO_SRC
 
 
 def ffmpeg():
@@ -29,6 +31,8 @@ def ffmpeg():
 
 
 def source(name, tmp):
+    if name in FRESH:   # a clip remade after the tag: its own source (720 x 1280, 24 fps, no mark), cut as it is
+        return FRESH[name]
     p = tmp / f"{name}.mp4"
     data = subprocess.run(["git", "show", f"{TAG}:static/chamber/room2/{name}/{name}.mp4"], cwd=ROOT, check=True, capture_output=True).stdout
     p.write_bytes(data)

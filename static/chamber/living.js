@@ -138,7 +138,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     const aw = IW * s, ah = IH * s; box = { ax: (W - aw) / 2, ay: (H - ah) / 2, aw, ah, W, H };
     if (J && J.pin === "top") {   // a scene whose important part is at its top (the star dome's ring): the ring's first medallion is always inside the VISIBLE area, whatever the screen
       const v = window.visualViewport, H0 = H, vt = v ? Math.min(Math.max(0, v.offsetTop), H0) : 0;   // the visible band starts at the visual viewport's top (a zoom, a keyboard, a toolbar), not always at 0
-      const ys = Object.values(J.signs || {}).map((p) => p[1]), top0 = (ys.length ? Math.min(...ys) : 0) * ah - (J.medal || 0) * aw;   // the ring's highest edge inside the picture
+      const ys = Object.values(J.signs || {}).map((p) => p[1]), top0 = J.ringTop != null ? J.ringTop * ah : (ys.length ? Math.min(...ys) : 0) * ah - (J.medal || 0) * aw;   // the ring's highest edge inside the picture (ringTop: its painted rim, above medallions that are no sign)
       const want = vt + safeTop() + 10 - top0;   // under the status bar / cutout (env safe-area, Telegram's insets) and 10 px of air
       box.ay = ah > H0 ? want : Math.max(box.ay, want);   // short screen: cut from the bottom, never the top; a tall one stays centred unless that would hide the ring
     }

@@ -14,6 +14,7 @@ from scripts.chamber_check import ARGS
 from scripts.devserver import DIST, serve
 
 OUT = DIST / "motion" / "room2" / "horo"
+DUR = json.loads((DIST.parent / "static" / "chamber" / "room2" / "horo.json").read_text(encoding="utf-8"))["video"]["dur"]
 UA = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
 PROBE = """() => { const host = document.querySelector('#chHoro2'), lv = host.querySelector('.lv'), art = lv.querySelector('.lv-art');
   const R = (n) => { const r = n.getBoundingClientRect(); return [+r.left.toFixed(1), +r.top.toFixed(1), +r.width.toFixed(1), +r.height.toFixed(1)]; };
@@ -38,7 +39,7 @@ def shoot(browser, base, tier):
     page.wait_for_function("window.__chamber.scenes.horo && window.__chamber.scenes.horo.living.json", timeout=30000)
     page.evaluate("window.__chamber.roomView.tap('horo')")
     page.wait_for_function("window.__chamber.scenes.horo.state === 'period'", timeout=20000)
-    page.wait_for_timeout(4000)   # the video played once to its end (2.5 s): the held last frame is the scene
+    page.wait_for_timeout(int(DUR * 1000) + 1500)   # the intro played once to its end: the held last frame / the idle tail is the scene
     shot = OUT / f"phone-360x716-dpr3-{tier}.png"
     page.screenshot(path=str(shot))
     g = page.evaluate(PROBE)

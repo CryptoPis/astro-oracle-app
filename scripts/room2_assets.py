@@ -293,6 +293,7 @@ def src2(stem):
 UP = "scale=720:-2:flags=lanczos,unsharp=5:5:.55:5:5:0,noise=c0s=3:c0f=t"
 VIDU = "crop=iw*.94:ih*.94:0:0,scale=720:-2:flags=lanczos"
 CAP = int(2.5 * 1024 * 1024)
+HORO_SRC = ART / "horo-outpaint" / "horo_new.mp4"   # the star dome remade from horo_clean.png: the whole zodiac ring in view
 SCENE_VIDEOS = {
     "room3": (src2("room3-loop"), "scale=720:-2:flags=lanczos", .8, 2 * 1024 * 1024, "once"),   # Kling, 720 x 1280, no mark
     "tarot": (src2("tarot2-loop"), UP, .8, CAP, "once"),
@@ -303,7 +304,7 @@ SCENE_VIDEOS = {
     "dream": (src2("dream-loop"), UP, .8, CAP, "once"),
     "moon": (src2("moon-loop"), UP, .8, CAP, "once"),
     "aura": (src2("aura-loop"), VIDU, 1.0, CAP, "once"),
-    "horo": (src2("horo-loop"), VIDU + ",unsharp=5:5:.4:5:5:0,noise=c0s=2:c0f=t", 1.0, CAP, "once"),
+    "horo": (HORO_SRC, "scale=720:-2:flags=lanczos", .8, CAP, "once"),   # Firefly, 720 x 1280, 8 s, no mark (the outpainted dome)
     "num": (src2("num-loop"), "scale=720:-2:flags=lanczos", .8, CAP, "once"),     # Kling, 720 x 1280, no mark
     "chart": (src2("chart-loop"), "scale=720:-2:flags=lanczos", .8, CAP, "once"), # Kling, 720 x 1280, no mark
 }
@@ -542,14 +543,17 @@ STATIONS2 = {
     # the mirror's glass (arched at its top), her coloured silhouette inside it
     "aura": dict(hot={"woman": (.12, .24, .5, .95), "raven": (.74, 0, .92, .08)}, say=dict(x=.03, y=.06, w=.3),
                  glass=dict(x=.545, y=.15, w=.4, h=.665)),
-    # the stone zodiac ring round the opening; six medallions are painted signs (aries, taurus, cancer, scorpio, libra,
-    # sagittarius); the others take the next medallions in order (the moon phases' places): the sign's own glyph glows there
-    "horo": dict(hot={"woman": (.3, .4, .72, .95)}, say=dict(x=.67, y=.4, w=.31),   # her lines at the right windows (the stars and the hand at the left)
-                 sky=dict(x=.577, y=.19), opening=dict(x=.577, y=.125, r=.31), stars=[(.36, .37), (.5, .385), (.64, .37)],
-                 signs=dict(aries=(.208, .055), taurus=(.167, .129), gemini=(.194, .204), cancer=(.958, .114),
-                            leo=(.25, .261), virgo=(.338, .303), libra=(.951, .188), scorpio=(.917, .031),
-                            sagittarius=(.896, .263), capricorn=(.45, .335), aquarius=(.563, .339), pisces=(.669, .339)),
-                 medal=.055),
+    # the stone zodiac ring round the opening (Firefly remake, 720 x 1280): 18 medallions; the 5 at its top are decorative
+    # letters (never a sign); of the 13 below, six are painted signs (aries, taurus, cancer, scorpio, libra, sagittarius)
+    # and seven moon phases: gemini, leo, virgo down the left, capricorn, aquarius, pisces along the bottom (the crescent
+    # beside sagittarius stays empty). Centres hand-set on the discs of plate.webp (= last.webp, no camera drift)
+    "horo": dict(hot={"woman": (.27, .65, .72, .99)}, say=dict(x=.69, y=.66, w=.29),   # her lines at the right windows, beside her
+                 sky=dict(x=.521, y=.385), opening=dict(x=.521, y=.457, r=.222),       # the sky line on the Milky Way
+                 stars=[(.425, .528), (.521, .538), (.617, .528)],                     # day, week, month: three stars low in the opening
+                 signs=dict(aries=(.2556, .3961), taurus=(.2292, .4508), gemini=(.2444, .5008), leo=(.2847, .5453),
+                            virgo=(.35, .5742), capricorn=(.4264, .5945), aquarius=(.5083, .6023), pisces=(.5875, .5969),
+                            sagittarius=(.7486, .5469), libra=(.7958, .4977), scorpio=(.8, .4383), cancer=(.7625, .3805)),
+                 medal=.04, pin="top", ringTop=.27),   # pin: the ring's top (its glowing rim, y 345 px) is never cut
     # the armillary sphere (Medea from behind turning its rings, the raven on top): its rings' circle, the glowing heart
     # where the life path number is born, the personal year's place beside it, the slip with the birth date (on the stand)
     "num": dict(hot={"woman": (.2, .16, .48, .62), "raven": (.75, .06, .97, .18)}, say=dict(x=.02, y=.03, w=.27),

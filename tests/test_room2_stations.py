@@ -54,8 +54,8 @@ def test_the_sources_are_processed_as_asked():
     assert 'VIDU = "crop=iw*.94:ih*.94:0:0,scale=720:-2:flags=lanczos"' in src                # Vidu: its mark cropped off
     for sid in ("gift", "coffee", "advisor", "dream", "moon"):
         assert f'"{sid}": (src2("{sid}-loop"), UP, .8, CAP, "once")' in src
-    for sid in ("aura", "horo"):
-        assert re.search(rf'"{sid}": \(src2\("{sid}-loop"\), VIDU[^)]*, "once"\)', src)
+    assert re.search(r'"aura": \(src2\("aura-loop"\), VIDU[^)]*, "once"\)', src)
+    assert '"horo": (HORO_SRC, "scale=720:-2:flags=lanczos", .8, CAP, "once")' in src   # Firefly remake: 720 x 1280, no mark
     assert 'for name in (f"{stem}.mp4", f"{stem}.mp4.mp4")' in src and '"-an"' in src
 
 
@@ -288,9 +288,11 @@ def test_the_dome_reads_the_sign_on_the_ring():
     j = scene("horo")
     assert set(j["signs"]) == {"aries", "taurus", "gemini", "cancer", "leo", "virgo", "libra", "scorpio", "sagittarius", "capricorn", "aquarius", "pisces"}
     pts = list(j["signs"].values())
-    assert all(0 < x < 1 and 0 < y < .4 for x, y in pts)                                       # all on the ring, above her
-    assert min(((a[0] - b[0]) ** 2 + ((a[1] - b[1]) * 1276 / 720) ** 2) ** .5 for i, a in enumerate(pts) for b in pts[i + 1:]) > 2 * j["medal"] * .9   # one medallion each
-    assert len(j["stars"]) == 3 and j["sky"]["y"] < j["opening"]["y"] + j["opening"]["r"] * 720 / 1276   # the sky line in the opening
+    W, H = j["size"]
+    assert all(0 < x < 1 and j["ringTop"] < y < .65 for x, y in pts)                          # all on the ring, under its top, above her
+    assert min(((a[0] - b[0]) ** 2 + ((a[1] - b[1]) * H / W) ** 2) ** .5 for i, a in enumerate(pts) for b in pts[i + 1:]) > 2 * j["medal"] * .9   # one medallion each
+    assert len(j["stars"]) == 3 and j["sky"]["y"] < j["opening"]["y"] + j["opening"]["r"] * W / H   # the sky line in the opening
+    assert j["pin"] == "top" and 0 < j["ringTop"] < min(y for _, y in pts)                      # the dome pinned by its ring's painted top
     css = (CH / "chamber.css").read_text(encoding="utf-8")
     assert ".x2-scroll .why span.wc { display: inline; padding: 0; border: 0;" in css               # the "why": small inked notes
 
