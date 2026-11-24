@@ -102,6 +102,8 @@ def run(browser, base, vp, tier):
             fails.append(f"{tag}: LITE: the room has a video")
     shot = set()
     for sid in STATIONS + ["tarot", "gift"]:   # the last two again: re-entering plays the intro once more, never a loop
+        if sid not in ("tarot", "sphere"):   # made on demand (only the likely stations are made while the room idles)
+            page.evaluate(f"window.__chamber.stationScene('{sid}')")
         try:
             page.wait_for_function(f"window.__chamber.state.room && !window.__chamber.state.scene && {lv_expr(sid)} && {lv_expr(sid)}.json", timeout=30000)
         except Exception:   # noqa: BLE001
