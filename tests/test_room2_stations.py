@@ -45,7 +45,8 @@ def test_every_station_is_a_muted_loop_over_its_poster():
         for f in (f"{sid}.webm", f"{sid}.mp4"):
             assert (d / f).stat().st_size <= CAP, f
         assert (d / "plate.webp").stat().st_size < 200 * 1024 and (d / "plate-lq.webp").stat().st_size < 4 * 1024
-        assert sorted(p.name for p in d.iterdir()) == sorted(["plate.webp", "plate-lq.webp", "last.webp", f"{sid}.webm", f"{sid}.mp4", f"{sid}-idle.webm", f"{sid}-idle.mp4"])
+        assert sorted(p.name for p in d.iterdir()) == sorted(["plate.webp", "plate-lq.webp", "last.webp", f"{sid}.webm", f"{sid}.mp4", f"{sid}-idle.webm", f"{sid}-idle.mp4"]
+                                                             + [l["file"] for l in j["layers"]])   # its static overlay layers (the dome's re-carved medallions)
 
 
 def test_the_sources_are_processed_as_asked():
@@ -293,6 +294,10 @@ def test_the_dome_reads_the_sign_on_the_ring():
     assert min(((a[0] - b[0]) ** 2 + ((a[1] - b[1]) * H / W) ** 2) ** .5 for i, a in enumerate(pts) for b in pts[i + 1:]) > 2 * j["medal"] * .9   # one medallion each
     assert len(j["stars"]) == 3 and j["sky"]["y"] < j["opening"]["y"] + j["opening"]["r"] * W / H   # the sky line in the opening
     assert j["pin"] == "top" and 0 < j["ringTop"] < min(y for _, y in pts)                      # the dome pinned by its ring's painted top
+    assert j["layers"] == [{"id": "medals", "file": "medals.webp", "x": 0, "y": 0, "w": 1, "h": 1, "group": "plate"}]   # the re-carved medallions, the plate's frame
+    assert (CH / "room2" / "horo" / "medals.webp").stat().st_size < 40_000
+    assert set(j["carved"]) == {"gemini", "leo", "virgo", "capricorn", "aquarius", "pisces"} and all(j["signs"][s] == c[:2] for s, c in j["carved"].items())
+    assert max(y for _, y in pts) < j["ringLow"] < .65 and "j.ringLow != null ? j.ringLow" in h   # the scroll still opens below the whole ring
     css = (CH / "chamber.css").read_text(encoding="utf-8")
     assert ".x2-scroll .why span.wc { display: inline; padding: 0; border: 0;" in css               # the "why": small inked notes
 

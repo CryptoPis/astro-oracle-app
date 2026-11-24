@@ -33,7 +33,7 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
     for (const [s, n] of medal) { const p = j.signs && j.signs[s.toLowerCase()]; if (!p) { n.hidden = true; continue; }
       const c = S.at(p[0], p[1]); Object.assign(n.style, { left: c.x - R + "px", top: c.y - R + "px", width: R * 2 + "px", height: R * 2 + "px" }); }
     (j.stars || []).forEach((p, i) => { const c = S.at(p[0], p[1]), r = Math.max(15, R * .55); Object.assign(stars[i].style, { left: c.x - r + "px", top: c.y - r + "px", width: r * 2 + "px", height: r * 2 + "px" }); });
-    const low = Math.max(...Object.values(j.signs || {}).map((p) => p[1]), 0);   // the ring's lowest medallion: the scroll opens below it
+    const low = j.ringLow != null ? j.ringLow : Math.max(...Object.values(j.signs || {}).map((p) => p[1]), 0);   // the ring's lowest medallion (a moon, no sign): the scroll opens below it
     host.style.setProperty("--h2-top", (S.at(0, low).y + R + 8).toFixed(0) + "px");
     const sk = j.sky ? S.at(j.sky.x, j.sky.y) : { x: W / 2, y: 120 }, ow = j.opening ? S.wpx(j.opening.r * 1.75) : W * .6;
     Object.assign(skyLine.style, { left: Math.max(ow / 2 + 8, Math.min(W - ow / 2 - 8, sk.x)) + "px", top: sk.y + "px", width: ow + "px" });

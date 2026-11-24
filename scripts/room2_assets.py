@@ -1,6 +1,6 @@
 """Room v2 (the witch's tower room and the tarot ritual): layers, light, sound and video loops from the art references.
     %LOCALAPPDATA%\\astro-tools\\Scripts\\python -m scripts.room2_assets              # everything
-    %LOCALAPPDATA%\\astro-tools\\Scripts\\python -m scripts.room2_assets room3        # or: room3map, tarot, sphere, stations, <station>, audio
+    %LOCALAPPDATA%\\astro-tools\\Scripts\\python -m scripts.room2_assets room3        # or: room3map, tarot, sphere, stations, <station>, <station>map, horomedals, audio
 Build time only, in a separate tool environment (never an app dependency):
     python -m venv %LOCALAPPDATA%\\astro-tools && %LOCALAPPDATA%\\astro-tools\\Scripts\\pip install numpy pillow opencv-python-headless imageio-ffmpeg
 The originals stay outside the repository (../art-reference, override with ASTRO_ART). Outputs (static/chamber/room2/):
@@ -518,6 +518,18 @@ def sphere():
     print("sphere.json", j["size"])
 
 
+# the star dome's ring has 11 medallions that are no moon phase (6 painted signs + the 5 letter-like ones at its top) and
+# the full moon under taurus. Those 6 are re-carved as clean zodiac medallions on ONE static overlay (horo/medals.webp:
+# the plate's own 720 x 1280 frame, so it sits on the poster, the video and the held last frame alike; the camera never
+# moves): a dark carved stone disc, a thin bronze rim, the sign's glyph in gold relief lit from the opening, soft edges.
+# Read round the ring from aries the way taurus follows it: aries, taurus, gemini, (the moons), sagittarius, libra,
+# scorpio, cancer (painted), then leo, virgo, capricorn, aquarius, pisces over the top back to aries.
+# sign: (centre x, y, disc radius) in plate px, measured on plate.webp / last.webp (the cells' letters and moon covered)
+HORO_MEDALS = {"gemini": (176, 642, 20), "leo": (498, 430, 22), "virgo": (438, 402, 24),
+               "capricorn": (364, 390, 23), "aquarius": (288, 415, 27), "pisces": (232, 447, 28)}
+HORO_GLYPH = dict(gemini="\u264a", leo="\u264c", virgo="\u264d", capricorn="\u2651", aquarius="\u2652", pisces="\u2653")
+HORO_LIGHT = (372, 573)   # the opening's centre (the ring fitted through the painted signs): the ring's glow comes from it
+
 # Medea's other stations (Room v2), each set by hand over its loop's first frame (<name>/plate.webp, 0..1 units of the
 # frame): `hot` her tap areas (a tap: she whispers; a creature: its sound), `say` the zone of her whispers (never over her
 # face or hood), and the station's own places (the object the ritual happens on, the text zones)
@@ -543,17 +555,21 @@ STATIONS2 = {
     # the mirror's glass (arched at its top), her coloured silhouette inside it
     "aura": dict(hot={"woman": (.12, .24, .5, .95), "raven": (.74, 0, .92, .08)}, say=dict(x=.03, y=.06, w=.3),
                  glass=dict(x=.545, y=.15, w=.4, h=.665)),
-    # the stone zodiac ring round the opening (Firefly remake, 720 x 1280): 18 medallions; the 5 at its top are decorative
-    # letters (never a sign); of the 13 below, six are painted signs (aries, taurus, cancer, scorpio, libra, sagittarius)
-    # and seven moon phases: gemini, leo, virgo down the left, capricorn, aquarius, pisces along the bottom (the crescent
-    # beside sagittarius stays empty). Centres hand-set on the discs of plate.webp (= last.webp, no camera drift)
+    # the stone zodiac ring round the opening (Firefly remake, 720 x 1280): 18 medallions; six painted signs (aries, taurus,
+    # cancer, scorpio, libra, sagittarius), the 5 letter-like ones at the top and the full moon under taurus re-carved as
+    # gemini, leo, virgo, capricorn, aquarius, pisces (HORO_MEDALS, the medals.webp layer), six moon phases left along the
+    # bottom (never a sign). Painted centres hand-set on the discs of plate.webp (= last.webp, no camera drift)
     "horo": dict(hot={"woman": (.27, .65, .72, .99)}, say=dict(x=.69, y=.66, w=.29),   # her lines at the right windows, beside her
                  sky=dict(x=.521, y=.385), opening=dict(x=.521, y=.457, r=.222),       # the sky line on the Milky Way
                  stars=[(.425, .528), (.521, .538), (.617, .528)],                     # day, week, month: three stars low in the opening
-                 signs=dict(aries=(.2556, .3961), taurus=(.2292, .4508), gemini=(.2444, .5008), leo=(.2847, .5453),
-                            virgo=(.35, .5742), capricorn=(.4264, .5945), aquarius=(.5083, .6023), pisces=(.5875, .5969),
-                            sagittarius=(.7486, .5469), libra=(.7958, .4977), scorpio=(.8, .4383), cancer=(.7625, .3805)),
-                 medal=.04, pin="top", ringTop=.27),   # pin: the ring's top (its glowing rim, y 345 px) is never cut
+                 layers=[dict(id="medals", file="medals.webp", x=0, y=0, w=1, h=1, group="plate")],   # over the poster, the video and the held frame
+                 signs=dict(aries=(.2556, .3961), taurus=(.2292, .4508), sagittarius=(.7486, .5469), libra=(.7958, .4977),
+                            scorpio=(.8, .4383), cancer=(.7625, .3805),
+                            **{s: (r4(x / 720), r4(y / 1280)) for s, (x, y, _) in HORO_MEDALS.items()}),
+                 carved={s: (r4(x / 720), r4(y / 1280), r4(r / 720)) for s, (x, y, r) in HORO_MEDALS.items()},   # the re-carved discs (horo_media_check)
+                 medal=.04, pin="top", ringTop=.27,   # pin: the ring's top (its glowing rim, y 345 px) is never cut
+                 pinClear=48,                         # and the topmost sign medallion stays under the period moons (.t2-moons: --ch-top + 42 px)
+                 ringLow=.6023),                      # the ring's lowest medallion (a moon at the bottom): the reading's scroll opens below it
     # the armillary sphere (Medea from behind turning its rings, the raven on top): its rings' circle, the glowing heart
     # where the life path number is born, the personal year's place beside it, the slip with the birth date (on the stand)
     "num": dict(hot={"woman": (.2, .16, .48, .62), "raven": (.75, .06, .97, .18)}, say=dict(x=.02, y=.03, w=.27),
@@ -567,14 +583,64 @@ STATIONS2 = {
 }
 
 
+
+
+def horo_medals(out=None):
+    """horo/medals.webp: the six re-carved medallions on a transparent frame (see HORO_MEDALS)."""
+    from PIL import ImageDraw, ImageFont
+    W, H, K = 720, 1280, 4   # drawn 4x and averaged down: smooth edges at the plate's own scale
+    font = ImageFont.truetype(str(Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts" / "seguisym.ttf"), 480)
+    rng = np.random.default_rng(12)
+    rgba = np.zeros((H, W, 4), np.float32)
+    stone, gold, rimc = np.array([27, 43, 69], np.float32), np.array([86, 156, 214], np.float32), np.array([46, 80, 120], np.float32)   # BGR, between the dark poster and the lit ring
+    sstep = lambda a, b, v: np.clip((v - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((v - a) / (b - a), 0, 1))
+    for sign, (x, y, r) in HORO_MEDALS.items():
+        P = r + 5; n = 2 * P * K
+        yy, xx = (np.mgrid[0:n, 0:n].astype(np.float32) + .5) / K - P   # plate px from the disc's centre
+        d = np.hypot(xx, yy)
+        L = np.array([HORO_LIGHT[0] - x, HORO_LIGHT[1] - y], np.float32); L /= np.linalg.norm(L)
+        # the glyph (Segoe UI Symbol's monochrome outline), 66% of the disc's width, centred, its strokes thickened to the painted signs' weight
+        im = Image.new("L", (900, 900)); ImageDraw.Draw(im).text((450, 450), HORO_GLYPH[sign], font=font, fill=255, anchor="mm")
+        g = np.asarray(im, np.float32) / 255; ys, xs = np.nonzero(g > .04); g = g[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+        s = 1.32 * r * K / max(g.shape); g = cv2.resize(g, (max(1, round(g.shape[1] * s)), max(1, round(g.shape[0] * s))), interpolation=cv2.INTER_AREA)
+        m = np.zeros((n, n), np.float32); oy, ox = (n - g.shape[0]) // 2, (n - g.shape[1]) // 2; m[oy:oy + g.shape[0], ox:ox + g.shape[1]] = g
+        m = cv2.GaussianBlur(cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * K + 1, 2 * K + 1))), (0, 0), .35 * K)
+        rim = sstep(r - 3.4, r - 2.4, d) * (1 - sstep(r - 1.2, r - .2, d))   # a thin raised rim just inside the edge
+        hgt = cv2.GaussianBlur(m * 1.0 + rim * .8, (0, 0), .9 * K)            # the relief's height: the glyph and the rim stand up
+        gy, gx = np.gradient(hgt * K * 3.2)
+        lit = -(gx * L[0] + gy * L[1])                                        # a face turned to the opening catches its glow
+        bowl = .78 + .22 * (1 - np.clip(d / r, 0, 1) ** 2) + .16 * (xx * L[0] + yy * L[1]) / r   # a shallow carved dish, lighter toward the light
+        grain = cv2.GaussianBlur(rng.normal(0, 1, (n, n)).astype(np.float32), (0, 0), .7 * K) * 9 + cv2.GaussianBlur(rng.normal(0, 1, (n, n)).astype(np.float32), (0, 0), 3 * K) * 26
+        col = stone[None, None] * bowl[..., None] + grain[..., None] * .5
+        col = col * (1 - rim[..., None]) + rimc * (1 + .5 * lit[..., None]) * rim[..., None]
+        shadow = cv2.GaussianBlur(np.roll(m, (round(-L[1] * 1.2 * K), round(-L[0] * 1.2 * K)), (0, 1)), (0, 0), 1.0 * K)   # its shadow falls away from the light
+        col *= (1 - .45 * shadow * (1 - m))[..., None]
+        gm = np.clip(m * 1.15, 0, 1)[..., None]
+        col = col * (1 - gm) + gold * np.clip(.82 + .9 * lit[..., None], .45, 1.5) * gm
+        col = np.clip(col, 0, 255)
+        a = .95 * (1 - sstep(r - .6, r + 1.8, d))                            # a soft edge: the cell's frame and the ring's glow stay the video's
+        pre = cv2.resize(np.dstack([col * a[..., None], a]), (2 * P, 2 * P), interpolation=cv2.INTER_AREA)
+        rgba[y - P:y + P, x - P:x + P] = pre
+    al = rgba[..., 3:]
+    bgr = np.where(al > 1e-4, rgba[..., :3] / np.maximum(al, 1e-4), 0)
+    img = np.dstack([bgr[..., ::-1], al * 255]).round().clip(0, 255).astype(np.uint8)
+    f = out or OUT / "horo" / "medals.webp"
+    Image.fromarray(img, "RGBA").save(f, "WEBP", quality=92, alpha_quality=100, method=6)
+    print(f.name, f.stat().st_size, "bytes")
+    return f
+
+
 def station(name, encode=True):
     """<name>/ video + poster (scene_video) and <name>.json: its tap areas, the zone of her lines, its own places.
     encode=False: only the json again (the video's facts kept from the last one)."""
     f = OUT / f"{name}.json"
-    vid = scene_video(name) if encode else json.loads(f.read_text(encoding="utf-8"))["video"]
+    old = {} if encode else json.loads(f.read_text(encoding="utf-8"))
+    vid = scene_video(name) if encode else old["video"]   # (its idle tail too)
     d = dict(STATIONS2[name])
     hot = [dict(id=k, x=b[0], y=b[1], w=r4(b[2] - b[0]), h=r4(b[3] - b[1]), station=None) for k, b in d.pop("hot").items()]
-    j = dict(size=[vid["w"], vid["h"]], plate="plate.webp", lq="plate-lq.webp", video=vid, layers=[], hotspots=hot, flames=[], **d)
+    j = dict(size=[vid["w"], vid["h"]], plate="plate.webp", lq="plate-lq.webp", video=vid, layers=d.pop("layers", []), hotspots=hot, flames=[], **d)
+    if "life" in old:
+        j["life"] = old["life"]   # the held frame's life (life_data) stays when only the json is written again
     f.write_text(json.dumps(j, separators=(",", ":")), encoding="utf-8")
     print(f"{name}.json", j["size"], vid["loop"])
 
@@ -593,7 +659,7 @@ def main():
         elif w.endswith("map") and w[:-3] in STATIONS2:
             station(w[:-3], encode=False)
         else:
-            {"room3": room3, "room3map": lambda: room_map(name="room3"), "tarot": tarot, "sphere": sphere, "stations": stations, "audio": audio, "endframes": endframes, "life": life, "lifesheets": life_sheets}[w]()
+            {"room3": room3, "room3map": lambda: room_map(name="room3"), "tarot": tarot, "sphere": sphere, "stations": stations, "audio": audio, "endframes": endframes, "life": life, "lifesheets": life_sheets, "horomedals": horo_medals}[w]()
 
 
 if __name__ == "__main__":
