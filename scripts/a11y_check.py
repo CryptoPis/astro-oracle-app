@@ -32,12 +32,21 @@ INTERACTIVE = """() => {
     const lab = el.closest("label"); if (lab) { const lr = lab.getBoundingClientRect(); w = Math.max(w, lr.width); h = Math.max(h, lr.height); }
     { const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!t || !el.contains(t)) continue; }   // covered by something else: not tappable now
     // an invisible hit area (a pseudo-element around a small control) counts: how far the control is hit around its centre
-    const cx = r.left + r.width / 2, cy = r.top + r.height / 2, hit = (x, y) => { const t = document.elementFromPoint(x, y); return !!t && el.contains(t); };
+    // the dome's signs and stars: their 44 px squares overlap (33-41 px apart); a touch goes to the nearest centre among the squares it lies in (horo2.js)
+    const RING = '.h2-medal, .h2-star', ring = el.matches(RING);
+    const ringAt = (x, y) => { let best = null, bd = Infinity;
+      for (const b of document.querySelectorAll(RING)) { if (b.hidden || getComputedStyle(b).pointerEvents === 'none') continue; const q = b.getBoundingClientRect(), bx = q.left + q.width / 2, by = q.top + q.height / 2;
+        if (!q.width || Math.abs(x - bx) > Math.max(22, q.width / 2) || Math.abs(y - by) > Math.max(22, q.height / 2)) continue; const d = Math.hypot(x - bx, y - by); if (d < bd) { bd = d; best = b; } }
+      return best; };
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2, hit = (x, y) => { const t = document.elementFromPoint(x, y); if (!t) return false; if (ring && t.closest(RING)) return ringAt(x, y) === el; return el.contains(t); };
+    let lim = 44;   // a ring target: at least 0.9 x the distance to its nearest neighbour (half the way to it on each side), at most 44
+    if (ring) for (const b of document.querySelectorAll(RING)) { if (b === el || b.hidden || getComputedStyle(b).pointerEvents === 'none') continue; const q = b.getBoundingClientRect(); if (!q.width) continue;
+      lim = Math.min(lim, Math.floor(0.9 * Math.hypot(q.left + q.width / 2 - cx, q.top + q.height / 2 - cy))); }
     const reach = (dx, dy) => { let n = 0; for (let k = 1; k <= 30; k++) { if (hit(cx + dx * k, cy + dy * k)) n = k; else break; } return n; };
     if (w < 44) w = Math.max(w, reach(-1, 0) + reach(1, 0) + 1);
     if (h < 44) h = Math.max(h, reach(0, -1) + reach(0, 1) + 1);
     out.push({ tag: el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + [...el.classList].slice(0, 2).map((c) => "." + c).join(""),
-               w: Math.round(w), h: Math.round(h), name: name(el).slice(0, 30) });
+               w: Math.round(w), h: Math.round(h), lim, name: name(el).slice(0, 30) });
   }
   return out;
 }"""
@@ -48,13 +57,13 @@ ENDLESS = """() => document.getAnimations().filter((a) => a.playState === "runni
 
 def audit(page, name, fails, min_size=44):
     items = page.evaluate(INTERACTIVE)
-    # the twelve signs of the dome (a ring: neighbours' hit areas would overlap) and the card choices are 40-41 px: accepted
-    ring = ("h2-medal", "t2-choice")
-    small = [i for i in items if (i["w"] < min_size or i["h"] < min_size) and not (any(c in i["tag"] for c in ring) and min(i["w"], i["h"]) >= 40)]
+    # the dome's twelve signs and three stars are painted 33-41 px apart: their 44 px squares overlap and a touch goes to the
+    # nearest centre, so each must reach at least 0.9 x the distance to its nearest neighbour (lim, <= 44) on both axes
+    small = [i for i in items if (i["w"] < min(min_size, i["lim"]) or i["h"] < min(min_size, i["lim"]))]
     nameless = [i for i in items if not i["name"] and not i["tag"].startswith(("input", "textarea"))]
     print(f"{name}: {len(items)} interactive, {len(small)} under {min_size}px, {len(nameless)} without a name", flush=True)
     for i in small:
-        print(f"    small  {i['tag']} {i['w']}x{i['h']} “{i['name']}”", flush=True)
+        print(f"    small  {i['tag']} {i['w']}x{i['h']} (needs {min(min_size, i['lim'])}) “{i['name']}”", flush=True)
         fails.append(f"{name}: {i['tag']} is {i['w']}x{i['h']}")
     for i in nameless:
         print(f"    nameless {i['tag']} {i['w']}x{i['h']}", flush=True)

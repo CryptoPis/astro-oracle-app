@@ -628,12 +628,12 @@ html[data-tgback] .t2-back { display: none; }   /* inside Telegram: its header's
 .a2-c.out::before { content: ""; position: absolute; left: 50%; top: -9px; width: 6px; height: 9px; margin-left: -3px; border-radius: 50%; background: radial-gradient(rgba(120,110,100,.6), rgba(120,110,100,0) 70%);
   animation: a2-smoke 1.6s var(--ease) forwards; }
 @keyframes a2-smoke { from { opacity: 1; transform: translate3d(0, 0, 0) scale(.6); } to { opacity: 0; transform: translate3d(2px, -12px, 0) scale(1.6); } }
-.a2-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin: 0 0 4px; }
-.a2-chip { padding: 3px 0; border: 0; background: none; font: italic 500 .9rem/1.25 var(--oracle); color: #5a3614; text-align: center;
+.a2-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 14px; margin: -10px 0 -6px; }   /* the chips' 44 px rows (below): the block keeps its place */
+.a2-chip { min-height: 44px; padding: 9px 0; border: 0; background: none; font: italic 500 .9rem/1.25 var(--oracle); color: #5a3614; text-align: center;
   text-decoration: underline; text-decoration-color: rgba(90,54,20,.35); text-underline-offset: 3px; -webkit-tap-highlight-color: transparent; }
 .a2-line { display: flex; align-items: flex-end; gap: 6px; border-top: 1px solid rgba(90,54,20,.3); padding-top: 6px; }
-.a2-q { flex: 1; min-height: 28px; max-height: 96px; font-size: 1.02rem; }
-.a2-quill { flex: none; width: 34px; height: 34px; padding: 6px; border: 0; background: none; color: #6a4416; -webkit-tap-highlight-color: transparent; }
+.a2-q { flex: 1; min-height: 44px; max-height: 112px; padding: 0 0 16px; margin-bottom: -16px; font-size: 1.02rem; }   /* a 44 px field: the extra height an invisible margin under the line */
+.a2-quill { position: relative; flex: none; width: 34px; height: 34px; padding: 6px; border: 0; background: none; color: #6a4416; -webkit-tap-highlight-color: transparent; }
 .a2-quill svg { display: block; width: 100%; height: 100%; }
 .a2-quill:focus-visible, .a2-chip:focus-visible { outline: 2px solid #8a5c10; outline-offset: 2px; }
 .a2-panel { opacity: 0; pointer-events: none; transition: opacity 700ms var(--ease);
@@ -649,7 +649,7 @@ html[data-tgback] .t2-back { display: none; }   /* inside Telegram: its header's
 .d2-page { padding: 12px 16px 12px 38px; }
 .d2-q { min-height: 96px; max-height: 30vh; font-size: 1.02rem; line-height: 1.38; }
 .d2-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 64px 0 0; border-top: 1px solid rgba(90,54,20,.28); }
-.d2-keep { position: relative; padding: 4px 0 4px 24px; border: 0; background: none; font: italic 600 .9rem/1.2 var(--oracle); color: #5a3614; text-align: left; -webkit-tap-highlight-color: transparent; }
+.d2-keep { position: relative; padding: 13px 0 13px 24px; margin: -9px 0; border: 0; background: none; font: italic 600 .9rem/1.2 var(--oracle); color: #5a3614; text-align: left; -webkit-tap-highlight-color: transparent; }
 .d2-keep::before { content: ""; position: absolute; left: 2px; top: 50%; width: 13px; height: 13px; margin-top: -7px; border: 1.3px solid #6a4416; border-radius: 2px; transform: rotate(-3deg); }
 .d2-keep.on::after { content: ""; position: absolute; left: 6px; top: 50%; width: 5px; height: 10px; margin-top: -9px; border: solid #3a2208; border-width: 0 2px 2px 0; transform: rotate(40deg); }
 .d2-keep:focus-visible { outline: 2px solid #8a5c10; outline-offset: 2px; }
@@ -888,9 +888,10 @@ button.x2-buy:focus-visible { outline: 2px solid var(--gold); outline-offset: 2p
 .x2:focus, .t2:focus, .s2:focus, .x2-need:focus { outline: 0; }
 .ch-roombtn:focus-visible, .x2-price:focus-visible, .s2-keep:focus-visible, .d2-ribbon:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 /* more small controls: the card choices (3 px short), the question quill, the twelve signs and the three periods of the dome */
-.t2-choice::before, .t2-qbtn::before, .h2-medal::before, .h2-star::before {
+.t2-choice::before, .t2-qbtn::before, .h2-medal::before, .h2-star::before, .a2-quill::before {
   content: ""; position: absolute; left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2));
   top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); }
+.t2-choice::before { top: -8px; bottom: -8px; }   /* the choices lie on the tilted table: their height shrinks on screen, the hit area is grown in the plane */
 .lv-last { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; pointer-events: none; }   /* the video's held last frame: shown at once, never faded */
 .lv-last.on { opacity: 1; }
 /* the held frame's life (living.js lifeBuild): transform and opacity only; never a tap target; paused when hidden */

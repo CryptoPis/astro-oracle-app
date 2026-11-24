@@ -76,11 +76,15 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
     acts.set(b, { wasLong, run: () => { if (S.state === "wait") return; B.haptic.tap(); period = b.dataset.p; syncStars(); read(); } }); });
   for (const [s, b] of medal) { const wasLong = longPress(b, () => `${B.g(s)} ${B.sname(s)}`);
     acts.set(b, { wasLong, run: () => { if (S.state === "wait") return; if (S.state === "reading") S.closeScroll(); B.haptic.tap(); choose(s); } }); }
+  /* every target's hit area is a 44 px square (::before) around its centre; on the ring they overlap (the signs are
+     33-41 px apart), so a touch goes to the nearest centre among the squares it lies in: no dead zone, no theft */
   function nearest(x, y, own) {
     let best = own, bd = Infinity;
     for (const b of acts.keys()) {
-      if (b.hidden) continue; const r = b.getBoundingClientRect(), rad = r.width / 2, d = Math.hypot(x - (r.x + rad), y - (r.y + rad));
-      if (d <= rad * 1.15 && d / rad < bd) { bd = d / rad; best = b; }
+      if (b.hidden || getComputedStyle(b).pointerEvents === "none") continue;
+      const r = b.getBoundingClientRect(), cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+      if (Math.abs(x - cx) > Math.max(22, r.width / 2) || Math.abs(y - cy) > Math.max(22, r.height / 2)) continue;
+      const d = Math.hypot(x - cx, y - cy); if (d < bd) { bd = d; best = b; }
     }
     return best;
   }
