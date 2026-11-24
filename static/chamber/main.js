@@ -150,7 +150,7 @@ export async function start(B) {
   /* the tour (tour.js) lives in the room only, and shows itself only when nothing else is over the room */
   const canTour = () => state.room && !state.tarot && !state.sphere && !state.scene && !state.panel && !state.stage && !state.compass && !state.intro && !B.S.sheetOpen && !B.S.onboarding;
   const roomP = Promise.all([load("room2"), load("living"), load("tour")])
-    .then(([RV, L, TR]) => RV.createRoom2({ root, B, T, V, L, TR, life: lifeLevel(), conn, onPick: pickFromRoom, onWarm: (id) => { warmCtl.abort(); warmScene(id, true); }, onCool: (id) => { if (!busyPick(id)) warmScene(id, false); }, onDown: (id) => sound.play(OPEN_FX[id] || "pick"), onMenu: () => openCompass(), sound, canTour }))
+    .then(([RV, L, TR]) => RV.createRoom2({ root, B, T, V, L, TR, life: lifeLevel(), conn, onPick: pickFromRoom, onWarm: (id) => { warmCtl.abort(); warmScene(id, true); }, onPrep: prepScene, onCool: (id) => { if (!busyPick(id)) warmScene(id, false); }, onDown: (id) => sound.play(OPEN_FX[id] || "pick"), onMenu: () => openCompass(), sound, canTour }))
     .catch((e) => { console.warn("room view", e); return null; });
   let rview = null;
 
@@ -191,7 +191,11 @@ export async function start(B) {
   /* the finger is down on a station's object in the Room: its video starts downloading (living.warm); not completed: it goes */
   const sceneOf = (id) => (id === "tarot" ? tarot2 : id === "sphere" ? sphere2 : scenes[id]);
   const busyPick = (id) => state.tarot && id === "tarot" || state.sphere && id === "sphere" || state.scene === id;
-  function warmScene(id, on) { const s = sceneOf(id); if (s && s.living) s.living[on ? "warm" : "cool"](); }
+  const makeScene = (id) => (id === "tarot" ? tarotScene() : id === "sphere" ? sphereScene() : SCENE2[id] ? stationScene(id) : null);
+  /* the finger on an object: its scene is made now if the room's idle did not (its json and poster), its video starts downloading */
+  function warmScene(id, on) { const s = sceneOf(id); if (s && s.living) s.living[on ? "warm" : "cool"](); else if (on) { const p = makeScene(id); if (p) p.catch(() => {}); } }
+  /* the tap: the scene is laid out now, unseen, while the room glows and before the walk moves (show() mid-walk was the stutter) */
+  function prepScene(id) { const p = makeScene(id); if (p) p.then((s) => s && s.prime && s.prime()).catch(() => {}); }
   function pickFromRoom(id) {
     sound.setScene(id);   // her room's own bed fades in as the walk begins, not when her scene has shown
     if (id === "tarot") return openTarot();   // the Room stays under her scene until it has faded in
@@ -257,7 +261,12 @@ export async function start(B) {
   /* ── Medea's other stations (station2.js + one module each): the same way as the ball. Each is made while the Room
      idles, one after another after hers (only its json and poster come then: its video on its first show); a tap on the
      object in the Room walks in and crossfades straight into it, the list of practices opens it too; Back walks out ── */
-  if (rview) rview.ready.then((ok) => { if (ok) Object.keys(SCENE2).forEach((id, i) => setTimeout(() => stationScene(id).catch(() => { delete sceneP[id]; }), 4400 + i * 900)); });
+  /* not all of them: only the stations most likely next (what is new today, the last one opened; two at most) are made
+     while the room idles, when the browser is idle, at low priority: ~250 KB, not every poster (~1.3 MB). Any other is
+     made when the finger touches its object (onWarm) or on the tap (onPrep), the ~700 ms before her scene is due */
+  function likely() { const m = newMap(), last = B.store.get("astro.lastStation");
+    return [...new Set([...(SCENE2[last] ? [last] : []), ...Object.keys(m).filter((k) => m[k] && SCENE2[k])])].slice(0, 2); }
+  if (rview) rview.ready.then((ok) => { if (ok) likely().forEach((id, i) => setTimeout(() => idle(() => stationScene(id).catch(() => { delete sceneP[id]; }), { timeout: 3000 }), 4400 + i * 900)); });
   function stationScene(id) {
     if (!sceneP[id]) sceneP[id] = Promise.all([load(SCENE2[id]), load("living"), load("station2")])
       .then(([M, L, St]) => (scenes[id] = M.create({ root, B, T, V, L, St, life: lifeLevel(), conn, sound, onClose: () => closeScene() })));
@@ -268,6 +277,7 @@ export async function start(B) {
     state.scene = id; closeCompass(); if (B.S.sheetOpen && B.Sheet) B.Sheet.close();
     if (state.panel) await closeAll();
     if (["horo", "moon"].includes(id)) B.store.set("astro.chSeen." + id, B.todayKey());
+    B.store.set("astro.lastStation", id);   // made first while the room idles next time
     syncBack();
     try { const s = await stationScene(id); if (state.scene === id) await s.show(); }
     catch (e) { console.warn("station scene", id, e); if (state.scene === id) state.scene = null; if (rview) showRoom(); syncBack(); return false; }

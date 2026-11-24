@@ -136,8 +136,11 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
   }).catch((e) => { console.warn("living painting", name, e); return false; });
 
   /* ── layout: cover the host (contain when cover would hide over a fifth: desktop, landscape), a little extra for the parallax ── */
-  function layout() {
+  let lkey = "";   // what the last layout was for: the same again (a show after the tap's prime) costs nothing
+  function layout(force) {
     const W = root.clientWidth, H = root.clientHeight; if (!W || !H) return;
+    const vv = window.visualViewport, k = [W, H, IW, IH, J ? 1 : 0, root.dataset.life, Math.round(safeTop()), vv ? Math.round(vv.offsetTop) : 0].join();
+    if (k === lkey && force !== true) return; lkey = k;
     let s = Math.max(W / IW, H / IH);
     if (1 - W / (IW * s) > .22 || 1 - H / (IH * s) > .22) s = Math.min(W / IW, H / IH);
     s *= 1.03;   // the margin the tilt moves in
@@ -252,8 +255,18 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     const m = document.createElement("source"); m.src = url(`${dir}${n}.mp4`); m.type = "video/mp4";
     v.append(w, m); return v;
   }
+  /* held: a station's video waits, downloaded but not played, until its scene has faded in over the room (go()):
+     its first decoded frames never compete with the walk in or the fade; the poster is that first frame, so the
+     wait is never seen */
+  let held = false;
+  function go() {
+    held = false; const v = base; if (!v || !running) return;
+    if (v.readyState >= 3) playVideos(true);
+    else v.addEventListener("canplay", () => { if (base === v && running && !held) playVideos(true); }, { once: true });   // only when it can play on
+  }
   function playVideos(on) {
     if (!base || base.ended) return;
+    if (on && held) return;
     if (on) { yielded = false; const p = base.play(); if (p && p.catch) p.catch(() => {}); }
     else { base.pause(); for (const o of paintings) if (o !== me) o.resume(); }
   }
@@ -291,22 +304,43 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
   }
 
   /* ── the dolly ── */
-  let dol = { p: 0, x: .5, y: .5, v: 1 };
+  let dol = { p: 0, x: .5, y: .5, v: 1 }, walk = [];
   function dolly(x, y, dir, ms = 1050, veil = 1) {   // veil: how dark the end of the walk goes (0: none, the next scene crossfades over it)
     dol.x = x; dol.y = y; dol.v = veil;
     if (B.reduced || life === "static") ms = Math.min(ms, 260);
     const from = dol.p, to = dir > 0 ? 1 : 0, t1 = performance.now();
+    const at = (k) => from + (to - from) * (dir > 0 ? k * k * k * (k * (6 * k - 15) + 10) : ease(k));
+    compositorWalk(at, ms);
     return new Promise((res) => {
-      const step = () => { const k = Math.min(1, (performance.now() - t1) / ms); dol.p = from + (to - from) * (dir > 0 ? k * k * k * (k * (6 * k - 15) + 10) : ease(k));
-        if (!running) frame(performance.now()); if (k < 1) requestAnimationFrame(step); else res(); };
+      const step = () => { const k = Math.min(1, (performance.now() - t1) / ms); dol.p = at(k);
+        if (!running) frame(performance.now()); if (k < 1) requestAnimationFrame(step); else { frame(performance.now()); walk.forEach((a) => a.cancel()); walk = []; res(); } };
       requestAnimationFrame(step);
     });
   }
-  function place(node, g, ox, oy, px, py) {
-    const p = dol.p, k = 1 + (dolk[g] - 1) * p * p * 1.6 + p * .6;
+  /* the walk runs on the compositor: the same transforms and fades frame() writes, sampled into Web Animations (they
+     win over the inline styles while they run), so a busy main thread (a station being laid out, a video starting)
+     never stalls the zoom. frame() takes over again, at the same place, when it ends */
+  function compositorWalk(at, ms) {
+    walk.forEach((a) => a.cancel()); walk = [];
+    if (!box.W || !root.animate) return;
+    const N = 24, ox = dol.x * box.aw, oy = dol.y * box.ah, A = J && J.video ? vA : box.aw * .012, ky = J && J.video ? 0 : .6;
+    const ps = Array.from({ length: N + 1 }, (_, i) => at(i / N));
+    const anim = (node, frames) => { try { walk.push(node.animate(frames, { duration: ms, fill: "forwards", easing: "linear" })); } catch {} };
+    const nodes = [...["plate", ...GROUPS].filter((g) => g === "plate" || groups[g].childElementCount).map((g) => [groups[g], g, -tx * A * par[g], -ty * A * par[g] * ky]),
+      [cv, fxg, fxg === "plate" ? -tx * A * par.plate : 0, fxg === "plate" ? -ty * A * par.plate * ky : 0]];
+    for (const [node, g, px, py] of nodes) { node.style.transformOrigin = `${ox}px ${oy}px`; anim(node, ps.map((p) => ({ transform: dollyAt(p, g, ox, oy, px, py) }))); }
+    if (vig) { anim(vig, ps.map((p) => ({ opacity: 1 - p }))); anim(ext, ps.map((p) => ({ opacity: 1 - p }))); }
+    if (groups.fg.childElementCount) anim(groups.fg, ps.map((p) => ({ opacity: 1 - Math.min(1, p * 1.6) })));
+    anim(veil, ps.map((p) => ({ opacity: dol.v * Math.max(0, (p - .55) / .45) })));
+  }
+  function dollyAt(p, g, ox, oy, px, py) {
+    const k = 1 + (dolk[g] - 1) * p * p * 1.6 + p * .6;
     const cx = (box.W / 2 - box.ax - ox) * p * .9, cy = (box.H / 2 - box.ay - oy) * p * .9;
+    return `translate3d(${(px + cx).toFixed(2)}px, ${(py + cy).toFixed(2)}px, 0) scale(${k.toFixed(4)})`;
+  }
+  function place(node, g, ox, oy, px, py) {
     node.style.transformOrigin = `${ox}px ${oy}px`;
-    node.style.transform = `translate3d(${(px + cx).toFixed(2)}px, ${(py + cy).toFixed(2)}px, 0) scale(${k.toFixed(4)})`;
+    node.style.transform = dollyAt(dol.p, g, ox, oy, px, py);
   }
 
   /* ── the frame ── */
@@ -361,7 +395,10 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
   try { if (B.tg && B.tg.onEvent) { B.tg.onEvent("deactivated", () => run(false)); B.tg.onEvent("activated", onVis); } } catch {}
 
   return {
-    el: root, ready, layout, setLife, dolly, imgs, groups, safeTop,
+    el: root, ready, layout: () => layout(true), setLife, dolly, imgs, groups, safeTop, go,
+    /* a lazy station, the tap in the room (its host shown but unseen): laid out now and its video downloading, while the
+       room only glows; its show() then has nothing heavy left to do during the walk */
+    prime() { if (lazy && !shown) { if (!warmed) { warmed = true; baseVideo(wantVideo()); } layout(); } },
     get json() { return J; }, get box() { return box; }, get life() { return life; }, get flames() { return flames; },
     get dollied() { return dol.p > .5; }, get video() { return base; }, get ended() { return done; },
     onDraw(f) { draws.push(f); }, onTick(f) { ticks.push(f); },
@@ -373,7 +410,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
       if (!hit) return J.hotspots.find((h) => x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) || null;   // boxes (a video scene)
       const i = hit.a[Math.floor(y * hit.h) * hit.w + Math.floor(x * hit.w)] - 1; return i >= 0 ? J.hotspots[i] || null : null;
     },
-    show() { visible = true; if (lazy && !shown) { shown = true; warmed = false; done = false; for (const o of paintings) if (o !== me) o.yield();   // one decoder: the room's tail waits for the station's video
+    show() { visible = true; if (lazy && !shown) { shown = true; warmed = false; done = false; held = true; for (const o of paintings) if (o !== me) o.yield();   // one decoder: the room's tail waits for the station's video
  last.classList.remove("on"); lifeSync(); baseVideo(wantVideo()); } else if (!lazy && done) baseVideo(wantVideo()); layout(); run(true); },
     /* a station's video goes (its intro plays once again on the next show); the room's, if its intro is not over, jumps
        to the held last frame: coming back it is never replayed */

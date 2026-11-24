@@ -20,7 +20,7 @@ const NAME = (h) => (h.station ? "st_" + h.station : "obj_" + h.id);
 const HOLD_MS = 520;
 const SCENES = new Set(["tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura", "horo", "num", "chart"]);   // Medea's own scenes: the walk crossfades straight into them
 
-export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, sound, canTour = () => true, onWarm = () => {}, onCool = () => {}, onDown = () => {} }) {
+export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, sound, canTour = () => true, onWarm = () => {}, onCool = () => {}, onDown = () => {}, onPrep = () => {} }) {
   const el = B.el;
   const rv = el("div", "r2"); rv.id = "chRoom"; rv.hidden = true;
   root.querySelector(".ch-stage").after(rv);
@@ -114,7 +114,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     pick(h);
   }
   async function pick(h) {
-    busy = true; last = h; B.haptic.tap(); rim(h, true); if (sound) sound.play("whoosh"); if (tour) { tour.opened(h.station); tour.stop(); }
+    busy = true; last = h; onPrep(h.station); B.haptic.tap(); rim(h, true); if (sound) sound.play("whoosh"); if (tour) { tour.opened(h.station); tour.stop(); }
     await new Promise((r) => setTimeout(r, B.reduced ? 0 : 220));
     if (SCENES.has(h.station)) return into(h);
     await lv.dolly(h.x + h.w / 2, h.y + h.h / 2, 1);

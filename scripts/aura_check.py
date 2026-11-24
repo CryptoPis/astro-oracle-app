@@ -36,6 +36,7 @@ def aura_calls(page):
 
 def open_camera(page):
     page.wait_for_function("window.__chamber && document.getElementById('splash').hidden && window.__chamber.state.room", timeout=30000)
+    page.evaluate("window.__chamber.stationScene('aura')")   # made on demand (only the likely stations are made while the room idles)
     page.wait_for_function("window.__chamber.scenes.aura && window.__chamber.scenes.aura.living.json", timeout=30000)
     page.evaluate("window.__chamber.roomView.tap('aura')")
     page.wait_for_function("window.__chamber.scenes.aura.state === 'face'", timeout=20000)
@@ -68,6 +69,7 @@ def f_absent(page, reqs, sizes):
     page.wait_for_function("window.__chamber && document.getElementById('splash').hidden && window.__chamber.state.room", timeout=30000)
     if any("vendor/liveness" in u for u in reqs):
         fails.append("the library was requested before the aura station")
+    page.evaluate("window.__chamber.stationScene('aura')")   # made on demand (only the likely stations are made while the room idles)
     page.wait_for_function("window.__chamber.scenes.aura && window.__chamber.scenes.aura.living.json", timeout=30000)
     page.evaluate("window.__chamber.roomView.tap('aura')")
     page.wait_for_function("window.__chamber.scenes.aura.state === 'face'", timeout=20000)

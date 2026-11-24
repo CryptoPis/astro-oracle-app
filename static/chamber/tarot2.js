@@ -42,7 +42,8 @@ export function createTarot2({ root, B, T, V, L, St, life, conn, sound, onClose 
   const purse = St.needCoins({ B, T, host: t2, play }), tag = St.priceTag({ B, T, host: t2, onShort: (d) => purse.open(d) });
   const item = () => (spread === "daily" ? "tarot_daily" : "tarot_" + spread);
   const spent = (c) => { const n = c && c.charged; if (!(n > 0)) return null; const g = el("span", "t2-spent", `−${n}`); g.setAttribute("aria-label", T("x2_coinsAria", { n: -n })); return g; };
-  const lv = L.createLiving({ B, V, name: "tarot", life, host: t2, conn, camera: false, lazy: true });   // no veils: the video lives; no drift: the cards lie still on its table; made while the room idles: its poster only, the video on the first show
+  const lv = L.createLiving({ B, V, name: "tarot", life, host: t2, conn, camera: false, lazy: true });
+  const pre = St.primer(t2, lv, () => place());   // the tap in the room: laid out unseen before the walk moves   // no veils: the video lives; no drift: the cards lie still on its table; made while the room idles: its poster only, the video on the first show
   const touch = el("div", "t2-touch"), stage = el("div", "t2-stage"), persp = el("div", "t2-persp"), plane = el("div", "t2-plane");
   const say = el("p", "t2-say"), back = el("button", "t2-back"), scroll = el("section", "t2-scroll"), parch = el("div", "t2-ask");
   back.type = "button"; back.innerHTML = ICON.back; say.setAttribute("aria-live", "polite");
@@ -413,12 +414,13 @@ export function createTarot2({ root, B, T, V, L, St, life, conn, sound, onClose 
   let giveBack = null;
   return {
     el: t2, ready: lv.ready, setTexts, living: lv,
-    get state() { return state; }, get open() { return !t2.hidden; }, get hint() { return hintOn && hintOn.k; }, get cur() { return cur; },
+    get state() { return state; }, get open() { return !t2.hidden && !pre.on; }, prime: () => pre.prime(), get hint() { return hintOn && hintOn.k; }, get cur() { return cur; },
     async show() {
-      if (!t2.hidden) return; t2.hidden = false; lv.show(); await lv.ready; place();
+      if (!t2.hidden && !pre.take()) return; t2.hidden = false; lv.show(); await lv.ready; place();
       if (sound && sound.setScene) sound.setScene("tarot");
       if (state === "off") { reset(); speak("t2_hello"); setTimeout(() => { if (state === "choose") speak("t2_choose"); }, 2800); }
       await new Promise((r) => requestAnimationFrame(() => { t2.classList.add("on"); setTimeout(r, B.reduced ? 0 : 440); }));   // in, over the room
+      lv.go();   // her video only now, once it can play on
       { const prev = document.activeElement; t2.tabIndex = -1; try { t2.focus({ preventScroll: true }); } catch {}   // focus goes in, and back out on hide
         giveBack = () => { if (prev && prev !== document.body && prev.isConnected) { try { prev.focus({ preventScroll: true }); } catch {} } giveBack = null; }; }
       hintLater();
@@ -426,7 +428,7 @@ export function createTarot2({ root, B, T, V, L, St, life, conn, sound, onClose 
     /* Back: the scroll first; false = nothing left to close here */
     back() { return purse.close() || closeScroll(); },
     async hide() {
-      if (t2.hidden) return; t2.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
+      if (t2.hidden) return; pre.take(); t2.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
       if (holdAt) holdEnd(false); scroll.classList.remove("on"); purse.close(); hideTip(); hideHint();
       await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); t2.hidden = true; lv.hide();
       if (giveBack) giveBack();

@@ -182,8 +182,11 @@ def run(make, base, net):
     load["requests_at_ready"] = len(got)
     load["js_css_at_ready"] = sorted(u for r, u in url.items() if r in got and u.endswith((".js", ".css")))
     load["top_at_ready_kb"] = {k: round(v / 1024) for k, v in sorted(per.items(), key=lambda x: -x[1])[:8]}
-    # the room idles: tarot (1.8 s), sphere (3.4 s), the 9 others (4.4 s + 0.9 s each) are made; their posters come
+    # the room idles: tarot (1.8 s), sphere (3.4 s) and the two likeliest others are made; here every station is made
+    # too (as a finger on each would), so the per-station numbers below are for a station whose poster is there
     t_idle = time.time()
+    page.wait_for_function("window.__chamber && window.__chamber.state.room", timeout=60000)
+    page.evaluate("Object.keys(window.__chamber.SCENE2).forEach((k) => window.__chamber.stationScene(k))")
     page.wait_for_function("""(() => { const C = window.__chamber; return C.tarot2 && C.sphere2 && Object.keys(C.SCENE2).every((k) => C.scenes[k])
       && [...document.querySelectorAll('img.lv-plate')].every((i) => i.complete); })()""", timeout=240000, polling=250)
     load["idle_s"] = round(time.time() - t_idle, 1)

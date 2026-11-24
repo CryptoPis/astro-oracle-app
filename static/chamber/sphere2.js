@@ -272,6 +272,7 @@ export function createSphere2({ root, B, T, V, L, St, life, conn, sound, onClose
   });
   back.addEventListener("click", () => { B.haptic.tap(); if (!purse.close()) onClose(); });   // the same path as Telegram's Back
   lv.ready.then((ok) => { if (ok) place(); });
+  const pre = St.primer(s2, lv, place);
 
   function setTexts() {
     s2.setAttribute("aria-label", T("st_sphere")); back.setAttribute("aria-label", T("toRoom")); orb.setAttribute("aria-label", T("s2_orb"));
@@ -282,23 +283,24 @@ export function createSphere2({ root, B, T, V, L, St, life, conn, sound, onClose
   let giveBack = null;
   return {
     el: s2, ready: lv.ready, setTexts, living: lv,
-    get state() { return state; }, get open() { return !s2.hidden; }, get hint() { return hintOn && hintOn.k; },
+    get state() { return state; }, get open() { return !s2.hidden && !pre.on; }, prime: () => pre.prime(), get hint() { return hintOn && hintOn.k; },
     get ball() { const r = orb.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2.24 }; },   // scripts
     async show() {
-      if (!s2.hidden) return; s2.hidden = false; lv.show(); await lv.ready; place();
+      if (!s2.hidden && !pre.take()) return; s2.hidden = false; lv.show(); await lv.ready; place();
       if (sound && sound.setScene) sound.setScene("sphere");
       const tired = B.store.get("astro.s2Limit") === B.todayKey();
       if (tired) { if (state !== "limit") limit(); }
       else if (state === "off" || state === "limit") { s2.classList.remove("dim"); speak("s2_hello"); setState("hello");
         setTimeout(() => { if (state === "hello" && !s2.hidden) invite("s2_ask"); }, 2400); }
       await new Promise((r) => requestAnimationFrame(() => { s2.classList.add("on"); setTimeout(r, B.reduced ? 0 : 440); }));   // in, over the room
+      lv.go();   // its video only now, once it can play on
       { const prev = document.activeElement; s2.tabIndex = -1; try { s2.focus({ preventScroll: true }); } catch {}   // focus goes in, and back out on hide
         giveBack = () => { if (prev && prev !== document.body && prev.isConnected) { try { prev.focus({ preventScroll: true }); } catch {} } giveBack = null; }; }
       hintLater();
     },
     back() { return purse.close(); },
     async hide() {
-      if (s2.hidden) return; s2.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
+      if (s2.hidden) return; pre.take(); s2.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
       hideTip(); hideHint(); calm(); purse.close();
       await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); s2.hidden = true; lv.hide();
       if (giveBack) giveBack();

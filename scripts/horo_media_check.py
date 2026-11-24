@@ -43,6 +43,7 @@ def shoot(browser, base, tier):
     page = ctx.new_page()
     page.goto(f"{base}&tier={tier}")
     page.wait_for_function("window.__chamber && document.getElementById('splash').hidden && window.__chamber.state.room", timeout=30000)
+    page.evaluate("window.__chamber.stationScene('horo')")   # made on demand (only the likely stations are made while the room idles)
     page.wait_for_function("window.__chamber.scenes.horo && window.__chamber.scenes.horo.living.json", timeout=30000)
     page.evaluate("window.__chamber.roomView.tap('horo')")
     page.wait_for_function("window.__chamber.scenes.horo.state === 'period'", timeout=20000)

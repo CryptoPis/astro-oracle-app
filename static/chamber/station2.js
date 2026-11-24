@@ -27,6 +27,20 @@ export { ICON };
 /* ── the price at a ritual's start (one small gold coin and the number under the moons), or "free today"; nothing for
    a reading already paid for, an always-free one, or when the server's charging is off. All from B.Wallet (the
    server's prices). A short balance dims it; a tap then opens the "not enough coins" parchment. ── */
+/* the tap in the room: a scene's host laid out now, unseen (visibility hidden: no paint, no touch), while the room only
+   glows and before the walk moves; its show() then has nothing heavy left (perf: the stutter mid-walk was that work) */
+export function primer(host, lv, place) {
+  let on = false;
+  return {
+    get on() { return on; },
+    async prime() {
+      if (!host.hidden || on) return; on = true; const ok = await lv.ready; if (!on || !host.hidden) return;
+      host.style.visibility = "hidden"; host.hidden = false; lv.prime(); if (ok) place();
+    },
+    take() { const was = on; on = false; host.style.visibility = ""; return was; },   // show() (or hide()): the host is the scene's again
+  };
+}
+
 export function priceTag({ B, T, host, onShort }) {
   const tag = B.el("button", "x2-price"); tag.type = "button"; tag.hidden = true; host.append(tag);
   let item = null;
@@ -304,22 +318,25 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
     back.addEventListener("click", () => { B.haptic.tap(); if (!goBack()) onClose(); });
     lv.ready.then((ok) => { if (ok) place(); });
     setTexts();
+    const pre = primer(host, lv, place);
     const api = {
       el: host, ready: lv.ready, setTexts, living: lv,
-      get state() { return state; }, get open() { return !host.hidden; }, get hint() { return hintOn && hintOn.k; },
+      get state() { return state; }, get open() { return !host.hidden && !pre.on; }, get hint() { return hintOn && hintOn.k; },
       get scrollOpen() { return scroll.classList.contains("on"); },
+      prime: pre.prime,
       async show() {
-        if (!host.hidden) return; host.hidden = false; lv.show(); await lv.ready; place();
+        if (!host.hidden && !pre.take()) return; host.hidden = false; lv.show(); await lv.ready; place();
         if (sound && sound.setScene) sound.setScene(name);
         if (B.Wallet) B.Wallet.refresh();   // today's free uses and prices, fresh for the badge
         await onShow();
         await new Promise((r) => requestAnimationFrame(() => { host.classList.add("on"); setTimeout(r, B.reduced ? 0 : 440); }));   // in, over the room
+        lv.go();   // her video only now, once it can play on: nothing decodes during the walk or the fade
         takeFocus(host);
         hintLater();
       },
       back: goBack,
       async hide() {
-        if (host.hidden) return; host.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
+        if (host.hidden) return; pre.take(); host.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
         hideTip(); hideHint(); hush(); calmError(); scroll.classList.remove("on"); need.close();
         if (onHide) onHide();
         await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); host.hidden = true; lv.hide();
