@@ -380,7 +380,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
 
 /* the visible area changes without a window resize (the browser's toolbar, a zoom, the keyboard, a turn): one listener for the page turns
    a change of the visual viewport into the "resize" every scene and station already follows (layout, medallions, the reading's top) */
-if (window.visualViewport && !window.__vvResize) {
+if (typeof window !== "undefined" && window.visualViewport && !window.__vvResize) {
   window.__vvResize = true; const v = window.visualViewport; let key = "", raf = 0;
   const now = () => [innerWidth, innerHeight, v.width, v.height, v.offsetTop, v.scale].map((x) => Math.round(x * 10)).join();
   addEventListener("resize", () => { key = now(); });

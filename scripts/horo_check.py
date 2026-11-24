@@ -5,6 +5,9 @@
                                       #   three different signs in a row: after each, all 12 medallions are on the screen and
                                       #   the topmost element at each one's centre is that medallion (tappable); shots in
                                       #   dist/motion/room2/horo/; exit code 1 on a failure
+    plus a geometry pass on real Chrome-mobile VISIBLE sizes (address bar shown and hidden) with a top inset 0/28/48 px
+    (Android edge-to-edge / a cutout, emulated with Emulation.setSafeAreaInsetsOverride): every medallion's top must be
+    on screen AND below the inset at the initial position, the scene's top must be reachable, 12 medallions, FULL + LITE
 """
 import sys
 
@@ -86,6 +89,50 @@ def run(browser, base, vp, tier):
     ctx.close()
     return fails
 
+MOBILE = (360, 640), (360, 560), (393, 650), (412, 680), (390, 660), (375, 580), (360, 696), (393, 706), (412, 736), (375, 636), (360, 800)   # shown bar; the last ones: the bar hidden
+INSETS = (0, 28, 48)
+UA = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+GEOM = """() => { const lv = document.querySelector('#chHoro2 .lv'), art = lv && lv.querySelector('.lv-art'), v = window.visualViewport;
+  const m = [...document.querySelectorAll('.h2-medal')].filter((n) => !n.hidden).map((n) => { const r = n.getBoundingClientRect(); return { sign: n.dataset.sign, top: r.top, bottom: r.bottom }; });
+  const l = lv.getBoundingClientRect(), a = art.getBoundingClientRect();
+  return { m, lvTop: l.top, artTop: a.top, artH: a.height, lvH: l.height, offTop: v ? v.offsetTop : 0, ih: innerHeight }; }"""
+
+
+def geometry(browser, base, w, h, inset, tier):
+    """The dome at its initial position on a real mobile emulation: the ring's first medallions are visible and reachable."""
+    tag, fails = f"{w}x{h} inset{inset} {tier}", []
+    ctx = browser.new_context(viewport={"width": w, "height": h}, screen={"width": w, "height": h + 120}, device_scale_factor=2.6, is_mobile=True, has_touch=True, user_agent=UA)
+    ctx.add_init_script("try { localStorage.setItem('astro.lang', 'ka'); localStorage.setItem('astro.chIntro', '1'); localStorage.setItem('astro.ghTour', '1'); } catch (e) {}")
+    page = ctx.new_page()
+    if inset:
+        ctx.new_cdp_session(page).send("Emulation.setSafeAreaInsetsOverride", {"insets": {"top": inset, "bottom": 0, "left": 0, "right": 0}})
+    page.goto(f"{base}&tier={tier}")
+    page.wait_for_function("window.__chamber && document.getElementById('splash').hidden && window.__chamber.state.room", timeout=30000)
+    page.wait_for_function("window.__chamber.scenes.horo && window.__chamber.scenes.horo.living.json", timeout=30000)
+    page.evaluate("window.__chamber.roomView.tap('horo')")
+    page.wait_for_function("window.__chamber.scenes.horo.state === 'period'", timeout=20000)
+    page.wait_for_timeout(1200)
+    g = page.evaluate(GEOM)
+    floor = max(0, inset) + offset_top(g)
+    if len(g["m"]) != 12:
+        fails.append(f"{tag}: {len(g['m'])} medallions, not 12")
+    for m in g["m"]:
+        if m["top"] < 0:
+            fails.append(f"{tag}: {m['sign']} top {m['top']:.1f} < 0 (cut off at the initial position)")
+        elif m["top"] < floor - 0.5:
+            fails.append(f"{tag}: {m['sign']} top {m['top']:.1f} is under the top inset ({floor:.0f} px)")
+        if m["bottom"] > g["ih"] + 0.5:
+            fails.append(f"{tag}: {m['sign']} bottom {m['bottom']:.1f} > {g['ih']}")
+    # the pan clamp: the scene is static (no drag), its picture may only overflow at the bottom; the top edge of the picture must be reachable (<= 0 or the ring is lower)
+    if g["artH"] > g["lvH"] + 1 and g["artTop"] > g["lvH"]:
+        fails.append(f"{tag}: the picture starts below the screen ({g['artTop']:.0f})")
+    ctx.close()
+    return fails
+
+
+def offset_top(g):
+    return max(0.0, g["offTop"])
+
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
@@ -98,6 +145,11 @@ def main():
             for tier in ("full", "lite"):
                 f = run(browser, base, vp, tier); fails += f
                 print(f"{vp['width']}x{vp['height']} {tier}: {'ok' if not f else str(len(f)) + ' problems'}", flush=True)
+        for (w, h) in MOBILE:
+            for inset in INSETS:
+                for tier in ("full", "lite"):
+                    f = geometry(browser, base, w, h, inset, tier); fails += f
+                    print(f"geometry {w}x{h} inset{inset} {tier}: {'ok' if not f else str(len(f)) + ' problems'}", flush=True)
         browser.close()
     httpd.shutdown()
     print("\n".join(fails) or "the dome: any sign can be chosen again, all 12 medallions stay on screen and tappable")
