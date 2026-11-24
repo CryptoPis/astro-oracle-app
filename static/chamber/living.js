@@ -126,6 +126,9 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
   }).catch((e) => { console.warn("living painting", name, e); return false; });
 
   /* ── layout: cover the host (contain when cover would hide over a fifth: desktop, landscape), a little extra for the parallax ── */
+  let tp = null;   // the top inset in px: --ch-top (env safe-area + Telegram's) read through a padding
+  const safeTop = () => { if (!tp) { tp = document.createElement("i"); tp.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:var(--ch-top,0px)"; document.body.append(tp); }
+    return parseFloat(getComputedStyle(tp).paddingTop) || 0; };
   function layout() {
     const W = root.clientWidth, H = root.clientHeight; if (!W || !H) return;
     let s = Math.max(W / IW, H / IH);
@@ -133,7 +136,12 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     s *= 1.03;   // the margin the tilt moves in
     if (J && J.video) s = Math.min(W / IW, H / IH * 1.1) * 1.015;   // the width, 1.5% spare (a screen wider than the video: its height)
     const aw = IW * s, ah = IH * s; box = { ax: (W - aw) / 2, ay: (H - ah) / 2, aw, ah, W, H };
-    if (J && J.pin === "top" && ah > H) box.ay = 0;   // a scene whose important part is at its top (the star dome's ring) on a short screen: cut from the bottom, never the top
+    if (J && J.pin === "top") {   // a scene whose important part is at its top (the star dome's ring): the ring's first medallion is always inside the VISIBLE area, whatever the screen
+      const v = window.visualViewport, H0 = H, vt = v ? Math.min(Math.max(0, v.offsetTop), H0) : 0;   // the visible band starts at the visual viewport's top (a zoom, a keyboard, a toolbar), not always at 0
+      const ys = Object.values(J.signs || {}).map((p) => p[1]), top0 = (ys.length ? Math.min(...ys) : 0) * ah - (J.medal || 0) * aw;   // the ring's highest edge inside the picture
+      const want = vt + safeTop() + 10 - top0;   // under the status bar / cutout (env safe-area, Telegram's insets) and 10 px of air
+      box.ay = ah > H0 ? want : Math.max(box.ay, want);   // short screen: cut from the bottom, never the top; a tall one stays centred unless that would hide the ring
+    }
     vA = Math.max(0, Math.min(aw * .009, (aw - W) / 2 - aw * .0027));   // the drift's reach: inside the margin, the breath too
     Object.assign(art.style, { left: box.ax + "px", top: box.ay + "px", width: aw + "px", height: ah + "px" });
     dpr = Math.min(devicePixelRatio || 1, root.dataset.life === "full" ? 1.5 : 1);
@@ -368,4 +376,14 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     cool() { if (warmed && !shown) { warmed = false; baseVideo(false); } },
     dispose() { run(false); removeEventListener("resize", layout); document.removeEventListener("visibilitychange", onVis); paintings.delete(me); if (base) release(base); root.remove(); },
   };
+}
+
+/* the visible area changes without a window resize (the browser's toolbar, a zoom, the keyboard, a turn): one listener for the page turns
+   a change of the visual viewport into the "resize" every scene and station already follows (layout, medallions, the reading's top) */
+if (window.visualViewport && !window.__vvResize) {
+  window.__vvResize = true; const v = window.visualViewport; let key = "", raf = 0;
+  const now = () => [innerWidth, innerHeight, v.width, v.height, v.offsetTop, v.scale].map((x) => Math.round(x * 10)).join();
+  addEventListener("resize", () => { key = now(); });
+  const go = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { const k = now(); if (k !== key) { key = k; dispatchEvent(new Event("resize")); } }); };
+  v.addEventListener("resize", go); v.addEventListener("scroll", go); addEventListener("orientationchange", () => setTimeout(go, 120));
 }
