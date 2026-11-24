@@ -628,8 +628,8 @@ html[data-tgback] .t2-back { display: none; }   /* inside Telegram: its header's
 .a2-c.out::before { content: ""; position: absolute; left: 50%; top: -9px; width: 6px; height: 9px; margin-left: -3px; border-radius: 50%; background: radial-gradient(rgba(120,110,100,.6), rgba(120,110,100,0) 70%);
   animation: a2-smoke 1.6s var(--ease) forwards; }
 @keyframes a2-smoke { from { opacity: 1; transform: translate3d(0, 0, 0) scale(.6); } to { opacity: 0; transform: translate3d(2px, -12px, 0) scale(1.6); } }
-.a2-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 14px; margin: -10px 0 -6px; }   /* the chips' 44 px rows (below): the block keeps its place */
-.a2-chip { min-height: 44px; padding: 9px 0; border: 0; background: none; font: italic 500 .9rem/1.25 var(--oracle); color: #5a3614; text-align: center;
+.a2-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin: 0 0 4px; }
+.a2-chip { padding: 3px 0; border: 0; background: none; font: italic 500 .9rem/1.25 var(--oracle); color: #5a3614; text-align: center;
   text-decoration: underline; text-decoration-color: rgba(90,54,20,.35); text-underline-offset: 3px; -webkit-tap-highlight-color: transparent; }
 .a2-line { display: flex; align-items: flex-end; gap: 6px; border-top: 1px solid rgba(90,54,20,.3); padding-top: 6px; }
 .a2-q { flex: 1; min-height: 44px; max-height: 112px; padding: 0 0 16px; margin-bottom: -16px; font-size: 1.02rem; }   /* a 44 px field: the extra height an invisible margin under the line */
