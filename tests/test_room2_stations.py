@@ -7,6 +7,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from PIL import Image
+
 ROOT = Path(__file__).resolve().parent.parent
 CH = ROOT / "static" / "chamber"
 R2 = CH / "room2"
@@ -45,8 +47,14 @@ def test_every_station_is_a_muted_loop_over_its_poster():
         for f in (f"{sid}.webm", f"{sid}.mp4"):
             assert (d / f).stat().st_size <= CAP, f
         assert (d / "plate.webp").stat().st_size < 200 * 1024 and (d / "plate-lq.webp").stat().st_size < 4 * 1024
-        assert sorted(p.name for p in d.iterdir()) == sorted(["plate.webp", "plate-lq.webp", "last.webp", f"{sid}.webm", f"{sid}.mp4", f"{sid}-idle.webm", f"{sid}-idle.mp4"]
+        assert sorted(p.name for p in d.iterdir()) == sorted(["plate.webp", "plate-lq.webp", "last.webp", "hd.webp", f"{sid}.webm", f"{sid}.mp4", f"{sid}-idle.webm", f"{sid}-idle.mp4"]
                                                              + [l["file"] for l in j["layers"]])   # its static overlay layers (the dome's re-carved medallions)
+        # the sharp plate (Sprint 1): num and chart are cinemagraphs (the art original, RGBA, over the video), the rest an x4v3 plate under it
+        hd = j["hd"]
+        assert hd["file"] == "hd.webp" and hd["over"] == (sid in ("num", "chart")) and (d / "hd.webp").stat().st_size <= 200_000, sid
+        with Image.open(d / "hd.webp") as im:
+            assert list(im.size) == [hd["w"], hd["h"]] and im.size[0] >= 720 and im.mode == ("RGBA" if hd["over"] else "RGB"), sid
+            assert abs(im.size[1] / im.size[0] - v["h"] / v["w"]) < .002, sid   # the video's own frame
 
 
 def test_the_sources_are_processed_as_asked():
