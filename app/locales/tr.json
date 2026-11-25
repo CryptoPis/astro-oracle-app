@@ -1,0 +1,1178 @@
+{
+ "_about": "Server texts in tr (v1: machine translation, pending native review). Read by app/locales; English is the fallback for anything missing.",
+ "tables": {
+  "astro.SIGN_NAMES": {
+   "Aries": "Koç",
+   "Taurus": "Boğa",
+   "Gemini": "İkizler",
+   "Cancer": "Yengeç",
+   "Leo": "Aslan",
+   "Virgo": "Başak",
+   "Libra": "Terazi",
+   "Scorpio": "Akrep",
+   "Sagittarius": "Yay",
+   "Capricorn": "Oğlak",
+   "Aquarius": "Kova",
+   "Pisces": "Balık"
+  },
+  "astro.MOON_PHASE_NAMES": {
+   "new_moon": "Yeni Ay",
+   "waxing_crescent": "Büyüyen Hilal",
+   "first_quarter": "İlk Dördün",
+   "waxing_gibbous": "Büyüyen Şişkin Ay",
+   "full_moon": "Dolunay",
+   "waning_gibbous": "Küçülen Şişkin Ay",
+   "last_quarter": "Son Dördün",
+   "waning_crescent": "Küçülen Hilal"
+  },
+  "tarot.CARD_NAMES": {
+   "fool": "Deli",
+   "magician": "Büyücü",
+   "high_priestess": "Başrahibe",
+   "empress": "İmparatoriçe",
+   "emperor": "İmparator",
+   "hierophant": "Başrahip",
+   "lovers": "Âşıklar",
+   "chariot": "Savaş Arabası",
+   "strength": "Güç",
+   "hermit": "Ermiş",
+   "wheel_of_fortune": "Kader Çarkı",
+   "justice": "Adalet",
+   "hanged_man": "Asılan Adam",
+   "death": "Ölüm",
+   "temperance": "Denge",
+   "devil": "Şeytan",
+   "tower": "Kule",
+   "star": "Yıldız",
+   "moon": "Ay",
+   "sun": "Güneş",
+   "judgement": "Mahkeme",
+   "world": "Dünya"
+  },
+  "tarot.REVERSED_LABEL": "ters",
+  "sphere.ANSWERS": {
+   "yes": [
+    "Yıldızlar gülümsüyor: evet.",
+    "Kalbin zaten biliyor. Öyle olacak.",
+    "Kapı açılıyor. İçeri gir.",
+    "Evet, hem de sana sevinç getirecek.",
+    "Gökyüzü senin yanında.",
+    "İşaretler açık: bu senin yolun.",
+    "Evet. Hissettiğine güven.",
+    "Güzel şeyler çoktan yola çıktı."
+   ],
+   "wait": [
+    "Sis henüz kalkmadı. Biraz bekle.",
+    "Cevap senin içinde. Kalbini dinle.",
+    "Yıldızlar şimdilik sessiz. Yarın yine sor.",
+    "Her şey bir sonraki adımına bağlı.",
+    "Zamanı henüz gelmedi ama yakın.",
+    "Yol ikiye ayrılıyor. Sana huzur vereni seç.",
+    "Daha erken. Açılmakta olanı aceleye getirme.",
+    "Gökyüzü hâlâ karar veriyor. Bir işaret bekle."
+   ],
+   "no": [
+    "Şimdi değil. Yıldızlar başka bir yolu gösteriyor.",
+    "Bu sefer değil ama daha iyisi seni bekliyor.",
+    "Bu kapı kapalı. Başka biri açılacak.",
+    "Kendini buna harcama. Gücün başka yerde lazım.",
+    "Henüz değil. Zaman senden yana çalışacak.",
+    "Gökyüzü durup yeniden düşünmeni öneriyor.",
+    "Şimdi değil. Dinlen ve güç topla.",
+    "Bu senin yolun değil. Hafifçe bırak."
+   ]
+  },
+  "sphere.ADVICE": {
+   "love|yes": "Aşkta cesur ol: tek bir sıcak söz çok şeyi değiştirir.",
+   "love|wait": "Acele etme. Aşk sabır ve ilgi ister.",
+   "love|no": "Önce kendine iyi bak. Sıcaklığı hak ediyorsun.",
+   "work|yes": "Cesurca davran: emeğin fark edilecek.",
+   "work|wait": "Sonraki adımını planla ve doğru anı bekle.",
+   "work|no": "Şimdilik enerjini başka bir işe ver. Bu yol sonra açılacak.",
+   "money|yes": "Şans paranla birlikte ama akıllıca harca.",
+   "money|wait": "Büyük bir alışverişi bir süre ertelemek daha iyi.",
+   "money|no": "Bu harcamadan kaçın. Parayı gerçekten ihtiyacın olan bir şeye sakla.",
+   "general|yes": "Sezgine güven ve ilk adımı bugün at.",
+   "general|wait": "Bugün küçük işaretlere dikkat et: cevap orada saklı.",
+   "general|no": "Seni ağırlaştıranı bırak ve yeni bir şeye yer aç."
+  },
+  "sphere.TOPICS": {
+   "love": [
+    "aşk",
+    "sevgi",
+    "seviyor",
+    "sevgili",
+    "erkek arkadaş",
+    "kız arkadaş",
+    "ilişki",
+    "evlen",
+    "kocam",
+    "karım",
+    "flört",
+    "hoşlan",
+    "nişan"
+   ],
+   "work": [
+    "iş ",
+    "işim",
+    "işe",
+    "işte",
+    "kariyer",
+    "patron",
+    "terfi",
+    "sınav",
+    "mülakat",
+    "görüşme",
+    "proje",
+    "okul",
+    "ders çalış"
+   ],
+   "money": [
+    "para",
+    "maaş",
+    "borç",
+    "kredi",
+    "satın al",
+    "satmak",
+    "gelir",
+    "yatırım",
+    "piyango",
+    "zengin",
+    "kazanç"
+   ]
+  },
+  "fallbacks.T": {
+   "overview": "Haritan denge ve iç güçten söz ediyor.",
+   "ascendant": "Lagna dünyanın seni nasıl gördüğünü gösterir: sakin ve kendinden emin.",
+   "moon": "Ay duygularından söz ediyor: derin hissediyor ve başkalarını iyi sezersin.",
+   "sun": "Güneş senin özün: iraden ve hedeflerine doğru bir itkin var.",
+   "navamsa": "Navamsa ilişkilerde sadakate ve bütün, dengeli bir doğaya işaret ediyor.",
+   "dasha": "Şimdiki dasha sabır ve yavaş ama sağlam bir büyüme zamanı.",
+   "title": "Gökyüzünden sakin bir mesaj",
+   "body": "Bugün yıldızlar sana sakin ve berrak bir enerji gönderiyor. Acele etme, kendini dinle ve küçük adımlarla ilerle.",
+   "advice": "Bugün uzun zamandır ertelediğin küçük bir işi yap.",
+   "word": "huzur",
+   "lucky_color": "altın",
+   "keywords": [
+    "huzur",
+    "sezgi",
+    "sabır"
+   ],
+   "challenges": [
+    "acele",
+    "şüphe"
+   ],
+   "quote": "Senin olan, zamanı gelince sana ulaşır.",
+   "affirmation": "Kendi yoluma güveniyorum.",
+   "purpose": "Senin yolun öğrenmek ve bildiğini paylaşmak.",
+   "love": "Aşkta en önemlisi içtenlik ve küçük şeylere gösterilen özen.",
+   "career": "Sabır ve istikrarlı çalışma başarı getirir.",
+   "intention": "Bugün bir dilek tut ve onu açık sözlerle ifade et.",
+   "steps": [
+    "Bir mum yak ve birkaç kez derin nefes al.",
+    "Dileğini bir kâğıda yaz.",
+    "Kâğıdı bir sonraki dolunaya kadar sakla."
+   ],
+   "avoid": "Aceleci kararlardan kaçın.",
+   "answer": "Yıldızlar şu an puslu, o yüzden kısa keseceğim: sezgine güven ve adım adım ilerle. Biraz sonra yine sor bana.",
+   "follow_ups": [
+    "Aşkta beni neler bekliyor?",
+    "Bu hafta için ne önerirsin?"
+   ],
+   "past": "Zor bir dönemden geçtin ve bu seni güçlendirdi.",
+   "present": "Bir seçimin önündesin ve kalbin doğru yolu gösteriyor.",
+   "future": "Önünde güzel haberler ve yeni bir tanışma var.",
+   "symbol": [
+    "Yol",
+    "Hayatta yeni bir yön."
+   ],
+   "colors": [
+    [
+     "Mor",
+     "#8b6cff",
+     "Sezgi ve iç huzur."
+    ],
+    [
+     "Altın",
+     "#e2bd6a",
+     "Özgüven ve sıcaklık."
+    ]
+   ],
+   "area": {
+    "love": [
+     "Aşk",
+     "İçten bir konuşma bugün ilişkini ısıtacak."
+    ],
+    "career": [
+     "Kariyer",
+     "Tek bir ana işe odaklan."
+    ],
+    "health": [
+     "Sağlık",
+     "Daha çok dinlen ve yeterince su iç."
+    ],
+    "finance": [
+     "Para",
+     "Bugün büyük alışverişlere karar verme."
+    ],
+    "communication": [
+     "İletişim",
+     "Birbirinizi dinlemek bu bağı güçlendirir."
+    ],
+    "trust": [
+     "Güven",
+     "Güven küçük ama istikrarlı davranışlarla büyür."
+    ],
+    "growth": [
+     "Gelişim",
+     "Birlikte yeni bir şey öğrenmek ikinizi de büyütür."
+    ]
+   }
+  },
+  "bot.WELCOME": "✨ <b>Astro Room'a hoş geldin!</b>\n\nHer nesnenin bir pratik olduğu bir kâhin odası: burç yorumu, tarot, rüyalar kitabı, aura aynası ve 🪐 $AST jetonları.",
+  "bot.OPEN_BTN": "🔮 Astro Room'u aç",
+  "bot.LEGAL_OPEN": "Aç",
+  "bot.LEGAL_SOON": {
+   "privacy": "Gizlilik politikası hazırlanıyor ve açılıştan önce burada yayımlanacak.",
+   "terms": "Kullanım koşulları hazırlanıyor ve açılıştan önce burada yayımlanacak."
+  },
+  "bot.LEGAL_TITLE": {
+   "privacy": "Gizlilik politikası",
+   "terms": "Kullanım koşulları"
+  },
+  "bot.DELETE_ASK": "Bu işlem profilini, doğum bilgilerini, yorumlarını ve rüya günlüğünü Astro Room'dan kalıcı olarak siler. Jetonların kaybolur ve geri getirilemez. Muhasebe için yalnızca anonim jeton ve ödeme kayıtları tutulur.\n\nHer şey silinsin mi?",
+  "bot.DELETE_YES": "Evet, her şeyi sil",
+  "bot.DELETE_NO": "Vazgeç",
+  "bot.DELETE_DONE": "Tamam. Verilerin silindi. İstediğin zaman yeni bir misafir olarak dönebilirsin.",
+  "bot.DELETE_CANCELLED": "Vazgeçildi. Hiçbir şey silinmedi.",
+  "bot.DELETE_NONE": "Silinecek bir şey yok.",
+  "bot.PAY_REFUSED": "Bu satın alma şu an kullanılamıyor. Hiçbir ücret alınmadı.",
+  "bot.PAY_DONE": "✨ +{coins} jeton senin. Teşekkürler.",
+  "bot.PAY_REVIEW": "Ödemen ulaştı ama bir paketle eşleştirilemedi. İnceleniyor; kaybetmeyeceksin.",
+  "bot.PAY_SUPPORT": "Bir satın alma ya da iade hakkında sorular için {contact} adresine yaz. Tarihi ve paketi belirt. İadeler Telegram'ın Stars kurallarına tabidir.",
+  "bot.PAY_SUPPORT_SOON": "Satın alma desteği hazırlanıyor. Şimdilik satın alınacak bir şey yok.",
+  "bot.HEADER": "🌅 Sabah burç yorumun",
+  "main.BUSY_TEXT": "Medea şu an başka misafirlerle. Bir dakika sonra yine sor.",
+  "stars.TITLE": "Astro Room jetonları",
+  "stars.DESCRIPTION": "Astro Room'daki yorumlar için {coins} jeton"
+ },
+ "kb": {
+  "coffee": {
+   "rules": [
+    "Kulp kişiyi ve evini temsil eder; ona yakın işaretler ev hayatına dokunur.",
+    "Kenara yakın olan yakında olacak demektir; dibe yakın olan daha sonra ya da uzakta.",
+    "Büyük bir şekil küçüğünden daha önemlidir.",
+    "Bir sembolün etrafındaki noktalar bir şekilde para demektir.",
+    "Nokta dizileri yolculuktur; uzunlukları mesafeyi gösterir.",
+    "Bütün sembolleri birlikte oku: iyi işaretler kötüleri yumuşatır."
+   ],
+   "symbols/anchor": [
+    "Çapa",
+    "İşte kalıcı başarı, aşkta sadakat; bulanıksa tersi."
+   ],
+   "symbols/angel": [
+    "Melek",
+    "İyi haber, özellikle aşkta."
+   ],
+   "symbols/arrow": [
+    "Ok",
+    "Gösterdiği yönden gelen hoş olmayan bir haber."
+   ],
+   "symbols/bird": [
+    "Kuş",
+    "Uçuyorsa iyi haber; konmuşsa şanslı bir yolculuk."
+   ],
+   "symbols/bridge": [
+    "Köprü",
+    "Hayırlı bir yolculuk ya da bir zorluğun üstünden geçmenin yolu."
+   ],
+   "symbols/butterfly": [
+    "Kelebek",
+    "Başarı ve keyif."
+   ],
+   "symbols/cat": [
+    "Kedi",
+    "Sahte birinin yol açtığı sıkıntı."
+   ],
+   "symbols/chain": [
+    "Zincir",
+    "Bağlayıcı bir birlik; kopuksa önünde sıkıntı var."
+   ],
+   "symbols/circle": [
+    "Halka",
+    "Para ya da hediyeler."
+   ],
+   "symbols/clouds": [
+    "Bulutlar",
+    "Ciddi sıkıntı; noktalıysa sonunda para."
+   ],
+   "symbols/clover": [
+    "Yonca",
+    "Çok şanslı bir işaret: mutluluk ve bolluk."
+   ],
+   "symbols/cross": [
+    "Haç",
+    "Sıkıntı ve gecikme; dikkatli olma zamanı."
+   ],
+   "symbols/crown": [
+    "Taç",
+    "Başarı ve onur."
+   ],
+   "symbols/dog": [
+    "Köpek",
+    "Kenara yakınsa sadık dostlar; ortadaysa şüpheli olanlar; dipteyse gizli rakipler."
+   ],
+   "symbols/dove": [
+    "Güvercin",
+    "Bollukta ve sevgide ilerleme."
+   ],
+   "symbols/eagle": [
+    "Kartal",
+    "Yer değiştirmekle gelen onur ve kazanç."
+   ],
+   "symbols/fish": [
+    "Balık",
+    "Uzaktan iyi haber."
+   ],
+   "symbols/flowers": [
+    "Çiçekler",
+    "Talih, başarı, mutlu bir birliktelik."
+   ],
+   "symbols/fox": [
+    "Tilki",
+    "Güvendiğin birinden ihanet; gözünü açık tut."
+   ],
+   "symbols/heart": [
+    "Kalp",
+    "Gelecek sevinçler; noktalıysa paradan, yüzüklüyse evlilikten."
+   ],
+   "symbols/horse": [
+    "At",
+    "İyi bir yolculukla gerçekleşen dilekler."
+   ],
+   "symbols/horseshoe": [
+    "Nal",
+    "Şanslı bir yolculuk ya da eş seçiminde şans."
+   ],
+   "symbols/house": [
+    "Ev",
+    "İşte başarı ve huzurlu bir yuva."
+   ],
+   "symbols/key": [
+    "Anahtar",
+    "Para, büyüyen işler ve iyi bir ortak."
+   ],
+   "symbols/knife": [
+    "Bıçak",
+    "Kavga ve düşmanlık uyarısı."
+   ],
+   "symbols/ladder": [
+    "Merdiven",
+    "Yolculuk ve adım adım yükseliş."
+   ],
+   "symbols/letter": [
+    "Mektup (kare şekil)",
+    "Haber geliyor."
+   ],
+   "symbols/lines": [
+    "Nokta dizileri",
+    "Bir yolculuk; uzun diziler, uzun bir yol."
+   ],
+   "symbols/lion": [
+    "Aslan",
+    "Güçlü dostlar sayesinde büyüklük."
+   ],
+   "symbols/mountain": [
+    "Dağ",
+    "Güçlü dostlar; çok dağ, güçlü rakipler."
+   ],
+   "symbols/mouse": [
+    "Fare",
+    "Hırsızlık ya da dolandırıcılıkla para kaybı riski."
+   ],
+   "symbols/owl": [
+    "Baykuş",
+    "Uyarı: şimdi yeni işe girişme; sağlığına dikkat et."
+   ],
+   "symbols/palm": [
+    "Palmiye",
+    "Her girişimde iyi şans."
+   ],
+   "symbols/ring": [
+    "Yüzük",
+    "Evlilik ya da ciddi bir bağlılık."
+   ],
+   "symbols/rose": [
+    "Gül",
+    "Talih ve mutluluk."
+   ],
+   "symbols/scales": [
+    "Terazi",
+    "Hukuki bir mesele ya da gelecek bir karar."
+   ],
+   "symbols/snake": [
+    "Yılan",
+    "Kinci insanlar, kötü şans ya da hastalık: dikkat et."
+   ],
+   "symbols/ship": [
+    "Gemi",
+    "Başarılı bir yolculuk."
+   ],
+   "symbols/spider": [
+    "Örümcek",
+    "Sana gelen para."
+   ],
+   "symbols/square": [
+    "Kare",
+    "Rahatlık ve huzur."
+   ],
+   "symbols/star": [
+    "Yıldız",
+    "Şanslı bir işaret; noktalıysa büyük başarı."
+   ],
+   "symbols/sword": [
+    "Kılıç",
+    "Tartışmalar ve sevgili kavgaları; kırıksa bir rakip kazanır."
+   ],
+   "symbols/tree": [
+    "Ağaç",
+    "Bolluk ve mutluluk."
+   ],
+   "symbols/triangle": [
+    "Üçgen",
+    "İyi şans ve beklenmedik kazançlar."
+   ],
+   "symbols/wheel": [
+    "Tekerlek",
+    "Yolda bir miras ya da hediye."
+   ],
+   "symbols/wolf": [
+    "Kurt",
+    "Kıskançların entrikalarına dikkat."
+   ]
+  },
+  "correspondences": {
+   "sun": {
+    "color_name": "altın",
+    "keyword": "özgüven",
+    "tip": "Görünme günü: emeğini göster ve arkasında dur."
+   },
+   "sun/metal": "altın",
+   "sun/stones": [
+    "kehribar",
+    "topaz"
+   ],
+   "sun/plants": [
+    "ayçiçeği",
+    "defne"
+   ],
+   "sun/animal": "aslan",
+   "moon": {
+    "color_name": "gümüş",
+    "keyword": "sezgi",
+    "tip": "Ruh hâlini dinle, evine ve ailene özen göster."
+   },
+   "moon/metal": "gümüş",
+   "moon/stones": [
+    "inci",
+    "ay taşı"
+   ],
+   "moon/plants": [
+    "söğüt",
+    "beyaz gül"
+   ],
+   "moon/animal": "baykuş",
+   "mars": {
+    "color_name": "kırmızı",
+    "keyword": "cesaret",
+    "tip": "En zor işle başla ama öfkene hâkim ol."
+   },
+   "mars/metal": "demir",
+   "mars/stones": [
+    "lal taşı",
+    "kan taşı"
+   ],
+   "mars/plants": [
+    "ısırgan",
+    "biber"
+   ],
+   "mars/animal": "kurt",
+   "mercury": {
+    "color_name": "yeşil",
+    "keyword": "iletişim",
+    "tip": "Yaz, ara, öğren: bugün zihin hızlı."
+   },
+   "mercury/metal": "cıva",
+   "mercury/stones": [
+    "akik",
+    "zümrüt"
+   ],
+   "mercury/plants": [
+    "fındık",
+    "lavanta"
+   ],
+   "mercury/animal": "tilki",
+   "jupiter": {
+    "color_name": "mavi",
+    "keyword": "büyüme",
+    "tip": "Büyük düşün, cömert ol, bilge birinden akıl al."
+   },
+   "jupiter/metal": "kalay",
+   "jupiter/stones": [
+    "safir",
+    "ametist"
+   ],
+   "jupiter/plants": [
+    "meşe",
+    "asma"
+   ],
+   "jupiter/animal": "kartal",
+   "venus": {
+    "color_name": "pembe",
+    "keyword": "uyum",
+    "tip": "Barış, güzelliğin tadını çıkar, güzel bir söz söyle."
+   },
+   "venus/metal": "bakır",
+   "venus/stones": [
+    "pembe kuvars",
+    "beril"
+   ],
+   "venus/plants": [
+    "gül",
+    "mersin"
+   ],
+   "venus/animal": "güvercin",
+   "saturn": {
+    "color_name": "koyu gri",
+    "keyword": "disiplin",
+    "tip": "Bitir, topla, planla: bugün yavaş iş karşılığını verir."
+   },
+   "saturn/metal": "kurşun",
+   "saturn/stones": [
+    "oniks",
+    "kara kehribar"
+   ],
+   "saturn/plants": [
+    "servi",
+    "sarmaşık"
+   ],
+   "saturn/animal": "karga"
+  },
+  "dreams": {
+   "method": [
+    "Rüya kişiseldir: kendi çağrışımların her sözlükten önemlidir.",
+    "“Günün kalıntılarına” bak: son günlerden ne rüyaya girmiş?",
+    "Tek bir görüntü birkaç kişiyi ya da kaygıyı birleştirebilir (yoğunlaştırma).",
+    "Güçlü duygular küçük ayrıntılara kayabilir (yer değiştirme).",
+    "Kendine sor: ne hissettim ve hayatımın neresinde bunu şimdi hissediyorum?"
+   ],
+   "symbols/water": {
+    "meaning": "Duygular ve hayatın akışı.",
+    "question": "Su sakin miydi yoksa dalgalı mı, bu şu anki duyguların hakkında ne söylüyor?"
+   },
+   "symbols/water/stems": [
+    "su ",
+    "suyu",
+    "suda",
+    "deniz",
+    "okyanus",
+    "nehir",
+    "ırmak",
+    "göl",
+    "yağmur",
+    "yüzüyor",
+    "yüzdüm"
+   ],
+   "symbols/flying": {
+    "meaning": "Özgürlük, her şeyin üstüne yükselmek ya da kaçma isteği.",
+    "question": "Şu an neyin üstüne yükselmek isterdin?"
+   },
+   "symbols/flying/stems": [
+    "uçuyor",
+    "uçtum",
+    "uçmak",
+    "süzül"
+   ],
+   "symbols/falling": {
+    "meaning": "Kontrol kaybı ya da başarısız olma korkusu.",
+    "question": "Hayatının neresinde ayağının kaydığını hissediyorsun?"
+   },
+   "symbols/falling/stems": [
+    "düştüm",
+    "düşüyor",
+    "düşmek"
+   ],
+   "symbols/teeth": {
+    "meaning": "Görünüş, yaşlanma ya da yanlış bir şey söyleme kaygısı.",
+    "question": "Başkalarının seni nasıl gördüğüyle ilgili bir şey seni kaygılandırıyor mu?"
+   },
+   "symbols/teeth/stems": [
+    "diş"
+   ],
+   "symbols/chase": {
+    "meaning": "Bir şeyden kaçmak: bir iş, bir konuşma, bir duygu.",
+    "question": "Gün ışığında yüzleşmekten neyi kaçırıyorsun?"
+   },
+   "symbols/chase/stems": [
+    "kovala",
+    "kaçıyor",
+    "kaçtım",
+    "peşimde"
+   ],
+   "symbols/house": {
+    "meaning": "Sen ve iç odaların; yeni odalar senin yeni yanların olabilir.",
+    "question": "Hangi odaydı ve sana hangi yanını hatırlatıyor?"
+   },
+   "symbols/house/stems": [
+    "evim",
+    "evde",
+    "eve ",
+    "bir ev",
+    "oda"
+   ],
+   "symbols/snake": {
+    "meaning": "Gizli bir korku ya da değişim ve yenilenme (yılan deri değiştirir).",
+    "question": "Yılan seni korkuttu mu, yoksa büyüledi mi?"
+   },
+   "symbols/snake/stems": [
+    "yılan"
+   ],
+   "symbols/dog": {
+    "meaning": "Sadakat, dostluk, koruma.",
+    "question": "Hayatında kim sana sadık, ya da kimin senin sadakatine ihtiyacı var?"
+   },
+   "symbols/dog/stems": [
+    "köpek",
+    "yavru köpek",
+    "kuçu"
+   ],
+   "symbols/cat": {
+    "meaning": "Bağımsızlık, sezgi, mahrem bir şey.",
+    "question": "Nerede daha çok bağımsızlığa ihtiyacın var?"
+   },
+   "symbols/cat/stems": [
+    "kedi",
+    "yavru kedi"
+   ],
+   "symbols/exam": {
+    "meaning": "Yargılanmış ya da hazırlıksız hissetmek. Freud, bu rüyaların çoğu zaman daha önce geçtiğimiz bir sınavdan önce geldiğini fark etmiştir.",
+    "question": "Önünde hangi sınav var ve buna benzer bir şeyi daha önce geçtin mi?"
+   },
+   "symbols/exam/stems": [
+    "sınav",
+    "imtihan",
+    "okul"
+   ],
+   "symbols/late": {
+    "meaning": "Bir fırsatı kaçırma korkusu.",
+    "question": "Ne için zamanın tükeniyor gibi hissediyorsun?"
+   },
+   "symbols/late/stems": [
+    "geç kal",
+    "treni kaçır",
+    "kaçırdım"
+   ],
+   "symbols/lost": {
+    "meaning": "Bir yön ya da eksik bir şeyi aramak.",
+    "question": "Şu an ne arıyorsun?"
+   },
+   "symbols/lost/stems": [
+    "kayboldum",
+    "kaybol",
+    "bulamadım",
+    "bulamıyor"
+   ],
+   "symbols/death": {
+    "meaning": "Neredeyse hiçbir zaman gerçek değil: bir son, bir değişim, kapanan bir hayat evresi.",
+    "question": "Hayatının hangi bölümü şimdi kapanıyor?"
+   },
+   "symbols/death/stems": [
+    "ölüm",
+    "öldü",
+    "ölmüş",
+    "cenaze"
+   ],
+   "symbols/baby": {
+    "meaning": "Yeni ve kırılgan bir şey: bir proje, bir duygu, bir başlangıç.",
+    "question": "Hayatındaki hangi yeni şeyin özene ihtiyacı var?"
+   },
+   "symbols/baby/stems": [
+    "bebek",
+    "çocuk",
+    "doğdu",
+    "doğum"
+   ],
+   "symbols/wedding": {
+    "meaning": "Birlik, bağlılık, hayatın iki parçasını birleştirmek.",
+    "question": "Neye bağlanmaya hazırsın?"
+   },
+   "symbols/wedding/stems": [
+    "düğün",
+    "evlen",
+    "nikâh",
+    "nikah"
+   ],
+   "symbols/fire": {
+    "meaning": "Tutku, öfke ya da dönüşüm.",
+    "question": "Ateş ısıtıyor muydu yoksa yakıp yıkıyor muydu, şu an içinde ne yanıyor?"
+   },
+   "symbols/fire/stems": [
+    "ateş",
+    "yangın",
+    "yanıyor",
+    "alev"
+   ],
+   "symbols/road": {
+    "meaning": "Hayatının yönü ve önündeki seçimler.",
+    "question": "Yol açık mıydı yoksa kapalı mı, nereye gitmek istiyorsun?"
+   },
+   "symbols/road/stems": [
+    "yol",
+    "yolculuk",
+    "seyahat",
+    "patika"
+   ],
+   "symbols/car": {
+    "meaning": "Hayatının kontrolü: direksiyonda kim var?",
+    "question": "Direksiyonda sen mi vardın, başkası mı?"
+   },
+   "symbols/car/stems": [
+    "araba",
+    "otomobil",
+    "direksiyon"
+   ],
+   "symbols/money": {
+    "meaning": "Öz değer, enerji ve değer verdiğin şeyler.",
+    "question": "Kazanıyor muydun kaybediyor muydun, şu an gerçekten neye değer veriyorsun?"
+   },
+   "symbols/money/stems": [
+    "para",
+    "bozuk para",
+    "altın"
+   ],
+   "symbols/naked": {
+    "meaning": "Açıkta ya da savunmasız hissetmek. Freud bu rüyalarda başkalarının çoğu zaman fark bile etmediğini söyler.",
+    "question": "Nerede olduğun gibi görülmekten korkuyorsun?"
+   },
+   "symbols/naked/stems": [
+    "çıplak",
+    "soyun"
+   ],
+   "symbols/mother": {
+    "meaning": "Şefkat, kökler, hayatın besleyen yanı.",
+    "question": "Şu an şefkate mi ihtiyacın var, yoksa çok mu veriyorsun?"
+   },
+   "symbols/mother/stems": [
+    "anne",
+    "annem"
+   ],
+   "symbols/deceased": {
+    "meaning": "Anı, süren bir sevgi ve eski bir bilgelik.",
+    "question": "Şu anki durumun hakkında sana ne söylerlerdi?"
+   },
+   "symbols/deceased/stems": [
+    "büyükanne",
+    "büyükbaba",
+    "babaanne",
+    "anneanne",
+    "dede",
+    "rahmetli"
+   ],
+   "symbols/mirror": {
+    "meaning": "Kendilik imgesi: kendini nasıl gördüğün.",
+    "question": "Gördüğün hoşuna gitti mi?"
+   },
+   "symbols/mirror/stems": [
+    "ayna",
+    "yansıma"
+   ],
+   "symbols/mountain": {
+    "meaning": "Çaba isteyen bir hedef ya da engel.",
+    "question": "Hangi büyük hedefe doğru tırmanıyorsun?"
+   },
+   "symbols/mountain/stems": [
+    "dağ",
+    "tırman",
+    "tepe"
+   ]
+  },
+  "sphere": {
+   "how_to": "Sorunu aklında tut, yavaşça nefes al ve zorlamadan küreye bak.",
+   "yes": {
+    "cloud": "Sis beyazlaşıyor ve yukarı süzülüyor.",
+    "lore": "Eski kristal geleneğinde yükselen açık renkli bulutlar evet diye okunurdu."
+   },
+   "wait": {
+    "cloud": "Sis dönüyor, hâlâ kararsız.",
+    "lore": "Kristal yalnızca bulanıp hiçbir görüntü oluşmadığında kâhinler daha sonra yeniden denemeyi söylerdi."
+   }
+  },
+  "moon": {
+   "new_moon": {
+    "lore": "Halk geleneğinde yeni ay başlama zamanıdır: ekmek, taşınmak, çoğalsın diye parayı saymak.",
+    "supportive": "Yeni niyetler kök salar.",
+    "challenging": "Düşük enerji; her şey hâlâ gizli.",
+    "advice": "Açık bir dilek yaz ve ilk küçük adımı at."
+   },
+   "waxing_crescent": {
+    "lore": "Hilal büyüdükçe eski âdet, büyümesini istediğin şeye başlamanı söyler.",
+    "supportive": "İvme, umut, istikrarlı büyüme.",
+    "challenging": "Sabırsızlık: hasat henüz gelmedi.",
+    "advice": "Niyetine her gün biraz özen göster."
+   },
+   "first_quarter": {
+    "lore": "Ayın yarısı aydınlık: gelenek bunu çaba ve karar anı olarak görür.",
+    "supportive": "Harekete geçme ve engelleri aşma cesareti.",
+    "challenging": "Gerilim ve ilk dirençler.",
+    "advice": "Ertelediğin kararı ver."
+   },
+   "waxing_gibbous": {
+    "lore": "Ay neredeyse dolu; halk inancına göre büyüyen şeyler şimdi kabarır.",
+    "supportive": "İnceltmek, iyileştirmek, hazırlamak.",
+    "challenging": "Mükemmeliyetçilik ve kaygı.",
+    "advice": "Yeni bir şeye başlamak yerine bir şeyi cilala."
+   },
+   "full_moon": {
+    "lore": "Dolunayda, der gelenek, her şey doruğa ulaşır ve duygular kabarır.",
+    "supportive": "Tamamlanma, berraklık, kutlama.",
+    "challenging": "Güçlü duygular ve huzursuz uyku.",
+    "advice": "Neyin olgunlaştığını fark et ve şükret; büyük kavgalardan kaçın."
+   },
+   "waning_gibbous": {
+    "lore": "Işık azalmaya başladığında eski çiftçiler hasadı toplayıp saklardı.",
+    "supportive": "Paylaşmak, öğretmek, şükran.",
+    "challenging": "Çabadan sonra yorgunluk.",
+    "advice": "Öğrendiğini biriyle paylaş."
+   },
+   "last_quarter": {
+    "lore": "Yine yarım ışık, bu kez küçülüyor: halk bilgeliğine göre fazlayı kesme zamanı.",
+    "supportive": "Bırakmak, sadeleşmek, affetmek.",
+    "challenging": "Bırakırken içsel çatışma.",
+    "advice": "Artık ihtiyacın olmayan bir alışkanlığı ya da eşyayı çıkar."
+   },
+   "waning_crescent": {
+    "lore": "Son ince hilal: yeni döngüden önce temizlik, dinlenme ve sessizlik için eski bir zaman.",
+    "supportive": "Dinlenme, iç gözlem, iyileşme.",
+    "challenging": "Düşük enerji ve içe kapanma.",
+    "advice": "Alanını temizle ve erken yat."
+   }
+  },
+  "planets": {
+   "sun": {
+    "name": "Güneş",
+    "themes": "kimlik, irade, canlılık",
+    "supportive": "Ne istediğini net görüyorsun ve başkaları gücünü fark ediyor.",
+    "challenging": "Her şeyi tek başına taşımaya çalışınca gurur ya da tükenmişlik.",
+    "advice": "Gururla değil, sıcaklıkla yol göster."
+   },
+   "moon": {
+    "name": "Ay",
+    "themes": "duygular, yuva, ihtiyaçlar",
+    "supportive": "Duyguların yakınlarına doğru biçimde yaklaşmana yardım ediyor.",
+    "challenging": "Ruh hâli hızla değişiyor, küçük şeyler gereğinden çok incitiyor.",
+    "advice": "Kendi ritmine uy: yorulunca dinlen."
+   },
+   "mercury": {
+    "name": "Merkür",
+    "themes": "düşünce, söz, yolculuk",
+    "supportive": "Zihnin hızlı: pazarlık, ders ve yazı için iyi bir zaman.",
+    "challenging": "Yanlış anlaşılmalar, geciken mesajlar ve aceleci sözler.",
+    "advice": "Konuşmadan ya da imzalamadan önce gerçekleri kontrol et."
+   },
+   "venus": {
+    "name": "Venüs",
+    "themes": "aşk, güzellik, para",
+    "supportive": "Sıcaklık, keyif ve insanlarla kolay uzlaşma.",
+    "challenging": "Tembellik, aşırı harcama ya da ilişkide kıskançlık.",
+    "advice": "Yalnızca hoş olanı değil, seni gerçekten besleyeni seç."
+   },
+   "mars": {
+    "name": "Mars",
+    "themes": "enerji, eylem, atılım",
+    "supportive": "İşleri sonuna kadar götürecek güç ve cesaret.",
+    "challenging": "Sabırsızlık, tartışmalar ve düşüncesiz hamleler.",
+    "advice": "Enerjini kavgaya değil, işe ve spora ver."
+   },
+   "jupiter": {
+    "name": "Jüpiter",
+    "themes": "büyüme, şans, bilgelik",
+    "supportive": "Kapılar açılıyor: fırsatlar, öğrenme ve destek.",
+    "challenging": "Aşırı özgüven, aşırılık ve tutamayacağın sözler.",
+    "advice": "Büyümeye evet de, sözlerini gerçekçi tut."
+   },
+   "saturn": {
+    "name": "Satürn",
+    "themes": "disiplin, zaman, sorumluluk",
+    "supportive": "Sabırla sağlam ve kalıcı bir şey kuruyorsun.",
+    "challenging": "Sınırlar, yorgunluk ve her şeyin yavaş ilerlediği hissi.",
+    "advice": "Sabırlı ve düzenli ol; şimdi kurduğun kalıcı olur."
+   },
+   "uranus": {
+    "name": "Uranüs",
+    "themes": "değişim, özgürlük, sürpriz",
+    "supportive": "Yeni fikirler ve eski kalıpları kırma isteği.",
+    "challenging": "Ani değişiklikler ve huzursuzluk.",
+    "advice": "Sürprize yer bırak ve aceleyle köprüleri yakma."
+   },
+   "neptune": {
+    "name": "Neptün",
+    "themes": "rüyalar, sezgi, şefkat",
+    "supportive": "Güçlü sezgi, yaratıcılık ve ruhsal huzur.",
+    "challenging": "Kafa karışıklığı, yanılsamalar ve kendini kandırma.",
+    "advice": "Hayal kur ama ayrıntıları iki kez kontrol et."
+   },
+   "pluto": {
+    "name": "Plüton",
+    "themes": "dönüşüm, güç, derinlik",
+    "supportive": "Derin yenilenme: artık ihtiyacın olmayanı bırakıyorsun.",
+    "challenging": "Güç savaşları, kontrol ve kaybetme korkusu.",
+    "advice": "Biteni bırak; kontrol için savaşma."
+   },
+   "asc": {
+    "name": "Yükselen",
+    "themes": "imajın, beden, ilk izlenim",
+    "supportive": "Başkaları doğal çekiciliğini fark ediyor.",
+    "challenging": "Başkalarına nasıl göründüğünü fazla dert etmek.",
+    "advice": "Bedenine ve ilk izlenimine özen göster."
+   }
+  },
+  "signs": {
+   "Aries": "cesaret, başlangıçlar, dolaysızlık",
+   "Taurus": "istikrar, sabır, keyif",
+   "Gemini": "merak, sohbet, değişim",
+   "Cancer": "şefkat, aile, duyarlılık",
+   "Leo": "yaratıcılık, cömertlik, gurur",
+   "Virgo": "titizlik, hizmet, sağlık",
+   "Libra": "uyum, ortaklık, adalet",
+   "Scorpio": "derinlik, tutku, dönüşüm",
+   "Sagittarius": "özgürlük, yolculuk, inanç",
+   "Capricorn": "hırs, kariyer, disiplin",
+   "Aquarius": "dostluk, fikirler, bağımsızlık",
+   "Pisces": "sezgi, şefkat, rüyalar"
+  },
+  "aspects": {
+   "conjunction": {
+    "name": "kavuşum",
+    "meaning": "Enerjiler birleşip güçlenir: yeni bir başlangıcın işareti.",
+    "advice": "Yeni enerjiyi tek bir hedefe topla."
+   },
+   "sextile": {
+    "name": "altmışlık",
+    "meaning": "Senden biraz çaba isteyen küçük bir fırsat.",
+    "advice": "Küçük fırsatı yakala: kapıyı iki kez çalmaz."
+   },
+   "square": {
+    "name": "kare",
+    "meaning": "Gerilim ve meydan okuma: sürtünme seni harekete ve büyümeye iter.",
+    "advice": "Zorlama: sorunları birer birer çöz."
+   },
+   "trine": {
+    "name": "üçgen",
+    "meaning": "Uyum ve kolaylık: fırsatı kullanırsan her şey akar.",
+    "advice": "Kolay akışı yalnızca rahatlık için değil, önemli bir şey için kullan."
+   },
+   "opposition": {
+    "name": "karşıt",
+    "meaning": "İki taraf arasında gerilim: kendinle başkaları arasında dengeye ihtiyacın var.",
+    "advice": "Karşı tarafla orta yolu ara."
+   }
+  },
+  "houses": {
+   "1": "benlik, beden, imaj",
+   "2": "para, gelir, değerler",
+   "3": "iletişim, kısa yolculuklar, kardeşler",
+   "4": "yuva, aile, kökler",
+   "5": "romantizm, yaratıcılık, çocuklar",
+   "6": "günlük iş, sağlık",
+   "7": "ortaklık, evlilik, sözleşmeler",
+   "8": "ortak para, yakınlık, dönüşüm",
+   "9": "yolculuk, eğitim, inançlar",
+   "10": "kariyer, statü, hedefler",
+   "11": "arkadaşlar, gruplar, umutlar",
+   "12": "dinlenme, gizli işler, iç dünya"
+  },
+  "dignities": {
+   "labels/domicile": "kendi burcunda",
+   "labels/exaltation": "yücelimde",
+   "labels/detriment": "zararında",
+   "labels/fall": "düşüşte"
+  }
+ },
+ "legal": {
+  "names": {
+   "privacy": "Gizlilik politikası",
+   "terms": "Kullanım koşulları"
+  },
+  "version": "Sürüm",
+  "updated": "güncellendi",
+  "back": "Astro Room'a dön",
+  "none": "hazırlanıyor",
+  "notice": "Sürüm 1: İngilizce aslından makine çevirisidir, ana dili Türkçe olan biri tarafından gözden geçirilmeyi bekliyor. Bir fark olursa İngilizce metin geçerlidir.",
+  "privacy": [
+   [
+    null,
+    [
+     "Astro Room (Telegram botu @{bot} ve Mini App'i) eğlence ve kendini tanımak için yorumlar sunar. Bu sayfa neyi, neden sakladığımızı, verileri başka kimlerin işlediğini ve onları nasıl sileceğini anlatır."
+    ]
+   ],
+   [
+    "1. Neleri saklıyoruz",
+    [
+     [
+      "<b>Telegram hesabın:</b> kullanıcı kimliği, ad, kullanıcı adı, profil fotoğrafı bağlantısı, dil ve Telegram Premium'un olup olmadığı. Uygulamayı açtığında bunları Telegram gönderir.",
+      "<b>Doğum bilgileri:</b> doğum tarihi (burç yorumu için gerekli) ve verirsen doğum saati ve şehri. Şehir için bulduğumuz koordinatları ve saat dilimini de saklarız.",
+      "<b>Cihazının saat dilimi</b>, günün senin gece yarında başlasın diye.",
+      "<b>Yorumların:</b> türü, tarihi, sonucu ve içine yazdıkların (örneğin bir tarot sorusu, partnerinin doğum tarihi ve adı).",
+      "<b>Rüya günlüğün:</b> kaydettiğin rüyalar ve yorumları.",
+      "<b>Jetonlar ve oyun verileri:</b> jeton bakiyesi ve geçmişi, seri, günlük sayaçlar, davetler ve görevler.",
+      "<b>Ödemeler (etkinleştirildiğinde):</b> Telegram ödeme kimliği, paket, Telegram Stars cinsinden tutar ve tarih. Kart bilgilerini asla görmeyiz: ödemeyi Telegram yürütür."
+     ],
+     "Yapay zekâ astroloğuna yazdığın mesajlar cevap için yapay zekâya gönderilir ve saklanmaz. Verilerini satmayız ve reklam için kullanmayız."
+    ]
+   ],
+   [
+    "2. Aura ve kahve fotoğrafları",
+    [
+     "Bir fotoğraf yalnızca kendi yorumu için kullanılır. Sunucumuz onu bellekte yeniden kodlar (konum ve kamera bilgileri silinir) ve yorumu yazan <b>ABD'deki yapay zekâ sağlayıcımız Groq'a</b> gönderir. <b>Fotoğrafı saklamayız</b>, yalnızca sonucun metnini saklarız. Groq görseli kendi koşullarına göre işler.",
+     "Aura yorumu için yalnızca canlı ön kamera kullanılır. Canlı bir yüzün sola ve sağa döndüğünün kontrolü telefonunda yapılır ve bu kareler telefonundan çıkmaz; yalnızca yorumun ihtiyaç duyduğu tek kare gönderilir.",
+     "Fotoğraf çekmeden önce uygulama bunu tek satırla söyler. Fotoğrafı göndererek bunu kabul edersin.",
+     "Paylaşmayı seçtiğin bir hikâye kartı sunucumuzun belleğinde en fazla bir saat tutulur, sonra silinir."
+    ]
+   ],
+   [
+    "3. Verilerini başka kimler işler",
+    [
+     [
+      "<b>Telegram</b>: mesajlaşma, hesabın ve ödemeler.",
+      "<b>Groq</b> (ABD): yorumları yazan yapay zekâ. İsteğinin metnini, doğum haritanın verilerini ve fotoğraflı yorumlarda fotoğrafı alır.",
+      "<b>Neon</b>: veritabanımız.",
+      "<b>Render</b>: sunucumuz ve kayıtları (IP adresi ve istek ayrıntıları).",
+      "<b>Open-Meteo</b>: doğduğun şehrin koordinatlarını bulur. Yalnızca şehir adını alır.",
+      "<b>Google Fonts</b>: cihazın uygulamanın yazı tiplerini Google'dan yükler; Google IP adresini görür.",
+      "<b>cron-job.org</b>: sabah mesajını zamanında başlatır. Hiçbir kişisel veri almaz."
+     ],
+     "Bu şirketlerin bazıları senin ülkenin dışındadır."
+    ]
+   ],
+   [
+    "4. Ne kadar süre saklıyoruz",
+    [
+     [
+      "Hesap, yorumlar ve rüya günlüğü: sen silene kadar.",
+      "Sunucu kayıtları: barındırma sağlayıcımız tuttuğu sürece.",
+      "Veritabanı yedekleri: son birkaçını tutarız. Silinen veriler, yedekler yenilendikçe onlardan da kaybolur.",
+      "Jeton ve ödeme kayıtları muhasebe için, adın ve Telegram kimliğin olmadan tutulur."
+     ]
+    ]
+   ],
+   [
+    "5. Verilerini sil",
+    [
+     "Bota <b>/delete_me</b> gönder ve onayla. Bu, profilini, doğum bilgilerini, yorumlarını ve rüya günlüğünü hemen siler. Bakiyende kalan jetonlar kaybolur.",
+     "Geriye anonim olanlar kalır: kimliğin yerine rastgele bir numarayla jeton ve ödeme kayıtları ve hoş geldin hediyesinin iki kez alınmasını önleyen tek yönlü bir kod.",
+     "Uygulamada tek bir rüyayı silebilir, profil sayfanda bilgilerini görebilir ya da değiştirebilirsin. Verilerinin bir kopyası ya da herhangi bir soru için {contact} adresine yaz."
+    ]
+   ],
+   [
+    "6. Yaş",
+    [
+     "Astro Room <b>16 yaş ve üzeri</b> ya da yaşadığın yerdeki dijital rıza yaşı daha yüksekse o yaş ve üzeri içindir. Daha küçük bir çocuğun kullandığını düşünüyorsan {contact} adresine yaz, verileri sileriz."
+    ]
+   ],
+   [
+    "7. Güvenlik",
+    [
+     "Uygulamadan gelen her istek Telegram'ın imzasıyla kontrol edilir, trafik HTTPS kullanır, kullanım hız sınırlıdır ve gizli anahtarlar kodun dışında tutulur. Hiçbir sistem tamamen güvenli değildir: bir sorun bulursan {contact} adresine yaz."
+    ]
+   ],
+   [
+    "8. İletişim ve değişiklikler",
+    [
+     "İletişim: {contact}. Hizmet değiştiğinde bu sayfayı ve sürümünü güncelleriz."
+    ]
+   ]
+  ],
+  "terms": [
+   [
+    null,
+    [
+     "Bu koşullar Astro Room için geçerlidir (Telegram botu @{bot} ve Mini App'i). Kullanarak bunları kabul edersin."
+    ]
+   ],
+   [
+    "1. Bu nedir",
+    [
+     "Astro Room tarot, burç yorumları, rüya yorumları, numeroloji, aura ve kahve falı sunar; <b>yalnızca eğlence ve kendini tanımak için</b>. Yorumlar yapay zekâ yardımıyla yazılır. <b>Kehanet değildir; tıbbi, psikolojik, hukuki ya da mali tavsiye değildir</b> ve yanlış olabilir.",
+     "Sağlık, para, hukuk ya da güvenlikle ilgili kararlarını bir yoruma göre verme: yetkin bir uzmana danış. Sıkıntıdaysan ya da tehlikedeysen yerel acil durum numarasını ara."
+    ]
+   ],
+   [
+    "2. Kimler kullanabilir",
+    [
+     "<b>16 yaşında ya da daha büyük</b> olmalısın; yaşadığın yerdeki dijital rıza yaşı daha yüksekse o yaşta. Yazdıklarından ve yüklediklerinden sen sorumlusun. Başkalarının fotoğraflarını izinleri olmadan ya da yasa dışı bir şeyi yükleme."
+    ]
+   ],
+   [
+    "3. Hesabın",
+    [
+     "Hesabın Telegram hesabındır. Verilerini istediğin zaman <b>/delete_me</b> ile silebilirsin ({privacy} sayfasına bak)."
+    ]
+   ],
+   [
+    "4. Jetonlar",
+    [
+     "Jetonlar <b>uygulama içi sanal bir fiştir</b>. <b>Nakit değeri yoktur</b>, para değildir ve <b>çekilemez, satılamaz, paraya çevrilemez ya da aktarılamaz</b>.",
+     "Onları kazanırsın (hoş geldin hediyesi, günlük sandık, seriler, görevler, davetler, paylaşımlar) ya da satın alma etkinse Telegram Stars ile satın alırsın ve yorumlara harcarsın. Fiyatları, ödülleri ve sınırları değiştirebilir; hile, otomasyon, birden çok hesap ya da hatalarla elde edilen jetonları silebiliriz. Verilerin silindiğinde ya da hizmet kapandığında jetonlar sona erer."
+    ]
+   ],
+   [
+    "5. Satın almalar ve iadeler",
+    [
+     "Satın almalar Telegram içinde <b>Telegram Stars</b> ile yapılır. Jetonlar dijital içeriktir ve hemen yüklenir.",
+     "İadeler <b>Telegram'ın Stars kurallarına</b> ve sana uygulanan tüketici hukukuna tabidir. İade istemek için bota <b>/paysupport</b> gönder ya da tarih ve paketle birlikte {contact} adresine yaz. İade, Stars'ı geri verir ve o satın almanın yüklediği jetonları geri alır (bakiyen asla sıfırın altına düşmez)."
+    ]
+   ],
+   [
+    "6. Adil kullanım",
+    [
+     "Bot ya da betik yok, sınırları aşmaya ya da jeton biriktirmeye çalışmak yok, hizmete saldırı yok, insanlara ya da yapay zekâya kötü davranmak yok. Bunu yapan hesapları sınırlayabilir ya da engelleyebiliriz."
+    ]
+   ],
+   [
+    "7. İçerik",
+    [
+     "Uygulama, görselleri, metinleri ve kodu bize ya da lisans verenlerimize aittir. Yorumlar kişisel kullanımın içindir. Yazdıkların senin olarak kalır; hizmeti sunmamız için onları işlememize izin verirsin."
+    ]
+   ],
+   [
+    "8. Erişilebilirlik",
+    [
+     "Hizmet barındırmaya ve üçüncü taraf bir yapay zekâya bağlıdır. Yavaş, erişilemez olabilir ya da değişebilir. Özellikleri değiştirebilir ya da sonlandırabiliriz; mümkün olduğunda uygulamada duyururuz."
+    ]
+   ],
+   [
+    "9. Sorumluluk",
+    [
+     "Hizmet “olduğu gibi” sunulur. Yasanın izin verdiği ölçüde, yorumlar yüzünden verdiğin kararlardan ya da kesintilerden doğan kayıplardan sorumlu değiliz. Buradaki hiçbir şey yasanın sana tanıdığı ve sınırlanamayan hakları sınırlamaz."
+    ]
+   ],
+   [
+    "10. Değişiklikler ve iletişim",
+    [
+     "Bu koşulları güncelleyebiliriz; sürüm ve tarih en üsttedir. Bir değişiklikten sonra hizmeti kullanmak onu kabul ettiğin anlamına gelir. İletişim: {contact}."
+    ]
+   ]
+  ]
+ },
+ "bot_texts": {
+  "description": "Astro Room: Medea'nın mum ışığındaki yorum odası. Tarot, gerçek doğum haritana göre burç yorumu, rüyalar, numeroloji, aura ve kahve falı. Eğlence ve kendini tanımak için.",
+  "short": "Medea'nın odası: tarot, burç yorumları ve rüyalar.",
+  "commands": {
+   "start": "Astro Room'u aç",
+   "privacy": "Gizlilik politikası",
+   "terms": "Kullanım koşulları",
+   "paysupport": "Satın alma yardımı",
+   "delete_me": "Verilerimi sil"
+  }
+ }
+}
