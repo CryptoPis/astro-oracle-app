@@ -10,9 +10,11 @@ parts are sharp too.
 
 - **First frame:** the art original named below (`art-reference/<name>-full.png`, 941 x 1672, 9:16). Use it as is
   (do not upscale it with x4plus: it makes faces waxy).
-- **Last frame = first frame** (Kling "end frame", or the tool's loop option). The idle tail is then a clean loop with
-  no cross-dissolve. Today's 1.5 s dissolve makes the **two cats (moon)** and the **two-headed raven (gift)**: two poses
-  of a moving animal blended together. Those errors are inside moving patches, so no plate can hide them.
+- **Last frame = first frame** (Kling "end frame", or the tool's loop option). The idle tail is then a clean loop in
+  which the creatures keep moving. Since 2026-11-25 (`scripts/loop_seams.py`) no idle blends two poses any more: the
+  loop point is the clip's best, the dissolve is 0.25-0.5 s, and every creature / face whose poses differ at the seam
+  is **held still** for the idle (table below). No ghosts, but those creatures only live in the intro: a clip whose last
+  frame equals its first gives them back their idle life.
 - 1080 x 1920, 24 fps, 5-8 s, no watermark, no sound. **Locked camera** (no push-in, no pan, no zoom): the camera's
   drift is what makes 65-99% of a Grok clip "move" and leaves nothing for a still plate.
 - Keep the motion local: the subject's small movements, flames, smoke, glows. No new objects or animals, nothing
@@ -40,6 +42,32 @@ parts are sharp too.
 Error numbers: the art original registered onto the clip's first frame (SIFT + RANSAC similarity), inlier RMS in px at
 1080 wide; "moves" = the share of the frame the motion mask covers over the whole clip (intro + idle), as measured by
 `D:\AST\tools\sprint1\phaseb_mask2.py`.
+
+## Held still in the idle today (2026-11-25, `scripts/loop_seams.py`, measured by `scripts/seam_check.py`)
+
+Ghost = the worst dissolve frame against its nearest real frame, inside the region (mean of its worst 10 % of pixels,
+grey levels at 180 px wide; the check fails above 6, the codec's noise is ~1-2). Before = alive_tails' 1.5 s dissolve;
+after = the new cut (held regions included). "Unheld" = what the new cut would have ghosted without the hold.
+
+| Scene | Ghost before (worst region) | Ghost after | Held still in the idle | Unheld ghost | Regenerate for idle life |
+|---|---|---|---|---|---|
+| moon | 45.1 (cat) | 0.6 | cat, Medea | cat 42.7, Medea 12.8 | **yes** (#1) |
+| coffee | 43.7 (raven) | 0.5 | raven, Medea | raven 22.8, Medea 13.8 | **yes** |
+| advisor | 42.0 (raven) | 0.5 | raven, Medea | raven 40.5, Medea 12.6 | **yes** |
+| gift | 40.4 (raven) | 0.6 | raven, Medea | raven 21.3, Medea 17.5 | **yes** (#2) |
+| dream | 39.5 (owl) | 1.0 | owl, Medea | owl 25.7, Medea 23.9 | **yes** (the owl settles mid-turn: WARN) |
+| num | 34.9 (raven) | 0.4 | raven, Medea | Medea 23.3, raven 16.2 | yes |
+| horo | 29.6 (Medea) | 0.3 | Medea | 25.9 | yes |
+| chart | 25.4 (Medea) | 1.9 | raven, Medea | Medea 20.4, raven 11.3 | yes |
+| sphere | 23.6 (raven) | 0.5 | raven, Medea | Medea 13.5, raven 6.5 | yes (her hands settle mid-move: WARN) |
+| room3 | 22.5 (raven; cat 9.5) | 0.4 | raven, cat | raven 21.8, cat 9.9 | yes (the room's raven and cat) |
+| tarot | 22.1 (Medea) | 0.6 | raven, Medea | Medea 11.6, raven 6.2 | yes (also: the camera pushes in, the idle is camera-locked) |
+| aura | 8.9 (Medea) | 1.0 | Medea | 5.4 (borderline) | optional |
+
+Every scene still needs a clip whose last frame equals its first to keep its creatures alive in the idle; none ghosts
+any more. Rebuilding a scene: `room2_assets <name>` / `alive_tails <name>` then the phase B tools as below, **then
+`python -m scripts.loop_seams <name>`** (it re-cuts intro + idle + last.webp from the tag's source and rewrites
+video.dur / video.idle), then `python -m scripts.seam_check`.
 
 ## After a new clip arrives
 
