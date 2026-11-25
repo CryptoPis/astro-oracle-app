@@ -29,15 +29,15 @@ def inside(p, h):
     return x0 < p["x"] < x1 and y0 < p["y"] < y1
 
 
-def test_idle_loops_have_short_seams_and_no_doubled_creatures():
-    """scripts/loop_seams.py (2026-11-25): each scene's idle is cut at the clip's best loop point, its cross-dissolve is at
-    most 0.5 s, and a creature / face whose two poses would be blended there (two cats, a two-headed raven) is held
-    still (video.idle.still: json hotspot ids). The ghost itself is measured by scripts/seam_check.py on the files."""
+def test_idle_loops_have_short_seams_and_free_creatures():
+    """scripts/loop_seams.py (2026-11-25): each scene's idle is cut at the clip's best loop point, its cross-dissolve is
+    the shortest that shows no hard cut (0.25-0.8 s), and nothing is frozen: no creature is held still (a held patch froze
+    the room's cat and cut the raven's flight at its border). Ghosting is reported by scripts/seam_check.py (warn only)."""
     for name in ["room3", "tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura", "horo", "num", "chart"]:
         j = scene(name); v = j["video"]; I = v["idle"]
-        assert 0.2 <= I["blend"] <= 0.5 and I["dur"] >= 2.5 and v["dur"] > 2, name
+        assert 0.24 <= I["blend"] <= 0.8 and I["dur"] >= 2.5 and v["dur"] > 2, name
         assert abs(I["mid"] + I["blend"] - I["dur"]) < .01 and abs(I["out"] - (v["dur"] + I["mid"])) < .01 and abs(I["in"] - (v["dur"] - I["blend"])) < .01, name
-        assert set(I.get("still", [])) <= {h["id"] for h in j["hotspots"]}, name
+        assert "still" not in I, name
 
 
 def test_both_scenes_are_video_loops_over_their_posters():
