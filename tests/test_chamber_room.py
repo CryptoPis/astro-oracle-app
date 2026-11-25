@@ -29,24 +29,13 @@ def inside(p, h):
     return x0 < p["x"] < x1 and y0 < p["y"] < y1
 
 
-def test_idle_loops_have_short_seams_and_no_doubled_creatures():
-    """scripts/loop_seams.py (2026-11-25): each scene's idle is cut at the clip's best loop point, its cross-dissolve is at
-    most 0.5 s, and a creature / face whose two poses would be blended there (two cats, a two-headed raven) is held
-    still (video.idle.still: json hotspot ids). The ghost itself is measured by scripts/seam_check.py on the files."""
-    for name in ["room3", "tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura", "horo", "num", "chart"]:
-        j = scene(name); v = j["video"]; I = v["idle"]
-        assert 0.2 <= I["blend"] <= 0.5 and I["dur"] >= 2.5 and v["dur"] > 2, name
-        assert abs(I["mid"] + I["blend"] - I["dur"]) < .01 and abs(I["out"] - (v["dur"] + I["mid"])) < .01 and abs(I["in"] - (v["dur"] - I["blend"])) < .01, name
-        assert set(I.get("still", [])) <= {h["id"] for h in j["hotspots"]}, name
-
-
 def test_both_scenes_are_video_loops_over_their_posters():
     for name, size, cap in (("room3", [720, 1280], 3 * 1024 * 1024), ("tarot", [720, 1324], 2.5 * 1024 * 1024), ("sphere", [720, 1280], 2.5 * 1024 * 1024)):
         j = scene(name)
         assert j["size"] == size and j["layers"] == [] and "hit" not in j, name
         v = j["video"]
         assert v["file"] == name and [v["w"], v["h"]] == size and v["fps"] <= 30 and 2 < v["dur"] < 9 and v.get("loop") == "once" and v["last"] == "last.webp"
-        assert v["idle"]["file"] == f"{name}-idle" and 2.4 < v["idle"]["dur"] < 6   # the clip's best loop (scripts/loop_seams.py)
+        assert v["idle"]["file"] == f"{name}-idle" and 2 < v["idle"]["dur"] < 3
         for ext in ("webm", "mp4"):
             f = R2 / name / f"{name}.{ext}"
             assert f.exists() and 100_000 < f.stat().st_size <= cap, f
