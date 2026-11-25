@@ -630,7 +630,8 @@ html[data-tgback] .t2-back { display: none; }   /* inside Telegram: its header's
 @keyframes a2-smoke { from { opacity: 1; transform: translate3d(0, 0, 0) scale(.6); } to { opacity: 0; transform: translate3d(2px, -12px, 0) scale(1.6); } }
 .a2-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin: 0 0 4px; }
 .a2-chip { padding: 3px 0; border: 0; background: none; font: italic 500 .9rem/1.25 var(--oracle); color: #5a3614; text-align: center;
-  text-decoration: underline; text-decoration-color: rgba(90,54,20,.35); text-underline-offset: 3px; -webkit-tap-highlight-color: transparent; }
+  text-decoration: underline; text-decoration-color: rgba(90,54,20,.35); text-underline-offset: 3px; -webkit-tap-highlight-color: transparent; position: relative; }
+.a2-chip::after { content: ""; position: absolute; inset: -12px -7px -8px; }   /* an invisible 44 px hit area, the look unchanged (rows ~26 px apart: a later row's area takes the overlap; never over the question's line) */
 .a2-line { display: flex; align-items: flex-end; gap: 6px; border-top: 1px solid rgba(90,54,20,.3); padding-top: 6px; }
 .a2-q { flex: 1; min-height: 44px; max-height: 112px; padding: 0 0 16px; margin-bottom: -16px; font-size: 1.02rem; }   /* a 44 px field: the extra height an invisible margin under the line */
 .a2-quill { position: relative; flex: none; width: 34px; height: 34px; padding: 6px; border: 0; background: none; color: #6a4416; -webkit-tap-highlight-color: transparent; }
