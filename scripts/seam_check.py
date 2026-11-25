@@ -12,9 +12,7 @@ there: it settles over loop_seams.EASE frames instead of stopping dead).
 
     %LOCALAPPDATA%\\astro-tools\\Scripts\\python -m scripts.seam_check             # the files as they are
     ... -m scripts.seam_check --ref HEAD                                           # as committed (before / after)
-REPORT ONLY: a region whose ghost > GHOST_MAX or whose loop jump > max(JUMP_MAX, its p95 step) is a WARN (both mp4 and
-webm are measured); the exit code is always 0. Creatures are never frozen to pass it: a seam that ghosts needs a clip
-whose last frame equals its first (docs/REGEN_LIST.md).
+Exit code 1 when a region's ghost > GHOST_MAX or its loop jump > max(JUMP_MAX, its p95 step) (both mp4 and webm are measured).
 """
 import json
 import subprocess
@@ -75,18 +73,19 @@ def main(ref=None, names=None):
             report[name] = dict(blend=I["blend"], idle=I["dur"], still=I.get("still", []), regions=worst)
             g = max((v["ghost"] for v in worst.values()), default=0); jp = max((v["loop"] - max(0, v["step"] - JUMP_MAX) for v in worst.values()), default=0)   # the excess over its own motion
             stop = [nm for nm, v in worst.items() if v["swap"] - max(0, v["step"] - JUMP_MAX) > JUMP_MAX]   # moving fast where the idle begins
-            flag = "OK" if g <= GHOST_MAX and jp <= JUMP_MAX and not stop else "WARN"
-            if flag == "WARN": bad.append(name)
+            flag = "OK" if g <= GHOST_MAX and jp <= JUMP_MAX else "FAIL"
+            if flag == "FAIL": bad.append(name)
+            if stop and flag == "OK": flag = "WARN"
             print(f"{name:8} {flag:4} ghost {g:5.2f}  jump {jp:5.2f}  blend {I['blend']:.2f}s idle {I['dur']:.2f}s  still {','.join(I.get('still', [])) or '-':12}",
                   "  ".join(f"{nm} g{v['ghost']:.1f}/l{v['loop']:.1f}/s{v['swap']:.1f}/p{v['step']:.1f}" for nm, v in worst.items()), flush=True)
     out = ROOT / "dist" / "motion" / f"seam_check{'-' + ref.replace('/', '_') if ref else ''}.json"
     out.parent.mkdir(parents=True, exist_ok=True); out.write_text(json.dumps(report, indent=1), encoding="utf-8")
-    print("WARN (report only):" if bad else "all seams clean", " ".join(bad))
-    return report
+    print("FAIL:" if bad else "all seams clean", " ".join(bad))
+    return not bad
 
 
 if __name__ == "__main__":
     a = sys.argv[1:]
     ref = a[a.index("--ref") + 1] if "--ref" in a else None
     names = [x for x in a if not x.startswith("--") and x != ref]
-    main(ref, names)
+    sys.exit(0 if main(ref, names) else 1)
