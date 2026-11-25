@@ -12,7 +12,7 @@
 ## 1. Environment variables (names only; values live in the Render dashboard)
 Required (already in `render.yaml`): `BOT_TOKEN`, `GROQ_API_KEY`, `DATABASE_URL`, `ADMIN_IDS` (`sync: false`: you type them once), `WEBHOOK_SECRET`, `CRON_SECRET` (generated), `ENV=production`, `BOT_USERNAME`, `MINI_APP_SHORT_NAME`, `MORNING_PUSH_MODE=external`, `ECONOMY_CHARGING=true`, `STARS_ENABLED=false`.
 Optional, with safe defaults (add in Render -> Environment only if you want to change them):
-- `PRIVACY_URL`, `TERMS_URL`: the policy and terms links in the app and the bot's /privacy and /terms (hidden/placeholder when unset). Needed before real users: see docs/legal.
+- `PRIVACY_URL`, `TERMS_URL`: the policy and terms links in the app and the bot's /privacy and /terms. Leave empty to use our own pages, PUBLIC_BASE_URL + /privacy and /terms (app/api/legal.py, v1, ka/en/ru).
 - `AI_MAX_CONCURRENCY` (3), `AI_TIMEOUT_SECONDS` (25), `AI_TOTAL_TIMEOUT_SECONDS` (50), `AI_RATE_PER_MINUTE` (8), `AI_DAILY_TOTAL` (80), `IP_RATE_PER_MINUTE` (600), `IP_FAIL_PER_MINUTE` (60), `QUEST_CHANNEL`, `GROQ_*` model names, `LOG_LEVEL`, `CORS_ORIGINS`.
 `python -m scripts.release_check` checks that `.env.example` and `render.yaml` stay in step with the code.
 

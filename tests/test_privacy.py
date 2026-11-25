@@ -148,9 +148,14 @@ def test_privacy_and_terms_commands_and_app_links(client, monkeypatch):
     for cmd, which in ((handlers.cmd_privacy, "privacy"), (handlers.cmd_terms, "terms")):
         m = Msg(uid)
         run(cmd(m))
-        assert "being prepared" in m.sent[0][0] and m.sent[0][1] is None                  # unset: an honest placeholder, no dead link
-    assert client.post("/api/auth/verify", headers=auth(uid)).json()["links"] == {}
+        assert m.sent[0][1].inline_keyboard[0][0].url == f"https://astro.test/{which}"    # unset: our own pages (app/api/legal.py)
+    assert client.post("/api/auth/verify", headers=auth(uid)).json()["links"] == {
+        "privacy": "https://astro.test/privacy", "terms": "https://astro.test/terms"}
     s = get_settings()
+    monkeypatch.setattr(s, "privacy_url", "")
+    m = Msg(uid)
+    run(handlers.cmd_privacy(m))
+    assert "being prepared" in m.sent[0][0] and m.sent[0][1] is None                      # no link at all: an honest placeholder
     monkeypatch.setattr(s, "privacy_url", "https://example.org/privacy")
     monkeypatch.setattr(s, "terms_url", "http://insecure.example/terms")
     m = Msg(uid)
@@ -182,3 +187,39 @@ def test_the_drafts_exist_say_draft_and_cover_the_required_points():
         assert word.lower() in privacy.lower(), word
     for word in ("entertainment", "no cash value", "withdraw", "transfer", "refund", "medical", "[contact"):
         assert word.lower() in terms.lower(), word
+
+
+def test_config_defaults_the_legal_links_to_our_own_pages():
+    from app.config import Settings
+    c = Settings(public_base_url="https://x.example/", privacy_url="", terms_url="", _env_file=None)
+    assert (c.privacy_url, c.terms_url) == ("https://x.example/privacy", "https://x.example/terms")
+    c = Settings(public_base_url="https://x.example", privacy_url="https://law.example/p", terms_url=" ", _env_file=None)
+    assert (c.privacy_url, c.terms_url) == ("https://law.example/p", "https://x.example/terms")
+
+
+def test_legal_pages_in_three_languages_say_what_the_code_does(client, monkeypatch):
+    from app.config import get_settings
+    for which in ("privacy", "terms"):
+        for lang in ("ka", "en", "ru"):
+            r = client.get(f"/{which}?lang={lang}")
+            assert r.status_code == 200 and r.headers["content-type"].startswith("text/html"), (which, lang)
+            body = r.text
+            assert f'<html lang="{lang}">' in body and "v1" in body and "/delete_me" in body and "16" in body
+            assert "[" not in body.split("</style>")[1]                          # no draft placeholders on a public page
+            if which == "privacy":
+                assert "Groq" in body and ("USA" in body or "აშშ" in body or "США" in body)
+            else:
+                assert "Stars" in body and "/paysupport" in body
+    assert 'lang="ru"' in client.get("/privacy", headers={"Accept-Language": "ru-RU,ru;q=0.9"}).text
+    assert 'lang="en"' in client.get("/terms?lang=xx", headers={"Accept-Language": "de"}).text
+    monkeypatch.setattr(get_settings(), "support_contact", "<b>@help</b>")
+    body = client.get("/privacy?lang=en").text
+    assert "&lt;b&gt;@help&lt;/b&gt;" in body and "<b>@help</b>" not in body           # the contact is escaped
+
+
+def test_the_photo_consent_line_names_groq_in_every_language():
+    app_html = (ROOT / "frontend" / "app.html").read_text(encoding="utf-8")
+    for key in ("photoPrivacy:", "photoPrivacyLive:"):
+        lines = [x for x in app_html.split(key)[1:]]
+        assert len(lines) == 3 and all("Groq" in x.split('"')[1] for x in lines), key
+    assert 'T("privacyLink")' in (ROOT / "static" / "chamber" / "station2.js").read_text(encoding="utf-8")

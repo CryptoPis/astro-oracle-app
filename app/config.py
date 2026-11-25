@@ -95,7 +95,8 @@ class Settings(BaseSettings):
     # admin there to check membership.
     quest_channel: str = ""
 
-    # Public pages (https://...) for the policy and the terms: shown in the app and by /privacy and /terms when set
+    # Public pages (https://...) for the policy and the terms: shown in the app and by /privacy and /terms.
+    # Empty = our own pages, PUBLIC_BASE_URL + /privacy and /terms (served by app/api/legal.py).
     privacy_url: str = ""
     terms_url: str = ""
 
@@ -123,6 +124,9 @@ class Settings(BaseSettings):
         if not self.public_base_url:
             self.public_base_url = os.environ.get("RENDER_EXTERNAL_URL", "http://localhost:8000")
         self.public_base_url = self.public_base_url.rstrip("/")
+        # Empty = our own pages (app/api/legal.py); still offered only when the base is https:// (the links check that)
+        self.privacy_url = self.privacy_url.strip() or f"{self.public_base_url}/privacy"
+        self.terms_url = self.terms_url.strip() or f"{self.public_base_url}/terms"
         return self
 
     @property

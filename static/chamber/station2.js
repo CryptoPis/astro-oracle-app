@@ -295,7 +295,10 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
     }
     return { el: p, take, gal,
       setTexts() { take.lastChild.textContent = T(px + "_cam"); gal.lastChild.textContent = T(px + "_gal"); take.setAttribute("aria-label", T(px + "_cam"));
-        gal.setAttribute("aria-label", T(px + "_gal")); note.textContent = T(live ? "photoPrivacyLive" : "photoPrivacy"); } };
+        gal.setAttribute("aria-label", T(px + "_gal")); note.textContent = T(live ? "photoPrivacyLive" : "photoPrivacy") + " ";
+        const a = el("a", "x2-note-link"); a.href = `${location.origin}/privacy?lang=${(B.S && B.S.lang) || "en"}`; a.textContent = T("privacyLink");
+        a.addEventListener("click", (e) => { e.preventDefault(); try { if (B.tg && B.tg.openLink) return B.tg.openLink(a.href); } catch {} window.open(a.href, "_blank", "noopener"); });
+        note.append(a); } };
   }
 
   /* ── her, and the creatures: a tap on her, a whisper; the raven caws; the station's own creatures ── */
