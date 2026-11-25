@@ -8,6 +8,7 @@ import time
 from sqlalchemy import func, select
 
 from app.config import get_settings
+from app.guard import redact
 
 ICON = {"ok": "✅", "warn": "⚠️", "fail": "❌"}
 
@@ -39,7 +40,7 @@ async def run_checks(bot=None) -> list[tuple[str, str, str]]:
             users = await session.scalar(select(func.count()).select_from(User))
         add("ok", "Database", f"connected in {ms:.0f} ms, {users} users")
     except Exception as e:
-        add("fail", "Database", f"{type(e).__name__}: {str(e)[:160]}")
+        add("fail", "Database", f"{type(e).__name__}: {redact(str(e))[:160]}")
 
     # ── Telegram ──
     own_bot = None
@@ -58,7 +59,7 @@ async def run_checks(bot=None) -> list[tuple[str, str, str]]:
         else:
             add("warn", "Webhook", f"points to {info.url or '(none)'}; expected {expected}")
     except Exception as e:
-        add("fail", "Telegram bot", f"{type(e).__name__}: {str(e)[:160]}")
+        add("fail", "Telegram bot", f"{type(e).__name__}: {redact(str(e))[:160]}")
     finally:
         if own_bot:
             await own_bot.session.close()
@@ -83,7 +84,7 @@ async def run_checks(bot=None) -> list[tuple[str, str, str]]:
             res = await ai.complete_json(*P.energy_prompt("en", "Leo", "Full Moon", "2026-01-01"), P.EnergyAI, fast=True, max_tokens=200)
             add("ok", "Groq test answer", f"{(time.perf_counter() - t):.1f} s: “{res.focus}”")
         except Exception as e:
-            add("fail", "Groq", f"{type(e).__name__}: {str(e)[:160]}")
+            add("fail", "Groq", f"{type(e).__name__}: {redact(str(e))[:160]}")
     return out
 
 

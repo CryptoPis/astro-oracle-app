@@ -1,4 +1,4 @@
-# $Astro Oracle: roadmap
+# Astro Room: roadmap
 
 ## Done
 - Backend: FastAPI + aiogram 3 webhook, Telegram initData auth, async SQLAlchemy, Groq JSON-mode AI, $AST ledger.
@@ -26,7 +26,7 @@
   sub-periods of the current one); the AI reading covers both and refreshes when the antardasha changes.
 
 - Visual pass 3 (2026-10-15, branch `visual-pass-3`): found the cause of flicker and stutter in Telegram Desktop
-  with a Chrome profile (`scripts/perf_probe.py`, `docs/PERF_NOTES.md`): the tilt effect restyled the whole page
+  with a Chrome profile (the notes are in git history): the tilt effect restyled the whole page
   every frame. Now 60 FPS and no long tasks on a 4x slowed CPU (was ~20 FPS). Performance tier (full/lite), one
   scroll container, loops pause while scrolling/hidden/off screen, cold-start splash with retries. New look
   "celestial engraving": gold hairline surfaces, engraved corners and rules, sliding tab lens, staggered view
@@ -88,24 +88,37 @@
   ball, the gift chest, the horoscope (natal wheel + transit beams, read-only `GET /api/horoscope/chart`), the moon
   ritual and the coffee cup; reactions for the mirror, astrolabe, scroll, book and flame. LITE: the same room in
   2.5D for Telegram Desktop and weak phones. Web Audio sound (off by default). Compass list, guided intro, glass
-  panel, Telegram fullscreen/BackButton/haptics. Checks: `scripts/chamber_check.py`; videos
-  `scripts/chamber_videos.py` → `dist/motion/chamber/`; numbers in `docs/PERF_NOTES.md`.
+  panel, Telegram fullscreen/BackButton/haptics. Checks: `scripts/chamber_check.py` (the 3D-era
+  tools and numbers were removed in the 2026-10-25 cleanup; git history keeps them).
+
+- Astro Room v2 (branch `room-v2`, not merged, not deployed; 2026-10-25): the start screen is a living video room
+  with Medea's first-visit tour (tour.js: bubbles and a wisp of light) and every practice is one of Medea's scenes, entered by walking into its object
+  (the list of practices opens the same scene; the old panels for these are no longer reached from the room or the
+  list): the tarot table, the crystal ball, the chest (daily gift, streak candles), the coffee cup (photo, ink
+  symbols), the black candle (the astrologer), the dream book (journal), the moon window (ritual), the aura mirror
+  (photo, colours in the glass) and the star dome (horoscope on the zodiac ring). Shared frame: `station2.js`;
+  videos and maps: `scripts/room2_assets.py`; recordings and the regression (360x780, 412x915, FULL and LITE):
+  `scripts/room2_stations.py`. While the room idles only the posters come (about 1 MB); each station's video
+  (about 2 MB) loads when it opens and is let go when you leave.
+- Cleanup (2026-10-25, `room-v2`, tag `backup-before-cleanup` before it): the old 3D room left the runtime (three.js,
+  the engine and its stages, hero models, textures, painted plates, the first room, the video veils; 13 MB) and the
+  old panels left the router; 25 KB of dead room CSS out; one station video at a time; the keyboard never covers a
+  question; the live camera never hangs; no station traps you offline. Inventory and before/after: `docs/CLEANUP_PLAN.md`.
+
+- Night run (2026-10-26, branch `night-run` from `room-v2`, details and decisions in `docs/NIGHT_REPORT.md`): security review and
+  hardening; the Groq gateway (concurrency, retries, fallback, "Medea is busy"); English-first language registry, natural English,
+  per-person time zones; Telegram readiness (closing confirmation, blocked users, bot texts, test-bot guide); backup/restore scripts,
+  the suite on PostgreSQL, additive-migration tests; `release_check`; privacy/terms drafts, `/delete_me`; accessibility, offline and
+  error nets; coin packs for Stars behind a flag (off).
 
 ## Next
-- Oracle chamber: test `?ui=chamber` on a real Android and iPhone (FULL) and in Telegram Desktop (LITE), then the
-  opt-in deploy (`docs/PERF_NOTES.md` has the numbers; the default UI is unchanged).
-- Send `/purge_cache old`, then `/purge_cache old apply` to the bot.
-- Watch "AI calls today" in `/diag` for a few days and tune the caps if needed.
-- Test the personal horoscope, the dignity chips, the planet of the day and a reversed tarot card on a phone.
-- Send `/purge_cache`, then `/purge_cache apply` to the bot to remove old garbled shared AI texts.
-- Run `scripts/ai_benchmark.py` with the Groq key and set `GROQ_MODEL_KA` on Render (`docs/AI_QUALITY.md`).
-- Test the live version on a real phone and in Telegram Desktop (see the checklist in the last report).
-- BotFather: rename the Mini App title to "Astro Oracle" (see `docs/DEPLOY.md` §3.4).
-- Art (optional): the 8 planet images from `docs/ART_PROMPTS.md` §8.
-- Art (optional): a second gold variant per sign for daily rotation (`<sign>-2`), Minor Arcana if the deck grows to 78.
-- Deploy following `docs/DEPLOY.md` (Neon + Render + cron-job.org), register the Mini App in BotFather, run `/diag`.
-- Feedback round on the design and texts.
-- Leaderboard and tasks (Telegram channel, X) from the legacy bot.
+Detailed, in order, with the open decisions: `docs/HANDOVER_NEXT.md`. In short:
+1. Review the night-run branch; phone-test it with a separate test bot (`docs/TELEGRAM_TEST.md`).
+2. Lawyer/accountant pass on `docs/legal/` (`REVIEW_LIST.md`); publish the policy and terms; set `PRIVACY_URL`, `TERMS_URL`, `SUPPORT_CONTACT`.
+3. Backup, then "approved": merge to `main` (`docs/DEPLOY.md` section 5), live checks, watch `/stats`.
+4. Coin packs: `docs/STARS_ENABLE.md` (test bot, one small real payment, refund test, then `STARS_ENABLED=true`).
+5. Decide Medea's Circle (numbers and wording), the next languages, and whether to keep the one-way hash after `/delete_me`.
+6. Older leftovers: `/purge_cache old`, the AI benchmark for `GROQ_MODEL_KA`, BotFather rename of the Mini App title, optional art.
 
 ## Parked: mining (tap-to-earn)
 Decision 2026-10-14: paused. The app launches as an astrology product; mining may return later.

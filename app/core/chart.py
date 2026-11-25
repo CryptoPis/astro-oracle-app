@@ -62,7 +62,7 @@ def navamsa_sign(sid: float) -> str:
 
 def _point(pid: str, sid: float, retro: bool, lagna_sign: int | None) -> dict:
     s = int(sid // 30)
-    return {"id": pid, "lon": round(sid, 3), "sign": SIGNS[s], "degree": round(sid % 30, 2), "retro": retro,
+    return {"id": pid, "lon": round(sid, 3) % 360, "sign": SIGNS[s], "degree": int(sid % 30 * 100) / 100, "retro": retro,
             "house": ((s - lagna_sign) % 12 + 1) if lagna_sign is not None else None, "d9": navamsa_sign(sid)}
 
 
@@ -117,7 +117,7 @@ def compute_chart(birth_date: date, birth_time: time | None, place: Place | None
     if birth_time is not None and place is not None:
         asc_sid = (_ascendant(t, place.lat, place.lon) - ayan) % 360
         lagna_sign = int(asc_sid // 30)
-        asc = {"sign": SIGNS[lagna_sign], "degree": round(asc_sid % 30, 2), "lon": round(asc_sid, 3), "d9": navamsa_sign(asc_sid)}
+        asc = {"sign": SIGNS[lagna_sign], "degree": int(asc_sid % 30 * 100) / 100, "lon": round(asc_sid, 3) % 360, "d9": navamsa_sign(asc_sid)}
 
     planets = []
     for pid, body in PLANETS:

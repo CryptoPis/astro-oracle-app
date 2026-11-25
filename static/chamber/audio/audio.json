@@ -1,0 +1,47 @@
+{
+ "note": "written by scripts/room2_assets.py: decoded and looped by static/chamber/sound.js (effects not listed here are synthesised); sources and licences in docs/ASSETS.md",
+ "music": {
+  "file": "music.m4a",
+  "dur": 102.062,
+  "loop": true
+ },
+ "amb": {
+  "fire": {
+   "file": "amb-fire.m4a",
+   "dur": 22.0,
+   "loop": true
+  },
+  "rain": {
+   "file": "amb-rain.m4a",
+   "dur": 22.0,
+   "loop": true
+  },
+  "wind": {
+   "file": "amb-wind.m4a",
+   "dur": 9.0,
+   "loop": false
+  }
+ },
+ "sfx": {
+  "raven": {
+   "file": "sfx-raven.m4a",
+   "dur": 2.6,
+   "loop": false
+  },
+  "purr": {
+   "file": "sfx-purr.m4a",
+   "dur": 6.07,
+   "loop": true
+  },
+  "shuffle": {
+   "file": "sfx-shuffle.m4a",
+   "dur": 2.4,
+   "loop": true
+  },
+  "flip": {
+   "file": "sfx-flip.m4a",
+   "dur": 0.9,
+   "loop": false
+  }
+ }
+}

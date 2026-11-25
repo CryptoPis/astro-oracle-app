@@ -49,6 +49,9 @@ class Settings(BaseSettings):
     init_data_max_age: int = 86400
 
     database_url: str = "sqlite+aiosqlite:///./data/astro.db"
+    # true = no connection pool (every query connects anew). Only for the test suite against PostgreSQL: its tests start
+    # several event loops and an asyncpg connection cannot move between loops. Never set it in production.
+    db_null_pool: bool = False
 
     ai_provider: str = "groq"
     groq_api_key: str = ""
@@ -58,7 +61,9 @@ class Settings(BaseSettings):
     groq_vision_model: str = "qwen/qwen3.8-27b"
     # Tried in order if a model is retired or unavailable (comma-separated).
     groq_fallback_models: Annotated[list[str], NoDecode] = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
-    ai_timeout_seconds: float = 40
+    ai_timeout_seconds: float = 25        # one request to the model
+    ai_total_timeout_seconds: float = 50  # the whole answer: retries and model fallbacks included
+    ai_max_concurrency: int = 3           # Groq requests in flight at once, across the whole app (free tier is org-wide)
     # Per-language Groq model (empty = the text/fast models above). Picked with scripts/ai_benchmark.py.
     groq_model_ka: str = ""
     groq_model_ru: str = ""
@@ -71,6 +76,29 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
 
     cors_origins: Annotated[list[str], NoDecode] = []
+
+    # The paid economy's kill switch: false = every reading is free (no charge, no 402), nothing else changes.
+    economy_charging: bool = True
+    # Anti-abuse on the AI readings, per person: calls a minute and a hard daily total (each reading also has its cap)
+    # Per client IP (0 = off): API requests a minute, and failed logins a minute (401/403)
+    ip_rate_per_minute: int = 600
+    ip_fail_per_minute: int = 60
+    ai_rate_per_minute: int = 8
+    ai_daily_total: int = 80
+    # Coin packs for Telegram Stars (services/stars.py). false = no invoice can be created and the packs show "coming soon".
+    # Turn it on only after docs/STARS_ENABLE.md.
+    stars_enabled: bool = False
+    # Who a buyer writes to about a purchase (shown by /paysupport, which Telegram requires of bots that take payments):
+    # an @username or an email. Empty = the command says support is being prepared.
+    support_contact: str = ""
+    # The channel of the "join the channel" quest, e.g. @medea_room (empty = no such quest). The bot must be an
+    # admin there to check membership.
+    quest_channel: str = ""
+
+    # Public pages (https://...) for the policy and the terms: shown in the app and by /privacy and /terms.
+    # Empty = our own pages, PUBLIC_BASE_URL + /privacy and /terms (served by app/api/legal.py).
+    privacy_url: str = ""
+    terms_url: str = ""
 
     bot_enabled: bool = True          # false = API only (tests, frontend dev)
     # internal = APScheduler inside the app; external = an outside cron (cron-job.org) calls /cron/morning;
@@ -96,6 +124,9 @@ class Settings(BaseSettings):
         if not self.public_base_url:
             self.public_base_url = os.environ.get("RENDER_EXTERNAL_URL", "http://localhost:8000")
         self.public_base_url = self.public_base_url.rstrip("/")
+        # Empty = our own pages (app/api/legal.py); still offered only when the base is https:// (the links check that)
+        self.privacy_url = self.privacy_url.strip() or f"{self.public_base_url}/privacy"
+        self.terms_url = self.terms_url.strip() or f"{self.public_base_url}/terms"
         return self
 
     @property

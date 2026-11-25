@@ -10,8 +10,8 @@ Changes vs. the legacy bot schema (astro_bot.db):
 """
 from datetime import date, datetime, time
 
-from sqlalchemy import (JSON, BigInteger, Date, DateTime, ForeignKey, Integer, String, Text,
-                        Time, UniqueConstraint, func)
+from sqlalchemy import (JSON, BigInteger, Date, DateTime, ForeignKey, Index, Integer, String, Text,
+                        Time, UniqueConstraint, false, func)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -27,6 +27,9 @@ class User(Base):
     is_premium: Mapped[bool] = mapped_column(default=False)
 
     lang: Mapped[str] = mapped_column(String(2), default="en")
+    # True once the person picked the language themselves (the first-entry picker or Profile); until then `lang`
+    # is only a guess from Telegram and the Mini App asks on its first open
+    lang_chosen: Mapped[bool] = mapped_column(default=False, server_default=false())
     birth_date: Mapped[date | None] = mapped_column(Date)
     birth_time: Mapped[time | None] = mapped_column(Time)
     birth_city: Mapped[str | None] = mapped_column(String(128))
@@ -37,9 +40,15 @@ class User(Base):
     astro_coins: Mapped[int] = mapped_column(Integer, default=0)
     streak: Mapped[int] = mapped_column(Integer, default=0)
     last_daily_claim: Mapped[date | None] = mapped_column(Date)
+    last_daily_claim_at: Mapped[datetime | None] = mapped_column(DateTime)   # when (UTC): the 20-hour gap between chests
+    # the person's IANA timezone (their "day" starts at its midnight); sent by the app, changeable once a week
+    tz: Mapped[str | None] = mapped_column(String(64))
+    tz_changed_at: Mapped[datetime | None] = mapped_column(DateTime)
 
     referred_by: Mapped[int | None] = mapped_column(BigInteger)
     is_blocked: Mapped[bool] = mapped_column(default=False)
+    # True once Telegram said the person blocked the bot or left the chat: no pushes until they write to the bot again
+    push_blocked: Mapped[bool] = mapped_column(default=False, server_default=false())
 
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     last_seen_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
@@ -85,6 +94,8 @@ class AICache(Base):
 class Reading(Base):
     """History of tarot draws and horoscope views."""
     __tablename__ = "readings"
+    # "does this person already own this reading?" (economy.owns) and the history lists: user + kind (+ variant)
+    __table_args__ = (Index("ix_readings_user_kind_variant", "user_id", "kind", "variant"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.telegram_id"), index=True)
@@ -111,4 +122,39 @@ class Referral(Base):
 
     invitee_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.telegram_id"), primary_key=True)
     inviter_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.telegram_id"), index=True)
+    # False until the friend finishes a first reading, then both are paid (economy.pay_referral). Rows from before
+    # this rule were paid at join, so the column is added to old tables with DEFAULT TRUE (db.ADDED_COLUMNS).
+    rewarded: Mapped[bool] = mapped_column(default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class DeletedAccount(Base):
+    """A person who asked for their data to be deleted. Only a keyed hash of their Telegram id (no name, no data), so the
+    welcome bonus cannot be collected again by deleting and returning. Created by services/erasure.py."""
+    __tablename__ = "deleted_accounts"
+
+    id_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    deleted_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class Payment(Base):
+    """A coin-pack purchase with Telegram Stars (services/stars.py). One row per invoice we created; the row moves
+    created -> received (Telegram says it was paid, nothing credited yet) -> paid (coins credited) -> refunding -> refunded.
+    `review` = money arrived that could not be matched to a pack (wrong amount, unknown payload): never credited, for the owner.
+    The unique charge id is what makes a duplicate successful_payment harmless."""
+    __tablename__ = "payments"
+    __table_args__ = (UniqueConstraint("telegram_payment_charge_id"), UniqueConstraint("payload"))
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.telegram_id"), index=True)
+    pack: Mapped[str] = mapped_column(String(16))
+    stars: Mapped[int] = mapped_column(Integer)
+    coins: Mapped[int] = mapped_column(Integer)
+    payload: Mapped[str] = mapped_column(String(128))
+    status: Mapped[str] = mapped_column(String(16), default="created", index=True)
+    telegram_payment_charge_id: Mapped[str | None] = mapped_column(String(128))
+    provider_payment_charge_id: Mapped[str | None] = mapped_column(String(128))
+    note: Mapped[str | None] = mapped_column(String(160))
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime)
+    refunded_at: Mapped[datetime | None] = mapped_column(DateTime)

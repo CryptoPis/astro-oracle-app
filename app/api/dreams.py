@@ -6,6 +6,7 @@ from app.ai import prompts as P
 from app.ai.provider import AIError, get_ai
 from app.api.common import DreamRequest, quota_exceeded
 from app.core import astro
+from app.api.limits import ai_rate_limit
 from app.db import get_session
 from app.models import DreamEntry, User
 from app.security import current_user
@@ -18,22 +19,24 @@ def _out(e: DreamEntry) -> dict:
     return {"id": e.id, "text": e.dream_text, "created_at": e.created_at.isoformat() + "Z", **e.analysis}
 
 
-@router.post("/analyze")
+@router.post("/analyze", dependencies=[Depends(ai_rate_limit)])
 async def analyze(body: DreamRequest, user: User = Depends(current_user),
                   session: AsyncSession = Depends(get_session)):
     uid = user.telegram_id
-    if not await economy.consume_ai_quota(session, uid, "dream"):
-        raise quota_exceeded("dream")
-    await session.commit()
-
-    sign = astro.zodiac_sign(user.birth_date) if user.birth_date else None
-    system, prompt = P.dream_prompt(user.lang, body.text.strip(), sign, astro.moon_phase("en")["name"])
-    try:
-        ai = await get_ai().complete_json(system, prompt, P.DreamAI, max_tokens=900)
-    except AIError:
-        await economy.release_counter(session, uid, "ai:dream")
+    async with economy.bill(session, uid, "dream") as b:
+        if not await economy.consume_ai_quota(session, uid, "dream"):
+            raise quota_exceeded("dream")
         await session.commit()
-        raise
+
+        sign = astro.zodiac_sign(user.birth_date) if user.birth_date else None
+        system, prompt = P.dream_prompt(user.lang, body.text.strip(), sign, astro.moon_phase("en")["name"])
+        try:
+            ai = await get_ai().complete_json(system, prompt, P.DreamAI, max_tokens=900)
+        except AIError:
+            await economy.release_counter(session, uid, "ai:dream")
+            await session.commit()
+            raise
+        b.ok()
 
     analysis = ai.model_dump()
     entry_id = None
@@ -42,9 +45,8 @@ async def analyze(body: DreamRequest, user: User = Depends(current_user),
         session.add(entry)
         await session.flush()
         entry_id = entry.id
-    reward = await economy.grant_action_reward(session, uid, "dream")
     await session.commit()
-    return {"id": entry_id, "saved": body.save, "analysis": analysis, "reward": reward}
+    return {"id": entry_id, "saved": body.save, "analysis": analysis, "charge": b.receipt}
 
 
 @router.get("")

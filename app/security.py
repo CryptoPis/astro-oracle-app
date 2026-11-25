@@ -69,7 +69,7 @@ def validate_init_data(init_data: str, bot_token: str, max_age: int) -> InitData
         raise InitDataError("hash missing")
 
     expected = hmac.new(_secret_key(bot_token), _check_string(pairs).encode(), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected, received):
+    if not hmac.compare_digest(expected.encode(), received.encode()):
         raise InitDataError("bad signature")
 
     try:
@@ -121,7 +121,7 @@ async def require_init_data(request: Request) -> InitData:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, f"invalid initData: {e}") from e
 
 
-async def current_user(init: InitData = Depends(require_init_data),
+async def current_user(request: Request, init: InitData = Depends(require_init_data),
                        session: AsyncSession = Depends(get_session)) -> User:
     from app.services.users import upsert_user  # avoid import cycle
     user = await session.get(User, init.user_id)
@@ -130,4 +130,15 @@ async def current_user(init: InitData = Depends(require_init_data),
         await session.commit()
     if user.is_blocked:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "account blocked")
+    request.state.lang = user.lang   # lets error handlers answer in the person's language
+    await apply_timezone(request, user, session)
     return user
+
+
+async def apply_timezone(request: Request, user: User, session: AsyncSession) -> None:
+    """The app sends its IANA timezone in X-Timezone; the server validates and stores it (changes limited, see
+    economy.propose_timezone) and makes the rest of the request use the person's day."""
+    from app.services import economy  # avoid import cycle
+    if economy.propose_timezone(user, request.headers.get("X-Timezone")):
+        await session.commit()
+    economy.use_timezone(user.tz)

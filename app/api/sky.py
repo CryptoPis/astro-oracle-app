@@ -37,7 +37,7 @@ def sky_at(now: datetime) -> dict:
         if pid not in ("sun", "moon"):
             retro = ((_tropical(body, t_next) - lon) + 540) % 360 - 180 < 0
         s = int(lon // 30)
-        planets.append({"id": pid, "lon": round(lon, 2), "sign": astro.SIGNS[s], "degree": round(lon % 30, 1), "retro": retro})
+        planets.append({"id": pid, "lon": round(lon, 2) % 360, "sign": astro.SIGNS[s], "degree": int(lon % 30 * 10) / 10, "retro": retro})   # truncated: 29.98 is 29.9, never 30.0
     phase = astro.moon_phase("en", now)
     angle = A.MoonPhase(t)   # 0 new, 90 first quarter, 180 full, 270 last quarter
     return {"at": now.replace(minute=0, second=0, microsecond=0).isoformat(), "planets": planets,

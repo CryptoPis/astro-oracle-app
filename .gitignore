@@ -5,3 +5,10 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .venv/
+scripts/hero/node_modules/
+.env.*
+!.env.example
+*.dump
+backups/
+art-reference/
+*.sqlite*

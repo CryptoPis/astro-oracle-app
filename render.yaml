@@ -19,6 +19,10 @@ services:
         value: astrogm2026bot
       - key: MINI_APP_SHORT_NAME
         value: app
+      - key: ECONOMY_CHARGING
+        value: "true"            # the kill switch: "false" = every reading free, no new build needed
+      - key: STARS_ENABLED
+        value: "false"           # coin packs for Telegram Stars: off until docs/STARS_ENABLE.md is done
       - key: MORNING_PUSH_MODE
         value: external          # cron-job.org calls /cron/morning (the free plan sleeps, an in-app timer would miss it)
       - key: WEBHOOK_SECRET

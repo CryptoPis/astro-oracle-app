@@ -27,6 +27,6 @@ async def geocode(session: AsyncSession, city: str) -> Place | None:
     try:
         data, _ = await cached_ai(session, "geo", key, lambda: _lookup(city.strip()))
     except Exception:
-        log.warning("geocoding failed for %r", city, exc_info=True)
+        log.warning("geocoding failed (%s)", "lookup error")
         return None
     return Place(data["name"], data["lat"], data["lon"], data["tz"]) if data.get("found") else None

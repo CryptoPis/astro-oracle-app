@@ -9,7 +9,12 @@ os.environ.update({
     # set TEST_DATABASE_URL=postgresql://... to run the whole suite against PostgreSQL
     "DATABASE_URL": os.environ.get("TEST_DATABASE_URL") or f"sqlite+aiosqlite:///{_tmp}/test.db", "ENV": "production",
     "PUBLIC_BASE_URL": "https://astro.test", "CRON_SECRET": "cron-test-secret", "MORNING_PUSH_MODE": "off",
+    "AI_RATE_PER_MINUTE": "1000", "AI_DAILY_TOTAL": "100000",   # the rate limit has its own tests (test_economy)
+    "IP_RATE_PER_MINUTE": "0",                                # the per-IP limit has its own tests (test_security)
 })
+
+if os.environ.get("TEST_DATABASE_URL"):
+    os.environ["DB_NULL_POOL"] = "1"   # the suite starts several event loops; asyncpg connections cannot cross loops
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -66,11 +71,11 @@ def test_rejects_missing_tampered_expired(client):
 
 def test_verify_and_referral(client):
     r = client.post("/api/auth/verify", headers=auth(100)).json()
-    assert r["is_new"] and r["user"]["coins"] == 250 and r["user"]["lang"] == "ka"
+    assert r["is_new"] and r["user"]["coins"] == 100 and r["user"]["lang"] == "ka"
     assert r["user"]["needs_onboarding"] is True
     r2 = client.post("/api/auth/verify", headers=auth(200, start_param="ref_100")).json()
-    assert r2["referral_applied"] and r2["user"]["coins"] == 350
-    assert client.get("/api/user/profile", headers=auth(100)).json()["user"]["coins"] == 500
+    assert r2["referral_applied"] and r2["user"]["coins"] == 100   # the invite pays after the friend's first reading
+    assert client.get("/api/user/profile", headers=auth(100)).json()["user"]["coins"] == 100
     # a second verify must not pay the referral again
     assert client.post("/api/auth/verify", headers=auth(200, start_param="ref_100")).json()["is_new"] is False
 
@@ -83,18 +88,18 @@ def test_profile_update(client):
 
 def test_daily_reward_once(client):
     r = client.post("/api/user/daily-reward", headers=auth(100))
-    assert r.status_code == 200 and r.json()["reward"]["streak"] == 1 and r.json()["reward"]["coins_earned"] == 50
+    assert r.status_code == 200 and r.json()["reward"]["streak"] == 1 and 10 <= r.json()["reward"]["coins_earned"] <= 25
     assert client.post("/api/user/daily-reward", headers=auth(100)).status_code == 409
 
 
 def test_horoscope_reward_and_cache(client):
     r = client.get("/api/horoscope?period=day", headers=auth(100)).json()
-    assert r["sign"]["id"] == "Leo" and r["is_own_sign"] and r["reward"]["coins_earned"] == 20
+    assert r["sign"]["id"] == "Leo" and r["is_own_sign"] and r["charge"]["charged"] == 0   # the own day: free
     assert len(r["horoscope"]["sections"]) == 4
     r2 = client.get("/api/horoscope?period=day", headers=auth(100)).json()
-    assert r2["reward"]["coins_earned"] == 0
+    assert r2["charge"]["charged"] == 0
     other = client.get("/api/horoscope?period=week&sign=pisces", headers=auth(100)).json()
-    assert other["sign"]["id"] == "Pisces" and other["reward"] is None
+    assert other["sign"]["id"] == "Pisces" and other["charge"] is None   # other signs: free shared texts
     assert client.get("/api/horoscope?sign=Nope", headers=auth(100)).status_code == 400
     assert client.get("/api/horoscope", headers=auth(200)).status_code == 400  # no birth date
 
@@ -102,9 +107,11 @@ def test_horoscope_reward_and_cache(client):
 def test_tarot(client):
     d1 = client.post("/api/tarot/draw", headers=auth(100), json={"spread": "daily"}).json()
     d2 = client.post("/api/tarot/draw", headers=auth(100), json={"spread": "daily"}).json()
-    assert d1["cards"][0]["id"] == d2["cards"][0]["id"] and d2["repeated"] and d1["reward"]["coins_earned"] == 50
+    assert d1["cards"][0]["id"] == d2["cards"][0]["id"] and d2["repeated"] and d1["charge"]["charged"] == 0
     assert d1["cards"][0]["image_url"].startswith("https://astro.test/static/img/tarot/")
+    fund(100, 1000)
     t = client.post("/api/tarot/draw", headers=auth(100), json={"spread": "three", "question": "Career?"}).json()
+    assert t["charge"]["charged"] == 15
     assert [c["position"] for c in t["cards"]] == ["past", "present", "future"]
     assert len({c["id"] for c in t["cards"]}) == 3
     assert len(client.get("/api/tarot/history", headers=auth(100)).json()["items"]) == 2
@@ -120,7 +127,7 @@ def test_tarot(client):
 
 def test_dreams(client):
     r = client.post("/api/dreams/analyze", headers=auth(100), json={"text": "I was flying over a silver river"}).json()
-    assert r["saved"] and r["analysis"]["symbols"] and r["reward"]["coins_earned"] == 50
+    assert r["saved"] and r["analysis"]["symbols"] and r["charge"]["charged"] == 20
     j = client.get("/api/dreams", headers=auth(100)).json()
     assert j["total"] == 1
     assert client.delete(f"/api/dreams/{r['id']}", headers=auth(200)).status_code == 404  # not owner
@@ -154,14 +161,15 @@ def test_numerology(client):
     assert client.get("/api/numerology", headers=auth(200)).json()["detail"]["code"] == "needs_birth_date"
     r = client.get("/api/numerology", headers=auth(100)).json()
     assert r["life_path"] == 33 and r["is_master"] and 1 <= r["personal_year"] <= 9
-    assert r["reading"]["strengths"] and r["year_reading"]["theme"] and r["reward"]["coins_earned"] == 35
-    assert client.get("/api/numerology", headers=auth(100)).json()["reward"]["coins_earned"] == 0
+    assert r["reading"]["strengths"] and r["year_reading"]["theme"] and r["charge"]["charged"] == 20
+    again = client.get("/api/numerology", headers=auth(100)).json()["charge"]   # re-opening a paid reading: free
+    assert again["charged"] == 0 and again["owned"]
 
 
 def test_sphere(client):
-    earned = [client.post("/api/sphere", headers=auth(100), json={"question": "Will it work?"}).json() for _ in range(6)]
-    assert all(e["tone"] in ("yes", "wait", "no") and e["answer"] for e in earned)
-    assert [e["reward"]["coins_earned"] for e in earned] == [25] * 5 + [0]
+    asked = [client.post("/api/sphere", headers=auth(100), json={"question": "Will it work?"}).json() for _ in range(3)]
+    assert all(e["tone"] in ("yes", "wait", "no") and e["answer"] for e in asked)
+    assert [e["charge"]["charged"] for e in asked] == [0, 5, 5] and asked[0]["charge"]["free"]
 
 
 def test_personal_year():
@@ -178,8 +186,8 @@ def _png(color=(120, 80, 200)) -> bytes:
 
 def test_moon_ritual(client):
     r = client.get("/api/moon/ritual", headers=auth(100)).json()
-    assert r["moon"]["code"] and len(r["ritual"]["steps"]) >= 3 and r["reward"]["coins_earned"] == 70
-    assert client.get("/api/moon/ritual", headers=auth(100)).json()["reward"]["coins_earned"] == 0
+    assert r["moon"]["code"] and len(r["ritual"]["steps"]) >= 3 and r["charge"]["charged"] == 0
+    assert client.get("/api/moon/ritual", headers=auth(100)).json()["charge"]["charged"] == 0
 
 
 def test_compatibility(client):
@@ -187,23 +195,60 @@ def test_compatibility(client):
     assert compat_percent("Aries", "Leo") > compat_percent("Aries", "Cancer")
     r = client.post("/api/compatibility", headers=auth(100), json={"partner_birth_date": "1992-03-25", "partner_name": "Nino"}).json()
     assert r["you"]["id"] == "Leo" and r["partner"]["id"] == "Aries" and r["partner"]["name"] == "Nino"
-    assert 35 <= r["percent"] <= 97 and len(r["reading"]["areas"]) == 4 and r["reward"]["coins_earned"] == 100
+    assert 35 <= r["percent"] <= 97 and len(r["reading"]["areas"]) == 4 and r["charge"]["charged"] == 25
+    same = client.post("/api/compatibility", headers=auth(100), json={"partner_birth_date": "1992-03-25"}).json()
+    assert same["charge"]["charged"] == 0 and same["charge"]["owned"]   # the same partner again: free
     assert client.post("/api/compatibility", headers=auth(200), json={"partner_birth_date": "1992-03-25"}).status_code == 400
 
 
 def test_advisor(client):
     r = client.post("/api/advisor", headers=auth(100), json={"message": "What awaits me in love?",
           "history": [{"role": "user", "text": "Hi"}, {"role": "assistant", "text": "Hello"}]}).json()
-    assert r["answer"] and r["follow_ups"] and r["reward"]["coins_earned"] == 50 and r["messages_left"] == 14
+    assert r["answer"] and r["follow_ups"] and r["charge"]["free"] and r["charge"]["free_left"] == 0 and r["messages_left"] == 14
     assert client.post("/api/advisor", headers=auth(100), json={"message": "x"}).status_code == 422
 
 
+LIVE = {"source": "live", "liveness": "ok"}   # the aura selfie is the live camera only (the client sets the marker)
+
+
+def test_aura_rejects_a_photo_that_is_not_from_the_live_camera(client):
+    """A gallery photo, a file-picker photo or a missing marker: 422 bad_source before any coin or AI quota is touched."""
+    from app.services.economy import PRICES
+    uid = 7101
+    before = client.get("/api/user/profile", headers=auth(uid)).json()["user"]["coins"]
+    for data in ({}, {"source": "gallery"}, {"source": "file"}, {"source": ""}):
+        r = client.post("/api/vision/aura", headers=auth(uid), data=data, files={"file": ("me.png", _png(), "image/png")})
+        assert r.status_code == 422 and r.json()["detail"]["code"] == "bad_source", (data, r.text)
+    assert client.get("/api/user/profile", headers=auth(uid)).json()["user"]["coins"] == before
+    ok = client.post("/api/vision/aura", headers=auth(uid), data={"source": "live", "liveness": "unavailable"}, files={"file": ("me.png", _png(), "image/png")})
+    assert ok.status_code == 200 and ok.json()["charge"]["charged"] == PRICES["aura"]
+    c = client.post("/api/vision/coffee", headers=auth(uid), files={"file": ("cup.png", _png(), "image/png")})   # the cup keeps its normal upload
+    assert c.status_code == 200
+
+
+def test_liveness_counters_reach_the_admin_stats(client, monkeypatch):
+    import asyncio
+    from app.ai import stats
+    from app.services import report
+
+    async def keep(*a, **k):   # the counts stay in memory (today() adds them): no background flush racing the test's own loop
+        return None
+    monkeypatch.setattr(stats, "flush", keep)
+    a = client.post("/api/vision/aura", headers=auth(7102), data={"source": "live", "liveness": "unavailable"}, files={"file": ("me.png", _png(), "image/png")})
+    b = client.post("/api/vision/aura", headers=auth(7103), data={"source": "live", "liveness": "ok"}, files={"file": ("me.png", _png(), "image/png")})
+    assert a.status_code == 200 and b.status_code == 200, (a.text, b.text)
+    today = asyncio.run(stats.today())
+    assert today.get("liveness_unavailable", 0) >= 1 and today.get("liveness_ok", 0) >= 1
+    text = report.format_text({"ai": today, "langs": {}, "spent": {"24h": {}, "7d": {}}, "users": 0, "coins_in_circulation": 0, "new_24h": 0, "new_7d": 0})
+    assert "Aura liveness" in text and "unavailable" in text
+
+
 def test_vision(client, monkeypatch):
-    r = client.post("/api/vision/aura", headers=auth(100), files={"file": ("me.png", _png(), "image/png")}).json()
-    assert r["reading"]["colors"][0]["hex"].startswith("#") and r["reward"]["coins_earned"] == 60
+    r = client.post("/api/vision/aura", headers=auth(100), data=LIVE, files={"file": ("me.png", _png(), "image/png")}).json()
+    assert r["reading"]["colors"][0]["hex"].startswith("#") and r["charge"]["charged"] == 30
     c = client.post("/api/vision/coffee", headers=auth(100), files={"file": ("cup.png", _png(), "image/png")}).json()
-    assert c["reading"]["symbols"] and c["reward"]["coins_earned"] == 50
-    bad = client.post("/api/vision/aura", headers=auth(100), files={"file": ("x.png", b"not an image", "image/png")})
+    assert c["reading"]["symbols"] and c["charge"]["charged"] == 30
+    bad = client.post("/api/vision/aura", headers=auth(100), data=LIVE, files={"file": ("x.png", b"not an image", "image/png")})
     assert bad.status_code == 422 and bad.json()["detail"]["code"] == "bad_photo"
     assert client.post("/api/vision/palm", headers=auth(100), files={"file": ("x.png", _png(), "image/png")}).status_code == 422
     from app.ai import provider, prompts as P
@@ -216,6 +261,138 @@ def test_vision(client, monkeypatch):
     assert r2.status_code == 422 and r2.json()["detail"]["code"] == "bad_photo"
 
 
+def fund(uid: int, coins: int) -> None:
+    """Sets a test user's balance directly (readings cost coins now)."""
+    import asyncio
+
+    from sqlalchemy import text
+
+    from app.db import engine
+
+    async def q():
+        async with engine.begin() as conn:
+            await conn.execute(text("UPDATE users SET astro_coins=:c WHERE telegram_id=:u"), {"c": coins, "u": uid})
+    asyncio.run(q())
+
+
+def _coins_state(uid: int):
+    import asyncio
+
+    from sqlalchemy import text
+
+    from app.db import engine
+
+    async def q():
+        async with engine.connect() as conn:
+            bal = (await conn.execute(text("SELECT astro_coins FROM users WHERE telegram_id=:u"), {"u": uid})).scalar()
+            txs = (await conn.execute(text("SELECT COUNT(*) FROM coin_transactions WHERE user_id=:u"), {"u": uid})).scalar()
+            used = (await conn.execute(text("SELECT COALESCE(SUM(count),0) FROM action_counters "
+                                            "WHERE user_id=:u AND action='ai:vision'"), {"u": uid})).scalar()
+        return bal, txs, used
+    return asyncio.run(q())
+
+
+@pytest.mark.parametrize("kind,answer", [
+    ("aura", {"image_ok": True, "subject": "hand", "title": "x", "colors": [{"name": "Gold", "meaning": "m"}]}),
+    ("aura", {"image_ok": False, "subject": "body"}),
+    ("aura", {"image_ok": True, "subject": "screenshot", "colors": [{"name": "Gold", "meaning": "m"}]}),
+    ("aura", {"image_ok": True, "colors": [{"name": "Gold", "meaning": "m"}]}),   # no subject named: unclear
+    ("aura", {}),                                                                # empty answer: unclear
+    ("aura", {"image_ok": True, "subject": "face"}),                             # "ok" but no reading in it
+    ("coffee", {"image_ok": True, "subject": "empty_cup", "symbols": [{"symbol": "Bird", "meaning": "m"}]}),
+    ("coffee", {"image_ok": False, "subject": "grounds"}),
+    ("coffee", {}),
+    ("coffee", "error"),
+])
+def test_refused_photo_charges_nothing(client, monkeypatch, kind, answer):
+    """A refused photo (hand only, body without face, screenshot, empty cup, unclear or failed validator answer):
+    422/503, the coin balance is unchanged, no coin_transactions row is written, and the vision quota slot is returned."""
+    from app.ai import provider
+    from app.ai.provider import AIError
+
+    uid = 4242
+    assert client.get("/api/user/profile", headers=auth(uid)).status_code == 200
+    before = _coins_state(uid)
+
+    class Validator:
+        async def complete_json(self, system, user, schema, **k):
+            if answer == "error":
+                raise AIError("vision model down")
+            return schema.model_validate(answer)
+    monkeypatch.setattr(provider, "_provider", Validator())
+    r = client.post(f"/api/vision/{kind}", headers=auth(uid), data=LIVE, files={"file": ("p.png", _png(), "image/png")})
+    assert r.status_code in (422, 503), r.text
+    if r.status_code == 422:
+        assert r.json()["detail"]["code"] == "bad_photo"
+    assert _coins_state(uid) == before
+
+
+def test_aura_accepts_only_a_face_and_coffee_only_grounds():
+    from app.ai import prompts as P
+    face = P.AuraAI.model_validate({"image_ok": True, "subject": "Face", "colors": [{"name": "Gold", "meaning": "m"}]})
+    hand = P.AuraAI.model_validate({"image_ok": True, "subject": "hand", "colors": [{"name": "Gold", "meaning": "m"}]})
+    cup = P.CoffeeAI.model_validate({"image_ok": True, "subject": "grounds", "symbols": [{"symbol": "Bird", "meaning": "m"}]})
+    empty = P.CoffeeAI.model_validate({"image_ok": True, "subject": "empty_cup", "symbols": [{"symbol": "Bird", "meaning": "m"}]})
+    assert P.photo_accepted("aura", face) and not P.photo_accepted("aura", hand)
+    assert P.photo_accepted("coffee", cup) and not P.photo_accepted("coffee", empty)
+    assert P.AuraAI().image_ok is False and P.CoffeeAI().image_ok is False   # fail closed by default
+    system, _ = P.aura_prompt("en")
+    assert '"face"' in system and "hand alone" in system
+    system, _ = P.coffee_prompt("en")
+    assert '"grounds"' in system and "empty" in system
+
+
+def test_vision_photo_is_used_once_and_never_stored(client, monkeypatch):
+    """"The photo is used only for the reading and not stored": the model gets a re-encoded copy (JPEG, at most 1024 px,
+    no EXIF: no location, no camera data), and afterwards nothing in the database holds the photo or any copy of it."""
+    import base64
+    import io
+
+    from PIL import Image
+    from sqlalchemy import inspect, text
+
+    from app.ai import provider
+    from app.db import engine
+
+    big = Image.new("RGB", (2400, 1800), (40, 120, 200))
+    exif = big.getexif(); exif[0x0112] = 6; exif[0x010F] = "PhoneMaker"   # orientation + camera make
+    exif.get_ifd(0x8825)[2] = (41.0, 43.0, 1.0)                                # GPS latitude
+    buf = io.BytesIO(); big.save(buf, "JPEG", quality=92, exif=exif.tobytes()); raw = buf.getvalue()
+    seen = {}
+
+    class Recorder(provider.MockProvider):
+        async def complete_json(self, system, user, schema, **k):
+            seen["image"] = k.get("image")
+            return await super().complete_json(system, user, schema, **k)
+    monkeypatch.setattr(provider, "_provider", Recorder())
+    r = client.post("/api/vision/aura", headers=auth(321), data=LIVE, files={"file": ("me.jpg", raw, "image/jpeg")})
+    assert r.status_code == 200, r.text
+    sent = seen["image"]
+    assert sent and sent[:2] == b"\xff\xd8" and sent != raw
+    with Image.open(io.BytesIO(sent)) as im:
+        assert max(im.size) <= 1024 and im.size == (768, 1024)   # turned upright by its EXIF, then scaled
+        assert not im.getexif() and "exif" not in im.info          # no metadata left (location, camera)
+    marks = [base64.b64encode(sent[:48]).decode()[:40], base64.b64encode(raw[:48]).decode()[:40]]
+
+    import asyncio
+
+    async def scan():
+        found = []
+        async with engine.connect() as conn:
+            tables = await conn.run_sync(lambda c: inspect(c).get_table_names())
+            for tname in tables:
+                for row in (await conn.execute(text(f'SELECT * FROM "{tname}"'))).fetchall():
+                    for v in row:
+                        if isinstance(v, (bytes, bytearray, memoryview)) and len(bytes(v)) > 1000:
+                            found.append((tname, "binary"))
+                        elif isinstance(v, str) and (any(m in v for m in marks) or "/9j/" in v):
+                            found.append((tname, "base64"))
+        return found
+    assert asyncio.run(scan()) == []
+    # the reading itself is kept (the journal of readings), without any image in it
+    assert "image" not in r.json()["reading"] and "photo" not in r.json()["reading"]
+
+
 def test_kundli(client, monkeypatch):
     from app.core.chart import Place
     from app.api import kundli as K
@@ -223,14 +400,16 @@ def test_kundli(client, monkeypatch):
     async def fake_geo(session, city):
         return Place("Tbilisi, Georgia", 41.72, 44.78, "Asia/Tbilisi") if city.lower() == "tbilisi" else None
     monkeypatch.setattr(K, "geocode", fake_geo)
+    fund(100, 1000)
     r = client.get("/api/kundli", headers=auth(100)).json()  # no time/place yet: no lagna
-    assert r["chart"]["ascendant"] is None and len(r["chart"]["planets"]) == 9 and r["reward"]["coins_earned"] == 100
+    assert r["chart"]["ascendant"] is None and len(r["chart"]["planets"]) == 9 and r["charge"]["charged"] == 60
+    assert client.get("/api/kundli", headers=auth(100)).json()["charge"]["charged"] == 0   # re-opening: free
     sun = next(p for p in r["chart"]["planets"] if p["id"] == "sun")
     assert sun["sign"] == "Cancer"  # sidereal sun on 15 Aug is in Cancer
     client.patch("/api/user/profile", headers=auth(100), json={"birth_time": "08:00", "birth_city": "Tbilisi"})
     r = client.get("/api/kundli", headers=auth(100)).json()
     assert r["chart"]["ascendant"]["sign"] == "Leo" and r["chart"]["place"]["tz"] == "Asia/Tbilisi"
-    assert all(p["house"] for p in r["chart"]["planets"]) and r["reward"]["coins_earned"] == 0
+    assert all(p["house"] for p in r["chart"]["planets"]) and r["charge"]["charged"] == 60   # new birth data: a new chart
     assert r["chart"]["ascendant"]["d9"] and all(p["d9"] for p in r["chart"]["planets"])
     d = r["chart"]["dasha"]
     assert len(d["mahadashas"]) == 9 and len(d["antardashas"]) == 9 and d["current"]["maha"] and d["current"]["antar"]
@@ -248,8 +427,13 @@ def test_health_cron_gzip(client):
     assert client.get("/cron/morning?key=cron-test-secret").status_code == 503  # bot disabled in tests
     r = client.get("/", headers={"Accept-Encoding": "gzip"})
     assert r.status_code == 200 and r.headers.get("content-encoding") == "gzip"
-    img = client.get("/static/img/zodiac/leo.webp")
+    img = client.get("/static/img/tarot/back.webp")
     assert img.status_code == 200 and "max-age=604800" in img.headers["cache-control"]
+    # the room's media carry the build hash (?v=): a week; without it, no long cache; code stays revalidated
+    vid = "/static/chamber/room2/room3/plate.webp"
+    assert client.get(vid + "?v=abc").headers["cache-control"] == "public, max-age=604800"
+    assert "max-age" not in client.get(vid).headers.get("cache-control", "")
+    assert client.get("/static/chamber/main.js?v=abc").headers["cache-control"] == "no-cache"
 
 
 def test_database_url_normalization():
@@ -360,7 +544,7 @@ def test_streak_freeze(client):
     def set_claim(days_ago, streak):
         async def fn(s):
             await s.execute(update(User).where(User.telegram_id == uid)
-                            .values(last_daily_claim=today_utc() - timedelta(days=days_ago), streak=streak))
+                            .values(last_daily_claim=today_utc() - timedelta(days=days_ago), last_daily_claim_at=None, streak=streak))
         _db(fn)
 
     set_claim(2, 5)   # missed yesterday
@@ -586,7 +770,7 @@ def test_ai_call_counters_have_no_user_data(client):
         return await stats.today()
     today = asyncio.run(one_call())
     assert today.get("call:EnergyAI.ka", 0) >= 1
-    assert all(k == "requests" or k.startswith("call:") for k in today)       # only feature names and counts
+    assert all(k in stats.PLAIN or k.startswith(("call:", "cerr:")) for k in today)       # only feature names and counts
     assert "AI calls" in stats.format_line(today)
 
 
@@ -678,3 +862,31 @@ def test_horoscope_chart_for_the_chamber_dome(client):
     before = client.get("/api/user/profile", headers=auth(uid)).json()["user"]["coins"]
     client.get("/api/horoscope/chart?period=week", headers=auth(uid))
     assert client.get("/api/user/profile", headers=auth(uid)).json()["user"]["coins"] == before   # no reward, no side effects
+
+
+def test_language_choice_is_remembered(client):
+    """The first-entry picker: a new person's language is only Telegram's guess (lang_chosen false) until the app
+    sends one; any other profile change leaves the flag alone."""
+    r = client.post("/api/auth/verify", headers=auth(950)).json()
+    assert r["user"]["lang"] == "ka" and r["user"]["lang_chosen"] is False
+    client.patch("/api/user/profile", headers=auth(950), json={"birth_date": "1990-01-01"})
+    assert client.get("/api/user/profile", headers=auth(950)).json()["user"]["lang_chosen"] is False
+    r = client.patch("/api/user/profile", headers=auth(950), json={"lang": "ru"}).json()
+    assert r["user"]["lang"] == "ru" and r["user"]["lang_chosen"] is True
+    r = client.post("/api/auth/verify", headers=auth(950)).json()   # a later open (another device): the choice is there
+    assert r["user"]["lang"] == "ru" and r["user"]["lang_chosen"] is True
+
+
+def test_added_column_migrates_an_old_table(tmp_path):
+    """A users table made before lang_chosen existed gets the column once, false for everyone already there."""
+    from sqlalchemy import create_engine, inspect, text
+    from app.db import _add_missing_columns
+    eng = create_engine(f"sqlite:///{tmp_path}/old.db")
+    with eng.begin() as conn:
+        conn.execute(text("CREATE TABLE users (telegram_id BIGINT PRIMARY KEY, lang VARCHAR(2))"))
+        conn.execute(text("INSERT INTO users VALUES (1, 'ka')"))
+        _add_missing_columns(conn)
+        _add_missing_columns(conn)   # idempotent: a second start changes nothing
+        assert "lang_chosen" in {c["name"] for c in inspect(conn).get_columns("users")}
+        assert conn.execute(text("SELECT lang_chosen FROM users")).scalar() in (0, False)
+    eng.dispose()

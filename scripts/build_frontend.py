@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "frontend" / "app.html"
 
 HEAD = """<!doctype html>
-<html lang="ka">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -41,7 +41,7 @@ def demo_kb() -> str:
     return json.dumps({"tarot": tarot, "days": days, "sphere": sphere}, ensure_ascii=False, separators=(",", ":"))
 
 
-CHAMBER_DIRS = ("static/chamber", "static/vendor")
+CHAMBER_DIRS = ("static/chamber",)
 
 
 def chamber_version() -> str:
@@ -55,10 +55,20 @@ def chamber_version() -> str:
     return h.hexdigest()[:10]
 
 
+# The chamber modules the room needs before it is ready: main.js loads them with load() one level at a time, so each
+# level would cost a round trip. <link rel="modulepreload"> for them fetches the whole set in parallel from the page's
+# head (tests/test_chamber_static.py keeps this list equal to what main.js loads at boot).
+BOOT_MODULES = ("main", "budget", "stations", "room2", "living", "tour", "magic")
+
+
+def modulepreload(version: str) -> str:
+    return "\n".join(f'<link rel="modulepreload" href="./static/chamber/{m}.js?v={version}">' for m in BOOT_MODULES)
+
+
 def copy_chamber_for_preview() -> None:
     """dist/preview.html loads the chamber from dist/static/... (the real app serves it from /static/)."""
     import shutil
-    for d in CHAMBER_DIRS:
+    for d in (*CHAMBER_DIRS, "static/img/tarot2"):   # + the new tarot deck's list and back (the app serves static/ itself)
         dest = ROOT / "dist" / d
         shutil.rmtree(dest, ignore_errors=True)
         shutil.copytree(ROOT / d, dest)
@@ -70,7 +80,11 @@ def chamber_kb() -> None:
     import json
     data = json.loads((ROOT / "app" / "astro_kb" / "moon.json").read_text(encoding="utf-8"))
     moon = {k: {lg: v[lg] for lg in ("ka", "en", "ru")} for k, v in data.items() if not k.startswith("_")}
-    out = json.dumps({"moon": moon}, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+    # the coffee grounds' symbols by their names in each language: the cup (coffee2.js) knows which ink sketch to draw
+    # for the shape the reading names
+    cof = json.loads((ROOT / "app" / "astro_kb" / "coffee.json").read_text(encoding="utf-8"))["symbols"]
+    coffee = {k: [v[lg][0] for lg in ("en", "ka", "ru")] for k, v in cof.items()}
+    out = json.dumps({"moon": moon, "coffee": coffee}, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     path = ROOT / "static" / "chamber" / "kb.json"
     if not path.exists() or path.read_text(encoding="utf-8") != out:
         path.write_text(out, encoding="utf-8")
@@ -78,7 +92,8 @@ def chamber_kb() -> None:
 
 def main() -> None:
     chamber_kb()
-    src = SRC.read_text(encoding="utf-8").replace("__CHV__", chamber_version())
+    version = chamber_version()
+    src = SRC.read_text(encoding="utf-8").replace("__CHV__", version).replace("<!--CHPRELOAD-->", modulepreload(version))
     head, body = src.split("<!--BODY-->", 1)
 
     (ROOT / "static" / "index.html").write_text(f"{HEAD}{head}</head>\n<body>{body}</body>\n</html>\n", encoding="utf-8")
@@ -91,7 +106,7 @@ def main() -> None:
         print("built static/index.html")
         return
     preview = re.sub(r"(static/img/[\w/.-]+\.webp)", inline, src).replace("<!--BODY-->", "")
-    preview = preview.replace("/*DEMO_KB*/null", demo_kb())
+    preview = preview.replace("/*DEMO_KB*/null", demo_kb()).replace("/*PREVIEW*/false", "true")
     # without a charset a page served over HTTP is read as Windows-1252 (Georgian and ♌ become mojibake)
     preview = ('<!doctype html>\n<meta charset="utf-8">\n'
                '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n' + preview)

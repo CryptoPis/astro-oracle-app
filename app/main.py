@@ -1,4 +1,4 @@
-"""$Astro Oracle: FastAPI backend + aiogram bot in one process.
+"""Astro Room: FastAPI backend + aiogram bot in one process.
 
 Run:  uvicorn app.main:app --host 0.0.0.0 --port 8000
 Render: see render.yaml (single worker; the bot dispatcher and the scheduler live in this process).
@@ -16,14 +16,19 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.ai.provider import AIError
-from app.api import dreams, horoscope, kundli, practices, practices2, share, sky, tarot, user
+from app.ai.provider import AIBusy, AIError
+from app.api import client_error, dreams, horoscope, kundli, legal, practices, practices2, share, sky, stars, tarot, user, wallet
 from app.config import get_settings
 from app.db import init_models, ping
+from app.guard import BodyLimitMiddleware, IpLimiter, RedactFilter
+from app.services import economy
 
 settings = get_settings()
 logging.basicConfig(level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("astro")
+for _name in ("uvicorn.access", "uvicorn.error", "astro"):
+    logging.getLogger(_name).addFilter(RedactFilter())   # /cron/morning?key=... must not reach the logs
+ip_limiter = IpLimiter(settings.ip_rate_per_minute, settings.ip_fail_per_minute)
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 WEBHOOK_PATH = "/telegram/webhook"
@@ -47,6 +52,13 @@ async def lifespan(app: FastAPI):
 
         bot, dp = build_bot()
         app.state.bot, app.state.dp = bot, dp
+        try:   # a Stars payment recorded but not yet credited when the last process stopped: finish it (idempotent)
+            from app.db import SessionLocal
+            from app.services import stars as stars_service
+            if (n := await stars_service.reconcile(SessionLocal)):
+                log.warning("credited %s payment(s) left unfinished by a restart", n)
+        except Exception:
+            log.exception("payment reconcile failed")
         if settings.webhook_enabled:
             url = f"{settings.public_base_url}{WEBHOOK_PATH}"
             try:
@@ -62,7 +74,7 @@ async def lifespan(app: FastAPI):
         if settings.webapp_url.startswith("https://"):
             with contextlib.suppress(Exception):
                 await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(
-                    text="🔮 Open", web_app=WebAppInfo(url=settings.webapp_url)))
+                    text="🔮 Astro Room", web_app=WebAppInfo(url=settings.webapp_url)))
         if settings.morning_push_mode == "internal":
             sched = start_scheduler(bot)
     yield
@@ -77,44 +89,96 @@ async def lifespan(app: FastAPI):
         await bot.session.close()
 
 
-app = FastAPI(title="$Astro Oracle API", version="2.0.0", lifespan=lifespan,
+app = FastAPI(title="Astro Room API", version="2.0.0", lifespan=lifespan,
               docs_url="/docs" if settings.is_dev else None, redoc_url=None)
 
 app.add_middleware(GZipMiddleware, minimum_size=1024)   # index.html ~100 KB -> ~25 KB
+app.add_middleware(BodyLimitMiddleware)                  # 413 for oversized bodies (photos 9 MB, JSON 64 KB)
 
 if settings.cors_origins:
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False,
-                       allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type"])
+                       allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type", "X-Timezone"])
+
+
+CHAMBER_MEDIA = (".mp4", ".webm", ".webp", ".m4a")
+
+
+_LIMITED = ("/api/", "/share/", "/cron/")
 
 
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
+    path = request.url.path
+    ip = request.client.host if request.client else "?"
+    guarded = path.startswith(_LIMITED)
+    if guarded and not ip_limiter.allow(ip):
+        return JSONResponse(status_code=429, headers={"Retry-After": "30"},
+                            content={"detail": {"code": "slow_down", "retry_after": 30, "message": "Too many requests."}})
     response = await call_next(request)
+    if guarded and response.status_code in (401, 403):
+        ip_limiter.failed(ip)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    path = request.url.path
+    # No frame-ancestors / script-src here: Telegram Web embeds the app in an iframe and the page uses inline scripts.
+    response.headers.setdefault("Content-Security-Policy", "object-src 'none'; base-uri 'self'")
     if path.startswith("/api/"):
         response.headers.setdefault("Cache-Control", "no-store")
     elif path.startswith("/static/img/"):
         # art never changes under the same name: let phones keep it for a week
         response.headers["Cache-Control"] = "public, max-age=604800, stale-while-revalidate=86400"
+    elif path.startswith("/static/chamber/vendor/") and request.query_params.get("v"):
+        # the self-hosted libraries (the aura selfie's head-turn check): a year, immutable: a changed file has a new ?v= URL
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    elif path.startswith("/static/chamber/") and path.endswith((".js", ".css", ".json")):
+        # the room's code and data: always revalidated (an ETag check), so a phone never runs a stale module even
+        # when a URL lost its ?v= content hash
+        response.headers["Cache-Control"] = "no-cache"
+    elif path.startswith("/static/chamber/") and path.endswith(CHAMBER_MEDIA) and request.query_params.get("v"):
+        # the room's videos, posters and sounds are fetched with the build's content hash (?v=, scripts/build_frontend.py:
+        # it changes with any chamber file), so a changed file has a new URL; unversioned requests get no long cache
+        response.headers["Cache-Control"] = "public, max-age=604800"
     return response
 
 
+BUSY_TEXT = {   # Medea, when the free AI is rate-limited: short, in her voice, never an error code
+    "en": "Medea is with other guests right now. Ask again in a minute.",
+    "ka": "მედეა ახლა სხვა სტუმრებთანაა. სცადე ერთ წუთში.",
+    "ru": "Медея сейчас с другими гостями. Спроси снова через минуту.",
+}
+
+
 @app.exception_handler(AIError)
-async def ai_error_handler(_: Request, exc: AIError):
+async def ai_error_handler(request: Request, exc: AIError):
+    """503 with a distinct code: ai_busy / ai_timeout (rate limits, queue, time budget: retry soon) or ai_unavailable.
+    Nothing was charged and the free slot was given back before this runs (economy.bill)."""
+    if isinstance(exc, AIBusy):
+        lang = getattr(request.state, "lang", "en")
+        return JSONResponse(status_code=503, headers={"Retry-After": str(min(exc.retry_after, 120))}, content={"detail": {
+            "code": exc.code, "retry_after": min(exc.retry_after, 120), "message": BUSY_TEXT.get(lang, BUSY_TEXT["en"])}})
     return JSONResponse(status_code=503, content={"detail": {
         "code": "ai_unavailable", "message": "The stars are clouded right now. Please try again in a moment."}})
 
 
-for r in (user.auth_router, user.user_router, horoscope.router, tarot.router, dreams.router, practices.router, practices2.router, kundli.router, sky.router, share.router):
+@app.exception_handler(economy.NotEnoughCoins)
+async def not_enough_coins_handler(_: Request, exc: economy.NotEnoughCoins):
+    return JSONResponse(status_code=402, content={"detail": {
+        "code": "not_enough_coins", "item": exc.item, "price": exc.price, "balance": exc.balance,
+        "missing": exc.price - exc.balance, "message": "Not enough coins for this reading."}})
+
+
+@app.exception_handler(economy.InProgress)
+async def in_progress_handler(_: Request, exc: economy.InProgress):
+    return JSONResponse(status_code=409, content={"detail": {"code": "in_progress", "message": "Already reading this."}})
+
+
+for r in (user.auth_router, user.user_router, horoscope.router, tarot.router, dreams.router, practices.router, practices2.router, kundli.router, sky.router, share.router, wallet.router, client_error.router, stars.router, legal.router):
     app.include_router(r)
 
 
 @app.post(WEBHOOK_PATH, include_in_schema=False)
 async def telegram_webhook(request: Request):
     token = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
-    if not settings.webhook_secret or not hmac.compare_digest(token, settings.webhook_secret):
+    if not settings.webhook_secret or not hmac.compare_digest(token.encode(), settings.webhook_secret.encode()):
         raise HTTPException(403)
     from aiogram.types import Update
     bot, dp = request.app.state.bot, request.app.state.dp
@@ -138,15 +202,15 @@ async def health(deep: bool = False):
 
 
 def _check_cron(key: str) -> None:
-    if not settings.cron_secret or not hmac.compare_digest(key or "", settings.cron_secret):
+    if not settings.cron_secret or not hmac.compare_digest((key or "").encode(), settings.cron_secret.encode()):
         raise HTTPException(403)
 
 
 @app.api_route("/cron/morning", methods=["GET", "POST"], include_in_schema=False)
-async def cron_morning(key: str = ""):
+async def cron_morning(request: Request, key: str = ""):
     """Called once a day by an outside cron (cron-job.org): sends the morning horoscope and warms the AI cache.
     Returns immediately; the work continues in the background."""
-    _check_cron(key)
+    _check_cron(request.headers.get("X-Cron-Key") or key)   # the header keeps the secret out of URLs and logs
     from app.bot.scheduler import send_morning_horoscopes
     bot = getattr(app.state, "bot", None)
     if bot is None:

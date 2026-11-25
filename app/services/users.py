@@ -4,16 +4,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.core import astro
+from app.i18n import normalize
 from app.models import Referral, User
 from app.security import InitData
-from app.services import economy
+from app.services import economy, erasure
 
-SUPPORTED_LANGS = ("ka", "ru", "en")
-
-
-def guess_lang(code: str | None) -> str:
-    code = (code or "").lower()[:2]
-    return code if code in SUPPORTED_LANGS else "en"
+guess_lang = normalize   # Telegram language_code -> a supported code, else English (app/i18n.py)
 
 
 def parse_ref(start_param: str | None) -> int | None:
@@ -32,9 +28,7 @@ async def apply_referral(session: AsyncSession, invitee: User, inviter_id: int |
         return False
     invitee.referred_by = inviter_id
     session.add(Referral(invitee_id=invitee.telegram_id, inviter_id=inviter_id))
-    await session.flush()
-    await economy.credit(session, inviter_id, economy.REFERRAL_REWARD_INVITER, "referral_inviter")
-    await economy.credit(session, invitee.telegram_id, economy.REFERRAL_REWARD_NEW, "referral_new")
+    await session.flush()   # paid later, when the friend finishes a first reading (economy.pay_referral)
     return True
 
 
@@ -47,7 +41,8 @@ async def get_or_create(session: AsyncSession, tg_user: dict) -> tuple[User, boo
                     streak=0, last_seen_at=now)
         session.add(user)
         await session.flush()
-        await economy.credit(session, uid, economy.WELCOME_BONUS, "welcome")
+        if not await erasure.was_deleted(session, uid):   # someone who deleted their data and came back gets no second welcome gift
+            await economy.credit(session, uid, economy.WELCOME_BONUS, "welcome")
         is_new = True
     else:
         is_new = False
@@ -78,6 +73,8 @@ def serialize_profile(user: User) -> dict:
         "first_name": user.first_name,
         "photo_url": user.photo_url,
         "lang": user.lang,
+        "lang_chosen": bool(user.lang_chosen),
+        "timezone": user.tz,
         "birth_date": user.birth_date.isoformat() if user.birth_date else None,
         "birth_time": user.birth_time.strftime("%H:%M") if user.birth_time else None,
         "birth_city": user.birth_city,
