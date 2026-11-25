@@ -1,15 +1,19 @@
-"""Output quality guard for AI text in Georgian and Russian.
+"""Output quality guard for AI text in the non-English languages (GUARDED: ka, ru, es, pt, tr, hi).
 
 Free models sometimes fall into loops in Georgian: an invented word repeated dozens of times, half-Latin text,
-endless sentences. Every ka/ru answer is checked before it reaches a user or the shared cache; a rejected answer
+endless sentences. Every guarded answer is checked before it reaches a user or the shared cache; a rejected answer
 is retried, then another model is tried, then a short hand-written text is used (see provider.py and
 fallbacks.py). Checks are cheap heuristics, tuned so that normal readings pass:
 
 - a long word (6+ letters) appearing more often than a normal text allows;
 - a repeated 3-word sequence (a loop);
 - a long word glued to itself or a letter repeated 5+ times;
-- too many letters outside the target script (Georgian: Mkhedruli; Russian: Cyrillic);
-- an absurdly long sentence.
+- too many letters outside the target script (Georgian: Mkhedruli; Russian: Cyrillic; Hindi: Devanagari;
+  Spanish, Portuguese, Turkish: Latin);
+- an absurdly long sentence;
+- Spanish, Portuguese, Turkish: a long text without any of the language's own letters (accents stripped, or English
+  written instead), letters of another of these languages (ã in Spanish, ñ in Portuguese, á in Turkish), or Spanish
+  and Portuguese confused (their small words: "el, los, una, y" against "você, não, uma, e").
 """
 import re
 from collections import Counter
@@ -18,9 +22,20 @@ from contextvars import ContextVar
 # set by the provider when it had to return the hand-written fallback; the shared cache must not keep it
 fallback_used: ContextVar[bool] = ContextVar("ai_fallback_used", default=False)
 
-_WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
-_SENTENCE = re.compile(r"[.!?…;:\n]+")
-_SCRIPT = {"ka": re.compile(r"[Ⴀ-ჿᲐ-Ჿⴀ-⴯]"), "ru": re.compile(r"[Ѐ-ӿ]")}
+# a word: letters, plus Devanagari's vowel signs and virama (combining marks, which \w does not count as letters)
+_WORD = re.compile(r"(?:[^\W\d_]|[ऀ-ॣॱ-ॿ])+", re.UNICODE)
+_SENTENCE = re.compile(r"[.!?…;:\n।॥]+")   # + the Devanagari danda and double danda
+_LATIN = re.compile(r"[A-Za-zÀ-ÖØ-öø-ɏ]")
+_SCRIPT = {"ka": re.compile(r"[Ⴀ-ჿᲐ-Ჿⴀ-⴯]"), "ru": re.compile(r"[Ѐ-ӿ]"), "hi": re.compile(r"[ऀ-ॣॱ-ॿ]"),
+           "es": _LATIN, "pt": _LATIN, "tr": _LATIN}
+GUARDED = frozenset(_SCRIPT)
+
+# the Latin-script languages: their own letters (a long natural text has some), and the letters of the others
+_OWN = {"es": "áéíóúñ¿¡", "pt": "ãõçáéíóúâêôà", "tr": "çğışöü"}
+_FOREIGN = {"es": "ãõçâêôàğış", "pt": "ñ¿¡ğış", "tr": "ñãõáéíóúàêô¿¡"}
+_SMALL_WORDS = {"es": {"el", "los", "las", "del", "una", "pero", "muy", "y", "tu", "tus", "hoy", "con"},
+                "pt": {"você", "não", "uma", "com", "do", "da", "dos", "das", "os", "seu", "sua", "e", "hoje", "muito", "ao"}}
+OWN_MIN_LETTERS = 150        # letters in one text (or a whole answer) above which its own letters must show
 
 MIN_SCRIPT_SHARE = 0.85      # letters in the target script / all letters
 MAX_SENTENCE_WORDS = 55
@@ -39,7 +54,7 @@ def strings_in(obj) -> list[str]:
 
 
 def problems(text: str, lang: str, loop_min: int = 3) -> list[str]:
-    """Reasons to reject `text` (empty list = looks fine). Only ka and ru are checked."""
+    """Reasons to reject `text` (empty list = looks fine). Only the GUARDED languages are checked."""
     if lang not in _SCRIPT or not text.strip():
         return []
     out: list[str] = []
@@ -72,17 +87,35 @@ def problems(text: str, lang: str, loop_min: int = 3) -> list[str]:
     longest = max((len(_WORD.findall(s)) for s in _SENTENCE.split(text)), default=0)
     if longest > MAX_SENTENCE_WORDS:
         out.append(f"sentence of {longest} words")
+    if lang in _OWN:
+        out += _latin_language_problems(text.lower(), words, letters, lang)
+    return out
+
+
+def _latin_language_problems(low: str, words: list[str], letters: int, lang: str) -> list[str]:
+    out = []
+    if letters >= OWN_MIN_LETTERS and not any(ch in low for ch in _OWN[lang]):
+        out.append(f"no diacritics of {lang}")
+    if (foreign := sum(low.count(ch) for ch in _FOREIGN[lang])) >= 3:
+        out.append(f"foreign letters ({foreign})")
+    if lang in _SMALL_WORDS and len(words) >= 15:
+        other = "pt" if lang == "es" else "es"
+        mine = sum(w in _SMALL_WORDS[lang] for w in words)
+        theirs = sum(w in _SMALL_WORDS[other] for w in words)
+        if theirs >= 3 and theirs > mine:
+            out.append(f"looks like {other}")
     return out
 
 
 def payload_problems(payload, lang: str) -> list[str]:
-    """Checks every field on its own and all of them together (loops often span fields)."""
+    """Checks every field on its own and all of them together (loops often span fields; so do a stripped language's
+    missing letters, which no single short field shows)."""
     texts = strings_in(payload)
     found: list[str] = []
     for t in texts:
         found += problems(t, lang)
     joined = problems(" \n".join(texts), lang, loop_min=4)   # one phrase per card is fine, a loop is not
-    found += [p for p in joined if p.startswith(("word repeated", "3-word loop"))]
+    found += [p for p in joined if p.startswith(("word repeated", "3-word loop", "no diacritics", "looks like"))]
     return sorted(set(found))
 
 

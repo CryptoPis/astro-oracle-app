@@ -38,6 +38,11 @@ TEXTS = {
     },
 }
 
+from app.locales import section  # noqa: E402  (the later languages: app/locales/<code>.json, "bot_texts")
+
+for _code, _texts in section("bot_texts").items():
+    TEXTS.setdefault(_code, _texts)
+
 
 def plan() -> list[tuple[str, str, object]]:
     """[(call, language_code, payload)] in the order they are sent."""

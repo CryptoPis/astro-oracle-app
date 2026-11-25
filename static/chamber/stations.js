@@ -302,7 +302,8 @@ const TX = {
 /* the room's own text first, then the app's i18n */
 export function makeT(B) {
   return (k, vars) => {
-    let s = (TX[B.S.lang] && TX[B.S.lang][k]) ?? TX.en[k];
+    const L = TX[B.S.lang] || window.__astroTX && window.__astroTX[B.S.lang];   // a later language: its pack (app.html ensureLang)
+    let s = (L && L[k]) ?? TX.en[k];
     if (s == null) return B.t(k, vars);
     if (vars) for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b);
     return s;

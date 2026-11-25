@@ -19,11 +19,12 @@ from app.config import get_settings
 from app.core import astro
 from app.db import SessionLocal
 from app.i18n import DEFAULT_LANG, LANGUAGES, pick
+from app.locales import add_rows
 from app.models import User
 from app.services import content, economy
 
 log = logging.getLogger(__name__)
-HEADER = {"ka": "🌅 შენი დილის ჰოროსკოპი", "ru": "🌅 Твой утренний гороскоп", "en": "🌅 Your morning horoscope"}
+HEADER = add_rows({"ka": "🌅 შენი დილის ჰოროსკოპი", "ru": "🌅 Твой утренний гороскоп", "en": "🌅 Your morning horoscope"}, "bot.HEADER")
 
 
 async def warm_cache(session, langs: set[str], day) -> None:

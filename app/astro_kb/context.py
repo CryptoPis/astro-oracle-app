@@ -58,11 +58,11 @@ def number(n: int, lang: str) -> str:
 
 
 def dream_symbols(text: str, lang: str, limit: int = 5) -> list[tuple[str, dict]]:
-    """Symbols whose word stems appear in the dream text (any of the three languages)."""
+    """Symbols whose word stems appear in the dream text (any language that has stems)."""
     low = text.lower()
     found = []
     for sid, s in load("dreams")["symbols"].items():
-        stems = [st for lg in ("en", "ka", "ru") for st in s["stems"][lg]]
+        stems = [st for words in s["stems"].values() for st in words]
         if any(st.lower() in low for st in stems):
             found.append((sid, _l(s, lang)))
     return found[:limit]

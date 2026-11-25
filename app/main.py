@@ -21,6 +21,7 @@ from app.api import client_error, dreams, horoscope, kundli, legal, practices, p
 from app.config import get_settings
 from app.db import init_models, ping
 from app.guard import BodyLimitMiddleware, IpLimiter, RedactFilter
+from app.locales import add_rows
 from app.services import economy
 
 settings = get_settings()
@@ -145,6 +146,7 @@ BUSY_TEXT = {   # Medea, when the free AI is rate-limited: short, in her voice, 
     "ka": "მედეა ახლა სხვა სტუმრებთანაა. სცადე ერთ წუთში.",
     "ru": "Медея сейчас с другими гостями. Спроси снова через минуту.",
 }
+add_rows(BUSY_TEXT, "main.BUSY_TEXT")
 
 
 @app.exception_handler(AIError)
