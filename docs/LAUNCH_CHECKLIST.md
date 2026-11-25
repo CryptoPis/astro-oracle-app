@@ -20,6 +20,26 @@ PowerShell-ის ფანჯრის დახურვისას `$env:` �
 4. ბოლოს უნდა ეწეროს `passed` და არცერთი `failed`.
 5. გაასუფთავე: `Remove-Item Env:TEST_DATABASE_URL`. Neon-ში ეს branch შეგიძლია წაშალო (ან დატოვე ნაბიჯ ბ-სთვის).
 
+### ა2) ჩავარდნილი ტესტის გამეორება + განახლების შემოწმება production-ის ასლზე
+
+მისამართს `Read-Host` გკითხავს და ეკრანზე არ ჩანს. ჩასვი `test-launch` branch-ის connection string (ბაზა `neondb`, production-ის ასლი; `-pooler` მისამართიც გამოდგება).
+
+1. მხოლოდ ის ერთი ტესტი (დროებით ბაზას თვითონ ქმნის და შლის):
+   ```powershell
+   $env:TEST_DATABASE_URL = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR((Read-Host "test-launch URL" -AsSecureString)))
+   .\.venv\Scripts\python.exe -m pytest -q "tests/test_migrations.py::test_guards_on_a_populated_old_postgres_database"
+   ```
+   უნდა ეწეროს `1 passed`.
+2. **ჯერ Neon-ში:** branch `test-launch` → **Reset from parent**. სრულმა pytest-მა (ნაბიჯი ა) ამ branch-ის ცხრილები წაშალა და თავიდან შექმნა,
+   ამიტომ ის აღარ არის production-ის ასლი. reset მას ისევ production-ის ზუსტ ასლად აქცევს (connection string იგივე რჩება).
+3. განახლების შემოწმება იმავე branch-ზე (აპის ნამდვილი გაშვება ასლზე: რაოდენობები და მონეტები არ უნდა შეიცვალოს; ძველ ცხრილებს არ შლის):
+   ```powershell
+   $env:UPGRADE_CHECK_URL = $env:TEST_DATABASE_URL
+   .\.venv\Scripts\python.exe -m scripts.upgrade_check --i-know-this-is-a-copy
+   ```
+   ბოლოს უნდა ეწეროს `RESULT: PASS`. `FAIL` ხაზი = გამიგზავნე ცხრილი (მისამართი იქ არ იბეჭდება).
+4. გაასუფთავე: `Remove-Item Env:TEST_DATABASE_URL, Env:UPGRADE_CHECK_URL`.
+
 ---
 
 ## ბ) production-ის სარეზერვო ასლი და აღდგენის ტესტი
