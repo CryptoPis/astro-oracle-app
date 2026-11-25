@@ -88,7 +88,7 @@ def run(browser, base, vp, mode, fails, errors):
         page.wait_for_function(f"window.__chamber.roomView.tour.step === {i} && document.querySelector('.tr-say.on')", timeout=15000)
         page.wait_for_timeout(500)
         judge(page, tag, sid, W, H, fails, f"finger-{W}x{H}-full-{sid}.png" if shots else None)
-    page.mouse.click(W / 2, 40)
+    page.mouse.click(W / 2, H - 30)   # the bare floor (the room covers the top now: the dome is under y 40)
     page.wait_for_timeout(200)
     s = page.evaluate(STATE, "moon")
     if s["mode"] not in ("out", "idle") or s["ghTour"] != "1":

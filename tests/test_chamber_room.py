@@ -153,8 +153,12 @@ def test_the_room_video_fits_the_width_and_extends_seamlessly():
     living = (CH / "living.js").read_text(encoding="utf-8")
     # fitted to the screen's width with 1.5% spare (never the sides cropped like a cover), the poster in the same frame
     assert "if (J && J.video) s = Math.min(W / IW, H / IH * 1.1) * 1.015;" in living
-    # the look around: horizontal only, never wider than the spare margin (minus the breath)
-    assert "vA = Math.max(0, Math.min(aw * .009, (aw - W) / 2 - aw * .0027));" in living
+    # the room alone covers the height: sides cropped only as far as every hotspot box stays whole (4 px of air), under
+    # Telegram's header (no fill above), the rest a short fill at the bottom
+    assert 'name: "room3", life, host: rv, conn, cover: true' in (CH / "room2.js").read_text(encoding="utf-8")
+    assert "Math.min(H / IH, (W - 8) / ((x1 - x0) * IW))" in living and "return { ax, ay: 0, aw, ah };" in living
+    # the look around: horizontal only, never wider than the narrower side margin (minus the breath)
+    assert "vA = Math.max(0, Math.min(aw * .009, Math.min(-box.ax, box.ax + aw - W) - aw * .0027));" in living
     assert "const A = J && J.video ? vA : aw * .012, ky = J && J.video ? 0 : .6" in living
     # above and below: its own edges mirrored, blurred (CSS), masked to melt into the picture, under a vignette
     assert "function drawExt()" in living and "c.scale(1, -1)" in living and "ext.style.maskImage" in living and "vig.style.background" in living
@@ -256,7 +260,7 @@ def test_tarot_plays_once_and_the_cards_lie_still():
     for ext in ("webm", "mp4"):
         assert (CH / "room2" / "tarot" / f"tarot.{ext}").stat().st_size <= 2.5 * 1024 * 1024
     liv = (CH / "living.js").read_text(encoding="utf-8")
-    assert 'camera = true, lazy = false }' in liv and "fixed = still || !camera" in liv and "br = fixed ? 0" in liv
+    assert 'camera = true, lazy = false, cover = false }' in liv and "fixed = still || !camera" in liv and "br = fixed ? 0" in liv
     css = (CH / "chamber.css").read_text(encoding="utf-8")
     t2css = css[css.index("/* ── the tarot ritual (tarot2.js)"):]
     # nothing on the table moves by itself: the only endless animation is the riffle, while the deck is held

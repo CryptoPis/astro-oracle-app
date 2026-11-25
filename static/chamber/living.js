@@ -18,7 +18,8 @@
    overscaled), the dolly zooms into the point, the light pools flicker on its candles (no flame sprites: the video's
    own flames burn). FULL only and never on Data Saver or reduced motion; until it plays (or if it never may) the
    poster is the room. The tap areas are boxes (json hotspots), no hit map.
-   Its framing, on every phone: fitted to the screen's WIDTH (under 2.5% of it ever off screen: the cat and the moon
+   The room (cover: true) is framed by coverBox() instead: the screen's full height, the sides cropped no further than its
+   hotspots allow, under Telegram's header. A station's framing, on every phone: fitted to the screen's WIDTH (under 2.5% of it ever off screen: the cat and the moon
    window stay whole: 1.5% spare for the look around), the height left over above and below filled by its own edges mirrored, blurred and darkened
    (one small static canvas from the poster, over the picture, fading into it across the seam) under a vignette, so no
    band and no edge shows. The "look around" (tilt or drift) is
@@ -75,7 +76,7 @@ const paintings = new Set();
 /* lazy: a station made while the room idles downloads only its json and poster; its video is made (and downloaded) on
    its first show(), or a little earlier on warm() (the finger on its object in the room), over the poster that is
    already there (the video fades in on its first presented frame) */
-export function createLiving({ B, V, name, life, host, conn = "ok", camera = true, lazy = false }) {   // camera: false = no drift, no breath (things laid over the scene stay put on it)
+export function createLiving({ B, V, name, life, host, conn = "ok", camera = true, lazy = false, cover = false }) {   // camera: false = no drift, no breath (things laid over the scene stay put on it); cover: the room's framing (coverBox)
   const el = B.el, url = (f) => new URL(`./room2/${f}?v=${V}`, import.meta.url).href;
   const root = el("div", "lv"); root.dataset.life = life; root.setAttribute("aria-hidden", "true");
   const bgImg = el("img", "lv-bg"), art = el("div", "lv-art"), lq = el("img", "lv-lq"), plate = el("img", "lv-plate"), last = el("img", "lv-last");
@@ -145,7 +146,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     if (1 - W / (IW * s) > .22 || 1 - H / (IH * s) > .22) s = Math.min(W / IW, H / IH);
     s *= 1.03;   // the margin the tilt moves in
     if (J && J.video) s = Math.min(W / IW, H / IH * 1.1) * 1.015;   // the width, 1.5% spare (a screen wider than the video: its height)
-    const aw = IW * s, ah = IH * s; box = { ax: (W - aw) / 2, ay: (H - ah) / 2, aw, ah, W, H };
+    let aw = IW * s, ah = IH * s; box = { ax: (W - aw) / 2, ay: (H - ah) / 2, aw, ah, W, H };
     if (J && J.pin === "top") {   // a scene whose important part is at its top (the star dome's ring): the ring's first medallion is always inside the VISIBLE area, whatever the screen
       const v = window.visualViewport, H0 = H, vt = v ? Math.min(Math.max(0, v.offsetTop), H0) : 0;   // the visible band starts at the visual viewport's top (a zoom, a keyboard, a toolbar), not always at 0
       const ys = Object.values(J.signs || {}).map((p) => p[1]), top0 = J.ringTop != null ? J.ringTop * ah : (ys.length ? Math.min(...ys) : 0) * ah - (J.medal || 0) * aw;   // the ring's highest edge inside the picture (ringTop: its painted rim, above medallions that are no sign)
@@ -156,12 +157,24 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     /* a width-fitted video shorter than the screen: as low as it may go while its top stays under the top bar (the status
        bar / Telegram's header + the scene's own top row, 56 px): the band left over goes up there, under the controls,
        not to an empty dark bottom (Sprint 1). Telegram full screen: no band at the bottom at all on a 360x716 phone */
+    else if (J && J.video && cover && H / W > IH / IW) ({ aw, ah } = Object.assign(box, coverBox(W, H)));
     else if (J && J.video && ah < H) box.ay = Math.min(H - ah, Math.max(box.ay, safeTop() + 56));
-    vA = Math.max(0, Math.min(aw * .009, (aw - W) / 2 - aw * .0027));   // the drift's reach: inside the margin, the breath too
+    vA = Math.max(0, Math.min(aw * .009, Math.min(-box.ax, box.ax + aw - W) - aw * .0027));   // the drift's reach: inside the narrower side margin, the breath too
     Object.assign(art.style, { left: box.ax + "px", top: box.ay + "px", width: aw + "px", height: ah + "px" });
     dpr = Math.min(devicePixelRatio || 1, root.dataset.life === "full" ? 1.5 : 1);
     cv.width = Math.round(aw * dpr); cv.height = Math.round(ah * dpr); g2 = cv.getContext("2d");
     drawExt();
+  }
+  /* cover (the room, a portrait screen taller than the painting): as tall as the screen, cropping the sides only as far
+     as every hotspot box stays whole on screen (4 px of air, the drift stays inside it), centred on the hotspots, not
+     the picture. The top is the screen's top: the painting goes under the status bar and Telegram's header (only our
+     controls keep to the insets). A screen too tall for that (the hotspots span 92.5% of the width: past ~1.92 tall
+     per wide) keeps the widest crop and the rest is a short fill at the bottom (drawExt) */
+  function coverBox(W, H) {
+    const hs = J.hotspots || [], x0 = hs.length ? Math.min(...hs.map((h) => h.x)) : 0, x1 = hs.length ? Math.max(...hs.map((h) => h.x + h.w)) : 1;
+    const s = Math.max(W / IW * 1.015, Math.min(H / IH, (W - 8) / ((x1 - x0) * IW)));
+    const aw = IW * s, ah = IH * s, ax = Math.min(0, Math.max(W - aw, W / 2 - (x0 + x1) / 2 * aw));
+    return { ax, ay: 0, aw, ah };
   }
   /* above and below a width-fitted video: the picture mirrored at its edges (the edge row meets the picture), blurred
      and darkened by CSS; drawn over the picture, its mask opaque on the extensions and fading out a little way into the
@@ -176,10 +189,12 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     c.drawImage(P0, ax, ay, aw, ah);
     if (top) { c.save(); c.translate(0, ay); c.scale(1, -1); c.drawImage(P0, 0, 0, IW, Math.min(IH, (top + 8) * r), ax, 0, aw, Math.min(ah, top + 8)); c.restore(); }
     if (bot) { c.save(); c.translate(0, ay + ah); c.scale(1, -1); const h = Math.min(ah, bot + 8); c.drawImage(P0, 0, IH - h * r, IW, h * r, ax, -h, aw, h); c.restore(); }
-    const f = Math.max(24, ah * .05), m = `linear-gradient(to bottom, #000 0, #000 ${top + o}px, transparent ${top + o + f}px, transparent ${H + o - bot - f}px, #000 ${H + o - bot}px, #000 100%)`;
+    const f = Math.max(24, ah * .05), m = `linear-gradient(to bottom, ${top ? `#000 0, #000 ${top + o}px, transparent ${top + o + f}px` : "transparent 0"}, transparent ${H + o - bot - f}px, ${bot ? `#000 ${H + o - bot}px, #000 100%` : "transparent 100%"})`;
     ext.style.webkitMaskImage = ext.style.maskImage = top || bot ? m : "linear-gradient(transparent, transparent)";
     const P = "7,5,12";   // the vignette: darker toward the screen's ends, a little at the sides
-    vig.style.background = `linear-gradient(to bottom, rgba(${P},.62) 0, rgba(${P},.12) ${top}px, rgba(${P},0) ${top + f}px, rgba(${P},0) ${H - bot - f}px, rgba(${P},.12) ${H - bot}px, rgba(${P},.62) ${H}px), radial-gradient(ellipse at 50% 50%, rgba(${P},0) 60%, rgba(${P},.32))`;
+    /* no fill above (cover): only a light shade under the status bar and Telegram's header, for their buttons */
+    const st = safeTop(), hi = top || !cover ? `rgba(${P},.62) 0, rgba(${P},.12) ${top}px, rgba(${P},0) ${top + f}px` : `rgba(${P},.42) 0, rgba(${P},.14) ${st}px, rgba(${P},0) ${st + 28}px`;
+    vig.style.background = `linear-gradient(to bottom, ${hi}, rgba(${P},0) ${Math.max(top + f, H - bot - f)}px, rgba(${P},.12) ${H - bot}px, rgba(${P},.62) ${H}px), radial-gradient(ellipse at 50% 50%, rgba(${P},0) 60%, rgba(${P},.32))`;
   }
   addEventListener("resize", layout);
 

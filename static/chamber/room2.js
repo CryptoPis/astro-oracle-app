@@ -24,7 +24,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
   const el = B.el;
   const rv = el("div", "r2"); rv.id = "chRoom"; rv.hidden = true;
   root.querySelector(".ch-stage").after(rv);
-  const lv = L.createLiving({ B, V, name: "room3", life, host: rv, conn });   // the wider room: room2/room3 + room3.json
+  const lv = L.createLiving({ B, V, name: "room3", life, host: rv, conn, cover: true });   // the wider room: room2/room3 + room3.json
   const touch = el("div", "r2-touch"), name = el("div", "r2-name"), sr = el("div", "r2-sr");
   const ui = el("div", "r2-ui"), mute = el("button", "r2-ic"), menu = el("button", "r2-ic");
   mute.type = menu.type = "button"; mute.innerHTML = ICON.sound; menu.innerHTML = ICON.menu;
