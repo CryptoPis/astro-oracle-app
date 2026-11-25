@@ -894,6 +894,8 @@ button.x2-buy:focus-visible { outline: 2px solid var(--gold); outline-offset: 2p
 .t2-choice::before { top: -8px; bottom: -8px; }   /* the choices lie on the tilted table: their height shrinks on screen, the hit area is grown in the plane */
 .lv-last { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; pointer-events: none; }   /* the video's held last frame: shown at once, never faded */
 .lv-last.on { opacity: 1; }
+.lv-hd { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 300ms var(--ease); pointer-events: none; }   /* the sharp plate (json hd): fades in over its own picture */
+.lv-hd.on { opacity: 1; }
 /* the held frame's life (living.js lifeBuild): transform and opacity only; never a tap target; paused when hidden */
 .lv-life { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 900ms var(--ease); }
 .lv-life.on { opacity: 1; }

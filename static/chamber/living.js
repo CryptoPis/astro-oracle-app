@@ -131,7 +131,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     art.classList.add("loaded"); drawExt();
     /* the video only now, a frame after the poster is on screen: on a slow link its bytes never compete with the
        poster, the json or the modules (perf report fix 2); the poster stays until the video's first frame is shown */
-    requestAnimationFrame(() => { painted = true; baseVideo(wantVideo()); if (running) playVideos(true); });
+    requestAnimationFrame(() => { painted = true; if (!lazy) hdLoad(); baseVideo(wantVideo()); if (running) playVideos(true); });
     return true;
   }).catch((e) => { console.warn("living painting", name, e); return false; });
 
@@ -153,6 +153,10 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
       const want = Math.max(st + 10 - top0, st + (J.pinClear || 0) - medTop);   // under the status bar / cutout (env safe-area, Telegram's insets) and 10 px of air; the topmost sign medallion also below the station's top controls (pinClear px)
       box.ay = ah > H0 ? want : Math.max(box.ay, want);   // short screen: cut from the bottom, never the top; a tall one stays centred unless that would hide the ring
     }
+    /* a width-fitted video shorter than the screen: as low as it may go while its top stays under the top bar (the status
+       bar / Telegram's header + the scene's own top row, 56 px): the band left over goes up there, under the controls,
+       not to an empty dark bottom (Sprint 1). Telegram full screen: no band at the bottom at all on a 360x716 phone */
+    else if (J && J.video && ah < H) box.ay = Math.min(H - ah, Math.max(box.ay, safeTop() + 56));
     vA = Math.max(0, Math.min(aw * .009, (aw - W) / 2 - aw * .0027));   // the drift's reach: inside the margin, the breath too
     Object.assign(art.style, { left: box.ax + "px", top: box.ay + "px", width: aw + "px", height: ah + "px" });
     dpr = Math.min(devicePixelRatio || 1, root.dataset.life === "full" ? 1.5 : 1);
@@ -213,8 +217,22 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     v.addEventListener("playing", () => (v.requestVideoFrameCallback ? v.requestVideoFrameCallback(on1) : on1()), { once: true });
     v.addEventListener("playing", () => { if (base === v) for (const o of paintings) if (o !== me) o.yield(); });
     base.addEventListener("error", () => baseVideo(false), true);   // a source failed: the poster stays
-    plate.after(base);
+    floor().after(base);
   }
+  /* the sharp plate (json hd, Sprint 1): over: true = a cinemagraph's still layer (the art original where nothing ever
+     moves, transparent and feathered where the clip moves) laid ABOVE the video and the held frame; over: false = a
+     full plate (general-x4v3) under the video, over the 720 poster. Fetched after the poster, with the scene's video (a
+     lazy station: at its tap), never on Data Saver or the static life; it fades in over its own picture (no jump) */
+  let hd = null;
+  function hdLoad() {
+    if (hd || !J || !J.hd || conn === "save" || life === "static") return;
+    hd = el("img", "lv-hd"); hd.alt = ""; hd.decoding = "async"; hd.draggable = false;
+    hd.onload = () => (hd.decode ? hd.decode() : Promise.resolve()).then(() => hd.classList.add("on"), () => hd.classList.add("on"));
+    hd.onerror = () => { hd.remove(); };
+    if (J.hd.over) last.after(hd); else plate.after(hd);
+    hd.src = url(`${name}/${J.hd.file}`);
+  }
+  const floor = () => (hd && J.hd && !J.hd.over && hd.isConnected ? hd : plate);   // what a video lies on
   /* the video's one forward play is over: its last frame (a still) holds the scene, the video and its decoder go.
      Nothing ever plays again backwards, loops or restarts by itself; a station's next visit plays its intro once more */
   /* the idle tail: loops forever (the file's last frame flows into its first), starts where the intro ended. from: the ended
@@ -222,7 +240,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
   let tail = null;
   function idleEl() {
     const t = video(`${name}/${J.video.idle.file}`, ""); t.loop = true; t.className = "lv-base"; t.dataset.idle = "1"; t.preload = "auto";
-    if (base) base.after(t); else plate.after(t); return t;
+    if (base) base.after(t); else floor().after(t); return t;
   }
   function idleVideo(from) {
     const t = tail || idleEl(); tail = null; base = t;
@@ -398,7 +416,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     el: root, ready, layout: () => layout(true), setLife, dolly, imgs, groups, safeTop, go,
     /* a lazy station, the tap in the room (its host shown but unseen): laid out now and its video downloading, while the
        room only glows; its show() then has nothing heavy left to do during the walk */
-    prime() { if (lazy && !shown) { if (!warmed) { warmed = true; baseVideo(wantVideo()); } layout(); } },
+    prime() { if (lazy && !shown) { hdLoad(); if (!warmed) { warmed = true; baseVideo(wantVideo()); } layout(); } },
     get json() { return J; }, get box() { return box; }, get life() { return life; }, get flames() { return flames; },
     get dollied() { return dol.p > .5; }, get video() { return base; }, get ended() { return done; },
     onDraw(f) { draws.push(f); }, onTick(f) { ticks.push(f); },
@@ -410,14 +428,14 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
       if (!hit) return J.hotspots.find((h) => x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) || null;   // boxes (a video scene)
       const i = hit.a[Math.floor(y * hit.h) * hit.w + Math.floor(x * hit.w)] - 1; return i >= 0 ? J.hotspots[i] || null : null;
     },
-    show() { visible = true; if (lazy && !shown) { shown = true; warmed = false; done = false; held = true; for (const o of paintings) if (o !== me) o.yield();   // one decoder: the room's tail waits for the station's video
+    show() { visible = true; hdLoad(); if (lazy && !shown) { shown = true; warmed = false; done = false; held = true; for (const o of paintings) if (o !== me) o.yield();   // one decoder: the room's tail waits for the station's video
  last.classList.remove("on"); lifeSync(); baseVideo(wantVideo()); } else if (!lazy && done) baseVideo(wantVideo()); layout(); run(true); },
     /* a station's video goes (its intro plays once again on the next show); the room's, if its intro is not over, jumps
        to the held last frame: coming back it is never replayed */
     hide() { visible = false; run(false); if (lazy && shown) { shown = false; baseVideo(false); } else if (!lazy && base) { if (base.dataset.idle) { baseVideo(false); lifeSync(); } else finish(base); } },   // a station: its video goes (comes again on show)
     /* a lazy station, before its show(): the finger is down on its object in the room (the glow), so its video starts
        downloading now (not played: only the room's video decodes); cool(): the tap was not completed, it goes again */
-    warm() { if (lazy && !shown && !warmed) { warmed = true; baseVideo(wantVideo()); } },
+    warm() { if (lazy && !shown && !warmed) { warmed = true; hdLoad(); baseVideo(wantVideo()); } },
     cool() { if (warmed && !shown) { warmed = false; baseVideo(false); } },
     dispose() { run(false); removeEventListener("resize", layout); document.removeEventListener("visibilitychange", onVis); paintings.delete(me); if (base) release(base); root.remove(); },
   };

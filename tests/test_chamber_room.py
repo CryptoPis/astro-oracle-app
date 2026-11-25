@@ -44,7 +44,13 @@ def test_both_scenes_are_video_loops_over_their_posters():
             assert list(im.size) == size and im.mode == "RGB"
         assert (R2 / name / j["lq"]).stat().st_size < 4000
         # the old cut-out layers (the still paintings) are gone: they no longer match the videos
-        assert sorted(f.name for f in (R2 / name).iterdir()) == sorted(["last.webp", "plate-lq.webp", "plate.webp", f"{name}.mp4", f"{name}.webm", f"{name}-idle.mp4", f"{name}-idle.webm"])
+        assert sorted(f.name for f in (R2 / name).iterdir()) == sorted(["last.webp", "plate-lq.webp", "plate.webp", "hd.webp", f"{name}.mp4", f"{name}.webm", f"{name}-idle.mp4", f"{name}-idle.webm"])
+        # the sharp plate (Sprint 1): the room's a cinemagraph still layer over the video (RGBA), the stations' an x4v3 plate under it
+        hd = j["hd"]
+        assert hd["file"] == "hd.webp" and hd["over"] == (name == "room3") and (R2 / name / "hd.webp").stat().st_size <= 200_000
+        with Image.open(R2 / name / "hd.webp") as im:
+            assert list(im.size) == [hd["w"], hd["h"]] and im.size[0] >= 720 and abs(im.size[1] / im.size[0] - size[1] / size[0]) < .002
+            assert im.mode == ("RGBA" if hd["over"] else "RGB")
 
 
 def test_the_tarot_table_is_set_over_the_video():
@@ -118,9 +124,11 @@ def test_flames_and_creatures_are_in_the_painting():
 
 
 def test_the_slice_downloads_under_5_mb_and_the_originals_stay_outside():
-    images = sum(f.stat().st_size for f in R2.rglob("*") if f.suffix in (".webp", ".png", ".json") and f.name != "last.webp")   # a last frame comes with its video, not while the room idles
+    images = sum(f.stat().st_size for f in R2.rglob("*") if f.suffix in (".webp", ".png", ".json") and f.name not in ("last.webp", "hd.webp"))   # a last frame and a sharp plate come with the video, not while the room idles
     assert sum(f.stat().st_size for f in R2.rglob("last.webp")) < 1_800_000
-    room = max((R2 / LIVE / f"{LIVE}.{ext}").stat().st_size for ext in ("webm", "mp4"))
+    hds = [f.stat().st_size for f in R2.rglob("hd.webp")]
+    assert len(hds) == 12 and max(hds) <= 200_000 and sum(hds) < 2_300_000   # one sharp plate per scene (Sprint 1), each under the picture budget
+    room = max((R2 / LIVE / f"{LIVE}.{ext}").stat().st_size for ext in ("webm", "mp4")) + (R2 / LIVE / "hd.webp").stat().st_size   # the room's own comes on the first visit
     audio = sum(f.stat().st_size for f in (CH / "audio").glob("*.m4a"))
     assert images < 1_500_000 and audio < 3 * 1024 * 1024   # all eleven stations' posters come while the room idles (lazy videos)
     assert images + room + audio < 6 * 1024 * 1024   # the first visit: the room (room3: a 12 s ping-pong, under 2 MB) and the posters (a station's loop comes when it opens)
