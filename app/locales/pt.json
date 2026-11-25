@@ -1,0 +1,1188 @@
+{
+ "_about": "Server texts in pt (v1: machine translation, pending native review). Read by app/locales; English is the fallback for anything missing.",
+ "tables": {
+  "astro.SIGN_NAMES": {
+   "Aries": "Áries",
+   "Taurus": "Touro",
+   "Gemini": "Gêmeos",
+   "Cancer": "Câncer",
+   "Leo": "Leão",
+   "Virgo": "Virgem",
+   "Libra": "Libra",
+   "Scorpio": "Escorpião",
+   "Sagittarius": "Sagitário",
+   "Capricorn": "Capricórnio",
+   "Aquarius": "Aquário",
+   "Pisces": "Peixes"
+  },
+  "astro.MOON_PHASE_NAMES": {
+   "new_moon": "Lua nova",
+   "waxing_crescent": "Lua crescente",
+   "first_quarter": "Quarto crescente",
+   "waxing_gibbous": "Crescente gibosa",
+   "full_moon": "Lua cheia",
+   "waning_gibbous": "Minguante gibosa",
+   "last_quarter": "Quarto minguante",
+   "waning_crescent": "Lua minguante"
+  },
+  "tarot.CARD_NAMES": {
+   "fool": "O Louco",
+   "magician": "O Mago",
+   "high_priestess": "A Sacerdotisa",
+   "empress": "A Imperatriz",
+   "emperor": "O Imperador",
+   "hierophant": "O Hierofante",
+   "lovers": "Os Enamorados",
+   "chariot": "O Carro",
+   "strength": "A Força",
+   "hermit": "O Eremita",
+   "wheel_of_fortune": "A Roda da Fortuna",
+   "justice": "A Justiça",
+   "hanged_man": "O Enforcado",
+   "death": "A Morte",
+   "temperance": "A Temperança",
+   "devil": "O Diabo",
+   "tower": "A Torre",
+   "star": "A Estrela",
+   "moon": "A Lua",
+   "sun": "O Sol",
+   "judgement": "O Julgamento",
+   "world": "O Mundo"
+  },
+  "tarot.REVERSED_LABEL": "invertida",
+  "sphere.ANSWERS": {
+   "yes": [
+    "As estrelas sorriem: sim.",
+    "Seu coração já sabe. Vai ser assim.",
+    "A porta está se abrindo. Atravesse.",
+    "Sim, e vai te trazer alegria.",
+    "O céu está do seu lado.",
+    "Os sinais são claros: este é o seu caminho.",
+    "Sim. Confie no que você sente.",
+    "Coisas boas já estão a caminho."
+   ],
+   "wait": [
+    "A névoa ainda não se dissipou. Espere um pouco.",
+    "A resposta está em você. Escute seu coração.",
+    "As estrelas estão caladas por enquanto. Pergunte amanhã.",
+    "Tudo depende do seu próximo passo.",
+    "Ainda não é a hora, mas está perto.",
+    "A estrada se divide. Escolha a que te traz paz.",
+    "Está cedo. Não apresse o que está se abrindo.",
+    "O céu ainda está decidindo. Espere um sinal."
+   ],
+   "no": [
+    "Agora não. As estrelas apontam outro caminho.",
+    "Desta vez não, mas algo melhor te espera.",
+    "Esta porta está fechada. Outra vai se abrir.",
+    "Não se gaste com isso. Sua força faz falta em outro lugar.",
+    "Ainda não. O tempo vai jogar a seu favor.",
+    "O céu aconselha parar e pensar de novo.",
+    "Agora não. Descanse e junte forças.",
+    "Este não é o seu caminho. Deixe ir com leveza."
+   ]
+  },
+  "sphere.ADVICE": {
+   "love|yes": "Tenha coragem no amor: uma palavra carinhosa muda muita coisa.",
+   "love|wait": "Não tenha pressa. O amor pede paciência e atenção.",
+   "love|no": "Cuide de você primeiro. Você merece carinho.",
+   "work|yes": "Aja com ousadia: seu trabalho vai ser notado.",
+   "work|wait": "Planeje o próximo passo e espere o momento certo.",
+   "work|no": "Por enquanto, ponha sua energia em outra tarefa. Este caminho se abre mais tarde.",
+   "money|yes": "A sorte está com suas finanças, mas gaste com sabedoria.",
+   "money|wait": "Melhor adiar um pouco uma compra grande.",
+   "money|no": "Evite esse gasto. Guarde o dinheiro para algo de que você realmente precise.",
+   "general|yes": "Confie na sua intuição e dê hoje o primeiro passo.",
+   "general|wait": "Repare hoje nos pequenos sinais: a resposta está escondida neles.",
+   "general|no": "Solte o que pesa e abra espaço para algo novo."
+  },
+  "sphere.TOPICS": {
+   "love": [
+    "amor",
+    "ama ",
+    "gosta de mim",
+    "namor",
+    "relacionamento",
+    "casar",
+    "casamento",
+    "marido",
+    "esposa",
+    "crush",
+    "ficante",
+    "encontro",
+    "paquer",
+    "apaixon"
+   ],
+   "work": [
+    "trabalh",
+    "emprego",
+    "carreira",
+    "chefe",
+    "promoção",
+    "prova",
+    "entrevista",
+    "projeto",
+    "estud",
+    "vestibular",
+    "concurso"
+   ],
+   "money": [
+    "dinheiro",
+    "salário",
+    "dívida",
+    "empréstimo",
+    "comprar",
+    "vender",
+    "renda",
+    "negócio",
+    "invest",
+    "loteria",
+    "rico",
+    "rica",
+    "grana"
+   ]
+  },
+  "fallbacks.T": {
+   "overview": "Seu mapa fala de equilíbrio e força interior.",
+   "ascendant": "A lagna mostra como o mundo vê você: com calma e confiança.",
+   "moon": "A Lua fala dos seus sentimentos: você sente fundo e percebe bem os outros.",
+   "sun": "O Sol é o seu centro: você tem vontade e impulso em direção às suas metas.",
+   "navamsa": "A navamsa aponta lealdade nas relações e uma natureza inteira e estável.",
+   "dasha": "A dasha atual é um tempo de paciência e de crescimento lento, mas firme.",
+   "title": "Uma mensagem serena do céu",
+   "body": "Hoje as estrelas mandam para você uma energia calma e clara. Não tenha pressa, escute a si e avance em pequenos passos.",
+   "advice": "Faça hoje uma coisa pequena que você vem adiando.",
+   "word": "calma",
+   "lucky_color": "dourado",
+   "keywords": [
+    "calma",
+    "intuição",
+    "paciência"
+   ],
+   "challenges": [
+    "pressa",
+    "dúvida"
+   ],
+   "quote": "O que é seu chega até você no tempo certo.",
+   "affirmation": "Eu confio no meu próprio caminho.",
+   "purpose": "Seu caminho é aprender e dividir o que você sabe.",
+   "love": "No amor, o que mais importa é sinceridade e atenção aos detalhes.",
+   "career": "Paciência e trabalho constante trazem sucesso.",
+   "intention": "Faça hoje um pedido e coloque-o em palavras claras.",
+   "steps": [
+    "Acenda uma vela e respire fundo algumas vezes.",
+    "Escreva seu desejo num papel.",
+    "Guarde o papel até a próxima lua cheia."
+   ],
+   "avoid": "Evite decisões apressadas.",
+   "answer": "As estrelas estão turvas agora, então vou ser breve: confie na sua intuição e vá passo a passo. Pergunte de novo daqui a pouco.",
+   "follow_ups": [
+    "O que me espera no amor?",
+    "O que você me aconselha para esta semana?"
+   ],
+   "past": "Você passou por um tempo difícil, e isso te deixou mais forte.",
+   "present": "Você está diante de uma escolha, e seu coração mostra o caminho certo.",
+   "future": "Notícias agradáveis e um novo encontro esperam por você.",
+   "symbol": [
+    "Estrada",
+    "Uma nova direção na vida."
+   ],
+   "colors": [
+    [
+     "Violeta",
+     "#8b6cff",
+     "Intuição e calma interior."
+    ],
+    [
+     "Dourado",
+     "#e2bd6a",
+     "Confiança e calor."
+    ]
+   ],
+   "area": {
+    "love": [
+     "Amor",
+     "Uma conversa sincera vai aquecer a relação hoje."
+    ],
+    "career": [
+     "Carreira",
+     "Concentre-se numa tarefa principal."
+    ],
+    "health": [
+     "Saúde",
+     "Descanse mais e beba água suficiente."
+    ],
+    "finance": [
+     "Dinheiro",
+     "Não decida grandes compras hoje."
+    ],
+    "communication": [
+     "Comunicação",
+     "Escutar um ao outro fortalece esse laço."
+    ],
+    "trust": [
+     "Confiança",
+     "A confiança cresce com gestos pequenos e constantes."
+    ],
+    "growth": [
+     "Crescimento",
+     "Aprender algo novo juntos ajuda os dois a crescer."
+    ]
+   }
+  },
+  "bot.WELCOME": "✨ <b>Boas-vindas ao Astro Room!</b>\n\nA sala de uma oráculo onde cada objeto é uma prática: horóscopo, tarô, o livro dos sonhos, o espelho da aura e as moedas 🪐 $AST.",
+  "bot.OPEN_BTN": "🔮 Abrir o Astro Room",
+  "bot.LEGAL_OPEN": "Abrir",
+  "bot.LEGAL_SOON": {
+   "privacy": "A política de privacidade está sendo preparada e será publicada aqui antes do lançamento.",
+   "terms": "Os termos de uso estão sendo preparados e serão publicados aqui antes do lançamento."
+  },
+  "bot.LEGAL_TITLE": {
+   "privacy": "Política de privacidade",
+   "terms": "Termos de uso"
+  },
+  "bot.DELETE_ASK": "Isto apaga para sempre do Astro Room seu perfil, seus dados de nascimento, suas leituras e seu diário de sonhos. Suas moedas se perdem e não podem ser recuperadas. Ficam só registros anônimos de moedas e pagamentos, para a contabilidade.\n\nApagar tudo?",
+  "bot.DELETE_YES": "Sim, apagar tudo",
+  "bot.DELETE_NO": "Cancelar",
+  "bot.DELETE_DONE": "Pronto. Seus dados foram apagados. Você pode voltar quando quiser, como novo convidado.",
+  "bot.DELETE_CANCELLED": "Cancelado. Nada foi apagado.",
+  "bot.DELETE_NONE": "Não há nada para apagar.",
+  "bot.PAY_REFUSED": "Esta compra não está disponível agora. Nada foi cobrado.",
+  "bot.PAY_DONE": "✨ +{coins} moedas são suas. Obrigada.",
+  "bot.PAY_REVIEW": "Seu pagamento chegou, mas não conseguimos ligá-lo a um pacote. Estamos verificando; você não vai perdê-lo.",
+  "bot.PAY_SUPPORT": "Dúvidas sobre uma compra ou um reembolso: escreva para {contact}. Informe a data e o pacote. Os reembolsos seguem as regras do Telegram para Stars.",
+  "bot.PAY_SUPPORT_SOON": "O suporte de compras está sendo preparado. Por enquanto não há nada para comprar.",
+  "bot.HEADER": "🌅 Seu horóscopo da manhã",
+  "main.BUSY_TEXT": "Medeia está com outros convidados agora. Pergunte de novo em um minuto.",
+  "stars.TITLE": "Moedas do Astro Room",
+  "stars.DESCRIPTION": "{coins} moedas para leituras no Astro Room"
+ },
+ "kb": {
+  "coffee": {
+   "rules": [
+    "A asa representa a pessoa e a casa dela; os sinais perto dela tocam a vida doméstica.",
+    "Perto da borda quer dizer logo; perto do fundo, mais tarde ou longe.",
+    "Uma figura grande importa mais que uma pequena.",
+    "Pontos em volta de um símbolo anunciam dinheiro de alguma forma.",
+    "Linhas de pontos são viagens; o comprimento mostra a distância.",
+    "Leia todos os símbolos juntos: os bons sinais suavizam os ruins."
+   ],
+   "symbols/anchor": [
+    "Âncora",
+    "Sucesso estável no trabalho e constância no amor; se estiver borrada, o contrário."
+   ],
+   "symbols/angel": [
+    "Anjo",
+    "Boas notícias, principalmente no amor."
+   ],
+   "symbols/arrow": [
+    "Flecha",
+    "Uma mensagem desagradável vinda do lado de onde ela aponta."
+   ],
+   "symbols/bird": [
+    "Pássaro",
+    "Boas notícias se estiver voando; uma viagem feliz se estiver pousado."
+   ],
+   "symbols/bridge": [
+    "Ponte",
+    "Uma viagem favorável ou um jeito de atravessar uma dificuldade."
+   ],
+   "symbols/butterfly": [
+    "Borboleta",
+    "Sucesso e prazer."
+   ],
+   "symbols/cat": [
+    "Gato",
+    "Problemas causados por alguém falso."
+   ],
+   "symbols/chain": [
+    "Corrente",
+    "Uma união que prende; se estiver partida, problemas pela frente."
+   ],
+   "symbols/circle": [
+    "Círculo",
+    "Dinheiro ou presentes."
+   ],
+   "symbols/clouds": [
+    "Nuvens",
+    "Problemas sérios; se tiverem pontos, dinheiro no fim."
+   ],
+   "symbols/clover": [
+    "Trevo",
+    "Um sinal de muita sorte: felicidade e prosperidade."
+   ],
+   "symbols/cross": [
+    "Cruz",
+    "Problemas e atrasos; hora de ter cuidado."
+   ],
+   "symbols/crown": [
+    "Coroa",
+    "Sucesso e honra."
+   ],
+   "symbols/dog": [
+    "Cachorro",
+    "Amigos fiéis perto da borda; duvidosos no meio; rivais escondidos no fundo."
+   ],
+   "symbols/dove": [
+    "Pomba",
+    "Avanço na prosperidade e no afeto."
+   ],
+   "symbols/eagle": [
+    "Águia",
+    "Honra e ganho por uma mudança de lugar."
+   ],
+   "symbols/fish": [
+    "Peixe",
+    "Boas notícias de longe."
+   ],
+   "symbols/flowers": [
+    "Flores",
+    "Boa sorte, sucesso, uma união feliz."
+   ],
+   "symbols/fox": [
+    "Raposa",
+    "Traição de alguém em quem você confia; fique de olho."
+   ],
+   "symbols/heart": [
+    "Coração",
+    "Alegrias a caminho; com pontos, pelo dinheiro; com um anel, pelo casamento."
+   ],
+   "symbols/horse": [
+    "Cavalo",
+    "Desejos realizados graças a uma boa viagem."
+   ],
+   "symbols/horseshoe": [
+    "Ferradura",
+    "Uma viagem de sorte ou sorte na escolha de um par."
+   ],
+   "symbols/house": [
+    "Casa",
+    "Sucesso no trabalho e um lar estável."
+   ],
+   "symbols/key": [
+    "Chave",
+    "Dinheiro, negócios que crescem e um bom parceiro."
+   ],
+   "symbols/knife": [
+    "Faca",
+    "Aviso de brigas e inimizade."
+   ],
+   "symbols/ladder": [
+    "Escada",
+    "Viagens e uma subida passo a passo."
+   ],
+   "symbols/letter": [
+    "Carta (forma quadrada)",
+    "Notícias estão chegando."
+   ],
+   "symbols/lines": [
+    "Linhas de pontos",
+    "Uma viagem; linhas longas, uma viagem longa."
+   ],
+   "symbols/lion": [
+    "Leão",
+    "Grandeza graças a amigos poderosos."
+   ],
+   "symbols/mountain": [
+    "Montanha",
+    "Amigos poderosos; muitas montanhas, rivais poderosos."
+   ],
+   "symbols/mouse": [
+    "Rato",
+    "Risco de perder dinheiro por roubo ou golpe."
+   ],
+   "symbols/owl": [
+    "Coruja",
+    "Um aviso: não comece nada novo agora; cuide da saúde."
+   ],
+   "symbols/palm": [
+    "Palmeira",
+    "Boa sorte em qualquer empreitada."
+   ],
+   "symbols/ring": [
+    "Anel",
+    "Casamento ou um compromisso sério."
+   ],
+   "symbols/rose": [
+    "Rosa",
+    "Boa sorte e felicidade."
+   ],
+   "symbols/scales": [
+    "Balança",
+    "Uma questão legal ou um julgamento por vir."
+   ],
+   "symbols/snake": [
+    "Cobra",
+    "Gente maldosa, má sorte ou doença: cuidado."
+   ],
+   "symbols/ship": [
+    "Navio",
+    "Uma viagem bem-sucedida."
+   ],
+   "symbols/spider": [
+    "Aranha",
+    "Dinheiro vindo até você."
+   ],
+   "symbols/square": [
+    "Quadrado",
+    "Conforto e paz."
+   ],
+   "symbols/star": [
+    "Estrela",
+    "Um sinal de sorte; com pontos, grande sucesso."
+   ],
+   "symbols/sword": [
+    "Espada",
+    "Disputas e brigas de namorados; quebrada, um rival vence."
+   ],
+   "symbols/tree": [
+    "Árvore",
+    "Prosperidade e felicidade."
+   ],
+   "symbols/triangle": [
+    "Triângulo",
+    "Boa sorte e ganhos inesperados."
+   ],
+   "symbols/wheel": [
+    "Roda",
+    "Uma herança ou um presente a caminho."
+   ],
+   "symbols/wolf": [
+    "Lobo",
+    "Cuidado com intrigas de gente ciumenta."
+   ]
+  },
+  "correspondences": {
+   "sun": {
+    "color_name": "dourado",
+    "keyword": "confiança",
+    "tip": "Um dia para ser visto: mostre seu trabalho e defenda-o."
+   },
+   "sun/metal": "ouro",
+   "sun/stones": [
+    "âmbar",
+    "topázio"
+   ],
+   "sun/plants": [
+    "girassol",
+    "louro"
+   ],
+   "sun/animal": "leão",
+   "moon": {
+    "color_name": "prateado",
+    "keyword": "intuição",
+    "tip": "Escute seu humor e cuide da casa e da família."
+   },
+   "moon/metal": "prata",
+   "moon/stones": [
+    "pérola",
+    "pedra da lua"
+   ],
+   "moon/plants": [
+    "salgueiro",
+    "rosa branca"
+   ],
+   "moon/animal": "coruja",
+   "mars": {
+    "color_name": "vermelho",
+    "keyword": "coragem",
+    "tip": "Comece pela tarefa mais difícil, mas não perca a calma."
+   },
+   "mars/metal": "ferro",
+   "mars/stones": [
+    "granada",
+    "heliotrópio"
+   ],
+   "mars/plants": [
+    "urtiga",
+    "pimenta"
+   ],
+   "mars/animal": "lobo",
+   "mercury": {
+    "color_name": "verde",
+    "keyword": "comunicação",
+    "tip": "Escreva, ligue, aprenda: hoje a mente está rápida."
+   },
+   "mercury/metal": "mercúrio",
+   "mercury/stones": [
+    "ágata",
+    "esmeralda"
+   ],
+   "mercury/plants": [
+    "aveleira",
+    "lavanda"
+   ],
+   "mercury/animal": "raposa",
+   "jupiter": {
+    "color_name": "azul",
+    "keyword": "crescimento",
+    "tip": "Pense grande, divida com generosidade, peça conselho a alguém sábio."
+   },
+   "jupiter/metal": "estanho",
+   "jupiter/stones": [
+    "safira",
+    "ametista"
+   ],
+   "jupiter/plants": [
+    "carvalho",
+    "videira"
+   ],
+   "jupiter/animal": "águia",
+   "venus": {
+    "color_name": "rosa",
+    "keyword": "harmonia",
+    "tip": "Faça as pazes, aproveite a beleza, diga algo gentil."
+   },
+   "venus/metal": "cobre",
+   "venus/stones": [
+    "quartzo rosa",
+    "berilo"
+   ],
+   "venus/plants": [
+    "rosa",
+    "murta"
+   ],
+   "venus/animal": "pomba",
+   "saturn": {
+    "color_name": "cinza-escuro",
+    "keyword": "disciplina",
+    "tip": "Termine, arrume, planeje: hoje o trabalho lento dá fruto."
+   },
+   "saturn/metal": "chumbo",
+   "saturn/stones": [
+    "ônix",
+    "azeviche"
+   ],
+   "saturn/plants": [
+    "cipreste",
+    "hera"
+   ],
+   "saturn/animal": "corvo"
+  },
+  "dreams": {
+   "method": [
+    "Um sonho é pessoal: suas próprias associações valem mais que qualquer dicionário.",
+    "Procure os “restos do dia”: o que dos últimos dias aparece no sonho?",
+    "Uma única imagem pode juntar várias pessoas ou preocupações (condensação).",
+    "Sentimentos fortes podem passar para detalhes pequenos (deslocamento).",
+    "Pergunte-se: o que eu senti, e onde na minha vida sinto isso agora?"
+   ],
+   "symbols/water": {
+    "meaning": "Os sentimentos e o fluxo da vida.",
+    "question": "A água estava calma ou agitada, e o que isso diz sobre o que você sente agora?"
+   },
+   "symbols/water/stems": [
+    "água",
+    "o mar",
+    "do mar",
+    "oceano",
+    "rio",
+    "lago",
+    "chuva",
+    "nadar",
+    "nadando"
+   ],
+   "symbols/flying": {
+    "meaning": "Liberdade, subir acima de tudo, ou vontade de fugir.",
+    "question": "Acima do que você gostaria de subir agora?"
+   },
+   "symbols/flying/stems": [
+    "voar",
+    "voando",
+    "voei",
+    "flutu"
+   ],
+   "symbols/falling": {
+    "meaning": "Perda de controle ou medo de falhar.",
+    "question": "Em que parte da sua vida você sente que perde o chão?"
+   },
+   "symbols/falling/stems": [
+    "cair",
+    "caindo",
+    "caí",
+    "queda"
+   ],
+   "symbols/teeth": {
+    "meaning": "Preocupação com a aparência, com envelhecer ou com dizer a coisa errada.",
+    "question": "Algo te preocupa em como os outros veem você?"
+   },
+   "symbols/teeth/stems": [
+    "dente"
+   ],
+   "symbols/chase": {
+    "meaning": "Fugir de algo: uma tarefa, uma conversa, um sentimento.",
+    "question": "O que você evita encarar à luz do dia?"
+   },
+   "symbols/chase/stems": [
+    "persegu",
+    "fugir",
+    "fugindo",
+    "fugia"
+   ],
+   "symbols/house": {
+    "meaning": "Você e seus cômodos interiores; quartos novos podem ser lados novos seus.",
+    "question": "Que cômodo era, e que parte de você ele lembra?"
+   },
+   "symbols/house/stems": [
+    "casa",
+    "lar",
+    "quarto",
+    "cômodo"
+   ],
+   "symbols/snake": {
+    "meaning": "Um medo escondido, ou mudança e renovação (a cobra troca de pele).",
+    "question": "A cobra te assustou ou te fascinou?"
+   },
+   "symbols/snake/stems": [
+    "cobra",
+    "serpente"
+   ],
+   "symbols/dog": {
+    "meaning": "Lealdade, amizade, proteção.",
+    "question": "Quem na sua vida é leal a você, ou precisa da sua lealdade?"
+   },
+   "symbols/dog/stems": [
+    "cachorr",
+    "cão",
+    "filhote"
+   ],
+   "symbols/cat": {
+    "meaning": "Independência, intuição, algo íntimo.",
+    "question": "Onde você precisa de mais independência?"
+   },
+   "symbols/cat/stems": [
+    "gato",
+    "gata",
+    "gatinho"
+   ],
+   "symbols/exam": {
+    "meaning": "Sentir-se julgado ou despreparado. Freud notou que esses sonhos costumam vir antes de uma prova que já passamos antes.",
+    "question": "Que prova você tem pela frente, e já passou por algo parecido?"
+   },
+   "symbols/exam/stems": [
+    "prova",
+    "exame",
+    "escola",
+    "vestibular"
+   ],
+   "symbols/late": {
+    "meaning": "Medo de perder uma oportunidade.",
+    "question": "Para o que você sente que o tempo está acabando?"
+   },
+   "symbols/late/stems": [
+    "atrasad",
+    "perdi o trem",
+    "perdi o ônibus",
+    "perder o trem"
+   ],
+   "symbols/lost": {
+    "meaning": "Procurar um rumo ou algo que falta.",
+    "question": "O que você está procurando agora?"
+   },
+   "symbols/lost/stems": [
+    "perdid",
+    "não achava",
+    "não conseguia achar",
+    "não encontrava"
+   ],
+   "symbols/death": {
+    "meaning": "Quase nunca literal: um fim, uma mudança, uma fase da vida que se fecha.",
+    "question": "Que capítulo da sua vida está se fechando agora?"
+   },
+   "symbols/death/stems": [
+    "morte",
+    "morreu",
+    "morto",
+    "morta",
+    "enterro",
+    "funeral"
+   ],
+   "symbols/baby": {
+    "meaning": "Algo novo e frágil: um projeto, um sentimento, um começo.",
+    "question": "Que coisa nova na sua vida precisa de cuidado?"
+   },
+   "symbols/baby/stems": [
+    "bebê",
+    "criança",
+    "nasceu",
+    "nascer"
+   ],
+   "symbols/wedding": {
+    "meaning": "União, compromisso, juntar duas partes da vida.",
+    "question": "Com o que você quer se comprometer de verdade?"
+   },
+   "symbols/wedding/stems": [
+    "casamento",
+    "casar",
+    "casando",
+    "noiv"
+   ],
+   "symbols/fire": {
+    "meaning": "Paixão, raiva ou transformação.",
+    "question": "O fogo aquecia ou destruía, e o que está queimando em você agora?"
+   },
+   "symbols/fire/stems": [
+    "fogo",
+    "queimar",
+    "queimando",
+    "chama",
+    "incêndio"
+   ],
+   "symbols/road": {
+    "meaning": "O rumo da sua vida e as escolhas à frente.",
+    "question": "A estrada estava livre ou bloqueada, e para onde você quer ir?"
+   },
+   "symbols/road/stems": [
+    "estrada",
+    "caminho",
+    "viagem",
+    "viajar",
+    "trilha"
+   ],
+   "symbols/car": {
+    "meaning": "O controle da sua vida: quem está dirigindo?",
+    "question": "Você estava no volante, ou outra pessoa?"
+   },
+   "symbols/car/stems": [
+    "carro",
+    "dirigir",
+    "dirigindo"
+   ],
+   "symbols/money": {
+    "meaning": "Autoestima, energia e o que você valoriza.",
+    "question": "Você ganhava ou perdia, e o que você realmente valoriza agora?"
+   },
+   "symbols/money/stems": [
+    "dinheiro",
+    "moedas",
+    "ouro"
+   ],
+   "symbols/naked": {
+    "meaning": "Sentir-se exposto ou vulnerável. Freud notou que nesses sonhos os outros muitas vezes nem percebem.",
+    "question": "Onde você tem medo de ser visto como realmente é?"
+   },
+   "symbols/naked/stems": [
+    "pelad",
+    "nu ",
+    "nua",
+    "sem roupa"
+   ],
+   "symbols/mother": {
+    "meaning": "Cuidado, raízes, o lado que nutre a vida.",
+    "question": "Você precisa de cuidado agora, ou está dando demais?"
+   },
+   "symbols/mother/stems": [
+    "mãe",
+    "mamãe"
+   ],
+   "symbols/deceased": {
+    "meaning": "Memória, um amor que continua e uma sabedoria antiga.",
+    "question": "O que essa pessoa diria sobre a sua situação agora?"
+   },
+   "symbols/deceased/stems": [
+    "avó",
+    "avô",
+    "falecid",
+    "meu pai que morreu",
+    "minha mãe que morreu"
+   ],
+   "symbols/mirror": {
+    "meaning": "A autoimagem: como você se vê.",
+    "question": "Você gostou do que viu?"
+   },
+   "symbols/mirror/stems": [
+    "espelho",
+    "reflexo"
+   ],
+   "symbols/mountain": {
+    "meaning": "Uma meta ou um obstáculo que pede esforço.",
+    "question": "Em direção a que grande meta você está subindo?"
+   },
+   "symbols/mountain/stems": [
+    "montanha",
+    "escalar",
+    "subindo",
+    "morro",
+    "colina"
+   ]
+  },
+  "sphere": {
+   "how_to": "Guarde sua pergunta na mente, respire devagar e olhe para a esfera sem forçar a vista.",
+   "yes": {
+    "cloud": "A névoa fica branca e sobe.",
+    "lore": "Na antiga tradição do cristal, nuvens claras que sobem eram lidas como um sim."
+   },
+   "wait": {
+    "cloud": "A névoa gira, ainda indecisa.",
+    "lore": "Quando o cristal só se turva e nenhuma imagem se forma, os videntes diziam para tentar de novo mais tarde."
+   }
+  },
+  "moon": {
+   "new_moon": {
+    "lore": "Na tradição popular, a lua nova é tempo de começar: plantar, mudar de casa, contar o dinheiro para que ele cresça.",
+    "supportive": "As novas intenções criam raiz.",
+    "challenging": "Pouca energia; as coisas ainda estão escondidas.",
+    "advice": "Escreva um desejo claro e dê o primeiro passo pequeno."
+   },
+   "waxing_crescent": {
+    "lore": "Enquanto a lua cresce, o costume antigo manda começar o que você quer ver crescer.",
+    "supportive": "Impulso, esperança, crescimento constante.",
+    "challenging": "Impaciência: a colheita ainda não chegou.",
+    "advice": "Cuide da sua intenção todo dia, um pouco."
+   },
+   "first_quarter": {
+    "lore": "Metade da lua acesa: a tradição vê aqui um momento de esforço e de decisões.",
+    "supportive": "Coragem para agir e vencer obstáculos.",
+    "challenging": "Tensão e as primeiras resistências.",
+    "advice": "Tome a decisão que você vem adiando."
+   },
+   "waxing_gibbous": {
+    "lore": "A lua está quase cheia; a crença popular diz que o que cresce agora incha.",
+    "supportive": "Refinar, melhorar, preparar.",
+    "challenging": "Perfeccionismo e preocupação.",
+    "advice": "Lapide uma coisa em vez de começar outra."
+   },
+   "full_moon": {
+    "lore": "Na lua cheia, diz a tradição, tudo chega ao auge e os sentimentos transbordam.",
+    "supportive": "Conclusão, clareza, celebração.",
+    "challenging": "Emoções fortes e sono agitado.",
+    "advice": "Repare no que amadureceu e agradeça; evite grandes brigas."
+   },
+   "waning_gibbous": {
+    "lore": "Quando a luz começa a minguar, os antigos lavradores colhiam e guardavam a safra.",
+    "supportive": "Dividir, ensinar, agradecer.",
+    "challenging": "Cansaço depois do esforço.",
+    "advice": "Divida com alguém o que você aprendeu."
+   },
+   "last_quarter": {
+    "lore": "Meia luz de novo, agora diminuindo: tempo, diz a sabedoria popular, de cortar o que sobra.",
+    "supportive": "Soltar, simplificar, perdoar.",
+    "challenging": "Conflito interior na hora de deixar ir.",
+    "advice": "Tire um hábito ou um objeto de que você não precisa mais."
+   },
+   "waning_crescent": {
+    "lore": "O último fio de lua: um tempo antigo de limpeza, descanso e silêncio antes do novo ciclo.",
+    "supportive": "Descanso, reflexão, cura.",
+    "challenging": "Pouca energia e vontade de se isolar.",
+    "advice": "Limpe o seu espaço e durma cedo."
+   }
+  },
+  "planets": {
+   "sun": {
+    "name": "Sol",
+    "themes": "identidade, vontade, vitalidade",
+    "supportive": "Você vê com clareza o que quer, e os outros notam sua força.",
+    "challenging": "Orgulho ou exaustão quando você tenta carregar tudo sem ajuda.",
+    "advice": "Lidere com calor, não com orgulho."
+   },
+   "moon": {
+    "name": "Lua",
+    "themes": "emoções, lar, necessidades",
+    "supportive": "Seus sentimentos te ajudam a se aproximar bem das pessoas queridas.",
+    "challenging": "O humor muda rápido e coisas pequenas machucam mais do que deviam.",
+    "advice": "Siga seu ritmo: descanse quando o cansaço chegar."
+   },
+   "mercury": {
+    "name": "Mercúrio",
+    "themes": "pensamento, fala, viagens",
+    "supportive": "Sua mente está rápida: bom momento para negociar, estudar e escrever.",
+    "challenging": "Mal-entendidos, mensagens atrasadas e palavras apressadas.",
+    "advice": "Confira os fatos antes de falar ou assinar."
+   },
+   "venus": {
+    "name": "Vênus",
+    "themes": "amor, beleza, dinheiro",
+    "supportive": "Carinho, prazer e acordos fáceis com as pessoas.",
+    "challenging": "Preguiça, gastos demais ou ciúme numa relação.",
+    "advice": "Escolha o que realmente te nutre, não só o que é agradável."
+   },
+   "mars": {
+    "name": "Marte",
+    "themes": "energia, ação, impulso",
+    "supportive": "Força e coragem para ir até o fim.",
+    "challenging": "Impaciência, discussões e movimentos bruscos.",
+    "advice": "Use a energia no trabalho e no esporte, não em brigas."
+   },
+   "jupiter": {
+    "name": "Júpiter",
+    "themes": "crescimento, sorte, sabedoria",
+    "supportive": "Portas se abrem: oportunidades, aprendizado e apoio.",
+    "challenging": "Excesso de confiança, exageros e promessas que você não pode cumprir.",
+    "advice": "Diga sim ao crescimento e faça promessas realistas."
+   },
+   "saturn": {
+    "name": "Saturno",
+    "themes": "disciplina, tempo, responsabilidade",
+    "supportive": "Com paciência você constrói algo sólido e duradouro.",
+    "challenging": "Limites, cansaço e a sensação de que tudo anda devagar.",
+    "advice": "Tenha paciência e organização; o que você constrói agora dura."
+   },
+   "uranus": {
+    "name": "Urano",
+    "themes": "mudança, liberdade, surpresa",
+    "supportive": "Ideias novas e vontade de sair de velhos padrões.",
+    "challenging": "Mudanças repentinas e inquietação.",
+    "advice": "Deixe espaço para a surpresa e não queime pontes com pressa."
+   },
+   "neptune": {
+    "name": "Netuno",
+    "themes": "sonhos, intuição, compaixão",
+    "supportive": "Intuição forte, criatividade e calma espiritual.",
+    "challenging": "Confusão, ilusões e autoengano.",
+    "advice": "Sonhe, mas confira os detalhes duas vezes."
+   },
+   "pluto": {
+    "name": "Plutão",
+    "themes": "transformação, poder, profundidade",
+    "supportive": "Renovação profunda: você solta o que não precisa mais.",
+    "challenging": "Disputas de poder, controle e medo de perder.",
+    "advice": "Solte o que terminou; não lute pelo controle."
+   },
+   "asc": {
+    "name": "Ascendente",
+    "themes": "sua imagem, o corpo, a primeira impressão",
+    "supportive": "Os outros notam seu charme natural.",
+    "challenging": "Preocupação demais com a impressão que você causa.",
+    "advice": "Cuide do seu corpo e da sua primeira impressão."
+   }
+  },
+  "signs": {
+   "Aries": "coragem, começos, franqueza",
+   "Taurus": "estabilidade, paciência, prazer",
+   "Gemini": "curiosidade, conversa, mudança",
+   "Cancer": "cuidado, família, sensibilidade",
+   "Leo": "criatividade, generosidade, orgulho",
+   "Virgo": "precisão, serviço, saúde",
+   "Libra": "harmonia, parceria, justiça",
+   "Scorpio": "profundidade, paixão, transformação",
+   "Sagittarius": "liberdade, viagens, fé",
+   "Capricorn": "ambição, carreira, disciplina",
+   "Aquarius": "amizade, ideias, independência",
+   "Pisces": "intuição, compaixão, sonhos"
+  },
+  "aspects": {
+   "conjunction": {
+    "name": "conjunção",
+    "meaning": "As energias se fundem e se fortalecem: sinal de um novo começo.",
+    "advice": "Concentre a energia nova numa só meta."
+   },
+   "sextile": {
+    "name": "sextil",
+    "meaning": "Uma pequena oportunidade que pede um pouco de esforço.",
+    "advice": "Aproveite a pequena chance: ela não bate duas vezes."
+   },
+   "square": {
+    "name": "quadratura",
+    "meaning": "Tensão e desafio: o atrito empurra você a agir e crescer.",
+    "advice": "Não force: resolva um problema de cada vez."
+   },
+   "trine": {
+    "name": "trígono",
+    "meaning": "Harmonia e facilidade: tudo flui se você aproveitar a chance.",
+    "advice": "Use o fluxo fácil para algo que importa, não só para o conforto."
+   },
+   "opposition": {
+    "name": "oposição",
+    "meaning": "Tensão entre dois lados: é preciso equilíbrio entre você e os outros.",
+    "advice": "Busque o meio-termo com o outro lado."
+   }
+  },
+  "houses": {
+   "1": "o eu, o corpo, a imagem",
+   "2": "dinheiro, renda, valores",
+   "3": "comunicação, viagens curtas, irmãos",
+   "4": "lar, família, raízes",
+   "5": "romance, criatividade, filhos",
+   "6": "trabalho diário, saúde",
+   "7": "parceria, casamento, contratos",
+   "8": "dinheiro compartilhado, intimidade, transformação",
+   "9": "viagens, estudos, crenças",
+   "10": "carreira, status, metas",
+   "11": "amigos, grupos, esperanças",
+   "12": "descanso, assuntos ocultos, vida interior"
+  },
+  "dignities": {
+   "labels/domicile": "no próprio signo",
+   "labels/exaltation": "exaltado",
+   "labels/detriment": "em exílio",
+   "labels/fall": "em queda"
+  }
+ },
+ "legal": {
+  "names": {
+   "privacy": "Política de privacidade",
+   "terms": "Termos de uso"
+  },
+  "version": "Versão",
+  "updated": "atualizada",
+  "back": "Voltar ao Astro Room",
+  "none": "em preparação",
+  "notice": "Versão 1: tradução automática do original em inglês, aguardando revisão por um falante nativo. Em caso de diferença, vale a versão em inglês.",
+  "privacy": [
+   [
+    null,
+    [
+     "O Astro Room (o bot do Telegram @{bot} e o Mini App dele) oferece leituras para entretenimento e autorreflexão. Esta página explica o que guardamos, por quê, quem mais trata esses dados e como apagá-los."
+    ]
+   ],
+   [
+    "1. O que guardamos",
+    [
+     [
+      "<b>Sua conta do Telegram:</b> id de usuário, nome, nome de usuário, link da foto de perfil, idioma e se você tem Telegram Premium. O Telegram envia esses dados quando você abre o app.",
+      "<b>Dados de nascimento:</b> data de nascimento (necessária para o horóscopo) e, se você informar, hora e cidade de nascimento. Para a cidade guardamos também as coordenadas e o fuso horário que buscamos.",
+      "<b>O fuso horário do seu aparelho</b>, para que o seu dia comece à sua meia-noite.",
+      "<b>Suas leituras:</b> tipo, data, o resultado e o que você escreveu nelas (por exemplo, uma pergunta de tarô, a data de nascimento e o nome do seu par).",
+      "<b>Seu diário de sonhos:</b> os sonhos que você guarda e as leituras deles.",
+      "<b>Moedas e dados de jogo:</b> saldo e histórico de moedas, sequência, contadores diários, convites e missões.",
+      "<b>Pagamentos (quando ativados):</b> o id de pagamento do Telegram, o pacote, o valor em Telegram Stars e a data. Nunca vemos dados de cartão: quem processa o pagamento é o Telegram."
+     ],
+     "As mensagens para a astróloga IA são enviadas à IA para obter a resposta e não são guardadas. Não vendemos seus dados nem os usamos para publicidade."
+    ]
+   ],
+   [
+    "2. Fotos da aura e do café",
+    [
+     "Uma foto é usada só para a leitura dela. Nosso servidor a recodifica na memória (os dados de localização e da câmera são removidos) e a envia para a <b>Groq, nosso provedor de IA nos EUA</b>, que escreve a leitura. <b>Não guardamos a foto</b>, só o texto do resultado. A Groq trata a imagem segundo os próprios termos.",
+     "Na leitura da aura só a câmera frontal ao vivo é usada. A verificação de que um rosto real vira para a esquerda e para a direita acontece no seu celular, e esses quadros não saem dele; só o quadro de que a leitura precisa é enviado.",
+     "Antes de você tirar uma foto, o app diz isso numa linha. Ao enviar a foto, você concorda.",
+     "Um cartão de stories que você escolher compartilhar fica na memória do nosso servidor por até uma hora e depois é apagado."
+    ]
+   ],
+   [
+    "3. Quem mais trata seus dados",
+    [
+     [
+      "<b>Telegram</b>: o mensageiro, sua conta e os pagamentos.",
+      "<b>Groq</b> (EUA): a IA que escreve as leituras. Recebe o texto do seu pedido, os dados do seu mapa natal e a foto nas leituras com foto.",
+      "<b>Neon</b>: nosso banco de dados.",
+      "<b>Render</b>: nosso servidor e os registros dele (endereço IP e detalhes das solicitações).",
+      "<b>Open-Meteo</b>: encontra as coordenadas da sua cidade de nascimento. Recebe só o nome da cidade.",
+      "<b>Google Fonts</b>: seu aparelho carrega as fontes do app a partir do Google, que vê seu endereço IP.",
+      "<b>cron-job.org</b>: dispara a mensagem da manhã na hora certa. Não recebe dados pessoais."
+     ],
+     "Algumas dessas empresas ficam fora do seu país."
+    ]
+   ],
+   [
+    "4. Por quanto tempo guardamos",
+    [
+     [
+      "Conta, leituras e diário de sonhos: até você apagá-los.",
+      "Registros do servidor: enquanto o nosso provedor de hospedagem os mantiver.",
+      "Backups do banco de dados: guardamos os mais recentes. Os dados apagados somem deles conforme são substituídos.",
+      "Os registros de moedas e pagamentos são guardados para a contabilidade, sem o seu nome nem o seu id do Telegram."
+     ]
+    ]
+   ],
+   [
+    "5. Apagar seus dados",
+    [
+     "Envie <b>/delete_me</b> ao bot e confirme. Isso apaga na hora seu perfil, seus dados de nascimento, suas leituras e seu diário de sonhos. As moedas que restarem no saldo se perdem.",
+     "O que fica é anônimo: registros de moedas e pagamentos com um número aleatório no lugar do seu id, e um código de mão única que só impede que o presente de boas-vindas seja recebido duas vezes.",
+     "Você pode apagar um sonho específico no app e ver ou mudar seus dados na página do perfil. Para uma cópia dos seus dados, ou qualquer dúvida, escreva para {contact}."
+    ]
+   ],
+   [
+    "6. Idade",
+    [
+     "O Astro Room é para pessoas com <b>16 anos ou mais</b>, ou com a idade de consentimento digital do seu país, se for maior. Se você acha que uma criança mais nova está usando, escreva para {contact} e apagaremos os dados."
+    ]
+   ],
+   [
+    "7. Segurança",
+    [
+     "Cada solicitação do app é verificada com a assinatura do Telegram, o tráfego usa HTTPS, o uso tem limite de frequência e os segredos ficam fora do código. Nenhum sistema é totalmente seguro: se você encontrar um problema, escreva para {contact}."
+    ]
+   ],
+   [
+    "8. Contato e mudanças",
+    [
+     "Contato: {contact}. Quando o serviço mudar, atualizaremos esta página e a versão dela."
+    ]
+   ]
+  ],
+  "terms": [
+   [
+    null,
+    [
+     "Estes termos valem para o Astro Room (o bot do Telegram @{bot} e o Mini App dele). Ao usá-lo, você concorda com eles."
+    ]
+   ],
+   [
+    "1. O que é isto",
+    [
+     "O Astro Room oferece tarô, horóscopos, leituras de sonhos, numerologia, leituras da aura e do café <b>apenas para entretenimento e autorreflexão</b>. As leituras são escritas com a ajuda de inteligência artificial. <b>Não são previsões nem conselhos médicos, psicológicos, jurídicos ou financeiros</b>, e podem estar erradas.",
+     "Não tome decisões de saúde, dinheiro, jurídicas ou de segurança por causa de uma leitura: procure um profissional qualificado. Se você estiver em sofrimento ou em perigo, ligue para o número de emergência do seu país."
+    ]
+   ],
+   [
+    "2. Quem pode usar",
+    [
+     "Você precisa ter <b>16 anos ou mais</b>, ou a idade de consentimento digital do seu país, se for maior. Você é responsável pelo que escreve e envia. Não envie fotos de outras pessoas sem permissão delas, nem nada ilegal."
+    ]
+   ],
+   [
+    "3. Sua conta",
+    [
+     "Sua conta é a sua conta do Telegram. Você pode apagar seus dados a qualquer momento com <b>/delete_me</b> (veja a {privacy})."
+    ]
+   ],
+   [
+    "4. Moedas",
+    [
+     "As moedas são uma <b>ficha virtual dentro do app</b>. Elas <b>não têm valor em dinheiro</b>, não são dinheiro e <b>não podem ser sacadas, vendidas, trocadas por dinheiro nem transferidas</b>.",
+     "Você as ganha (presente de boas-vindas, baú do dia, sequências, missões, convites, compartilhamentos) ou, quando as compras estiverem ativadas, compra com Telegram Stars, e as gasta em leituras. Podemos mudar preços, recompensas e limites, e remover moedas obtidas com trapaça, automação, várias contas ou erros. As moedas acabam quando seus dados são apagados ou o serviço é encerrado."
+    ]
+   ],
+   [
+    "5. Compras e reembolsos",
+    [
+     "As compras são feitas com <b>Telegram Stars</b> dentro do Telegram. As moedas são conteúdo digital, creditado na hora.",
+     "Os reembolsos seguem as <b>regras do Telegram para Stars</b> e a lei do consumidor que se aplica a você. Para pedir um, envie <b>/paysupport</b> ao bot ou escreva para {contact}, com a data e o pacote. Um reembolso devolve as Stars e retira as moedas que aquela compra creditou (seu saldo nunca fica abaixo de zero)."
+    ]
+   ],
+   [
+    "6. Uso justo",
+    [
+     "Nada de bots ou scripts, nada de tentar driblar limites ou acumular moedas, nada de ataques ao serviço, nada de abuso contra pessoas ou contra a IA. Podemos limitar ou bloquear as contas que fizerem isso."
+    ]
+   ],
+   [
+    "7. Conteúdo",
+    [
+     "O app, a arte, os textos e o código pertencem a nós ou aos nossos licenciadores. As leituras são para seu uso pessoal. O que você escreve continua sendo seu; você nos permite tratar esse conteúdo para prestar o serviço."
+    ]
+   ],
+   [
+    "8. Disponibilidade",
+    [
+     "O serviço depende de hospedagem e de uma IA de terceiros. Ele pode ficar lento, indisponível ou mudar. Podemos mudar ou encerrar funções, com um aviso no app quando for possível."
+    ]
+   ],
+   [
+    "9. Responsabilidade",
+    [
+     "O serviço é oferecido “como está”. Na medida em que a lei permitir, não respondemos por decisões que você tomar por causa das leituras nem por perdas causadas por quedas do serviço. Nada aqui limita direitos que a lei te dá e que não podem ser limitados."
+    ]
+   ],
+   [
+    "10. Mudanças e contato",
+    [
+     "Podemos atualizar estes termos; a versão e a data ficam no topo. Usar o serviço depois de uma mudança significa que você a aceita. Contato: {contact}."
+    ]
+   ]
+  ]
+ },
+ "bot_texts": {
+  "description": "Astro Room: a sala de leituras de Medeia, à luz de velas. Tarô, um horóscopo pelo seu mapa natal real, sonhos, numerologia, leituras da aura e do café. Para entretenimento e autorreflexão.",
+  "short": "A sala de Medeia: tarô, horóscopos e sonhos.",
+  "commands": {
+   "start": "Abrir o Astro Room",
+   "privacy": "Política de privacidade",
+   "terms": "Termos de uso",
+   "paysupport": "Ajuda com uma compra",
+   "delete_me": "Apagar meus dados"
+  }
+ }
+}

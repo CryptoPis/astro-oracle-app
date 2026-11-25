@@ -1367,7 +1367,7 @@ const CHAMBER_URL = "./static/chamber/main.js?v=__CHV__";
 /* the languages the app speaks, in picker order: ONE line each (docs/I18N.md). `name` is shown in its own script;
    `rtl: true` sets dir="rtl" (the layout itself is not mirrored yet). Add a line only when I18N, TX/TX2 and the server's
    tables have the language (python -m scripts.lang_check). English is the default and the fallback for any missing text. */
-const LANGUAGES = [{ code: "ka", name: "ქართული" }, { code: "en", name: "English" }, { code: "ru", name: "Русский" }, { code: "es", name: "Español" }];
+const LANGUAGES = [{ code: "ka", name: "ქართული" }, { code: "en", name: "English" }, { code: "ru", name: "Русский" }, { code: "es", name: "Español" }, { code: "pt", name: "Português (Brasil)" }];
 const DEFAULT_LANG = "en";
 const isLang = (l) => LANGUAGES.some((x) => x.code === l);
 function pickLang(stored, pending, server, tgLang) {
@@ -1399,7 +1399,7 @@ function ensureLang(l) {
     .catch((e) => { delete langPacks[l]; console.warn("lang pack", l, e); }));   // the next switch or start tries again
 }
 /* the picker asks before any pack is here: its question in every language, inline */
-const PICK_Q = { es: "¿En qué lengua quieres que te hable?" };
+const PICK_Q = { es: "¿En qué lengua quieres que te hable?", pt: "Em que língua devo falar com você?" };
 function applyI18n() {
   document.documentElement.lang = S.lang;
   document.documentElement.dir = (LANGUAGES.find((x) => x.code === S.lang) || {}).rtl ? "rtl" : "ltr";
@@ -1416,6 +1416,7 @@ const SIGN_NAMES = {
   ka: { Aries:"ვერძი", Taurus:"კურო", Gemini:"ტყუპები", Cancer:"კირჩხიბი", Leo:"ლომი", Virgo:"ქალწული", Libra:"სასწორი", Scorpio:"მორიელი", Sagittarius:"მშვილდოსანი", Capricorn:"თხის რქა", Aquarius:"მერწყული", Pisces:"თევზები" },
   ru: { Aries:"Овен", Taurus:"Телец", Gemini:"Близнецы", Cancer:"Рак", Leo:"Лев", Virgo:"Дева", Libra:"Весы", Scorpio:"Скорпион", Sagittarius:"Стрелец", Capricorn:"Козерог", Aquarius:"Водолей", Pisces:"Рыбы" },
   es: { Aries:"Aries", Taurus:"Tauro", Gemini:"Géminis", Cancer:"Cáncer", Leo:"Leo", Virgo:"Virgo", Libra:"Libra", Scorpio:"Escorpio", Sagittarius:"Sagitario", Capricorn:"Capricornio", Aquarius:"Acuario", Pisces:"Piscis" },
+  pt: { Aries:"Áries", Taurus:"Touro", Gemini:"Gêmeos", Cancer:"Câncer", Leo:"Leão", Virgo:"Virgem", Libra:"Libra", Scorpio:"Escorpião", Sagittarius:"Sagitário", Capricorn:"Capricórnio", Aquarius:"Aquário", Pisces:"Peixes" },
   en: Object.fromEntries(SIGNS.map((s) => [s, s]))
 };
 const sname = (s) => (SIGN_NAMES[S.lang] || SIGN_NAMES.en)[s] || s;
@@ -1423,7 +1424,7 @@ const RANGES = { Aries:[3,21,4,19], Taurus:[4,20,5,20], Gemini:[5,21,6,20], Canc
 const ELEMENT_COLOR = { fire: "#ff8f5e", earth: "#8fd3a0", air: "#a9c4ff", water: "#5fc4ea" };
 const ELEMENT = { Aries:"fire", Leo:"fire", Sagittarius:"fire", Taurus:"earth", Virgo:"earth", Capricorn:"earth", Gemini:"air", Libra:"air", Aquarius:"air", Cancer:"water", Scorpio:"water", Pisces:"water" };
 /* Zodiac and practice art is drawn in code (see ENGRAVED ART): no image files. */
-const LOCALE = { ka:"ka-GE", en:"en-GB", ru:"ru-RU", es:"es-ES" };
+const LOCALE = { ka:"ka-GE", en:"en-GB", ru:"ru-RU", es:"es-ES", pt:"pt-BR" };
 /* Own Georgian names: many phones and Telegram Desktop ship without Georgian locale data and fall back to English. */
 const KA_MONTHS = ["იანვარი","თებერვალი","მარტი","აპრილი","მაისი","ივნისი","ივლისი","აგვისტო","სექტემბერი","ოქტომბერი","ნოემბერი","დეკემბერი"];
 const KA_DAYS = ["კვირა","ორშაბათი","სამშაბათი","ოთხშაბათი","ხუთშაბათი","პარასკევი","შაბათი"];
@@ -1447,6 +1448,7 @@ const MOON_NAMES = {
 /* the phase names in the other languages, one row each, merged into MOON_NAMES */
 const MOON_L = {
   es: { new_moon:"Luna nueva", waxing_crescent:"Luna creciente", first_quarter:"Cuarto creciente", waxing_gibbous:"Gibosa creciente", full_moon:"Luna llena", waning_gibbous:"Gibosa menguante", last_quarter:"Cuarto menguante", waning_crescent:"Luna menguante" },
+  pt: { new_moon:"Lua nova", waxing_crescent:"Lua crescente", first_quarter:"Quarto crescente", waxing_gibbous:"Crescente gibosa", full_moon:"Lua cheia", waning_gibbous:"Minguante gibosa", last_quarter:"Quarto minguante", waning_crescent:"Lua minguante" },
   en: null };
 for (const [l, names] of Object.entries(MOON_L)) if (names) for (const k in names) MOON_NAMES[k][l] = names[k];
 function moonNow() {
@@ -1493,6 +1495,7 @@ const ARC_RU = { fool: "Шут", magician: "Маг", high_priestess: "Верхо
 const ARC_L = {
   ru: ARC_RU,
   es: { fool: "El Loco", magician: "El Mago", high_priestess: "La Sacerdotisa", empress: "La Emperatriz", emperor: "El Emperador", hierophant: "El Sumo Sacerdote", lovers: "Los Enamorados", chariot: "El Carro", strength: "La Fuerza", hermit: "El Ermitaño", wheel_of_fortune: "La Rueda de la Fortuna", justice: "La Justicia", hanged_man: "El Colgado", death: "La Muerte", temperance: "La Templanza", devil: "El Diablo", tower: "La Torre", star: "La Estrella", moon: "La Luna", sun: "El Sol", judgement: "El Juicio", world: "El Mundo" },
+  pt: { fool: "O Louco", magician: "O Mago", high_priestess: "A Sacerdotisa", empress: "A Imperatriz", emperor: "O Imperador", hierophant: "O Hierofante", lovers: "Os Enamorados", chariot: "O Carro", strength: "A Força", hermit: "O Eremita", wheel_of_fortune: "A Roda da Fortuna", justice: "A Justiça", hanged_man: "O Enforcado", death: "A Morte", temperance: "A Temperança", devil: "O Diabo", tower: "A Torre", star: "A Estrela", moon: "A Lua", sun: "O Sol", judgement: "O Julgamento", world: "O Mundo" },
   en: null };
 const cardName = (id) => { const a = ARC[id]; if (!a) return id; return S.lang === "ka" ? a.ka : (ARC_L[S.lang] && ARC_L[S.lang][id]) || a.en; };
 const cardTitle = (c) => cardName(c.id) + (c.reversed ? ` · ${t("reversed")}` : "");
