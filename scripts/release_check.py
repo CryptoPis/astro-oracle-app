@@ -5,10 +5,12 @@
 
 Steps: build_frontend, pytest, chamber_check, the room regression (360x780 and 412x915, FULL and LITE), size budget,
 secrets scan (file:line only), env documentation (.env.example and render.yaml against the app's settings), migration guards.
-The browser steps need Playwright; they run with the first Python that has it (this one, else `python` / `py`).
+The browser steps need Playwright; they run with the first Python that has it ($BROWSER_PYTHON, this one, `python`, then
+every interpreter `py -0p` lists, e.g. 3.13), so the whole check is one command from the project's venv.
 Exit code 1 if any step fails.
 """
 import gzip
+import os
 import re
 import shutil
 import subprocess
@@ -60,9 +62,24 @@ def run(cmd: list[str], tail: int = 1) -> tuple[bool, str]:
     return res.returncode == 0, f"{' | '.join(lines[-tail:])[:150]} ({time.time() - t:.0f}s)"
 
 
+_BROWSER_PY: list = []
+
+
 def browser_python() -> str | None:
-    for cand in (sys.executable, shutil.which("python"), shutil.which("py")):
-        if cand and subprocess.run([cand, "-c", "import playwright"], capture_output=True).returncode == 0:
+    """The first Python with Playwright: $BROWSER_PYTHON if set, this one, `python`, then every interpreter the Windows
+    launcher knows (`py -0p`: the default one may lack it while e.g. 3.13 has it). Found once, then remembered."""
+    if _BROWSER_PY:
+        return _BROWSER_PY[0]
+    cands = [os.environ.get("BROWSER_PYTHON"), sys.executable, shutil.which("python")]
+    if py := shutil.which("py"):
+        try:
+            out = subprocess.run([py, "-0p"], capture_output=True, text=True, timeout=20).stdout
+            cands += [m.group(1).strip() for m in re.finditer(r"^\s*-V:\S+\s+\*?\s*(.+?\.exe)\s*$", out, re.M)]
+        except (OSError, subprocess.SubprocessError):
+            pass
+    for cand in dict.fromkeys(c for c in cands if c):
+        if subprocess.run([cand, "-c", "import playwright"], capture_output=True).returncode == 0:
+            _BROWSER_PY.append(cand)
             return cand
     return None
 

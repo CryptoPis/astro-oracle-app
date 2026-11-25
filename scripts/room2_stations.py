@@ -251,11 +251,13 @@ def watch_id(sid):
 
 
 def station_scene(page, sid, shot=None, hint_shots=True, record_tx=True):
-    """The room idle (the station's poster made under it), a real tap on its object, the walk in (each frame covered by
+    """The room idle (the station made as a finger on its object makes it), a real tap on its object, the walk in (each frame covered by
     the room or the station), the ritual, Back into the room. Returns the uncovered frames."""
     shot = shot or (lambda name: None)
     page.wait_for_function("window.__chamber.roomView && window.__chamber.state.room", timeout=20000)
-    page.wait_for_function(f"{S(sid)} && {S(sid)}.living.json", timeout=30000)   # made while the room idles
+    # made on demand, as a finger on the object does (onWarm): only the likely stations are made while the room idles
+    page.evaluate(f"window.__chamber.stationScene({json.dumps(sid)})")
+    page.wait_for_function(f"{S(sid)} && {S(sid)}.living.json", timeout=30000)
     page.wait_for_timeout(1200)
     x, y = page.evaluate(f"""(() => {{ const r = window.__chamber.roomView.living, J = r.json, h = J.hotspots.find((h) => h.station === {json.dumps(sid)});
       const p = r.toScreen(h.x + h.w / 2, h.y + h.h / 2); return [p.x, p.y]; }})()""")
