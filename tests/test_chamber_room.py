@@ -401,6 +401,19 @@ def test_the_sphere_ritual_states_limit_and_sound():
     assert "if (!on || !sfxOn) return { set() {}, stop() {} };" in snd   # the effects switch silences the hum
 
 
+def test_the_tour_visits_every_station():
+    """The first-visit tour's STEPS name every station of the room (room3.json hotspots), once each, and each has its own
+    whisper (tour_<id>) in ka, en and ru; the finger's points come from those same hotspots (lv.json, lv.toScreen)."""
+    g = (CH / "tour.js").read_text(encoding="utf-8")
+    steps = json.loads(re.search(r"const STEPS = (\[[^\]]*\]);", g).group(1))
+    room = json.loads((CH / "room2" / "room3.json").read_text(encoding="utf-8"))
+    ids = [h["station"] for h in room["hotspots"] if h.get("station")]
+    assert len(ids) == 11 and sorted(steps) == sorted(set(ids)) and len(steps) == len(set(steps)), (steps, ids)
+    assert "lv.json.hotspots" in g and "lv.toScreen(h.x, h.y)" in g and "const spot = (s) => lv.json && lv.json.hotspots.find(" in g
+    st = (CH / "stations.js").read_text(encoding="utf-8")
+    for s in steps:
+        assert st.count(f"tour_{s}:") == 3, s
+
 def test_the_tour_is_a_finger_guide():
     """The tour (tour.js): a small pointing hand (inline SVG, CSS transitions) that stops beside each station with a whispered line, in
     the room only. No image, video, canvas or rAF loop; the end is kept in astro.ghTour; any tap ends it; at most 3 idle nudges."""
@@ -409,7 +422,7 @@ def test_the_tour_is_a_finger_guide():
     main = (CH / "main.js").read_text(encoding="utf-8")
     css = (CH / "chamber.css").read_text(encoding="utf-8")
     assert "<video" not in g and "<canvas" not in g and 'createElement("canvas")' not in g and "requestAnimationFrame" not in g and "<img" not in g
-    assert 'const STEPS = ["tarot", "sphere", "gift", "coffee", "moon"];' in g and 'B.store.set("astro.ghTour", "1")' in g
+    assert 'B.store.set("astro.ghTour", "1")' in g and "plan = stops();" in g and "visit(plan[step]," in g
     assert "IDLE_MS = 25000" in g and "MAX_NUDGES = 3" in g and 'veil.addEventListener("click"' in g and "openAt(e.clientX, e.clientY)" in g
     assert 'document.addEventListener("visibilitychange"' in g and "clearAll()" in g
     assert "TR.createTour({ host: rv," in room and "tour.stop(); }" in room and 'load("tour")' in main and "replayTour" in main

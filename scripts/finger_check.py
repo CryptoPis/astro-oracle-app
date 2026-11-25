@@ -6,8 +6,10 @@
 Per phone and mode: the first-visit tour stops at each station with the hand and the bubble inside the safe area and clear of
 the station's key area (its middle half); a tap ends the tour at once and sets astro.ghTour. Also: a tap on a station during
 the tour opens it; the idle nudge visits one unopened station and a touch ends it. Each stop: the fingertip is inside its own station's hit area and inside no other, and the hand stays off the other
-stations' middles. All 11 stations are checked (the tour's five, the rest with tour.peek); shots at 412x915 FULL.
+stations' middles. All 11 stations are checked, each a stop of the tour (STEPS read from tour.js); shots at 412x915 FULL.
 """
+import json
+import re
 import sys
 
 from playwright.sync_api import sync_playwright
@@ -17,8 +19,8 @@ from scripts.devserver import DIST, serve
 
 OUT = DIST / "motion" / "room2" / "finger"
 PHONES = ({"width": 360, "height": 780}, {"width": 358, "height": 800}, {"width": 412, "height": 915})
-STOPS = ["tarot", "sphere", "gift", "coffee", "moon"]   # the first-visit tour; the others are shown with tour.peek
-OTHERS = ["dream", "aura", "horo", "num", "chart", "advisor"]
+STOPS = json.loads(re.search(r"const STEPS = (\[[^\]]*\]);", (DIST.parent / "static" / "chamber" / "tour.js").read_text(encoding="utf-8")).group(1))   # the first-visit tour: all 11
+OTHERS = []   # any station the tour leaves out would be shown with tour.peek
 READY = ("window.__chamber && document.getElementById('splash').hidden && window.__chamber.roomView "
          "&& window.__chamber.roomView.living.json && window.__chamber.state.room")
 INIT = "try { localStorage.setItem('astro.lang', 'en'); localStorage.setItem('astro.chIntro', '1'); localStorage.setItem('astro.r2Seen', '1'); %s } catch (e) {}"
