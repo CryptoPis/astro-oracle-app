@@ -30,6 +30,18 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
   mute.type = menu.type = "button"; mute.innerHTML = ICON.sound; menu.innerHTML = ICON.menu;
   ui.append(mute, menu); name.setAttribute("aria-hidden", "true");
   rv.append(touch, name, ui, sr);
+  /* the corner icons: top right, under the insets. Where that covers a thing of the room (Telegram full screen's tall
+     header brings them down over the raven), they go low, to the bare floor's right corner (above the home bar);
+     if that is no better, they stay */
+  const covers = (u) => !!lv.json && lv.json.hotspots.some((h) => { const a = lv.toScreen(h.x, h.y), b = lv.toScreen(h.x + h.w, h.y + h.h);
+    return a.x < u.right && u.left < b.x && a.y < u.bottom && u.top < b.y; });
+  function placeUi() {
+    if (rv.hidden || !lv.json) return;
+    ui.classList.remove("low"); if (!covers(ui.getBoundingClientRect())) return;
+    ui.classList.add("low"); if (covers(ui.getBoundingClientRect())) ui.classList.remove("low");
+  }
+  addEventListener("resize", () => requestAnimationFrame(placeUi));
+  lv.ready.then(() => requestAnimationFrame(placeUi));
   const hotRim = (id, on) => { const h = lv.json && lv.json.hotspots.find((x) => x.id === id); if (h) rim(h, on); };
   const tour = TR ? TR.createTour({ host: rv, B, T, lv, sound, glow: hotRim, life, openAt: (x, y) => { const p = lv.toArt(x, y), h = lv.hitAt(p.x, p.y); if (h) tap(h); }, canShow: () => canTour() && !busy && rv.classList.contains("on"), onTourEnd: () => pulseAll() }) : null;
 
@@ -166,7 +178,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     get visible() { return !rv.hidden; },
     /* instant: at once, no fade in (under a scene that fades out over it: nothing behind the room is ever seen) */
     show({ instant } = {}) {
-      if (!rv.hidden) return; rv.hidden = false; lv.show(); syncMute(); creatures(true); if (tour) lv.ready.then(() => { if (!rv.hidden) tour.start(); });
+      if (!rv.hidden) return; rv.hidden = false; lv.show(); placeUi(); syncMute(); creatures(true); if (tour) lv.ready.then(() => { if (!rv.hidden) tour.start(); });
       if (instant) { rv.style.transition = "none"; rv.classList.add("on"); void rv.offsetWidth; rv.style.transition = ""; }
       else requestAnimationFrame(() => rv.classList.add("on"));
       if (last) { const h = last, p = aim(h); last = null; busy = true; lv.dolly(p.x, p.y, -1, 1050, SCENES.has(h.station) ? 0 : 1).then(() => { busy = false; }); }

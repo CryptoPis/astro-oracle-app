@@ -94,6 +94,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
 
   let J = null, IW = 941, IH = 1672, box = { ax: 0, ay: 0, aw: 1, ah: 1 }, hit = null, base = null, par = PAR, dolk = DOL, fxg = "mid";
   let ext = null, vig = null, vA = 0;   // a video scene: the extension above and below, the vignette, the drift's reach
+  let ground = null, GH = 0, groundOk = false;   // the room's static floor under the painting (json floor), its height per the painting's
   const imgs = new Map(), draws = [], ticks = [];
   let dpr = 1, g2 = null, flames = [], motes = [], running = false, raf = 0, t0 = performance.now(), visible = false, shown = false;
   let painted = false, warmed = false, yielded = false, done = false;   // done: the video played once to its end, its last frame (last.webp) is the scene now
@@ -118,6 +119,14 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
       const i = el("img", "lv-layer"); i.alt = ""; i.decoding = "async"; i.draggable = false; i.dataset.id = l.id;
       Object.assign(i.style, { left: l.x * 100 + "%", top: l.y * 100 + "%", width: l.w * 100 + "%", height: l.h * 100 + "%" });
       i.src = url(`${name}/${l.file}`); groups[l.group].append(i); imgs.set(l.id, i);
+    }
+    /* the room's floor (json floor: an outpaint of the painting, downward): a still under the painting's bottom edge, its
+       width, in the plate group (the drift and the dolly move it with the painting). Only the video's area moves; the
+       picture above that edge is untouched, so every hotspot and the cinemagraph stay where they are */
+    if (j.floor) {
+      GH = j.floor.h; ground = el("img", "lv-ground"); ground.alt = ""; ground.decoding = "async"; ground.draggable = false;
+      ground.style.height = GH * 100 + "%"; ground.onload = () => { groundOk = true; drawExt(); };
+      ground.src = url(`${name}/${j.floor.file}`); groups.plate.append(ground);
     }
     if (j.hit) hit = await new Promise((res) => {   // the hit map: one byte per 4x4 painting pixels, the object's index x 16
       const im = new Image(); im.onload = () => { try { const c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
@@ -169,7 +178,8 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
      as every hotspot box stays whole on screen (4 px of air, the drift stays inside it), centred on the hotspots, not
      the picture. The top is the screen's top: the painting goes under the status bar and Telegram's header (only our
      controls keep to the insets). A screen too tall for that (the hotspots span 92.5% of the width: past ~1.92 tall
-     per wide) keeps the widest crop and the rest is a short fill at the bottom (drawExt) */
+     per wide) keeps the widest crop and the rest is the room's floor (json floor, 30% of the painting's height: enough
+     to ~2.5 tall per wide), past it a short fill at the bottom (drawExt) */
   function coverBox(W, H) {
     const hs = J.hotspots || [], x0 = hs.length ? Math.min(...hs.map((h) => h.x)) : 0, x1 = hs.length ? Math.max(...hs.map((h) => h.x + h.w)) : 1;
     const s = Math.max(W / IW * 1.015, Math.min(H / IH, (W - 8) / ((x1 - x0) * IW)));
@@ -181,14 +191,16 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
      picture, so the seam melts. Under the sides of a screen wider than the video: the poster, cover */
   function drawExt() {
     if (!ext || !plate.naturalWidth || !box.W) return;
-    const { W, H, ax, ay, aw, ah } = box, k = .25, c = ext.getContext("2d"), top = Math.max(0, ay), bot = Math.max(0, H - ay - ah), r = IH / ah;
+    const { W, H, ax, ay, aw, ah } = box, k = .25, c = ext.getContext("2d"), gh = groundOk ? ah * GH : 0, top = Math.max(0, ay), bot = Math.max(0, H - ay - ah - gh), r = IH / ah;   // gh: the floor under the painting (once it is there)
     const o = 16;   // drawn past the screen's edges: the blur never fades them
     ext.width = Math.ceil((W + 2 * o) * k); ext.height = Math.ceil((H + 2 * o) * k); c.setTransform(k, 0, 0, k, o * k, o * k);
     const P0 = last.classList.contains("on") && last.naturalWidth ? last : plate;   // the picture as it is now: the held last frame once the video is done
     const cs = Math.max(W / IW, H / IH) * 1.1; c.drawImage(P0, (W - IW * cs) / 2, (H - IH * cs) / 2, IW * cs, IH * cs);
-    c.drawImage(P0, ax, ay, aw, ah);
+    c.drawImage(P0, ax, ay, aw, ah); if (gh) c.drawImage(ground, ax, ay + ah, aw, gh);
     if (top) { c.save(); c.translate(0, ay); c.scale(1, -1); c.drawImage(P0, 0, 0, IW, Math.min(IH, (top + 8) * r), ax, 0, aw, Math.min(ah, top + 8)); c.restore(); }
-    if (bot) { c.save(); c.translate(0, ay + ah); c.scale(1, -1); const h = Math.min(ah, bot + 8); c.drawImage(P0, 0, IH - h * r, IW, h * r, ax, -h, aw, h); c.restore(); }
+    if (bot && gh) { c.save(); c.translate(0, ay + ah + gh); c.scale(1, -1); const h = Math.min(gh, bot + 8), q = ground.naturalHeight / gh;   // past the floor (a screen taller still): the floor mirrored
+      c.drawImage(ground, 0, ground.naturalHeight - h * q, ground.naturalWidth, h * q, ax, -h, aw, h); c.restore(); }
+    else if (bot) { c.save(); c.translate(0, ay + ah); c.scale(1, -1); const h = Math.min(ah, bot + 8); c.drawImage(P0, 0, IH - h * r, IW, h * r, ax, -h, aw, h); c.restore(); }
     const f = Math.max(24, ah * .05), m = `linear-gradient(to bottom, ${top ? `#000 0, #000 ${top + o}px, transparent ${top + o + f}px` : "transparent 0"}, transparent ${H + o - bot - f}px, ${bot ? `#000 ${H + o - bot}px, #000 100%` : "transparent 100%"})`;
     ext.style.webkitMaskImage = ext.style.maskImage = top || bot ? m : "linear-gradient(transparent, transparent)";
     const P = "7,5,12";   // the vignette: darker toward the screen's ends, a little at the sides
@@ -432,7 +444,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     /* a lazy station, the tap in the room (its host shown but unseen): laid out now and its video downloading, while the
        room only glows; its show() then has nothing heavy left to do during the walk */
     prime() { if (lazy && !shown) { hdLoad(); if (!warmed) { warmed = true; baseVideo(wantVideo()); } layout(); } },
-    get json() { return J; }, get box() { return box; }, get life() { return life; }, get flames() { return flames; },
+    get json() { return J; }, get box() { return box; }, get ground() { return groundOk ? GH : 0; }, get life() { return life; }, get flames() { return flames; },
     get dollied() { return dol.p > .5; }, get video() { return base; }, get ended() { return done; },
     onDraw(f) { draws.push(f); }, onTick(f) { ticks.push(f); },
     /* the painting's units under a screen point, and the object there (nearest first) */

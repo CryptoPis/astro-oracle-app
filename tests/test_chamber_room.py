@@ -44,7 +44,8 @@ def test_both_scenes_are_video_loops_over_their_posters():
             assert list(im.size) == size and im.mode == "RGB"
         assert (R2 / name / j["lq"]).stat().st_size < 4000
         # the old cut-out layers (the still paintings) are gone: they no longer match the videos
-        assert sorted(f.name for f in (R2 / name).iterdir()) == sorted(["last.webp", "plate-lq.webp", "plate.webp", "hd.webp", f"{name}.mp4", f"{name}.webm", f"{name}-idle.mp4", f"{name}-idle.webm"])
+        assert sorted(f.name for f in (R2 / name).iterdir()) == sorted(["last.webp", "plate-lq.webp", "plate.webp", "hd.webp", f"{name}.mp4", f"{name}.webm", f"{name}-idle.mp4", f"{name}-idle.webm"]
+                                                                     + (["floor.webp"] if name == "room3" else []))
         # the sharp plate (Sprint 1): the room's a cinemagraph still layer over the video (RGBA), the stations' an x4v3 plate under it
         hd = j["hd"]
         assert hd["file"] == "hd.webp" and hd["over"] == (name == "room3") and (R2 / name / "hd.webp").stat().st_size <= 200_000
@@ -439,3 +440,18 @@ def test_the_tour_is_a_finger_guide():
     assert not re.search(r"gh_\w+:|tour_hi|tour_last|tour_skip", st) and st.count("tour_replay:") == 3 and st.count("tour_chart:") == 3
     for tour_text in ("It never lies… mostly.", "ის არასდროს ტყუის… თითქმის.", "Он никогда не врёт… почти."):
         assert tour_text in st
+
+
+def test_the_room_has_a_static_floor_under_its_painting():
+    """the outpainted floor (D:/AST/tools/room_outpaint): the painting's width, 30% of its height under its bottom edge,
+    in the plate group (moves with it); the corner icons go low when the top corner covers a hotspot (Telegram's header)"""
+    j = scene("room3")
+    fl = j["floor"]
+    assert fl["file"] == "floor.webp" and abs(fl["h"] - .3) < 1e-9 and (R2 / "room3" / "floor.webp").stat().st_size <= 60_000
+    with Image.open(R2 / "room3" / "floor.webp") as im:
+        assert list(im.size) == [fl["w"], fl["hpx"]] and abs(im.size[1] / im.size[0] - fl["h"] * j["size"][1] / j["size"][0]) < .003 and im.mode == "RGB"
+    lv = (CH / "living.js").read_text(encoding="utf-8")
+    assert 'el("img", "lv-ground")' in lv and "groups.plate.append(ground)" in lv and "H - ay - ah - gh" in lv
+    room = (CH / "room2.js").read_text(encoding="utf-8")
+    assert 'ui.classList.add("low")' in room and "placeUi();" in room
+    assert ".r2-ui.low {" in (CH / "chamber.css").read_text(encoding="utf-8")

@@ -381,7 +381,7 @@ def scene_video(name):
     save_webp(loopd[-1].astype(np.float32), out / "last.webp", 82)
     Image.fromarray(loopd[0]).resize((48, round(48 * size[1] / size[0])), Image.LANCZOS).save(out / "plate-lq.webp", "WEBP", quality=50)
     for old in out.glob("*"):
-        if old.name not in ("plate.webp", "plate-lq.webp", "last.webp", f"{name}.webm", f"{name}.mp4"):
+        if old.name not in ("plate.webp", "plate-lq.webp", "last.webp", "floor.webp", f"{name}.webm", f"{name}.mp4"):   # floor: the room's outpainted floor (not made here)
             old.unlink()
     return dict(file=name, w=size[0], h=size[1], fps=SCENE_FPS, dur=round(n / SCENE_FPS, 3), loop="once", last="last.webp")
 
@@ -409,6 +409,8 @@ def room_map(vid=None, name="room3"):
     room["ball"] = blobs(full, W, H, HOT["sphere"][0], lambda r, g, b: (b > 140) & (r > 90) & (g < 150) & (b - g > 40), 1)[0]
     if name == "room3":
         room.update(ROOM3_EXTRA)
+    if old.get("floor"):   # the room's floor (an outpaint, D:/AST/tools/room_outpaint): kept
+        room["floor"] = old["floor"]
     (OUT / f"{name}.json").write_text(json.dumps(room, separators=(",", ":")), encoding="utf-8")
     print(name, ": flames", len(fl), "eyes", room["eyes"], "moon", room["moon"], "ball", room["ball"])
 

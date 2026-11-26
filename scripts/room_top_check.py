@@ -7,7 +7,9 @@ the painting, and whether every hotspot of the room stays whole on screen.
 
 A stand-in Telegram.WebApp (the one of tg_insets_check: safeAreaInset top 24, contentSafeAreaInset top 48 or 90) at
 360x716, 360x800, 393x852 and 412x915. Per size: px of fill above and below the painting, px of the painting cut at
-each side, and each hotspot box's part outside the screen (in px).
+each side, and each hotspot box's part outside the screen (in px). "Below" counts the room's floor (json floor, the
+outpainted still under the painting) as painting: only the blurred fill past it is fill. Exit code 1 also when any fill
+shows above or below, or when the corner icons (.r2-ui) cover a hotspot box (the raven under Telegram's header).
 """
 import sys
 
@@ -22,10 +24,12 @@ CONTENT = [48, 90]
 
 MEASURE = """() => {
   const lv = window.__chamber.roomView.living, J = lv.json, W = innerWidth, H = innerHeight;
-  const a = lv.toScreen(0, 0), b = lv.toScreen(1, 1);
+  const a = lv.toScreen(0, 0), b = lv.toScreen(1, 1 + lv.ground), u = document.querySelector('.r2-ui').getBoundingClientRect();
   const spots = J.hotspots.map((h) => { const p = lv.toScreen(h.x, h.y), q = lv.toScreen(h.x + h.w, h.y + h.h);
-    return { id: h.id, out: Math.max(0, -p.x, q.x - W, -p.y, q.y - H) }; });
-  return { W, H, top: Math.max(0, a.y), bottom: Math.max(0, H - b.y), left: Math.max(0, -a.x), right: Math.max(0, b.x - W), artH: b.y - a.y, spots };
+    return { id: h.id, out: Math.max(0, -p.x, q.x - W, -p.y, q.y - H),
+      ui: p.x < u.right && u.left < q.x && p.y < u.bottom && u.top < q.y }; });
+  return { W, H, top: Math.max(0, a.y), bottom: Math.max(0, H - b.y), left: Math.max(0, -a.x), right: Math.max(0, b.x - W), artH: lv.toScreen(0, 1).y - a.y,
+    ground: lv.ground, low: document.querySelector('.r2-ui').classList.contains('low'), ui: [u.left, u.top, u.right, u.bottom].map(Math.round), spots };
 }"""
 
 
@@ -51,9 +55,12 @@ def main() -> int:
                     m = page.evaluate(MEASURE)
                     page.screenshot(path=str(out / f"{tag}-{w}x{h}-c{c}.png"))
                     cut = [f"{s['id']} {s['out']:.0f}px" for s in m["spots"] if s["out"] > 0.5]
+                    under = [s["id"] for s in m["spots"] if s["ui"]]
                     print(f"{w}x{h} top {SAFE + c}: fill above {m['top']:.0f} below {m['bottom']:.0f}, sides cut {m['left']:.0f}/{m['right']:.0f}, art h {m['artH']:.0f}"
-                          + (f", OUT: {', '.join(cut)}" if cut else ""), flush=True)
-                    fails += [f"{w}x{h} c{c}: {x}" for x in cut]
+                          f", floor {m['ground']}, icons {'low' if m['low'] else 'top'} {m['ui']}"
+                          + (f", OUT: {', '.join(cut)}" if cut else "") + (f", UNDER ICONS: {', '.join(under)}" if under else ""), flush=True)
+                    fails += [f"{w}x{h} c{c}: {x}" for x in cut] + [f"{w}x{h} c{c}: {x} under the icons" for x in under]
+                    fails += [f"{w}x{h} c{c}: fill {k} {m[k]:.0f}px" for k in ("top", "bottom") if m[k] > 0.5]
                     ctx.close()
         finally:
             browser.close(); httpd.shutdown()
