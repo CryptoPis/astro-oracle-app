@@ -419,7 +419,8 @@ export function createTarot2({ root, B, T, V, L, St, life, conn, sound, onClose 
       if (!t2.hidden && !pre.take() && !hiding) return; const n = ++seq; hiding = false; t2.hidden = false; lv.show(); await lv.ready; if (n !== seq) return; place();
       if (sound && sound.setScene) sound.setScene("tarot");
       if (state === "off") { reset(); speak("t2_hello"); setTimeout(() => { if (state === "choose") speak("t2_choose"); }, 2800); }
-      await new Promise((r) => requestAnimationFrame(() => { if (n === seq) t2.classList.add("on"); setTimeout(r, B.reduced ? 0 : 440); }));   // in, over the room
+      await lv.decoded(); if (n !== seq) return;   // its picture decoded first
+      await St.fadeIn(t2, B, () => n === seq);   // in, over the room (180 ms)
       if (n !== seq) return;   // hidden meanwhile (Back while it came)
       lv.go();   // her video only now, once it can play on
       { const prev = document.activeElement; t2.tabIndex = -1; try { t2.focus({ preventScroll: true }); } catch {}   // focus goes in, and back out on hide
@@ -429,9 +430,9 @@ export function createTarot2({ root, B, T, V, L, St, life, conn, sound, onClose 
     /* Back: the scroll first; false = nothing left to close here */
     back() { return purse.close() || closeScroll(); },
     async hide() {
-      if (t2.hidden) return; const n = ++seq; hiding = true; pre.take(); t2.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
+      if (t2.hidden) return; seq++; hiding = false; pre.take(); if (sound && sound.setScene) sound.setScene("room");
       if (holdAt) holdEnd(false); scroll.classList.remove("on"); purse.close(); hideTip(); hideHint();
-      await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); if (n !== seq) return; hiding = false; t2.hidden = true; lv.hide();
+      St.gone(t2); lv.hide();   // at once: the room is shown under it in the same frame
       if (giveBack) giveBack();
       if (["wait", "reveal", "shown", "rest"].includes(state)) reset();   // a fresh table next time
     },

@@ -8,7 +8,7 @@ on its held frame, and the next taps work. Rapid open / back / open sequences to
 
 The bug (2026-11-26, on main too): a tap on a station, then Back ~2 s later while her scene was still fading in, left
 the room hidden (her scene gone too) and every later tap did nothing. Three back paths, each at several moments of the
-opening (in the walk, before her scene exists; her scene loading / fading in; the room's last 720 ms under her):
+opening (before her scene exists; her scene loading / fading in; just over; long open):
   app   window.__astro.back() (the app's goBack: Telegram's Back outside Telegram, the hardware back in the demo)
   tg    a stand-in Telegram.WebApp, its BackButton's onClick (the real path inside Telegram)
   arrow her scene's own "<" (.t2-back), tapped as soon as it is on screen (plain browser only: Telegram hides it)
@@ -19,16 +19,14 @@ Then a real tap opens a station to the end, and its Back brings the room back ag
 import os
 import sys
 
-from playwright.sync_api import sync_playwright
-
-from scripts.chamber_check import ARGS
 from scripts.devserver import serve
+from scripts.pwrun import finish, parts
 from scripts.room_flows import tap
 from scripts.tg_insets_check import FAKE_TG, UA
 from scripts.video_once_check import HELD, PHONES
 
 LS = "try { localStorage.setItem('astro.lang', 'ka'); localStorage.setItem('astro.chIntro', '1'); localStorage.setItem('astro.ghTour', '1'); } catch (e) {}"
-DELAYS = (300, 900, 2000, 2700)   # ms after the tap: in the walk / her scene loading / fading in / the room's last 720 ms
+DELAYS = (40, 120, 220, 400, 2000)   # ms after the tap (no walk since 2026-11-26: her scene is over the room in ~0.4 s): asked for / loading / fading in / just over / long open
 STATIONS = ("coffee", "tarot", "sphere")   # a station2 scene, the tarot ritual, the crystal ball (three open paths)
 ROOM = "window.__chamber.roomView.living"
 HOSTS = "[c.tarot2 && c.tarot2.el, c.sphere2 && c.sphere2.el, ...Object.values(c.scenes || {}).map((s) => s && s.el)].filter(Boolean)"
@@ -150,28 +148,12 @@ def run(browser, base, vp, tier, tg):
 
 
 def main():
-    """a fresh browser for each phone / tier / Telegram (one long-lived headless Chrome crashes its renderer after many
-    pages on the dev machine); a crash is a failure, and the exit never waits on a crashed browser's teardown"""
-    sys.stdout.reconfigure(encoding="utf-8")
     httpd = serve()
     base = f"http://127.0.0.1:{httpd.server_address[1]}/preview.html?demo=1"
-    fails = []
-    one, want = os.environ.get("BR_ONE"), sys.argv[1:]   # e.g. `360 full`: one phone, one tier
-    phones = [p for p in PHONES if not want or str(p["width"]) == want[0]]
-    tiers = [t for t in ("full", "lite") if len(want) < 2 or t == want[1]]
-    with sync_playwright() as pw:
-        for vp in phones[:1] if one else phones:
-            for tier in ("full",) if one else tiers:
-                for tg in (False, True):
-                    browser = pw.chromium.launch(channel="chrome", headless=True, args=ARGS)
-                    try:
-                        fails += run(browser, base, vp, tier, tg)
-                        browser.close()
-                    except Exception as e:   # noqa: BLE001
-                        fails.append(f"{vp['width']}x{vp['height']} {tier}{' telegram' if tg else ''}: crashed: {str(e).splitlines()[0][:160]}")
-                        print(fails[-1], flush=True)
-    print("\n".join(fails) or "back during a station's opening cancels it: the room comes back held, and taps work", flush=True)
-    os._exit(1 if fails else 0)
+    one = os.environ.get("BR_ONE")
+    items = [(vp, tier, tg) for vp in (PHONES[:1] if one else PHONES) for tier in (("full",) if one else ("full", "lite")) for tg in (False, True)]
+    fails = parts(items, lambda b, it: run(b, base, *it), name=lambda it: f"{it[0]['width']}x{it[0]['height']} {it[1]}{' telegram' if it[2] else ''}")
+    finish(fails, "back during a station's opening cancels it: the room comes back held, and taps work")
 
 
 if __name__ == "__main__":

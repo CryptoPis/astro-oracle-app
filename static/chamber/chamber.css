@@ -305,7 +305,7 @@ html #scroller { border-top-color: rgba(226,189,106,.62); box-shadow: 0 -24px 70
 @media (prefers-reduced-motion: reduce) { .tr-hand { transition: opacity 400ms var(--ease); } .tr-hand.tap .tr-pose { animation: none; } }
 
 /* ── the tarot ritual (tarot2.js): the velvet in perspective, the reveal in the screen ── */
-.t2, .s2 { position: fixed; inset: 0; z-index: 28; background: #050308; opacity: 0; transition: opacity 420ms var(--ease); }
+.t2, .s2 { position: fixed; inset: 0; z-index: 28; background: #050308; opacity: 0; transition: opacity 180ms ease-out; }
 .t2.on, .s2.on { opacity: 1; }
 .t2-touch { position: absolute; inset: 0; -webkit-tap-highlight-color: transparent; }
 .t2-stage { position: absolute; pointer-events: none; }
@@ -532,7 +532,7 @@ html[data-tgback] .t2-back { display: none; }   /* inside Telegram: its header's
 .lv-video { background: #07050c; }
 .lv-vig { position: absolute; inset: 0; pointer-events: none; }
 /* ── Medea's other stations (station2.js): the tarot's and the ball's frame, made common ── */
-.x2 { position: fixed; inset: 0; z-index: 28; background: #050308; opacity: 0; transition: opacity 420ms var(--ease); }
+.x2 { position: fixed; inset: 0; z-index: 28; background: #050308; opacity: 0; transition: opacity 180ms ease-out; }
 .x2.on { opacity: 1; }
 .x2 .lv-plate { transition: none; }   /* her poster is there at once: the scene itself fades in */
 .x2-layer { position: absolute; inset: 0; z-index: 2; pointer-events: none; }

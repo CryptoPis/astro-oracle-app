@@ -16,10 +16,8 @@ import os
 import sys
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
-
-from scripts.chamber_check import ARGS
 from scripts.devserver import serve
+from scripts.pwrun import finish, parts
 from scripts.room_flows import back
 
 PHONES = ({"width": 360, "height": 780}, {"width": 412, "height": 915}, {"width": 358, "height": 800})
@@ -176,16 +174,10 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     httpd = serve()
     base = f"http://127.0.0.1:{httpd.server_address[1]}/preview.html?demo=1"
-    fails = []
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel="chrome", headless=True, args=ARGS)
-        for vp in PHONES[:1] if os.environ.get("VO_ONE") else PHONES:
-            for tier in ("full",) if os.environ.get("VO_ONE") else ("full", "lite"):
-                fails += run(browser, base, vp, tier)
-        browser.close()
-    httpd.shutdown()
-    print("\n".join(fails) or "every scene plays once forward and holds its sharp last frame; re-entry holds, never replays")
-    sys.exit(1 if fails else 0)
+    one = os.environ.get("VO_ONE")
+    items = [(vp, tier) for vp in (PHONES[:1] if one else PHONES) for tier in (("full",) if one else ("full", "lite"))]
+    fails = parts(items, lambda b, it: run(b, base, *it), name=lambda it: f"{it[0]['width']}x{it[0]['height']} {it[1]}")   # each on a fresh Chrome
+    finish(fails, "every scene plays once forward and holds its sharp last frame; re-entry holds, never replays")
 
 
 if __name__ == "__main__":

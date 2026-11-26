@@ -13,10 +13,8 @@ shows above or below, or when the corner icons (.r2-ui) cover a hotspot box (the
 """
 import sys
 
-from playwright.sync_api import sync_playwright
-
-from scripts.chamber_check import ARGS
 from scripts.devserver import DIST, serve
+from scripts.pwrun import finish, parts
 from scripts.tg_insets_check import FAKE_TG, LS, SAFE, UA
 
 SIZES = [(360, 716), (360, 800), (393, 852), (412, 915)]
@@ -33,41 +31,40 @@ MEASURE = """() => {
 }"""
 
 
-def main() -> int:
-    tag = sys.argv[1] if len(sys.argv) > 1 else "now"
+def main():
+    tag = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--tag=")), "now")
+    words = [a for a in sys.argv[1:] if not a.startswith("--")]
     out = DIST / "audit" / "room-top"; out.mkdir(parents=True, exist_ok=True)
     httpd = serve()
     base = f"http://127.0.0.1:{httpd.server_address[1]}/preview.html?demo=1&tier=full"
-    fails = []
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel="chrome", headless=True, args=ARGS)
-        try:
-            for w, h in SIZES:
-                for c in CONTENT:
-                    ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=2, is_mobile=True, has_touch=True, user_agent=UA)
-                    ctx.add_init_script(LS); ctx.add_init_script(FAKE_TG % (SAFE, c))
-                    page = ctx.new_page()
-                    ctx.new_cdp_session(page).send("Emulation.setSafeAreaInsetsOverride", {"insets": {"top": SAFE, "bottom": 0, "left": 0, "right": 0}})
-                    page.goto(base)
-                    page.wait_for_function("window.__chamber && document.getElementById('splash').hidden && window.__chamber.state.room", timeout=30000)
-                    page.wait_for_function("Telegram.WebApp.isFullscreen && document.documentElement.dataset.tgback === '1'", timeout=5000)
-                    page.wait_for_timeout(1800)
-                    m = page.evaluate(MEASURE)
-                    page.screenshot(path=str(out / f"{tag}-{w}x{h}-c{c}.png"))
-                    cut = [f"{s['id']} {s['out']:.0f}px" for s in m["spots"] if s["out"] > 0.5]
-                    under = [s["id"] for s in m["spots"] if s["ui"]]
-                    print(f"{w}x{h} top {SAFE + c}: fill above {m['top']:.0f} below {m['bottom']:.0f}, sides cut {m['left']:.0f}/{m['right']:.0f}, art h {m['artH']:.0f}"
-                          f", floor {m['ground']}, icons {'low' if m['low'] else 'top'} {m['ui']}"
-                          + (f", OUT: {', '.join(cut)}" if cut else "") + (f", UNDER ICONS: {', '.join(under)}" if under else ""), flush=True)
-                    fails += [f"{w}x{h} c{c}: {x}" for x in cut] + [f"{w}x{h} c{c}: {x} under the icons" for x in under]
-                    fails += [f"{w}x{h} c{c}: fill {k} {m[k]:.0f}px" for k in ("top", "bottom") if m[k] > 0.5]
-                    ctx.close()
-        finally:
-            browser.close(); httpd.shutdown()
-    for f in fails:
-        print("FAIL", f)
-    return 1 if fails else 0
+
+    def part(browser, item):
+        (w, h), c = item
+        fails = []
+        ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=2, is_mobile=True, has_touch=True, user_agent=UA)
+        ctx.add_init_script(LS); ctx.add_init_script(FAKE_TG % (SAFE, c))
+        page = ctx.new_page()
+        ctx.new_cdp_session(page).send("Emulation.setSafeAreaInsetsOverride", {"insets": {"top": SAFE, "bottom": 0, "left": 0, "right": 0}})
+        page.goto(base)
+        page.wait_for_function("window.__chamber && document.getElementById('splash').hidden && window.__chamber.state.room", timeout=30000)
+        page.wait_for_function("Telegram.WebApp.isFullscreen && document.documentElement.dataset.tgback === '1'", timeout=5000)
+        page.wait_for_timeout(1800)
+        m = page.evaluate(MEASURE)
+        page.screenshot(path=str(out / f"{tag}-{w}x{h}-c{c}.png"))
+        cut = [f"{s['id']} {s['out']:.0f}px" for s in m["spots"] if s["out"] > 0.5]
+        under = [s["id"] for s in m["spots"] if s["ui"]]
+        print(f"{w}x{h} top {SAFE + c}: fill above {m['top']:.0f} below {m['bottom']:.0f}, sides cut {m['left']:.0f}/{m['right']:.0f}, art h {m['artH']:.0f}"
+              f", floor {m['ground']}, icons {'low' if m['low'] else 'top'} {m['ui']}"
+              + (f", OUT: {', '.join(cut)}" if cut else "") + (f", UNDER ICONS: {', '.join(under)}" if under else ""), flush=True)
+        fails += [f"{w}x{h} c{c}: {x}" for x in cut] + [f"{w}x{h} c{c}: {x} under the icons" for x in under]
+        fails += [f"{w}x{h} c{c}: fill {k} {m[k]:.0f}px" for k in ("top", "bottom") if m[k] > 0.5]
+        ctx.close()
+        return fails
+
+    items = [(sz, c) for sz in SIZES for c in CONTENT]
+    fails = parts(items, part, name=lambda it: f"{it[0][0]}x{it[0][1]} c{it[1]}", words=words)
+    finish([f"FAIL {f}" for f in fails], "room top ok")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

@@ -13,13 +13,11 @@ and on FULL a question's parchment rises above a 330 px keyboard. Exit code 1 if
 import json
 import sys
 
-from playwright.sync_api import sync_playwright
 
 from scripts.devserver import serve
+from scripts.pwrun import ARGS, finish, parts  # noqa: F401  (ARGS: imported from here by the other checks)
 
 VP = {"width": 390, "height": 844}
-ARGS = ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11", "--enable-unsafe-swiftshader",
-        "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]   # a test pattern as the camera (the aura selfie is live only)
 STATIONS = ["tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura", "horo", "num", "chart"]
 ROUNDS = 10
 
@@ -166,13 +164,8 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     httpd = serve()
     base = f"http://127.0.0.1:{httpd.server_address[1]}/preview.html?demo=1"
-    with sync_playwright() as pw:
-        b = pw.chromium.launch(channel="chrome", headless=True, args=ARGS)
-        ok = all([check(b, base, "full"), check(b, base, "lite")])
-        b.close()
-    httpd.shutdown()
-    print("\nall chamber checks passed" if ok else "\nchamber check FAILED")
-    sys.exit(0 if ok else 1)
+    fails = parts(("full", "lite"), lambda b, tier: [] if check(b, base, tier) else [f"{tier}: chamber check FAILED"])   # each tier on a fresh Chrome
+    finish(fails, "\nall chamber checks passed")
 
 
 if __name__ == "__main__":

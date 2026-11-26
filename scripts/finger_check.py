@@ -12,10 +12,8 @@ import json
 import re
 import sys
 
-from playwright.sync_api import sync_playwright
-
-from scripts.chamber_check import ARGS
 from scripts.devserver import DIST, serve
+from scripts.pwrun import finish, parts
 
 OUT = DIST / "motion" / "room2" / "finger"
 PHONES = ({"width": 360, "height": 780}, {"width": 358, "height": 800}, {"width": 412, "height": 915})
@@ -142,20 +140,19 @@ def main():
     httpd = serve()
     base = f"http://127.0.0.1:{httpd.server_address[1]}/preview.html?demo=1"
     fails, errors = [], []
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel="chrome", headless=True, args=ARGS)
-        for vp in PHONES:
-            for mode in ("full", "lite"):
-                run(browser, base, vp, mode, fails, errors)
-                print(f"{vp['width']}x{vp['height']} {mode} done", flush=True)
-        run_tap_station(browser, base, fails, errors)
-        run_nudge(browser, base, fails, errors)
-        browser.close()
-    httpd.shutdown()
+    def part(b, item):   # each phone / tier, the tap and the nudge on a fresh Chrome
+        if item == "tap":
+            run_tap_station(b, base, fails, errors)
+        elif item == "nudge":
+            run_nudge(b, base, fails, errors)
+        else:
+            run(b, base, item[0], item[1], fails, errors)
+        print(f"{name(item)} done", flush=True)
+    name = lambda it: it if isinstance(it, str) else f"{it[0]['width']}x{it[0]['height']} {it[1]}"   # noqa: E731
+    fails += parts([(vp, mode) for vp in PHONES for mode in ("full", "lite")] + ["tap", "nudge"], part, name=name)
     if errors:
         fails.append(f"console errors {errors[:3]}")
-    print("\n".join(fails) or "the finger guide stays in the safe area, off every station's middle, and a tap ends it")
-    sys.exit(1 if fails else 0)
+    finish(fails, "the finger guide stays in the safe area, off every station's middle, and a tap ends it")
 
 
 if __name__ == "__main__":

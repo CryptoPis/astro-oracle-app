@@ -4,13 +4,12 @@
     python -m scripts.life_check       # 360x780 FULL + LITE: every station held, shots in dist/motion/room2/life/; exit 1 on a failure
 
 Per scene: at most 8 flames, 3 glows, 10 motes; every element pointer-events: none and animated by transform/opacity only
-(no canvas added); FULL: alive once the video is done; LITE / reduced motion: calm (no animation, no motes, one flame glow).
+(no canvas added); FULL: alive once the video is done; LITE: less (its lite mode, 3 motes at most: living.js lifeSync);
+static / reduced motion: calm (not checked here).
 """
 import sys
 
-from playwright.sync_api import sync_playwright
-
-from scripts.chamber_check import ARGS
+from scripts.pwrun import finish, parts
 from scripts.devserver import DIST, serve
 from scripts.room_flows import back
 
@@ -44,6 +43,8 @@ def run(browser, base, tier):
     page.wait_for_function("window.__chamber && document.getElementById('splash').hidden && window.__chamber.state.room", timeout=30000)
     for sid in STATIONS:
         tag = f"{tier} {sid}"
+        if sid not in ("tarot", "sphere"):   # made on demand (only the likely stations are made while the room idles)
+            page.evaluate(f"window.__chamber.stationScene('{sid}')")
         try:
             page.wait_for_function(f"{lv(sid)} && {lv(sid)}.json", timeout=30000)
         except Exception:   # noqa: BLE001
@@ -68,8 +69,8 @@ def run(browser, base, tier):
                 fails.append(f"{tag}: the layer is not shown {c}")
             if tier == "full" and (c["mode"] != "alive" or not c["animated"]):
                 fails.append(f"{tag}: FULL should be alive and animated {c}")
-            if tier == "lite" and (c["mode"] != "calm" or c["animated"] or c["motesShown"]):
-                fails.append(f"{tag}: LITE should be calm, still, no motes {c}")
+            if tier == "lite" and (c["mode"] != "lite" or c["motesShown"] > 3):
+                fails.append(f"{tag}: LITE should be its lite mode, 3 motes at most {c}")
         OUT.mkdir(parents=True, exist_ok=True)
         page.screenshot(path=str(OUT / f"{sid}-{tier}.png"))
         for _ in range(3):
@@ -84,18 +85,10 @@ def run(browser, base, tier):
 
 
 def main():
-    sys.stdout.reconfigure(encoding="utf-8")
     httpd = serve()
     base = f"http://127.0.0.1:{httpd.server_address[1]}/preview.html?demo=1"
-    fails = []
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel="chrome", headless=True, args=ARGS)
-        for tier in ("full", "lite"):
-            fails += run(browser, base, tier)
-        browser.close()
-    httpd.shutdown()
-    print("\n".join(fails) or "the life layer: caps, calm LITE, no taps taken")
-    sys.exit(1 if fails else 0)
+    fails = parts(("full", "lite"), lambda b, tier: run(b, base, tier))   # each tier on a fresh Chrome (pwrun)
+    finish(fails, "the life layer: caps, a lighter LITE, no taps taken")
 
 
 if __name__ == "__main__":

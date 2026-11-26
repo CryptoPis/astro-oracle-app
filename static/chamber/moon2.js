@@ -53,7 +53,7 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
     Object.assign(shadeEl.dataset, { kind: shape.kind, waxing: String(shape.waxing), f: shape.f.toFixed(2) });
   }
   try { shade(B.moonNow()); } catch { shade({ illumination: 100 }); }
-  host.append(shadeEl, disc, ph);
+  host.append(shadeEl, disc, ph); S.anchor(disc);   // on the painted moon: kept under Telegram's header
   const kb = fetch(url("kb.json")).then((r) => r.json()).catch(() => ({}));
 
   let MN = { x: .356, y: .184, r: .062 }, SKY = { x: .47, y: .29 }, TRACK = [];

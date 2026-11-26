@@ -292,7 +292,8 @@ export function createSphere2({ root, B, T, V, L, St, life, conn, sound, onClose
       if (tired) { if (state !== "limit") limit(); }
       else if (state === "off" || state === "limit") { s2.classList.remove("dim"); speak("s2_hello"); setState("hello");
         setTimeout(() => { if (state === "hello" && !s2.hidden) invite("s2_ask"); }, 2400); }
-      await new Promise((r) => requestAnimationFrame(() => { if (n === seq) s2.classList.add("on"); setTimeout(r, B.reduced ? 0 : 440); }));   // in, over the room
+      await lv.decoded(); if (n !== seq) return;   // its picture decoded first
+      await St.fadeIn(s2, B, () => n === seq);   // in, over the room (180 ms)
       if (n !== seq) return;   // hidden meanwhile (Back while it came)
       lv.go();   // its video only now, once it can play on
       { const prev = document.activeElement; s2.tabIndex = -1; try { s2.focus({ preventScroll: true }); } catch {}   // focus goes in, and back out on hide
@@ -301,9 +302,9 @@ export function createSphere2({ root, B, T, V, L, St, life, conn, sound, onClose
     },
     back() { return purse.close(); },
     async hide() {
-      if (s2.hidden) return; const n = ++seq; hiding = true; pre.take(); s2.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
+      if (s2.hidden) return; seq++; hiding = false; pre.take(); if (sound && sound.setScene) sound.setScene("room");
       hideTip(); hideHint(); calm(); purse.close();
-      await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); if (n !== seq) return; hiding = false; s2.hidden = true; lv.hide();
+      St.gone(s2); lv.hide();   // at once: the room is shown under it in the same frame
       if (giveBack) giveBack();
     },
     setLife(level) { lv.setLife(level); },

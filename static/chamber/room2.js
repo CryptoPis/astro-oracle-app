@@ -5,7 +5,7 @@
    - touching an object lights a soft rim round it (its json shape: an ellipse or a polygon in its box); on the very
      first visit every object glows once, in turn;
    - a long press shows its name (HTML in the person's language, fading in like smoke);
-   - a tap: the object glows, the camera walks into it (the dolly), then its station opens (onPick; the tarot table
+   - a tap: the object glows, its station fades in over the room (onPick, no walk; the tarot table
      opens the tarot ritual, the crystal ball Medea's ball). The way back walks out again (show() after a pick);
    - the cat: a tap, its eyes catch the light and it purrs. The raven, rarely, caws; a tap: it caws.
    Screen readers get one hidden button per object. The same interface as the room before it (main.js): ready, show,
@@ -128,7 +128,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     const g = glows.get(h.id) || makeHint(h);
     g.classList.toggle("on", on);
   }
-  let down = null, holdT = 0, nameT = 0, busy = false, last = null;
+  let down = null, holdT = 0, nameT = 0, busy = false;
   function showName(h) {
     const { x, y } = lv.toScreen(h.x + h.w / 2, h.y), r = rv.getBoundingClientRect();
     name.textContent = T(NAME(h)); name.style.left = Math.max(70, Math.min(r.width - 70, x - r.left)) + "px";
@@ -140,7 +140,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     if (busy) return; const p = lv.toArt(e.clientX, e.clientY), h = lv.hitAt(p.x, p.y);
     down = { h, x: e.clientX, y: e.clientY, held: false }; if (!h) return;
     rim(h, true); try { touch.setPointerCapture(e.pointerId); } catch {}
-    if (h.station) { onWarm(h.station); onDown(h.station); }   // the glow starts: the station's video starts downloading (cancelled if the tap is not completed), its own sound at once
+    if (h.station) { onWarm(h.station); onPrep(h.station); onDown(h.station); }   // the glow starts: the station's scene is laid out unseen and its picture decoded, its video starts downloading (cancelled if the tap is not completed), its own sound at once
     holdT = setTimeout(() => { if (down && down.h === h) { down.held = true; B.haptic.soft && B.haptic.soft(); showName(h); } }, HOLD_MS);
   });
   touch.addEventListener("pointermove", (e) => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) { clearTimeout(holdT); rim(down.h, false); if (down.h.station) onCool(down.h.station); down = null; } });
@@ -159,46 +159,28 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     pick(h);
   }
   /* an opening in flight (`going`); `gen` moves on when Back cancels it, so each step after an await checks it is still
-     the current one and never hides the room behind a station that was closed meanwhile */
+     the current one and never hides the room behind a station that was closed meanwhile.
+     No walk (2026-11-26: the zoom into the object read as lag): the tap glows, her scene fades in over the room in
+     180 ms once its picture is decoded (primed at the finger's touch: onWarm / onPrep), then the room goes */
   let going = null, gen = 0;
   async function pick(h) {
     const g = ++gen; going = h;
-    busy = true; last = h; onPrep(h.station); B.haptic.tap(); rim(h, true); if (sound) sound.play("whoosh"); if (tour) { tour.opened(h.station); tour.stop(); }
-    await new Promise((r) => setTimeout(r, B.reduced ? 0 : 220));
-    if (g !== gen) return;
+    busy = true; onPrep(h.station); B.haptic.tap(); rim(h, true); if (sound) sound.play("whoosh"); if (tour) { tour.opened(h.station); tour.stop(); }
     if (SCENES.has(h.station)) return into(h, g);
-    await lv.dolly(h.x + h.w / 2, h.y + h.h / 2, 1);
-    if (g !== gen) return;
-    rim(h, false); onPick(h.station);
-    rv.classList.add("out");
-    setTimeout(() => { if (g !== gen) return; going = null; rv.classList.remove("on", "out"); rv.hidden = true; lv.hide(); creatures(false); busy = false; }, B.reduced ? 0 : 380);
+    onPick(h.station);   // a panel (no scene of hers): it covers the room itself
+    rim(h, false); going = null; rv.classList.remove("on", "out"); rv.hidden = true; lv.hide(); creatures(false); busy = false;
   }
-  /* Back during the opening: it is cancelled, the walk turns round from where it is (the room never went) */
+  /* Back during the opening: it is cancelled (the room never went) */
   function abort() {
-    const h = going; if (!h) return null; going = null; gen++; last = null;
-    rim(h, false); rv.classList.remove("out"); if (sound && sound.setScene) sound.setScene("room");
+    const h = going; if (!h) return null; going = null; gen++;
+    rim(h, false); rv.classList.remove("out"); busy = false; if (sound && sound.setScene) sound.setScene("room");
     return h;
   }
-  function walkOut(h) {
-    const p = aim(h); busy = true;
-    lv.dolly(p.x, p.y, -1, 1050, SCENES.has(h.station) ? 0 : 1).then(() => { if (!going) busy = false; });
-  }
-
-  /* the tarot table and the crystal ball: the walk never goes dark; over its second half Medea's scene (made while the
-     room idled: main.js) crossfades in over the zoomed object, so nothing else is ever seen between the two. The room
-     goes only once she is there (onPick's promise); if she cannot come, the camera walks back out */
-  const aim = (h) => (h.station === "sphere" && lv.json.ball ? lv.json.ball : h.station === "moon" && lv.json.moon ? lv.json.moon   // the ball: into the glass itself; the window: into the moon
-    : { x: h.x + h.w / 2, y: h.y + h.h / 2 });
   async function into(h, g) {
-    const { x, y } = aim(h), walk = lv.dolly(x, y, 1, 1050, 0);
-    await new Promise((r) => setTimeout(r, B.reduced ? 0 : 520));
-    if (g !== gen) return;   // Back in the walk: before her scene was asked for
-    const ok = await onPick(h.station); await walk;
+    const ok = await onPick(h.station);   // resolves once her scene is fully over the room
     if (g !== gen) return;   // Back while her scene came: closed again, the room is back (show())
     rim(h, false);
-    if (ok === false) { going = null; last = null; if (sound && sound.setScene) sound.setScene("room"); await lv.dolly(x, y, -1, 1050, 0); busy = false; return; }
-    await new Promise((r) => setTimeout(r, B.reduced ? 0 : 720));   // her scene is fully opaque before the room goes (a slow frame must never show a gap between the two)
-    if (g !== gen) return;
+    if (ok === false) { going = null; if (sound && sound.setScene) sound.setScene("room"); busy = false; return; }
     going = null; rv.classList.remove("on", "out"); rv.hidden = true; lv.hide(); creatures(false); busy = false;
   }
 
@@ -229,19 +211,17 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
   return {
     el: rv, ready: lv.ready, setTexts, layout: () => lv.layout(), living: lv,
     get visible() { return !rv.hidden; },
-    get opening() { return !!going; },   // a tap's walk in, her scene not yet over the room (main.js: Back cancels it)
-    get busy() { return busy; },   // a walk in or out: taps wait
-    /* instant: at once, no fade in (under a scene that fades out over it: nothing behind the room is ever seen).
-       During an opening (Back): the opening is cancelled and the camera walks back out from where it is */
+    get opening() { return !!going; },   // a tap's opening, her scene not yet over the room (main.js: Back cancels it)
+    get busy() { return busy; },   // an opening: taps wait
+    /* instant: at once, no fade in (Back from a station: the room on its held frame, nothing between).
+       During an opening (Back): the opening is cancelled, the room stays */
     show({ instant } = {}) {
-      const was = abort();
-      if (!rv.hidden) { if (was) walkOut(was); return; }
+      abort();
+      if (!rv.hidden) return;
       rv.hidden = false; lv.show(); placeUi(); syncMute(); creatures(true); if (tour) lv.ready.then(() => { if (!rv.hidden) tour.start(); });
       if (instant) { rv.style.transition = "none"; rv.classList.add("on"); void rv.offsetWidth; rv.style.transition = ""; }
       else requestAnimationFrame(() => rv.classList.add("on"));
-      const h = was || last;
-      if (h) { last = null; walkOut(h); }
-      else lv.ready.then(firstPulse);
+      lv.ready.then(firstPulse);
     },
     hide() { rv.classList.remove("on", "out"); rv.hidden = true; lv.hide(); creatures(false); if (tour) tour.stop(); },
     get tour() { return tour; },

@@ -284,18 +284,25 @@ def test_tarot_choice_lies_on_the_table():
 
 
 def test_room_walks_straight_into_medea():
-    """The table's tap: the walk never goes dark, her scene (made while the room idled) fades in over the zoomed room, the room goes
-    only once she is there; back, the room is there at once under her fading scene: nothing behind them is ever seen"""
+    """The table's tap (2026-11-26: no walk, no zoom): her scene (made while the room idled, primed at the finger's touch)
+    fades in over the room in 180 ms once its picture is decoded, the room goes only once she is there; back: she is gone
+    and the room is there on its held frame in the same frame"""
     room = (CH / "room2.js").read_text(encoding="utf-8")
     main = (CH / "main.js").read_text(encoding="utf-8")
     liv = (CH / "living.js").read_text(encoding="utf-8")
     t = (CH / "tarot2.js").read_text(encoding="utf-8")
-    assert "if (SCENES.has(h.station)) return into(h, g);" in room and "lv.dolly(x, y, 1, 1050, 0)" in room and "const ok = await onPick(h.station)" in room
-    assert "function dolly(x, y, dir, ms = 1050, veil = 1)" in liv and "dol.v * Math.max(0, (dol.p - .55) / .45)" in liv
+    st = (CH / "station2.js").read_text(encoding="utf-8")
+    css = (CH / "chamber.css").read_text(encoding="utf-8")
+    assert "if (SCENES.has(h.station)) return into(h, g);" in room and "const ok = await onPick(h.station)" in room
+    assert "lv.dolly(" not in room   # no zoom into the object
+    assert "onWarm(h.station); onPrep(h.station); onDown(h.station);" in room   # the poster laid out and decoded at the finger's touch
+    assert "decoded() {" in liv and "last.decode ? last.decode()" in liv
     assert 'if (id === "tarot") return openTarot();' in main and "setTimeout(() => tarotScene()" in main
     assert main.index("if (state.tarot && n === opens) await t.show();") < main.index('if (state.room) { state.room = false; root.classList.remove("room-on"); rview.hide(); }')
     assert "showRoom({ instant: true })" in main and 'rv.style.transition = "none"' in room
-    assert 'setTimeout(r, B.reduced ? 0 : 440)' in t   # show() resolves once she has faded in
+    assert "await lv.decoded(); if (n !== seq) return;" in t and "await St.fadeIn(t2, B, () => n === seq);" in t and "St.gone(t2); lv.hide();" in t
+    assert "export async function fadeIn(host, B, live)" in st and "export function gone(host)" in st and 'setTimeout(r, B.reduced ? 0 : 200)' in st
+    assert ".t2, .s2 { position: fixed; inset: 0; z-index: 28; background: #050308; opacity: 0; transition: opacity 180ms ease-out; }" in css
 
 
 def test_tarot_hints_moons_and_whispers():
@@ -380,7 +387,7 @@ def test_the_room_walks_into_the_ball():
     room = (CH / "room2.js").read_text(encoding="utf-8")
     main = (CH / "main.js").read_text(encoding="utf-8")
     assert 'const SCENES = new Set(["tarot", "sphere",' in room and "if (SCENES.has(h.station)) return into(h, g);" in room
-    assert 'h.station === "sphere" && lv.json.ball ? lv.json.ball' in room   # the walk aims at the glass itself
+    assert "lv.dolly(" not in room   # no walk (2026-11-26): her scene fades in over the room
     assert 'if (id === "sphere") return openSphere();' in main and main.count('return openSphere();') == 2   # from the room and from the list
     assert main.index("if (state.sphere && n === opens) await s.show();") < main.index('if (state.room) { state.room = false; root.classList.remove("room-on"); rview.hide(); }   // only now')
     assert "setTimeout(() => sphereScene().catch(() => { sphereP = null; }), 3400)" in main   # made while the room idles
