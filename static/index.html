@@ -7,17 +7,24 @@
 <title>Astro Room</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#0d0a24">
-<link rel="modulepreload" href="./static/chamber/main.js?v=5298bd587f">
-<link rel="modulepreload" href="./static/chamber/budget.js?v=5298bd587f">
-<link rel="modulepreload" href="./static/chamber/stations.js?v=5298bd587f">
-<link rel="modulepreload" href="./static/chamber/room2.js?v=5298bd587f">
-<link rel="modulepreload" href="./static/chamber/living.js?v=5298bd587f">
-<link rel="modulepreload" href="./static/chamber/tour.js?v=5298bd587f">
-<link rel="modulepreload" href="./static/chamber/magic.js?v=5298bd587f">
+<link rel="modulepreload" href="./static/chamber/main.js?v=d2d400ff26">
+<link rel="modulepreload" href="./static/chamber/budget.js?v=d2d400ff26">
+<link rel="modulepreload" href="./static/chamber/stations.js?v=d2d400ff26">
+<link rel="modulepreload" href="./static/chamber/room2.js?v=d2d400ff26">
+<link rel="modulepreload" href="./static/chamber/living.js?v=d2d400ff26">
+<link rel="modulepreload" href="./static/chamber/tour.js?v=d2d400ff26">
+<link rel="modulepreload" href="./static/chamber/magic.js?v=d2d400ff26">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant:ital,wght@0,500;0,600;1,500;1,600&family=Jost:wght@300;400;500;600&family=Manrope:wght@400;500;600;700&family=Noto+Sans+Georgian:wdth,wght@62.5..100,300..700&family=Noto+Serif+Georgian:wght@400;500&family=Noto+Sans+Symbols:wght@400;500&display=swap">
 <style>
+/* Devanagari (Hindi): our own Noto subsets (static/fonts, OFL), fetched only when a Devanagari letter is on the screen */
+@font-face { font-family: "Noto Serif Devanagari"; font-weight: 400 600; font-display: swap;
+  src: url("./static/fonts/noto-serif-devanagari.woff2") format("woff2"); unicode-range: U+0900-097F, U+200C-200D, U+25CC; }
+@font-face { font-family: "Noto Sans Devanagari"; font-weight: 400 600; font-display: swap;
+  src: url("./static/fonts/noto-sans-devanagari.woff2") format("woff2"); unicode-range: U+0900-097F, U+200C-200D, U+25CC; }
+/* Devanagari has no italic: never a slanted fake of it (Hindi only; the other languages keep their faces) */
+html:lang(hi) { font-synthesis: none; }
 /* Astro Room: the room (static/chamber/: three.js, or 2.5D layers on weak devices) is the whole interface; every
    practice is an object in it. These styles are the glass-and-gold panel's content (the practices' own views), the
    cold-start splash, toasts and sheets. Modern sans for UI, an old-style serif only for the oracle's own voice. */
@@ -35,9 +42,9 @@
 
   --glass: rgba(34, 25, 80, .55);
   --glass-edge: rgba(255, 255, 255, .09);
-  --display: "Jost", "Noto Sans Georgian", system-ui, sans-serif;
-  --body: "Manrope", "Noto Sans Georgian", system-ui, sans-serif;
-  --oracle: "Cormorant", "Noto Serif Georgian", Georgia, serif;
+  --display: "Jost", "Noto Sans Georgian", "Noto Sans Devanagari", system-ui, sans-serif;
+  --body: "Manrope", "Noto Sans Georgian", "Noto Sans Devanagari", system-ui, sans-serif;
+  --oracle: "Cormorant", "Noto Serif Georgian", "Noto Serif Devanagari", Georgia, serif;
   --glyph: "Noto Sans Symbols", "Segoe UI Symbol", "DejaVu Sans", serif;
 
   /* motion language: one curve for everything, a spring only where it means something (arrival, reward) */
@@ -1371,7 +1378,7 @@ window.__astroAudio = (() => {
   return A;
 })();
 /* the room (static/chamber/) is the interface: its module is loaded at boot; the build stamps a content hash */
-const CHAMBER_URL = "./static/chamber/main.js?v=5298bd587f";
+const CHAMBER_URL = "./static/chamber/main.js?v=d2d400ff26";
 
 /* PICK_LANG: the interface language at boot. The server's user.lang (written by every explicit switch, on any device)
    wins over this device's stored choice, which can be stale (another device switched since): otherwise the app's own
@@ -1380,7 +1387,7 @@ const CHAMBER_URL = "./static/chamber/main.js?v=5298bd587f";
 /* the languages the app speaks, in picker order: ONE line each (docs/I18N.md). `name` is shown in its own script;
    `rtl: true` sets dir="rtl" (the layout itself is not mirrored yet). Add a line only when I18N, TX/TX2 and the server's
    tables have the language (python -m scripts.lang_check). English is the default and the fallback for any missing text. */
-const LANGUAGES = [{ code: "ka", name: "ქართული" }, { code: "en", name: "English" }, { code: "ru", name: "Русский" }, { code: "es", name: "Español" }, { code: "pt", name: "Português (Brasil)" }, { code: "tr", name: "Türkçe" }];
+const LANGUAGES = [{ code: "ka", name: "ქართული" }, { code: "en", name: "English" }, { code: "ru", name: "Русский" }, { code: "es", name: "Español" }, { code: "pt", name: "Português (Brasil)" }, { code: "tr", name: "Türkçe" }, { code: "hi", name: "हिन्दी" }];
 const DEFAULT_LANG = "en";
 const isLang = (l) => LANGUAGES.some((x) => x.code === l);
 function pickLang(stored, pending, server, tgLang) {
@@ -1401,7 +1408,7 @@ function guessLang(tgLang) { const l = String(tgLang || "").slice(0, 2).toLowerC
 /* the later languages keep their texts in a pack (static/lang/<code>.json), fetched once and only by people who use
    the language, so the page every visitor loads stays the size it was: app = this page's I18N keys, tx = the room's
    (stations.js reads them through window.__astroTX). A missing key, or a pack that failed to load, shows English. */
-const LANG_PACK_URL = "./static/lang/{l}.json?v=671438c70e";
+const LANG_PACK_URL = "./static/lang/{l}.json?v=9ffaef6143";
 const langPacks = {};
 window.__astroTX = window.__astroTX || {};
 function ensureLang(l) {
@@ -1412,7 +1419,7 @@ function ensureLang(l) {
     .catch((e) => { delete langPacks[l]; console.warn("lang pack", l, e); }));   // the next switch or start tries again
 }
 /* the picker asks before any pack is here: its question in every language, inline */
-const PICK_Q = { es: "¿En qué lengua quieres que te hable?", pt: "Em que língua devo falar com você?", tr: "Seninle hangi dilde konuşayım?" };
+const PICK_Q = { es: "¿En qué lengua quieres que te hable?", pt: "Em que língua devo falar com você?", tr: "Seninle hangi dilde konuşayım?", hi: "मैं तुमसे किस भाषा में बात करूँ?" };
 function applyI18n() {
   document.documentElement.lang = S.lang;
   document.documentElement.dir = (LANGUAGES.find((x) => x.code === S.lang) || {}).rtl ? "rtl" : "ltr";
@@ -1431,6 +1438,7 @@ const SIGN_NAMES = {
   es: { Aries:"Aries", Taurus:"Tauro", Gemini:"Géminis", Cancer:"Cáncer", Leo:"Leo", Virgo:"Virgo", Libra:"Libra", Scorpio:"Escorpio", Sagittarius:"Sagitario", Capricorn:"Capricornio", Aquarius:"Acuario", Pisces:"Piscis" },
   pt: { Aries:"Áries", Taurus:"Touro", Gemini:"Gêmeos", Cancer:"Câncer", Leo:"Leão", Virgo:"Virgem", Libra:"Libra", Scorpio:"Escorpião", Sagittarius:"Sagitário", Capricorn:"Capricórnio", Aquarius:"Aquário", Pisces:"Peixes" },
   tr: { Aries:"Koç", Taurus:"Boğa", Gemini:"İkizler", Cancer:"Yengeç", Leo:"Aslan", Virgo:"Başak", Libra:"Terazi", Scorpio:"Akrep", Sagittarius:"Yay", Capricorn:"Oğlak", Aquarius:"Kova", Pisces:"Balık" },
+  hi: { Aries:"मेष", Taurus:"वृषभ", Gemini:"मिथुन", Cancer:"कर्क", Leo:"सिंह", Virgo:"कन्या", Libra:"तुला", Scorpio:"वृश्चिक", Sagittarius:"धनु", Capricorn:"मकर", Aquarius:"कुंभ", Pisces:"मीन" },
   en: Object.fromEntries(SIGNS.map((s) => [s, s]))
 };
 const sname = (s) => (SIGN_NAMES[S.lang] || SIGN_NAMES.en)[s] || s;
@@ -1438,7 +1446,7 @@ const RANGES = { Aries:[3,21,4,19], Taurus:[4,20,5,20], Gemini:[5,21,6,20], Canc
 const ELEMENT_COLOR = { fire: "#ff8f5e", earth: "#8fd3a0", air: "#a9c4ff", water: "#5fc4ea" };
 const ELEMENT = { Aries:"fire", Leo:"fire", Sagittarius:"fire", Taurus:"earth", Virgo:"earth", Capricorn:"earth", Gemini:"air", Libra:"air", Aquarius:"air", Cancer:"water", Scorpio:"water", Pisces:"water" };
 /* Zodiac and practice art is drawn in code (see ENGRAVED ART): no image files. */
-const LOCALE = { ka:"ka-GE", en:"en-GB", ru:"ru-RU", es:"es-ES", pt:"pt-BR", tr:"tr-TR" };
+const LOCALE = { ka:"ka-GE", en:"en-GB", ru:"ru-RU", es:"es-ES", pt:"pt-BR", tr:"tr-TR", hi:"hi-IN" };
 /* Own Georgian names: many phones and Telegram Desktop ship without Georgian locale data and fall back to English. */
 const KA_MONTHS = ["იანვარი","თებერვალი","მარტი","აპრილი","მაისი","ივნისი","ივლისი","აგვისტო","სექტემბერი","ოქტომბერი","ნოემბერი","დეკემბერი"];
 const KA_DAYS = ["კვირა","ორშაბათი","სამშაბათი","ოთხშაბათი","ხუთშაბათი","პარასკევი","შაბათი"];
@@ -1464,6 +1472,7 @@ const MOON_L = {
   es: { new_moon:"Luna nueva", waxing_crescent:"Luna creciente", first_quarter:"Cuarto creciente", waxing_gibbous:"Gibosa creciente", full_moon:"Luna llena", waning_gibbous:"Gibosa menguante", last_quarter:"Cuarto menguante", waning_crescent:"Luna menguante" },
   pt: { new_moon:"Lua nova", waxing_crescent:"Lua crescente", first_quarter:"Quarto crescente", waxing_gibbous:"Crescente gibosa", full_moon:"Lua cheia", waning_gibbous:"Minguante gibosa", last_quarter:"Quarto minguante", waning_crescent:"Lua minguante" },
   tr: { new_moon:"Yeni Ay", waxing_crescent:"Büyüyen Hilal", first_quarter:"İlk Dördün", waxing_gibbous:"Büyüyen Şişkin Ay", full_moon:"Dolunay", waning_gibbous:"Küçülen Şişkin Ay", last_quarter:"Son Dördün", waning_crescent:"Küçülen Hilal" },
+  hi: { new_moon:"अमावस्या", waxing_crescent:"बढ़ता अर्धचंद्र", first_quarter:"प्रथम चतुर्थांश", waxing_gibbous:"बढ़ता चंद्रमा", full_moon:"पूर्णिमा", waning_gibbous:"घटता चंद्रमा", last_quarter:"अंतिम चतुर्थांश", waning_crescent:"घटता अर्धचंद्र" },
   en: null };
 for (const [l, names] of Object.entries(MOON_L)) if (names) for (const k in names) MOON_NAMES[k][l] = names[k];
 function moonNow() {
@@ -1512,6 +1521,7 @@ const ARC_L = {
   es: { fool: "El Loco", magician: "El Mago", high_priestess: "La Sacerdotisa", empress: "La Emperatriz", emperor: "El Emperador", hierophant: "El Sumo Sacerdote", lovers: "Los Enamorados", chariot: "El Carro", strength: "La Fuerza", hermit: "El Ermitaño", wheel_of_fortune: "La Rueda de la Fortuna", justice: "La Justicia", hanged_man: "El Colgado", death: "La Muerte", temperance: "La Templanza", devil: "El Diablo", tower: "La Torre", star: "La Estrella", moon: "La Luna", sun: "El Sol", judgement: "El Juicio", world: "El Mundo" },
   pt: { fool: "O Louco", magician: "O Mago", high_priestess: "A Sacerdotisa", empress: "A Imperatriz", emperor: "O Imperador", hierophant: "O Hierofante", lovers: "Os Enamorados", chariot: "O Carro", strength: "A Força", hermit: "O Eremita", wheel_of_fortune: "A Roda da Fortuna", justice: "A Justiça", hanged_man: "O Enforcado", death: "A Morte", temperance: "A Temperança", devil: "O Diabo", tower: "A Torre", star: "A Estrela", moon: "A Lua", sun: "O Sol", judgement: "O Julgamento", world: "O Mundo" },
   tr: { fool: "Deli", magician: "Büyücü", high_priestess: "Başrahibe", empress: "İmparatoriçe", emperor: "İmparator", hierophant: "Başrahip", lovers: "Âşıklar", chariot: "Savaş Arabası", strength: "Güç", hermit: "Ermiş", wheel_of_fortune: "Kader Çarkı", justice: "Adalet", hanged_man: "Asılan Adam", death: "Ölüm", temperance: "Denge", devil: "Şeytan", tower: "Kule", star: "Yıldız", moon: "Ay", sun: "Güneş", judgement: "Mahkeme", world: "Dünya" },
+  hi: { fool: "मूर्ख", magician: "जादूगर", high_priestess: "महापुजारिन", empress: "महारानी", emperor: "सम्राट", hierophant: "धर्मगुरु", lovers: "प्रेमी", chariot: "रथ", strength: "शक्ति", hermit: "संन्यासी", wheel_of_fortune: "भाग्य चक्र", justice: "न्याय", hanged_man: "लटका हुआ व्यक्ति", death: "मृत्यु", temperance: "संयम", devil: "शैतान", tower: "मीनार", star: "तारा", moon: "चंद्रमा", sun: "सूर्य", judgement: "अंतिम निर्णय", world: "संसार" },
   en: null };
 const cardName = (id) => { const a = ARC[id]; if (!a) return id; return S.lang === "ka" ? a.ka : (ARC_L[S.lang] && ARC_L[S.lang][id]) || a.en; };
 const cardTitle = (c) => cardName(c.id) + (c.reversed ? ` · ${t("reversed")}` : "");
@@ -1529,7 +1539,7 @@ function faceSvg(id, title) {
   <circle cx="60" cy="100" r="40" fill="url(#sf${a.n})"/><circle cx="60" cy="100" r="34" fill="none" stroke="#a9813c" stroke-width=".7"/>
   <circle cx="60" cy="100" r="29" fill="none" stroke="#a9813c" stroke-width=".4" stroke-dasharray="1.5 2.5"/>
   <text x="60" y="114" text-anchor="middle" font-family="'Noto Sans Symbols','Segoe UI Symbol',serif" font-size="38" fill="#3b2d6b">${a.sym}︎</text>
-  <text x="60" y="179" text-anchor="middle" font-family="Cormorant, 'Noto Serif Georgian', Georgia, serif" font-size="${size}" font-weight="600" fill="#3b2d6b">${name}</text></svg>`;
+  <text x="60" y="179" text-anchor="middle" font-family="Cormorant, 'Noto Serif Georgian', 'Noto Serif Devanagari', Georgia, serif" font-size="${size}" font-weight="600" fill="#3b2d6b">${name}</text></svg>`;
 }
 /* Illustrated deck: all 22 Major Arcana (the drawn face remains as a fallback if an image fails to load) */
 const BACK_IMG = "static/img/tarot/back.webp";
@@ -2516,7 +2526,7 @@ function wrapLines(x, text, maxW, maxLines) {
 }
 async function storyCard(kind, data) {
   const W = 1080, H = 1920, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
-  const serif = `"Cormorant", "Noto Serif Georgian", Georgia, serif`, sans = `"Manrope", "Noto Sans Georgian", system-ui, sans-serif`;
+  const serif = `"Cormorant", "Noto Serif Georgian", "Noto Serif Devanagari", Georgia, serif`, sans = `"Manrope", "Noto Sans Georgian", "Noto Sans Devanagari", system-ui, sans-serif`;
   try { await Promise.all([`600 80px ${serif}`, `italic 500 50px ${serif}`, `500 40px ${sans}`, `700 34px ${sans}`].map((f) => document.fonts.load(f, data.title || "Astro"))); } catch {}
   const bg = x.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#0d0a24"); bg.addColorStop(.55, "#1b1450"); bg.addColorStop(1, "#0d0a24"); x.fillStyle = bg; x.fillRect(0, 0, W, H);
   const r = rng(hashStr(kind + (data.title || ""))); for (let i = 0; i < 420; i++) { x.globalAlpha = .2 + r() * .7; x.fillStyle = r() < .15 ? "#f0d28e" : "#e8e3ff"; x.beginPath(); x.arc(r() * W, r() * H, r() < .06 ? 2.2 : .9, 0, 6.283); x.fill(); }
@@ -2540,7 +2550,7 @@ async function storyCard(kind, data) {
     x.strokeStyle = "rgba(226,189,106,.85)"; x.lineWidth = 2.5; x.beginPath(); x.roundRect ? x.roundRect(ix, y, w, h, card ? 18 : 40) : x.rect(ix, y, w, h); x.stroke(); y += h + 110; }
   x.fillStyle = "#f4ecd8"; x.font = `600 76px ${serif}`; for (const l of wrapLines(x, data.title, W - 220, 2)) { x.fillText(l, W / 2, y); y += 84; }
   if (data.subtitle) { x.fillStyle = "#c6bfe4"; x.font = `500 38px ${sans}`; for (const l of wrapLines(x, data.subtitle, W - 240, 2)) { y += 6; x.fillText(l, W / 2, y); y += 48; } }
-  y += 30; x.fillStyle = "#f4ecd8"; x.font = (S.lang === "ka" ? "500 44px " : "italic 500 50px ") + serif;
+  y += 30; x.fillStyle = "#f4ecd8"; x.font = (S.lang === "ka" || S.lang === "hi" ? "500 44px " : "italic 500 50px ") + serif;   // no italic in these scripts
   for (const l of wrapLines(x, data.text, W - 240, Math.max(2, Math.floor((H - 260 - y) / 64)))) { x.fillText(l, W / 2, y); y += 64; }
   // footer
   x.fillStyle = "#e2bd6a"; x.font = `italic 600 56px ${serif}`; x.fillText("Astro Room", W / 2, H - 150);

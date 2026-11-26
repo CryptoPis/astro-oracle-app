@@ -81,7 +81,9 @@ def test_the_pack_has_every_text_with_its_placeholders(code):
 def test_the_texts_are_really_translated(code):
     p = pack(code)
     texts = {**{f"app.{k}": v for k, v in p["app"].items()}, **{f"tx.{k}": v for k, v in p["tx"].items()}}
-    en = {**{f"app.{k}": v for k, v in i18n()["en"].items()}}
+    from tests.test_i18n import CH, lang_blocks
+    room = {**lang_blocks(CH / "stations.js", ("en",))["en"], **lang_blocks(CH / "stations.js", ("en",), "const TX2 = {")["en"]}
+    en = {**{f"app.{k}": v for k, v in i18n()["en"].items()}, **{f"tx.{k}": v for k, v in room.items()}}
     if code in SCRIPT:   # another script: every sentence-like text is in it
         bad = [k for k, v in texts.items() if re.search(r"[A-Za-z]{4}", en.get(k, "xxxx")) and not SCRIPT[code].search(v)
                and not re.fullmatch(r"[\w\s$·()+×/{}.:-]*(Astro Room|Medea|D\d|Telegram|Groq|MB)?[\w\s$·()+×/{}.:-]*", v, re.A)]
@@ -222,3 +224,18 @@ def test_ai_lang_check_needs_groq_and_a_key_and_reports_each_practice(monkeypatc
     for code in LATER:
         assert f"=== {code} ===" in out
     assert out.count(" ok ") == 10 * len(LATER) and out.count("skipped (pass --photo)") == 2 * len(LATER)
+
+
+def test_devanagari_fonts_are_ours_small_and_fetched_only_for_devanagari(client):
+    """Hindi gets a Devanagari face that matches the room (Noto Serif for the oracle's voice, Noto Sans for the UI):
+    our own subsets, small, behind unicode-range so the other languages never download them."""
+    fonts = ROOT / "static" / "fonts"
+    for name in ("noto-serif-devanagari.woff2", "noto-sans-devanagari.woff2"):
+        f = fonts / name
+        assert f.exists() and f.read_bytes()[:4] == b"wOF2" and f.stat().st_size < 100_000, name
+        assert client.get(f"/static/fonts/{name}").status_code == 200
+    assert "SIL Open Font License" in (fonts / "OFL.txt").read_text(encoding="utf-8")
+    app = (ROOT / "frontend" / "app.html").read_text(encoding="utf-8")
+    assert app.count("unicode-range: U+0900-097F") == 2 and '"Noto Serif Devanagari", Georgia, serif;' in app
+    assert "html:lang(hi) { font-synthesis: none; }" in app
+    assert "unicode-range:U+0900-097F" in client.get("/privacy?lang=hi").text
