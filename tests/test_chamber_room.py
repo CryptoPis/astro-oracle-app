@@ -261,7 +261,7 @@ def test_tarot_plays_once_and_the_cards_lie_still():
     for ext in ("webm", "mp4"):
         assert (CH / "room2" / "tarot" / f"tarot.{ext}").stat().st_size <= 2.5 * 1024 * 1024
     liv = (CH / "living.js").read_text(encoding="utf-8")
-    assert 'camera = true, lazy = false, cover = false }' in liv and "fixed = still || !camera" in liv and "br = fixed ? 0" in liv
+    assert 'camera = true, lazy = false, cover = false, idle = true }' in liv and "fixed = still || !camera" in liv and "br = fixed ? 0" in liv
     css = (CH / "chamber.css").read_text(encoding="utf-8")
     t2css = css[css.index("/* ── the tarot ritual (tarot2.js)"):]
     # nothing on the table moves by itself: the only endless animation is the riffle, while the deck is held

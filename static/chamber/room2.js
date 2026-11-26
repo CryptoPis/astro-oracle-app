@@ -1,6 +1,6 @@
-/* The Room (v2), the start screen: inside the witch's tower room. The painting lives (living.js): an AI-animated,
-   seamless video loop (room2/room3/room3.webm|mp4 over its first frame, the poster) that shifts gently with the phone's
-   tilt, its candles' light flickering. LITE, Data Saver, reduced motion or a refused autoplay: the poster alone. No
+/* The Room (v2), the start screen: inside the witch's tower room. The painting lives (living.js): an AI-animated
+   intro (room2/room3/room3.webm|mp4 over its first frame, the poster) played once, then its sharp last frame held for
+   good (no idle loop), shifting gently with the phone's tilt, its candles flickering in code (stillLife). LITE, Data Saver, reduced motion or a refused autoplay: the poster alone. No
    labels, no buttons on the painting: only a small menu and a sound icon in a corner.
    - touching an object lights a soft rim round it (its json shape: an ellipse or a polygon in its box); on the very
      first visit every object glows once, in turn;
@@ -24,7 +24,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
   const el = B.el;
   const rv = el("div", "r2"); rv.id = "chRoom"; rv.hidden = true;
   root.querySelector(".ch-stage").after(rv);
-  const lv = L.createLiving({ B, V, name: "room3", life, host: rv, conn, cover: true });   // the wider room: room2/room3 + room3.json
+  const lv = L.createLiving({ B, V, name: "room3", life, host: rv, conn, cover: true, idle: false });   // the wider room: room2/room3 + room3.json; its intro once, then the held still (no idle loop)
   const touch = el("div", "r2-touch"), name = el("div", "r2-name"), sr = el("div", "r2-sr");
   const ui = el("div", "r2-ui"), mute = el("button", "r2-ic"), menu = el("button", "r2-ic");
   mute.type = menu.type = "button"; mute.innerHTML = ICON.sound; menu.innerHTML = ICON.menu;
@@ -54,11 +54,44 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
       if (J.ball) { const k = .7 + .3 * Math.sin(t * 1.25) + .06 * Math.sin(t * 5.1), r = J.ball.r * aw * 2.2;   // the crystal ball's glow
         c.globalAlpha = (still ? .3 : .26 * k); c.drawImage(S.violet, J.ball.x * aw + bx - r, J.ball.y * ah + by - r, r * 2, r * 2); }
       if (J.moon) { const r = J.moon.r * aw * 3.4; c.globalAlpha = .18 + (still ? 0 : .05 * Math.sin(t * .3)); c.drawImage(S.cold, J.moon.x * aw - r, J.moon.y * ah - r, r * 2, r * 2); }
+      stillLife(c, t, aw, ah, bx, by, S, still, lv.flames);
       const g = (performance.now() - glintAt) / 700;   // the cat's eyes catch the light
       if (g >= 0 && g < 1 && J.eyes) { const a = Math.sin(g * Math.PI);
         for (const e of J.eyes) { const r = Math.max(5, aw * .012) * (.6 + .6 * a); c.globalAlpha = .95 * a; c.drawImage(S.dot, e.x * aw + bx - r, e.y * ah + by - r, r * 2, r * 2); } }
     });
   });
+  /* the held still's life (no video plays: the intro is over, or LITE / static never had one): a warm flickering core
+     on each candle flame (its own smooth phase, never off: no blinking), a slow soft haze over the candle groups and the
+     ball, a few embers rising off the biggest flames. Fades in over ~1.5 s after the intro hands over to its last frame.
+     LITE: the 6 biggest flames, 4 embers; reduced motion / static: a calm steady glow, nothing moves */
+  const core = (() => { const n = 64, cc = document.createElement("canvas"); cc.width = cc.height = n; const x = cc.getContext("2d"), gr = x.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+    gr.addColorStop(0, "rgba(255,226,170,.95)"); gr.addColorStop(.3, "rgba(255,170,80,.42)"); gr.addColorStop(1, "rgba(255,130,40,0)"); x.fillStyle = gr; x.fillRect(0, 0, n, n); return cc; })();
+  const HAZE = [[.13, .5, .2], [.72, .44, .16], [.38, .48, .13]];   // x, y, radius (per width): the left candles, the right ones, the middle
+  let fa = 0, lastT = 0, embers = [];
+  function stillLife(c, t, aw, ah, bx, by, S, still, fl) {
+    const dt = Math.min(.1, Math.max(0, t - lastT)); lastT = t;
+    fa += ((lv.video ? 0 : 1) - fa) * Math.min(1, dt * 1.6); if (fa < .01) return;
+    const J = lv.json, lite = lv.life !== "full";
+    for (const [i, [x, y, r]] of [...HAZE, ...(J.ball ? [[J.ball.x, J.ball.y + .02, .12]] : [])].entries()) {   // the haze: big, faint, slow
+      const dx = still ? 0 : Math.sin(t * .05 + i * 2.1) * .012, dy = still ? 0 : Math.sin(t * .037 + i) * .008, R = r * aw * (still ? 1 : 1 + .06 * Math.sin(t * .11 + i));
+      c.globalAlpha = fa * (i === 3 ? .035 : .045); c.drawImage(i === 3 ? S.violet : S.light, (x + dx) * aw + bx - R, (y + dy) * ah + by - R, R * 2, R * 2);
+    }
+    for (const f of fl) {   // the flames' cores: their pool's flicker (f.k, smooth), a little taller than wide
+      const R = Math.max(4, f.s * ah * 2.4) * (.94 + .1 * f.k), a = still ? .24 : clamp(.24 + .8 * (f.k - 1), .14, .36);
+      c.globalAlpha = fa * a; c.drawImage(core, f.x * aw + bx - R, f.y * ah + by - R * 1.5, R * 2, R * 2.6);
+    }
+    const n = still ? 0 : lite ? 4 : 9, src = fl.slice(0, 8);
+    if (embers.length > n) embers.length = n;
+    while (embers.length < n && src.length) { const f = src[Math.floor(Math.random() * src.length)];
+      embers.push({ x: f.x + (Math.random() - .5) * .01, y: f.y - f.s * .5, T: 4 + Math.random() * 3.5, a: -Math.random() * 4, ph: Math.random() * 6.3, r: .7 + Math.random() * .7 }); }
+    for (const e of embers) {   // rising, swaying, fading in and out (never a blink)
+      e.a += dt; if (e.a < 0) continue; const p = e.a / e.T;
+      if (p >= 1) { const f = src[Math.floor(Math.random() * src.length)]; Object.assign(e, { x: f.x + (Math.random() - .5) * .01, y: f.y - f.s * .5, a: 0, T: 4 + Math.random() * 3.5 }); continue; }
+      const x = (e.x + Math.sin(t * .7 + e.ph) * .006 * p) * aw + bx, y = (e.y - .07 * p) * ah + by, r = e.r * aw / 380;
+      c.globalAlpha = fa * .5 * Math.sin(Math.PI * p) ** 2; c.drawImage(S.dot, x - r * 2, y - r * 2, r * 4, r * 4);
+    }
+  }
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   let creatureT = 0, cawT = 0;
   function creatures(on) {
     clearTimeout(creatureT); clearTimeout(cawT); if (!on || lv.life === "static") return;

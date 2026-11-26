@@ -76,7 +76,7 @@ const paintings = new Set();
 /* lazy: a station made while the room idles downloads only its json and poster; its video is made (and downloaded) on
    its first show(), or a little earlier on warm() (the finger on its object in the room), over the poster that is
    already there (the video fades in on its first presented frame) */
-export function createLiving({ B, V, name, life, host, conn = "ok", camera = true, lazy = false, cover = false }) {   // camera: false = no drift, no breath (things laid over the scene stay put on it); cover: the room's framing (coverBox)
+export function createLiving({ B, V, name, life, host, conn = "ok", camera = true, lazy = false, cover = false, idle = true }) {   // idle: false = the intro once, then its held still for good (the room); camera: false = no drift, no breath (things laid over the scene stay put on it); cover: the room's framing (coverBox)
   const el = B.el, url = (f) => new URL(`./room2/${f}?v=${V}`, import.meta.url).href;
   const root = el("div", "lv"); root.dataset.life = life; root.setAttribute("aria-hidden", "true");
   const bgImg = el("img", "lv-bg"), art = el("div", "lv-art"), lq = el("img", "lv-lq"), plate = el("img", "lv-plate"), last = el("img", "lv-last");
@@ -224,7 +224,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
   }
   /* a scene's video: its intro once (until done), then its idle tail (J.video.idle, a seamless loop: the scene stays alive) while the
      scene is on screen. LITE / Data Saver / reduced motion: neither, the still and the CSS life layer */
-  const hasIdle = () => !!(J && J.video && J.video.idle);
+  const hasIdle = () => !!(idle && J && J.video && J.video.idle);
   function wantVideo() {
     if (!(painted && life === "full" && conn !== "save" && !B.reduced)) return false;
     return done ? hasIdle() && visible && (!lazy || shown) : (!lazy || shown || warmed);
