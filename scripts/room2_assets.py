@@ -293,16 +293,17 @@ def src2(stem):
 UP = "scale=720:-2:flags=lanczos,unsharp=5:5:.55:5:5:0,noise=c0s=3:c0f=t"
 VIDU = "crop=iw*.94:ih*.94:0:0,scale=720:-2:flags=lanczos"
 CAP = int(2.5 * 1024 * 1024)
+VEO = "scale=720:-2:flags=lanczos"   # Google Flow (Veo 3.1 Lite), 720 x 1280, 8 s, no mark: native 720, no upscale, no grain (2026-11-26)
 HORO_SRC = ART / "horo-outpaint" / "horo_new.mp4"   # the star dome remade from horo_clean.png: the whole zodiac ring in view
 SCENE_VIDEOS = {
     "room3": (src2("room3-loop"), "scale=720:-2:flags=lanczos", .8, 2 * 1024 * 1024, "once"),   # Kling, 720 x 1280, no mark
-    "tarot": (src2("tarot2-loop"), UP, .8, CAP, "once"),
+    "tarot": (src2("tarot2-loop"), VEO, .8, CAP, "once"),
     "sphere": (src2("sphere-loop"), "scale=720:-2:flags=lanczos", .8, CAP, "once"),
     "gift": (src2("gift-loop"), UP, .8, CAP, "once"),
-    "coffee": (src2("coffee-loop"), UP, .8, CAP, "once"),
-    "advisor": (src2("advisor-loop"), UP, .8, CAP, "once"),
-    "dream": (src2("dream-loop"), UP, .8, CAP, "once"),
-    "moon": (src2("moon-loop"), UP, .8, CAP, "once"),
+    "coffee": (src2("coffee-loop"), VEO, .8, CAP, "once"),
+    "advisor": (src2("advisor-loop"), VEO, .8, CAP, "once"),
+    "dream": (src2("dream-loop"), VEO, .8, CAP, "once"),
+    "moon": (src2("moon-loop"), VEO, .8, CAP, "once"),
     "aura": (src2("aura-loop"), VIDU, 1.0, CAP, "once"),
     "horo": (HORO_SRC, "scale=720:-2:flags=lanczos", .8, CAP, "once"),   # Firefly, 720 x 1280, 8 s, no mark (the outpainted dome)
     "num": (src2("num-loop"), "scale=720:-2:flags=lanczos", .8, CAP, "once"),     # Kling, 720 x 1280, no mark

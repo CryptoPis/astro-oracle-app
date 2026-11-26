@@ -261,7 +261,8 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
   }
   const floor = () => (hd && J.hd && !J.hd.over && hd.isConnected ? hd : plate);   // what a video lies on
   /* the video's one forward play is over: its last frame (a still) holds the scene, the video and its decoder go.
-     Nothing ever plays again backwards, loops or restarts by itself; a station's next visit plays its intro once more */
+     Nothing ever plays again backwards, loops or restarts by itself; play-once (idle: false, every scene since 2026-11-26):
+     a station's next visit shows the same held frame */
   /* the idle tail: loops forever (the file's last frame flows into its first), starts where the intro ended. from: the ended
      intro, which holds its last frame until the tail shows its first, then goes (one decoder at a time) */
   let tail = null;
@@ -287,6 +288,13 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     if (!J.video.last) return hold();
     if (last.complete && last.naturalWidth) decoded();
     else last.addEventListener("load", decoded, { once: true });   // a slow link: the ended video holds its own last frame until the still is there
+  }
+  /* a play-once station coming back: its held frame (already decoded, or still on its way: the poster until it is there) */
+  function holdLast() {
+    if (!J.video.last || last.classList.contains("on")) return;
+    if (!last.src) { last.decoding = "async"; last.src = url(`${name}/${J.video.last}`); }
+    const on = () => { if (done && !base) { last.classList.add("on"); drawExt(); } };
+    if (last.complete && last.naturalWidth) on(); else last.addEventListener("load", on, { once: true });
   }
   /* a video let go: paused, its sources out and load(), so the decoder and its buffers go now, not at some later GC */
   function release(v) {
@@ -328,17 +336,23 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     lifeEl = el("div", "lv-life"); lifeEl.setAttribute("aria-hidden", "true");
     const at = (x, y, w, k) => { const i = el("i", k); i.style.cssText = `left:${(x * 100).toFixed(2)}%;top:${(y * 100).toFixed(2)}%;width:${(w * 100).toFixed(2)}%`; lifeEl.append(i); return i; };
     (L.glows || []).slice(0, LIFE_MAX.glows).forEach((q, i) => { const e = at(q.x, q.y, q.r * 3.4, "lg " + q.kind); e.style.animationDelay = `${(-i * 2.3).toFixed(1)}s`; });
-    (L.flames || []).slice(0, LIFE_MAX.flames).forEach((f, i) => { const e = at(f.x, f.y, Math.max(.05, f.s * IH / IW * 5), "lf");
+    const fl = (L.flames || []).slice(0, LIFE_MAX.flames);
+    /* the room's candle haze (room2.js stillLife), only where the scene has candles: a big faint warm breath over each
+       side's flames (their centre), drifting very slowly */
+    [fl.filter((f) => f.x < .5), fl.filter((f) => f.x >= .5)].filter((g) => g.length).forEach((g, i) => {
+      const e = at(g.reduce((s, f) => s + f.x, 0) / g.length, g.reduce((s, f) => s + f.y, 0) / g.length, .38, "lh"); e.style.animationDelay = `${-i * 17}s`; });
+    fl.forEach((f, i) => { const e = at(f.x, f.y, Math.max(.05, f.s * IH / IW * 5), "lf" + (i >= 4 ? " x" : ""));   // x: not on LITE
       e.style.animationDuration = `${(.9 + (i * .37) % .9).toFixed(2)}s`; e.style.animationDelay = `${(-(i * .53) % 1.7).toFixed(2)}s`; });
-    (L.motes || []).slice(0, LIFE_MAX.motes).forEach((m) => { const e = at(m.x, m.y, .007, "lm"); e.style.setProperty("--dx", `${(m.dx * 100).toFixed(1)}vw`); e.style.setProperty("--dy", `${(-m.dy * 100).toFixed(1)}vh`);
+    (L.motes || []).slice(0, LIFE_MAX.motes).forEach((m, i) => { const e = at(m.x, m.y, .007, "lm" + (i >= 3 ? " x" : "")); e.style.setProperty("--dx", `${(m.dx * 100).toFixed(1)}vw`); e.style.setProperty("--dy", `${(-m.dy * 100).toFixed(1)}vh`);
       e.style.animationDuration = `${m.t}s`; e.style.animationDelay = `${-m.d}s`; });
     groups.plate.append(lifeEl);
   }
-  /* the layer's state: full + the video done = alive; LITE / static / reduced motion = one calm static glow; else hidden */
+  /* the layer's state: full + the video done = alive; LITE = less (4 flames flicker, 3 motes, the haze; no video, so at
+     once); static / reduced motion = one calm static glow; else hidden */
   function lifeSync() {
     if (!J || !J.video || !J.life) return; lifeBuild();
-    const calm = life !== "full" || B.reduced, on = calm || (done && !(base && base.dataset.idle));
-    lifeEl.dataset.mode = calm ? "calm" : "alive"; lifeEl.classList.toggle("on", on); lifeEl.classList.toggle("off", !(running || calm));
+    const calm = life === "static" || B.reduced, lite = !calm && life !== "full", on = calm || lite || (done && !(base && base.dataset.idle));
+    lifeEl.dataset.mode = calm ? "calm" : lite ? "lite" : "alive"; lifeEl.classList.toggle("on", on); lifeEl.classList.toggle("off", !(running || calm));
   }
 
   /* ── the tilt: the gyroscope when it speaks, else a slow drift ── */
@@ -455,11 +469,12 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
       if (!hit) return J.hotspots.find((h) => x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) || null;   // boxes (a video scene)
       const i = hit.a[Math.floor(y * hit.h) * hit.w + Math.floor(x * hit.w)] - 1; return i >= 0 ? J.hotspots[i] || null : null;
     },
-    show() { visible = true; hdLoad(); if (lazy && !shown) { shown = true; warmed = false; done = false; held = true; for (const o of paintings) if (o !== me) o.yield();   // one decoder: the room's tail waits for the station's video
- last.classList.remove("on"); lifeSync(); baseVideo(wantVideo()); } else if (!lazy && done) baseVideo(wantVideo()); layout(); run(true); },
-    /* a station's video goes (its intro plays once again on the next show); the room's, if its intro is not over, jumps
-       to the held last frame: coming back it is never replayed */
-    hide() { visible = false; run(false); if (lazy && shown) { shown = false; baseVideo(false); } else if (!lazy && base) { if (base.dataset.idle) { baseVideo(false); lifeSync(); } else finish(base); } },   // a station: its video goes (comes again on show)
+    show() { visible = true; hdLoad(); if (lazy && !shown) { shown = true; warmed = false; held = true; for (const o of paintings) if (o !== me) o.yield();   // one decoder: the room's tail waits for the station's video
+ if (done && !idle) { if (!base) holdLast(); } else { done = false; last.classList.remove("on"); baseVideo(wantVideo()); }   // play-once (idle: false): seen once, its held frame for good (no restart, no fetch)
+ lifeSync(); } else if (!lazy && done) baseVideo(wantVideo()); layout(); run(true); },
+    /* a station's video goes; play-once (idle: false), once it has shown a frame, it jumps to its held last frame like the
+       room's (coming back it is never replayed); else (an idle scene, or a video that never showed) it plays again on the next show */
+    hide() { visible = false; run(false); if (lazy && shown) { shown = false; if (!idle && base && !base.dataset.idle && base.classList.contains("on")) finish(base); else baseVideo(false); } else if (!lazy && base) { if (base.dataset.idle) { baseVideo(false); lifeSync(); } else finish(base); } },
     /* a lazy station, before its show(): the finger is down on its object in the room (the glow), so its video starts
        downloading now (not played: only the room's video decodes); cool(): the tap was not completed, it goes again */
     warm() { if (lazy && !shown && !warmed) { warmed = true; hdLoad(); baseVideo(wantVideo()); } },

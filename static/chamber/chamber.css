@@ -912,7 +912,12 @@ button.x2-buy:focus-visible { outline: 2px solid var(--gold); outline-offset: 2p
 .lv-life[data-mode="calm"] i { animation: none; }
 .lv-life[data-mode="calm"] .lm { display: none; }
 .lv-life[data-mode="calm"] .lf, .lv-life[data-mode="calm"] .lg { opacity: .22; }
-.lv-life[data-mode="calm"] .lf ~ .lf, .lv-life[data-mode="calm"] .lg ~ .lg { display: none; }   /* one calm glow of each kind at most */
+.lv-life[data-mode="calm"] .lf ~ .lf, .lv-life[data-mode="calm"] .lg ~ .lg, .lv-life[data-mode="calm"] .lh ~ .lh { display: none; }   /* one calm glow of each kind at most */
+/* the candle haze (only where there are candles, living.js): big, faint, slow; LITE: fewer flames and motes (.x); calm: still */
+.lv-life .lh { background: radial-gradient(circle, rgba(255, 190, 120, .5), rgba(255, 160, 90, .16) 45%, rgba(255, 140, 70, 0) 70%); opacity: .1; animation: lvhaze 38s ease-in-out infinite alternate; }
+.lv-life[data-mode="lite"] .x { display: none; }
+.lv-life[data-mode="calm"] .lh { opacity: .07; }
+@keyframes lvhaze { 0% { opacity: .07; transform: translate(-50%, -50%) scale(1); } 50% { opacity: .12; transform: translate(-48.6%, -51%) scale(1.06); } 100% { opacity: .08; transform: translate(-51.2%, -49.4%) scale(1.02); } }
 @keyframes lvflick { 0% { opacity: .32; transform: translate(-50%, -50%) scale(.92); } 40% { opacity: .7; transform: translate(-50%, -52%) scale(1.1); } 100% { opacity: .45; transform: translate(-50%, -50%) scale(.98); } }
 @keyframes lvbreath { from { opacity: .16; transform: translate(-50%, -50%) scale(1); } to { opacity: .38; transform: translate(-50%, -50%) scale(1.07); } }
 @keyframes lvmote { 0% { opacity: 0; transform: translate(-50%, -50%); } 20% { opacity: .75; } 80% { opacity: .5; } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx, 0)), calc(-50% + var(--dy, -4vh))); } }

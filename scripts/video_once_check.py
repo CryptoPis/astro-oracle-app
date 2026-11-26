@@ -1,15 +1,17 @@
-"""Every scene: its intro plays once, forward; then its idle tail loops forever, and the scene stays alive (the room and the
-11 stations; a regression). Only an `-idle` file may have `loop`; an intro never restarts; one decoder plays at a time.
+"""Every scene plays once (the room and the 11 stations, since 2026-11-26): its intro plays forward once, then its sharp last
+frame holds for good. No loop, no idle tail, no restart; re-entering a station shows its held frame at once (no video, no
+fetch, no flash); one decoder plays at a time.
 
     python -m scripts.build_frontend
     python -m scripts.video_once_check            # 360x780, 412x915 and 358x800, FULL and LITE; exit code 1 on a failure
 
-Instrumented in the page: no intro <video> ever has `loop`, a negative playbackRate, a backward seek or a second play after
-its `ended`; no second video playing at once; each scene's intro reaches its end and its idle tail plays on (looping, time
-advancing); the room, after a station, is on its tail again (the intro is never replayed or fetched again); hidden app: the
-tail pauses; LITE: no video at all, the CSS life layer is on. Screenshots (full): dist/motion/room2/alive/.
+Instrumented in the page: no <video> ever has `loop`, a negative playbackRate, a backward seek or a second play after its
+`ended`; no second video playing at once; no `-idle` file is ever fetched. FULL: the room's intro reaches its end and its
+last frame holds (no video left); each station's first visit plays its intro to its end and holds; coffee is left in the
+middle of its intro (it holds from there); tarot, gift and coffee again: the held frame at once, its video never fetched
+again; the room after each station: still held, its intro never fetched again. LITE: no video at all, the stations' life
+layer in its LITE mode. Screenshots (full): dist/motion/room2/alive/.
 """
-import json
 import os
 import sys
 from pathlib import Path
@@ -22,6 +24,8 @@ from scripts.room_flows import back
 
 PHONES = ({"width": 360, "height": 780}, {"width": 412, "height": 915}, {"width": 358, "height": 800})
 STATIONS = ["tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura", "horo", "num", "chart"]
+MID = "coffee"   # its first visit is left in the middle of its intro
+AGAIN = ["tarot", "gift", MID]   # visited again: the held frame
 WATCH = """
 (() => {
   const log = { bad: [], ended: 0, plays: 0 }, last = new WeakMap(), done = new WeakSet();
@@ -30,12 +34,12 @@ WATCH = """
   for (const t of ["play", "timeupdate", "seeking", "ratechange", "ended", "loadstart"]) document.addEventListener(t, (e) => {
     const v = e.target; if (!(v instanceof HTMLVideoElement)) return;
     const src = (v.currentSrc || "").split("/").slice(-1)[0];
-    const idle = (v.currentSrc || "").includes("-idle");
-    if (!idle && (v.loop || v.hasAttribute("loop"))) bad("loop on " + src);
+    if (v.loop || v.hasAttribute("loop")) bad("loop on " + src);
+    if ((v.currentSrc || "").includes("-idle")) bad("an idle tail: " + src);
     if (v.playbackRate < 0) bad("negative rate on " + src);
-    if (t === "play") { log.plays++; if (!idle && done.has(v)) bad("restarted after its end: " + src); }
+    if (t === "play") { log.plays++; if (done.has(v)) bad("restarted after its end: " + src); }
     if (t === "ended") { log.ended++; done.add(v); }
-    if (!idle && (t === "timeupdate" || t === "seeking")) {
+    if (t === "timeupdate" || t === "seeking") {
       const p = last.get(v); if (p != null && v.currentTime < p - .05) bad(`backward ${t} ${p.toFixed(2)} -> ${v.currentTime.toFixed(2)} on ${src}`);
       last.set(v, v.currentTime);
     }
@@ -51,21 +55,31 @@ def lv_expr(sid):
 
 
 SHOTS = Path(__file__).resolve().parent.parent / "dist" / "motion" / "room2" / "alive"
-TAIL = "(() => { const v = document.querySelector('%s video[data-idle]'); return !!v && v.loop && !v.paused && !v.ended; })()"
+HELD = "(() => { const lv = %s; return !!lv && lv.ended && !lv.video && !lv.el.querySelector('video') && !!lv.el.querySelector('.lv-last.on'); })()"
+
+
+def is_video(u, sid):
+    p = u.split("?")[0]
+    return p.endswith((".mp4", ".webm")) and f"/room2/{sid}/" in p
 
 
 def shoot(page, vp, sid, lv):
-    """intro mid, tail start, tail end of one scene (FULL)"""
+    """intro mid and the held frame of one scene (FULL)"""
     SHOTS.mkdir(parents=True, exist_ok=True)
     tag = f"{vp['width']}x{vp['height']}-{sid}"
-    for k, cond in (("1-intro-mid", f"(({lv}.video && !{lv}.video.dataset.idle && {lv}.video.currentTime > 1.0))"),
-                    ("2-tail-start", f"(({lv}.video && {lv}.video.dataset.idle && {lv}.video.currentTime < .4 && {lv}.video.currentTime > .05))"),
-                    ("3-tail-end", f"(({lv}.video && {lv}.video.dataset.idle && {lv}.video.currentTime > 2.1))")):
+    for k, cond in (("1-intro-mid", f"(({lv}.video && {lv}.video.currentTime > 1.0))"), ("2-held", HELD % lv)):
         try:
-            page.wait_for_function(cond, timeout=9000, polling="raf")
+            page.wait_for_function(cond, timeout=14000, polling="raf")
         except Exception:   # noqa: BLE001
             pass
         page.screenshot(path=str(SHOTS / f"{tag}-{k}.png"))
+
+
+def to_room(page):
+    for _ in range(3):
+        if page.evaluate("window.__chamber.state.room && !window.__chamber.state.scene"):
+            return
+        back(page); page.wait_for_timeout(1200)
 
 
 def run(browser, base, vp, tier):
@@ -82,35 +96,39 @@ def run(browser, base, vp, tier):
     room = "window.__chamber.roomView.living"
     if full:   # the intro plays once and holds
         shoot(page, vp, "room", room)
-        page.wait_for_function(f"{room}.ended", timeout=20000)
-        page.wait_for_timeout(1200)
-        if not page.evaluate(TAIL % ".r2"):
-            fails.append(f"{tag}: the room's intro ended but its idle tail is not looping")
-        t1 = page.evaluate(f"{room}.video.currentTime"); page.wait_for_timeout(700)
-        if page.evaluate(f"{room}.video.currentTime") == t1:
-            fails.append(f"{tag}: the room's tail does not advance")
-        page.evaluate("""() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); }""")
-        page.wait_for_timeout(300)
-        if not page.evaluate("document.querySelector('.r2 video').paused"):
-            fails.append(f"{tag}: the tail keeps playing while the app is hidden")
-        page.evaluate("""() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }""")
-        page.wait_for_timeout(500)
-        if not page.evaluate(TAIL % ".r2"):
-            fails.append(f"{tag}: the tail does not resume when the app is visible again")
-    else:
-        if page.evaluate("!!document.querySelector('.r2 video')"):
-            fails.append(f"{tag}: LITE: the room has a video")
-    shot = set()
-    for sid in STATIONS + ["tarot", "gift"]:   # the last two again: re-entering plays the intro once more, never a loop
+        try:
+            page.wait_for_function(HELD % room, timeout=20000)
+        except Exception:   # noqa: BLE001
+            fails.append(f"{tag}: the room's intro never ended on its held frame")
+    elif page.evaluate("!!document.querySelector('.r2 video')"):
+        fails.append(f"{tag}: LITE: the room has a video")
+    seen, shot = set(), set()
+    for sid in [MID] + STATIONS + AGAIN:
+        again = sid in seen
         if sid not in ("tarot", "sphere"):   # made on demand (only the likely stations are made while the room idles)
             page.evaluate(f"window.__chamber.stationScene('{sid}')")
         try:
             page.wait_for_function(f"window.__chamber.state.room && !window.__chamber.state.scene && {lv_expr(sid)} && {lv_expr(sid)}.json", timeout=30000)
         except Exception:   # noqa: BLE001
             page.wait_for_timeout(1500)
+        n0 = len(reqs)
         page.evaluate(f"window.__chamber.roomView.tap('{sid}')")
-        page.wait_for_timeout(1800)
-        if full:
+        if full and again:   # the held frame at once: never a poster first, never a video
+            page.wait_for_timeout(350)
+            if not page.evaluate(HELD % lv_expr(sid)):
+                fails.append(f"{tag}: {sid} again: not on its held frame at once")
+            page.wait_for_timeout(3200)   # the walk in is over (a back during it is another matter: not this check's)
+            if not page.evaluate(HELD % lv_expr(sid)):
+                fails.append(f"{tag}: {sid} again: its held frame did not stay")
+            if [u for u in reqs[n0:] if is_video(u, sid)]:
+                fails.append(f"{tag}: {sid} again: its video was fetched again")
+        elif full and sid == MID and not again:   # left in the middle of its intro: it holds from there
+            try:
+                page.wait_for_function(f"{lv_expr(sid)}.video && {lv_expr(sid)}.video.currentTime > 1.6", timeout=14000)   # in the middle, the walk in over
+            except Exception:   # noqa: BLE001
+                fails.append(f"{tag}: {sid}: its video never started")
+        elif full:
+            page.wait_for_timeout(1800)
             if sid in ("tarot", "sphere") and sid not in shot:
                 shot.add(sid); shoot(page, vp, sid, lv_expr(sid))
             try:
@@ -118,31 +136,35 @@ def run(browser, base, vp, tier):
             except Exception:   # noqa: BLE001
                 fails.append(f"{tag}: {sid}: its video never reached its end")
             page.wait_for_timeout(1500)
-            if not page.evaluate(f"(({lv_expr(sid)}.video || {{}}).dataset || {{}}).idle === '1' && !{lv_expr(sid)}.video.paused"):
-                fails.append(f"{tag}: {sid}: after its intro the idle tail is not playing")
-        for _ in range(3):
-            if page.evaluate("window.__chamber.state.room && !window.__chamber.state.scene"):
-                break
-            back(page); page.wait_for_timeout(1200)
-        n0 = len(reqs)
-        t = page.evaluate("""async () => { const t0 = performance.now(); const room = window.__chamber.roomView;
-            for (let i = 0; i < 200 && !(room.visible && !document.querySelector('.r2 video')); i++) await new Promise((r) => requestAnimationFrame(r));
-            return performance.now() - t0; }""")
-        page.wait_for_timeout(1300)   # the walk out
+            if not page.evaluate(HELD % lv_expr(sid)):
+                fails.append(f"{tag}: {sid}: after its intro the last frame is not held (or a video is still there)")
+        else:   # LITE: the still and the life layer (less), no video
+            page.wait_for_timeout(1800)
+            if page.evaluate(f"!!{lv_expr(sid)}.el.querySelector('video')"):
+                fails.append(f"{tag}: {sid}: LITE has a video")
+            if page.evaluate(f"(({lv_expr(sid)}.json || {{}}).life || {{}}).flames") and not page.evaluate(f"!!{lv_expr(sid)}.el.querySelector('.lv-life.on[data-mode=\"lite\"]')"):
+                fails.append(f"{tag}: {sid}: LITE: the life layer is not on in its lite mode")
+        seen.add(sid)
+        to_room(page)
+        n1 = len(reqs)
+        page.wait_for_timeout(1900)   # the walk out
         if full:
-            page.wait_for_timeout(600)
-            if not page.evaluate(TAIL % ".r2"):
-                fails.append(f"{tag}: after {sid} the room is not on its idle tail again")
-            if page.evaluate("[...document.querySelectorAll('.r2 video')].filter((v) => !v.dataset.idle).length"):
-                fails.append(f"{tag}: after {sid} the room has its intro video again")
-            again = [u for u in reqs[n0:] if ("room3." in u) and "-idle" not in u and u.split("?")[0].endswith((".mp4", ".webm"))]
-            if again:
-                fails.append(f"{tag}: after {sid} the room fetched its intro again: {again[:2]}")
+            if not page.evaluate(HELD % room):
+                fails.append(f"{tag}: after {sid} the room is not on its held frame")
+            if [u for u in reqs[n1:] if is_video(u, "room3")]:
+                fails.append(f"{tag}: after {sid} the room fetched its intro again")
+            if sid == MID and not again and not page.evaluate(f"{lv_expr(sid)}.ended"):
+                fails.append(f"{tag}: {sid}: left in its intro, it is not held")
     log = page.evaluate("window.__vlog")
     if log["bad"]:
         fails.append(f"{tag}: video rules broken: {sorted(set(log['bad']))[:5]}")
-    if full and (log["ended"] < len(STATIONS)):
+    idle = [u for u in reqs if "-idle." in u]
+    if idle:
+        fails.append(f"{tag}: idle tails fetched: {idle[:2]}")
+    if full and log["ended"] < len(STATIONS):   # the room + every station but the one left in its intro
         fails.append(f"{tag}: only {log['ended']} videos ended")
+    if not full and log["plays"]:
+        fails.append(f"{tag}: LITE played {log['plays']} videos")
     if errors:
         fails.append(f"{tag}: console errors: {errors[:3]}")
     print(f"{tag}: plays {log['plays']} ended {log['ended']} bad {len(log['bad'])}", flush=True)
@@ -162,7 +184,7 @@ def main():
                 fails += run(browser, base, vp, tier)
         browser.close()
     httpd.shutdown()
-    print("\n".join(fails) or "every video plays once forward and holds its last frame")
+    print("\n".join(fails) or "every scene plays once forward and holds its sharp last frame; re-entry holds, never replays")
     sys.exit(1 if fails else 0)
 
 

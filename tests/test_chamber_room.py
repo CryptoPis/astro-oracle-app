@@ -30,7 +30,7 @@ def inside(p, h):
 
 
 def test_both_scenes_are_video_loops_over_their_posters():
-    for name, size, cap in (("room3", [720, 1280], 3 * 1024 * 1024), ("tarot", [720, 1324], 2.5 * 1024 * 1024), ("sphere", [720, 1280], 2.5 * 1024 * 1024)):
+    for name, size, cap in (("room3", [720, 1280], 3 * 1024 * 1024), ("tarot", [720, 1280], 2.5 * 1024 * 1024), ("sphere", [720, 1280], 2.5 * 1024 * 1024)):
         j = scene(name)
         assert j["size"] == size and j["layers"] == [] and "hit" not in j, name
         v = j["video"]
@@ -46,9 +46,9 @@ def test_both_scenes_are_video_loops_over_their_posters():
         # the old cut-out layers (the still paintings) are gone: they no longer match the videos
         assert sorted(f.name for f in (R2 / name).iterdir()) == sorted(["last.webp", "plate-lq.webp", "plate.webp", "hd.webp", f"{name}.mp4", f"{name}.webm", f"{name}-idle.mp4", f"{name}-idle.webm"]
                                                                      + (["floor.webp"] if name == "room3" else []))
-        # the sharp plate (Sprint 1): the room's a cinemagraph still layer over the video (RGBA), the stations' an x4v3 plate under it
+        # the sharp plate (Sprint 1): the room's and the tarot's (Veo, 2026-11-26) a cinemagraph still layer over the video (RGBA), the sphere's an x4v3 plate under it
         hd = j["hd"]
-        assert hd["file"] == "hd.webp" and hd["over"] == (name == "room3") and (R2 / name / "hd.webp").stat().st_size <= 200_000
+        assert hd["file"] == "hd.webp" and hd["over"] == (name in ("room3", "tarot")) and (R2 / name / "hd.webp").stat().st_size <= 200_000
         with Image.open(R2 / name / "hd.webp") as im:
             assert list(im.size) == [hd["w"], hd["h"]] and im.size[0] >= 720 and abs(im.size[1] / im.size[0] - size[1] / size[0]) < .002
             assert im.mode == ("RGBA" if hd["over"] else "RGB")
@@ -65,7 +65,7 @@ def test_the_tarot_table_is_set_over_the_video():
     assert .8 < t["front"] < .95 and 70 <= t["tilt"] <= 85 and t["persp"] >= 2 and 0 < t["oy"] < .5
     assert 0 < d["u"] < 1 and 0 < d["v"] < 1
     tar = (CH / "tarot2.js").read_text(encoding="utf-8")
-    assert 'L.createLiving({ B, V, name: "tarot", life, host: t2, conn, camera: false, lazy: true });' in tar   # no veils, no drift
+    assert 'L.createLiving({ B, V, name: "tarot", life, host: t2, conn, camera: false, lazy: true, idle: false });' in tar   # no veils, no drift
     assert "if (J.table) PLANE = { ...PLANE, ...J.table }; if (J.deck) DECK = { ...DECK, ...J.deck };" in tar
     assert "t2-warm" not in tar and "t2-veil" not in tar and "lv.imgs.get(" not in tar   # the cut-out layers' life is gone
     assert "lift(" not in tar and "flip(c)" not in tar   # no manual turning any more: the cards turn over in the air
@@ -128,10 +128,10 @@ def test_the_slice_downloads_under_5_mb_and_the_originals_stay_outside():
     images = sum(f.stat().st_size for f in R2.rglob("*") if f.suffix in (".webp", ".png", ".json") and f.name not in ("last.webp", "hd.webp"))   # a last frame and a sharp plate come with the video, not while the room idles
     assert sum(f.stat().st_size for f in R2.rglob("last.webp")) < 1_800_000
     hds = [f.stat().st_size for f in R2.rglob("hd.webp")]
-    assert len(hds) == 12 and max(hds) <= 200_000 and sum(hds) < 2_300_000   # one sharp plate per scene (Sprint 1), each under the picture budget
+    assert len(hds) == 10 and max(hds) <= 200_000 and sum(hds) < 2_300_000   # one sharp plate per scene (Sprint 1) but advisor and moon (Veo camera push: nothing still), each under the picture budget
     room = max((R2 / LIVE / f"{LIVE}.{ext}").stat().st_size for ext in ("webm", "mp4")) + (R2 / LIVE / "hd.webp").stat().st_size   # the room's own comes on the first visit
     audio = sum(f.stat().st_size for f in (CH / "audio").glob("*.m4a"))
-    assert images < 1_500_000 and audio < 3 * 1024 * 1024   # all eleven stations' posters come while the room idles (lazy videos)
+    assert images < 1_700_000 and audio < 3 * 1024 * 1024   # all eleven stations' posters come while the room idles (lazy videos); 1.5 -> 1.7 MB for the Veo posters (2026-11-26, q82: richer detail)
     assert images + room + audio < 6 * 1024 * 1024   # the first visit: the room (room3: a 12 s ping-pong, under 2 MB) and the posters (a station's loop comes when it opens)
     assert not (R2 / "video").exists() and not (R2 / "room").exists()   # the veils and the first room are gone
     originals = ("room2-full.png", "room2-empty.png", "tarot2-full.png", "tarot2-empty.png", "room3-loop.mp4", "tarot2-loop.mp4", "sphere-loop.mp4")
@@ -144,7 +144,8 @@ def test_the_room_video_falls_back_to_its_poster():
     assert 'if (!(painted && life === "full" && conn !== "save" && !B.reduced)) return false;' in living and "hasIdle() && visible" in living   # LITE, Data Saver, reduced motion: the poster; no video before the poster is painted
     assert "v.requestVideoFrameCallback(on1)" in living and 'v.classList.add("on")' in living   # shown once its first frame is presented
     assert "else { base.pause();" in living   # paused when hidden
-    assert "if (lazy && shown) { shown = false; baseVideo(false); }" in living   # a station lets its video go when it hides
+    assert "if (lazy && shown) { shown = false; if (!idle && base && !base.dataset.idle && base.classList.contains(\"on\")) finish(base); else baseVideo(false); }" in living   # a station lets its video go when it hides (play-once: held from where it was)
+    assert "if (done && !idle) { if (!base) holdLast(); }" in living   # play-once: coming back, the held frame (no restart)
     assert 'v.querySelectorAll("source").forEach((x) => x.remove()); v.removeAttribute("src"); v.load();' in living   # the decoder goes now
     css = (CH / "chamber.css").read_text(encoding="utf-8")
     assert ".lv-base { position: absolute;" in css and "opacity: 0;" in css and ".lv-base.on { opacity: 1; }" in css
@@ -391,7 +392,7 @@ def test_the_sphere_ritual_states_limit_and_sound():
     s = (CH / "sphere2.js").read_text(encoding="utf-8")
     css = (CH / "chamber.css").read_text(encoding="utf-8")
     snd = (CH / "sound.js").read_text(encoding="utf-8")
-    assert 'L.createLiving({ B, V, name: "sphere", life, host: s2, conn, camera: false, lazy: true });' in s
+    assert 'L.createLiving({ B, V, name: "sphere", life, host: s2, conn, camera: false, lazy: true, idle: false });' in s
     assert 'const STEPS = ["ask", "hold", "answer"], DONE = { ask: 0, hold: 1, reveal: 2, limit: 2, answer: 3 };' in s   # three moons
     for st in ("ask", "hold", "reveal", "answer", "limit"):
         assert f'setState("{st}")' in s, st

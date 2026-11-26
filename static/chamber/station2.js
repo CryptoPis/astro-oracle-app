@@ -138,7 +138,7 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
   const el = B.el, play = (n, o) => sound && sound.play(n, o);
   const host = el("div", `x2 x2-${name}`); host.id = "ch" + name[0].toUpperCase() + name.slice(1) + "2"; host.hidden = true;
   host.setAttribute("role", "dialog"); host.setAttribute("aria-modal", "true"); root.append(host);
-  const lv = L.createLiving({ B, V, name, life, host, conn, camera: false, lazy: true });
+  const lv = L.createLiving({ B, V, name, life, host, conn, camera: false, lazy: true, idle: false });   // play-once: its intro, then the held frame for good (as the room)
   const touch = el("div", "t2-touch"), layer = el("div", "x2-layer"), say = el("p", "t2-say"), back = el("button", "t2-back");
   back.type = "button"; back.innerHTML = ICON.back; say.setAttribute("aria-live", "polite");
   host.append(touch, layer, say, back);
