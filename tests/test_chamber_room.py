@@ -290,10 +290,10 @@ def test_room_walks_straight_into_medea():
     main = (CH / "main.js").read_text(encoding="utf-8")
     liv = (CH / "living.js").read_text(encoding="utf-8")
     t = (CH / "tarot2.js").read_text(encoding="utf-8")
-    assert "if (SCENES.has(h.station)) return into(h);" in room and "lv.dolly(x, y, 1, 1050, 0)" in room and "const ok = await onPick(h.station)" in room
+    assert "if (SCENES.has(h.station)) return into(h, g);" in room and "lv.dolly(x, y, 1, 1050, 0)" in room and "const ok = await onPick(h.station)" in room
     assert "function dolly(x, y, dir, ms = 1050, veil = 1)" in liv and "dol.v * Math.max(0, (dol.p - .55) / .45)" in liv
     assert 'if (id === "tarot") return openTarot();' in main and "setTimeout(() => tarotScene()" in main
-    assert main.index("if (state.tarot) await t.show();") < main.index('if (state.room) { state.room = false; root.classList.remove("room-on"); rview.hide(); }')
+    assert main.index("if (state.tarot && n === opens) await t.show();") < main.index('if (state.room) { state.room = false; root.classList.remove("room-on"); rview.hide(); }')
     assert "showRoom({ instant: true })" in main and 'rv.style.transition = "none"' in room
     assert 'setTimeout(r, B.reduced ? 0 : 440)' in t   # show() resolves once she has faded in
 
@@ -379,10 +379,10 @@ def test_the_crystal_ball_is_set_over_its_video():
 def test_the_room_walks_into_the_ball():
     room = (CH / "room2.js").read_text(encoding="utf-8")
     main = (CH / "main.js").read_text(encoding="utf-8")
-    assert 'const SCENES = new Set(["tarot", "sphere",' in room and "if (SCENES.has(h.station)) return into(h);" in room
+    assert 'const SCENES = new Set(["tarot", "sphere",' in room and "if (SCENES.has(h.station)) return into(h, g);" in room
     assert 'h.station === "sphere" && lv.json.ball ? lv.json.ball' in room   # the walk aims at the glass itself
     assert 'if (id === "sphere") return openSphere();' in main and main.count('return openSphere();') == 2   # from the room and from the list
-    assert main.index("if (state.sphere) await s.show();") < main.index('if (state.room) { state.room = false; root.classList.remove("room-on"); rview.hide(); }   // only now')
+    assert main.index("if (state.sphere && n === opens) await s.show();") < main.index('if (state.room) { state.room = false; root.classList.remove("room-on"); rview.hide(); }   // only now')
     assert "setTimeout(() => sphereScene().catch(() => { sphereP = null; }), 3400)" in main   # made while the room idles
     assert "if (state.sphere) { closeSphere(); return true; }" in main and "state.tarot || state.sphere || !!state.scene || state.panel" in main
     assert "if (state.tarot) closeTarot(false); if (state.sphere) closeSphere(false);" in main

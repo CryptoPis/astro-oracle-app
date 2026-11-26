@@ -158,14 +158,30 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     if (h.id === "raven") { B.haptic.tap(); ravenCaw(); return; }
     pick(h);
   }
+  /* an opening in flight (`going`); `gen` moves on when Back cancels it, so each step after an await checks it is still
+     the current one and never hides the room behind a station that was closed meanwhile */
+  let going = null, gen = 0;
   async function pick(h) {
+    const g = ++gen; going = h;
     busy = true; last = h; onPrep(h.station); B.haptic.tap(); rim(h, true); if (sound) sound.play("whoosh"); if (tour) { tour.opened(h.station); tour.stop(); }
     await new Promise((r) => setTimeout(r, B.reduced ? 0 : 220));
-    if (SCENES.has(h.station)) return into(h);
+    if (g !== gen) return;
+    if (SCENES.has(h.station)) return into(h, g);
     await lv.dolly(h.x + h.w / 2, h.y + h.h / 2, 1);
+    if (g !== gen) return;
     rim(h, false); onPick(h.station);
     rv.classList.add("out");
-    setTimeout(() => { rv.classList.remove("on", "out"); rv.hidden = true; lv.hide(); creatures(false); busy = false; }, B.reduced ? 0 : 380);
+    setTimeout(() => { if (g !== gen) return; going = null; rv.classList.remove("on", "out"); rv.hidden = true; lv.hide(); creatures(false); busy = false; }, B.reduced ? 0 : 380);
+  }
+  /* Back during the opening: it is cancelled, the walk turns round from where it is (the room never went) */
+  function abort() {
+    const h = going; if (!h) return null; going = null; gen++; last = null;
+    rim(h, false); rv.classList.remove("out"); if (sound && sound.setScene) sound.setScene("room");
+    return h;
+  }
+  function walkOut(h) {
+    const p = aim(h); busy = true;
+    lv.dolly(p.x, p.y, -1, 1050, SCENES.has(h.station) ? 0 : 1).then(() => { if (!going) busy = false; });
   }
 
   /* the tarot table and the crystal ball: the walk never goes dark; over its second half Medea's scene (made while the
@@ -173,13 +189,17 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
      goes only once she is there (onPick's promise); if she cannot come, the camera walks back out */
   const aim = (h) => (h.station === "sphere" && lv.json.ball ? lv.json.ball : h.station === "moon" && lv.json.moon ? lv.json.moon   // the ball: into the glass itself; the window: into the moon
     : { x: h.x + h.w / 2, y: h.y + h.h / 2 });
-  async function into(h) {
+  async function into(h, g) {
     const { x, y } = aim(h), walk = lv.dolly(x, y, 1, 1050, 0);
     await new Promise((r) => setTimeout(r, B.reduced ? 0 : 520));
-    const ok = await onPick(h.station); await walk; rim(h, false);
-    if (ok === false) { last = null; if (sound && sound.setScene) sound.setScene("room"); await lv.dolly(x, y, -1, 1050, 0); busy = false; return; }
+    if (g !== gen) return;   // Back in the walk: before her scene was asked for
+    const ok = await onPick(h.station); await walk;
+    if (g !== gen) return;   // Back while her scene came: closed again, the room is back (show())
+    rim(h, false);
+    if (ok === false) { going = null; last = null; if (sound && sound.setScene) sound.setScene("room"); await lv.dolly(x, y, -1, 1050, 0); busy = false; return; }
     await new Promise((r) => setTimeout(r, B.reduced ? 0 : 720));   // her scene is fully opaque before the room goes (a slow frame must never show a gap between the two)
-    rv.classList.remove("on", "out"); rv.hidden = true; lv.hide(); creatures(false); busy = false;
+    if (g !== gen) return;
+    going = null; rv.classList.remove("on", "out"); rv.hidden = true; lv.hide(); creatures(false); busy = false;
   }
 
   /* the hidden buttons (screen readers, keyboards, the scripts) */
@@ -209,12 +229,18 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
   return {
     el: rv, ready: lv.ready, setTexts, layout: () => lv.layout(), living: lv,
     get visible() { return !rv.hidden; },
-    /* instant: at once, no fade in (under a scene that fades out over it: nothing behind the room is ever seen) */
+    get opening() { return !!going; },   // a tap's walk in, her scene not yet over the room (main.js: Back cancels it)
+    get busy() { return busy; },   // a walk in or out: taps wait
+    /* instant: at once, no fade in (under a scene that fades out over it: nothing behind the room is ever seen).
+       During an opening (Back): the opening is cancelled and the camera walks back out from where it is */
     show({ instant } = {}) {
-      if (!rv.hidden) return; rv.hidden = false; lv.show(); placeUi(); syncMute(); creatures(true); if (tour) lv.ready.then(() => { if (!rv.hidden) tour.start(); });
+      const was = abort();
+      if (!rv.hidden) { if (was) walkOut(was); return; }
+      rv.hidden = false; lv.show(); placeUi(); syncMute(); creatures(true); if (tour) lv.ready.then(() => { if (!rv.hidden) tour.start(); });
       if (instant) { rv.style.transition = "none"; rv.classList.add("on"); void rv.offsetWidth; rv.style.transition = ""; }
       else requestAnimationFrame(() => rv.classList.add("on"));
-      if (last) { const h = last, p = aim(h); last = null; busy = true; lv.dolly(p.x, p.y, -1, 1050, SCENES.has(h.station) ? 0 : 1).then(() => { busy = false; }); }
+      const h = was || last;
+      if (h) { last = null; walkOut(h); }
       else lv.ready.then(firstPulse);
     },
     hide() { rv.classList.remove("on", "out"); rv.hidden = true; lv.hide(); creatures(false); if (tour) tour.stop(); },

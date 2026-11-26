@@ -363,15 +363,15 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
   }
 
   /* ── the dolly ── */
-  let dol = { p: 0, x: .5, y: .5, v: 1 }, walk = [];
+  let dol = { p: 0, x: .5, y: .5, v: 1 }, walk = [], dolN = 0;
   function dolly(x, y, dir, ms = 1050, veil = 1) {   // veil: how dark the end of the walk goes (0: none, the next scene crossfades over it)
     dol.x = x; dol.y = y; dol.v = veil;
     if (B.reduced || life === "static") ms = Math.min(ms, 260);
-    const from = dol.p, to = dir > 0 ? 1 : 0, t1 = performance.now();
+    const from = dol.p, to = dir > 0 ? 1 : 0, t1 = performance.now(), n = ++dolN;   // a newer walk (Back mid-walk: it turns round, from here) ends this one
     const at = (k) => from + (to - from) * (dir > 0 ? k * k * k * (k * (6 * k - 15) + 10) : ease(k));
     compositorWalk(at, ms);
     return new Promise((res) => {
-      const step = () => { const k = Math.min(1, (performance.now() - t1) / ms); dol.p = at(k);
+      const step = () => { if (n !== dolN) { res(); return; } const k = Math.min(1, (performance.now() - t1) / ms); dol.p = at(k);
         if (!running) frame(performance.now()); if (k < 1) requestAnimationFrame(step); else { frame(performance.now()); walk.forEach((a) => a.cancel()); walk = []; res(); } };
       requestAnimationFrame(step);
     });

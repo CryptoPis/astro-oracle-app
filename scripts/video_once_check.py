@@ -117,7 +117,7 @@ def run(browser, base, vp, tier):
             page.wait_for_timeout(350)
             if not page.evaluate(HELD % lv_expr(sid)):
                 fails.append(f"{tag}: {sid} again: not on its held frame at once")
-            page.wait_for_timeout(3200)   # the walk in is over (a back during it is another matter: not this check's)
+            page.wait_for_timeout(3200)   # the walk in is over (a back during it: scripts/back_race_check.py)
             if not page.evaluate(HELD % lv_expr(sid)):
                 fails.append(f"{tag}: {sid} again: its held frame did not stay")
             if [u for u in reqs[n0:] if is_video(u, sid)]:

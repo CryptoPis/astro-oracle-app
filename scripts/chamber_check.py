@@ -100,10 +100,11 @@ def check(browser, base, tier):
     got = page.evaluate("window.__chamber.tier()")
     if got != tier:
         fails.append(f"tier {got}, asked {tier}")
-    vid = page.evaluate("(() => { const v = document.querySelector('#chRoom video.lv-base'); return v ? { playing: !v.paused, ready: v.readyState } : null; })()")
-    if tier == "full" and not (vid and vid["playing"]):
+    # play-once: the room's intro (5.4 s, part of it under the splash) ends ~3.3 s after the splash, then its last frame holds
+    vid = page.evaluate("(() => { const v = document.querySelector('#chRoom video.lv-base'), lv = window.__chamber.roomView.living; return v ? { playing: !v.paused, ready: v.readyState } : { held: !!(lv && lv.ended && lv.el.querySelector('.lv-last.on')) }; })()")
+    if tier == "full" and not (vid and (vid.get("playing") or vid.get("held"))):
         fails.append(f"the room's video does not play: {vid}")
-    if tier == "lite" and vid:
+    if tier == "lite" and "ready" in vid:   # a <video> there
         fails.append("LITE loads the room's video")
 
     def snap():

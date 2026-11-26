@@ -411,15 +411,16 @@ export function createTarot2({ root, B, T, V, L, St, life, conn, sound, onClose 
   }
   setTexts();
 
-  let giveBack = null;
+  let giveBack = null, seq = 0, hiding = false;   // a hide() during show()'s awaits ends it; a show() during hide()'s fade takes it back
   return {
     el: t2, ready: lv.ready, setTexts, living: lv,
     get state() { return state; }, get open() { return !t2.hidden && !pre.on; }, prime: () => pre.prime(), get hint() { return hintOn && hintOn.k; }, get cur() { return cur; },
     async show() {
-      if (!t2.hidden && !pre.take()) return; t2.hidden = false; lv.show(); await lv.ready; place();
+      if (!t2.hidden && !pre.take() && !hiding) return; const n = ++seq; hiding = false; t2.hidden = false; lv.show(); await lv.ready; if (n !== seq) return; place();
       if (sound && sound.setScene) sound.setScene("tarot");
       if (state === "off") { reset(); speak("t2_hello"); setTimeout(() => { if (state === "choose") speak("t2_choose"); }, 2800); }
-      await new Promise((r) => requestAnimationFrame(() => { t2.classList.add("on"); setTimeout(r, B.reduced ? 0 : 440); }));   // in, over the room
+      await new Promise((r) => requestAnimationFrame(() => { if (n === seq) t2.classList.add("on"); setTimeout(r, B.reduced ? 0 : 440); }));   // in, over the room
+      if (n !== seq) return;   // hidden meanwhile (Back while it came)
       lv.go();   // her video only now, once it can play on
       { const prev = document.activeElement; t2.tabIndex = -1; try { t2.focus({ preventScroll: true }); } catch {}   // focus goes in, and back out on hide
         giveBack = () => { if (prev && prev !== document.body && prev.isConnected) { try { prev.focus({ preventScroll: true }); } catch {} } giveBack = null; }; }
@@ -428,9 +429,9 @@ export function createTarot2({ root, B, T, V, L, St, life, conn, sound, onClose 
     /* Back: the scroll first; false = nothing left to close here */
     back() { return purse.close() || closeScroll(); },
     async hide() {
-      if (t2.hidden) return; pre.take(); t2.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
+      if (t2.hidden) return; const n = ++seq; hiding = true; pre.take(); t2.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
       if (holdAt) holdEnd(false); scroll.classList.remove("on"); purse.close(); hideTip(); hideHint();
-      await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); t2.hidden = true; lv.hide();
+      await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); if (n !== seq) return; hiding = false; t2.hidden = true; lv.hide();
       if (giveBack) giveBack();
       if (["wait", "reveal", "shown", "rest"].includes(state)) reset();   // a fresh table next time
     },

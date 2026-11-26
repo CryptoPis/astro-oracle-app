@@ -325,27 +325,29 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
     lv.ready.then((ok) => { if (ok) place(); });
     setTexts();
     const pre = primer(host, lv, place);
+    let seq = 0, hiding = false;   // a hide() during show()'s awaits ends it; a show() during hide()'s fade takes the scene back
     const api = {
       el: host, ready: lv.ready, setTexts, living: lv,
       get state() { return state; }, get open() { return !host.hidden && !pre.on; }, get hint() { return hintOn && hintOn.k; },
       get scrollOpen() { return scroll.classList.contains("on"); },
       prime: pre.prime,
       async show() {
-        if (!host.hidden && !pre.take()) return; host.hidden = false; lv.show(); await lv.ready; place();
+        if (!host.hidden && !pre.take() && !hiding) return; const n = ++seq; hiding = false; host.hidden = false; lv.show(); await lv.ready; if (n !== seq) return; place();
         if (sound && sound.setScene) sound.setScene(name);
         if (B.Wallet) B.Wallet.refresh();   // today's free uses and prices, fresh for the badge
-        await onShow();
-        await new Promise((r) => requestAnimationFrame(() => { host.classList.add("on"); setTimeout(r, B.reduced ? 0 : 440); }));   // in, over the room
+        await onShow(); if (n !== seq) return;
+        await new Promise((r) => requestAnimationFrame(() => { if (n === seq) host.classList.add("on"); setTimeout(r, B.reduced ? 0 : 440); }));   // in, over the room
+        if (n !== seq) return;
         lv.go();   // her video only now, once it can play on: nothing decodes during the walk or the fade
         takeFocus(host);
         hintLater();
       },
       back: goBack,
       async hide() {
-        if (host.hidden) return; pre.take(); host.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
+        if (host.hidden) return; const n = ++seq; hiding = true; pre.take(); host.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
         hideTip(); hideHint(); hush(); calmError(); scroll.classList.remove("on"); need.close();
         if (onHide) onHide();
-        await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); host.hidden = true; lv.hide();
+        await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); if (n !== seq) return; hiding = false; host.hidden = true; lv.hide();
         if (giveBack) giveBack();
       },
       setLife(level) { lv.setLife(level); },

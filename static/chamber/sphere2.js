@@ -280,19 +280,20 @@ export function createSphere2({ root, B, T, V, L, St, life, conn, sound, onClose
   }
   setTexts();
 
-  let giveBack = null;
+  let giveBack = null, seq = 0, hiding = false;   // a hide() during show()'s awaits ends it; a show() during hide()'s fade takes it back
   return {
     el: s2, ready: lv.ready, setTexts, living: lv,
     get state() { return state; }, get open() { return !s2.hidden && !pre.on; }, prime: () => pre.prime(), get hint() { return hintOn && hintOn.k; },
     get ball() { const r = orb.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2.24 }; },   // scripts
     async show() {
-      if (!s2.hidden && !pre.take()) return; s2.hidden = false; lv.show(); await lv.ready; place();
+      if (!s2.hidden && !pre.take() && !hiding) return; const n = ++seq; hiding = false; s2.hidden = false; lv.show(); await lv.ready; if (n !== seq) return; place();
       if (sound && sound.setScene) sound.setScene("sphere");
       const tired = B.store.get("astro.s2Limit") === B.todayKey();
       if (tired) { if (state !== "limit") limit(); }
       else if (state === "off" || state === "limit") { s2.classList.remove("dim"); speak("s2_hello"); setState("hello");
         setTimeout(() => { if (state === "hello" && !s2.hidden) invite("s2_ask"); }, 2400); }
-      await new Promise((r) => requestAnimationFrame(() => { s2.classList.add("on"); setTimeout(r, B.reduced ? 0 : 440); }));   // in, over the room
+      await new Promise((r) => requestAnimationFrame(() => { if (n === seq) s2.classList.add("on"); setTimeout(r, B.reduced ? 0 : 440); }));   // in, over the room
+      if (n !== seq) return;   // hidden meanwhile (Back while it came)
       lv.go();   // its video only now, once it can play on
       { const prev = document.activeElement; s2.tabIndex = -1; try { s2.focus({ preventScroll: true }); } catch {}   // focus goes in, and back out on hide
         giveBack = () => { if (prev && prev !== document.body && prev.isConnected) { try { prev.focus({ preventScroll: true }); } catch {} } giveBack = null; }; }
@@ -300,9 +301,9 @@ export function createSphere2({ root, B, T, V, L, St, life, conn, sound, onClose
     },
     back() { return purse.close(); },
     async hide() {
-      if (s2.hidden) return; pre.take(); s2.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
+      if (s2.hidden) return; const n = ++seq; hiding = true; pre.take(); s2.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
       hideTip(); hideHint(); calm(); purse.close();
-      await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); s2.hidden = true; lv.hide();
+      await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); if (n !== seq) return; hiding = false; s2.hidden = true; lv.hide();
       if (giveBack) giveBack();
     },
     setLife(level) { lv.setLife(level); },
