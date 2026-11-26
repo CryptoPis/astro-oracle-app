@@ -38,7 +38,7 @@ def overlap(a, b):
     return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
 
-NOHD = ("advisor", "moon")   # Veo clips with a camera push (2026-11-26): no still area, so no sharp layer
+NOHD = ()   # every station has a sharp layer (advisor and moon since their locked-camera retakes, 2026-11-27)
 
 def test_every_station_is_a_muted_loop_over_its_poster():
     for sid in built():
@@ -51,13 +51,13 @@ def test_every_station_is_a_muted_loop_over_its_poster():
         assert (d / "plate.webp").stat().st_size < 200 * 1024 and (d / "plate-lq.webp").stat().st_size < 4 * 1024
         assert sorted(p.name for p in d.iterdir()) == sorted(["plate.webp", "plate-lq.webp", "last.webp", *(["hd.webp"] if sid not in NOHD else []), f"{sid}.webm", f"{sid}.mp4", f"{sid}-idle.webm", f"{sid}-idle.mp4"]
                                                              + [l["file"] for l in j["layers"]])   # its static overlay layers (the dome's re-carved medallions)
-        # the sharp plate (Sprint 1): num, chart and the Veo coffee and dream are cinemagraphs (the art original, RGBA, over the
-        # video), the rest an x4v3 plate under it; advisor and moon (Veo, a slow camera push: nothing still) none
+        # the sharp plate (Sprint 1): num, chart and the Veo coffee, dream, gift, advisor, moon are cinemagraphs (the art
+        # original, RGBA, over the video), the rest an x4v3 plate under it
         if sid in NOHD:
             assert "hd" not in j, sid
             continue
         hd = j["hd"]
-        assert hd["file"] == "hd.webp" and hd["over"] == (sid in ("num", "chart", "coffee", "dream")) and (d / "hd.webp").stat().st_size <= 200_000, sid
+        assert hd["file"] == "hd.webp" and hd["over"] == (sid in ("num", "chart", "coffee", "dream", "gift", "advisor", "moon")) and (d / "hd.webp").stat().st_size <= 200_000, sid
         with Image.open(d / "hd.webp") as im:
             assert list(im.size) == [hd["w"], hd["h"]] and im.size[0] >= 720 and im.mode == ("RGBA" if hd["over"] else "RGB"), sid
             assert abs(im.size[1] / im.size[0] - v["h"] / v["w"]) < .002, sid   # the video's own frame
@@ -67,9 +67,8 @@ def test_the_sources_are_processed_as_asked():
     src = (ROOT / "scripts" / "room2_assets.py").read_text(encoding="utf-8")
     assert 'UP = "scale=720:-2:flags=lanczos,unsharp=5:5:.55:5:5:0,noise=c0s=3:c0f=t"' in src   # Grok: lanczos, unsharp, grain
     assert 'VIDU = "crop=iw*.94:ih*.94:0:0,scale=720:-2:flags=lanczos"' in src                # Vidu: its mark cropped off
-    assert '"gift": (src2("gift-loop"), UP, .8, CAP, "once")' in src
     assert 'VEO = "scale=720:-2:flags=lanczos"' in src   # Google Flow (Veo 3.1 Lite): native 720, no upscale, no grain
-    for sid, stem in (("tarot", "tarot2"), ("coffee", "coffee"), ("advisor", "advisor"), ("dream", "dream"), ("moon", "moon")):
+    for sid, stem in (("tarot", "tarot2"), ("coffee", "coffee"), ("advisor", "advisor"), ("dream", "dream"), ("moon", "moon"), ("gift", "gift"), ("sphere", "sphere")):
         assert f'"{sid}": (src2("{stem}-loop"), VEO, .8, CAP, "once")' in src
     assert re.search(r'"aura": \(src2\("aura-loop"\), VIDU[^)]*, "once"\)', src)
     assert '"horo": (HORO_SRC, "scale=720:-2:flags=lanczos", .8, CAP, "once")' in src   # Firefly remake: 720 x 1280, no mark

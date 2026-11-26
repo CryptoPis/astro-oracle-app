@@ -30,7 +30,7 @@ def ffmpeg():
     return imageio_ffmpeg.get_ffmpeg_exe()
 
 
-REBUILT = ("tarot", "advisor", "dream", "coffee", "moon")   # the Veo clips (2026-11-26): room2_assets <name> first, then this
+REBUILT = ("tarot", "advisor", "dream", "coffee", "moon", "gift", "sphere")   # the Veo clips (2026-11-26/27): room2_assets <name> first, then this
 
 
 def source(name, tmp):

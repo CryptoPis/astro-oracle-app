@@ -298,8 +298,8 @@ HORO_SRC = ART / "horo-outpaint" / "horo_new.mp4"   # the star dome remade from 
 SCENE_VIDEOS = {
     "room3": (src2("room3-loop"), "scale=720:-2:flags=lanczos", .8, 2 * 1024 * 1024, "once"),   # Kling, 720 x 1280, no mark
     "tarot": (src2("tarot2-loop"), VEO, .8, CAP, "once"),
-    "sphere": (src2("sphere-loop"), "scale=720:-2:flags=lanczos", .8, CAP, "once"),
-    "gift": (src2("gift-loop"), UP, .8, CAP, "once"),
+    "sphere": (src2("sphere-loop"), VEO, .8, CAP, "once"),
+    "gift": (src2("gift-loop"), VEO, .8, CAP, "once"),
     "coffee": (src2("coffee-loop"), VEO, .8, CAP, "once"),
     "advisor": (src2("advisor-loop"), VEO, .8, CAP, "once"),
     "dream": (src2("dream-loop"), VEO, .8, CAP, "once"),
@@ -537,9 +537,10 @@ HORO_LIGHT = (372, 573)   # the opening's centre (the ring fitted through the pa
 # frame): `hot` her tap areas (a tap: she whispers; a creature: its sound), `say` the zone of her whispers (never over her
 # face or hood), and the station's own places (the object the ritual happens on, the text zones)
 STATIONS2 = {
-    # the chest (x 100-360, y 350-545 of 360 x 624) and the glowing seam under its lid; the amount rises over the lid
-    "gift": dict(hot={"woman": (.30, .14, .75, .50), "raven": (.78, .41, 1, .56)}, say=dict(x=.03, y=.06, w=.3),
-                 chest=dict(x=.28, y=.565, w=.72, h=.31), lid=dict(x=.33, y=.675, w=.66, h=.04), amount=dict(x=.64, y=.6)),
+    # the chest and the glowing seam under its lid; the amount rises over the lid (2026-11-27: the old Grok 720 x 1248
+    # frame's places mapped onto the Veo 720 x 1280 one: old plate -> new plate similarity, 0.98 px)
+    "gift": dict(hot={"woman": (.303, .15, .751, .50), "raven": (.781, .412, 1, .558)}, say=dict(x=.034, y=.072, w=.3),
+                 chest=dict(x=.283, y=.563, w=.717, h=.301), lid=dict(x=.333, y=.67, w=.657, h=.039), amount=dict(x=.642, y=.597)),
     # the cup on its saucer under her hand (the turk's own steam at the right is the video's)
     "coffee": dict(hot={"woman": (.28, .14, .78, .52), "raven": (.82, .22, 1, .37)}, say=dict(x=.03, y=.06, w=.3),
                    cup=dict(x=.53, y=.705, r=.07), saucer=dict(x=.515, y=.741, rx=.16, ry=.026)),
@@ -552,9 +553,10 @@ STATIONS2 = {
     # the full moon over the castle; the black cat on the sill
     "moon": dict(hot={"woman": (.47, .17, .9, .95), "cat": (.17, .43, .35, .66)}, say=dict(x=.45, y=.005, w=.52),   # her lines: top right, above her head, clear of the moon
                  moon=dict(x=.356, y=.184, r=.062), sky=dict(x=.355, y=.3),    # the phase's name under the moon, clear of her hair
-                 # the painted moon's pan through the video ([time s, dx, dy], painting units; measured on its frames
-                 # by matching the poster's moon): tonight's shadow and the glow follow it
-                 track=[[0.0, 0.0, 0.0], [0.5, 0.0021, 0.0], [1.0, 0.0062, 0.0], [1.5, 0.0105, 0.0], [2.0, 0.0147, 0.0], [2.5, 0.0196, 0.0], [3.0, 0.0246, 0.0], [3.5, 0.029, 0.0], [4.0, 0.0335, 0.0006], [4.5, 0.0373, 0.0008], [5.0, 0.0409, 0.0008], [5.25, 0.0417, 0.0008], [5.5, 0.0409, 0.0008], [6.0, 0.0373, 0.0008], [6.5, 0.0335, 0.0003], [7.0, 0.029, 0.0], [7.5, 0.0246, 0.0], [8.0, 0.0196, 0.0], [8.5, 0.0147, 0.0], [9.0, 0.0105, 0.0], [9.5, 0.0062, 0.0], [10.0, 0.0024, 0.0], [10.5, 0.0, 0.0]]),
+                 # the painted moon's own drift through the intro (the camera is locked since the 2026-11-27 retake; the
+                 # moon slides right in the sky): [time s, dx, dy], painting units, x from the disc's bright centroid,
+                 # y from a template match (clouds bias the centroid); held after 5.5 s (the intro ends at 5.375 s)
+                 track=[[0.0, 0.0, 0.0], [0.5, 0.0005, 0.0], [1.0, 0.0012, 0.0], [1.5, 0.0032, 0.0008], [2.0, 0.0062, 0.0008], [2.5, 0.0072, 0.0008], [3.0, 0.0103, 0.0008], [3.5, 0.0124, 0.0008], [4.0, 0.0149, 0.0008], [4.5, 0.0173, 0.0016], [5.0, 0.0207, 0.0016], [5.5, 0.0238, 0.0016]]),
     # the mirror's glass (arched at its top), her coloured silhouette inside it
     "aura": dict(hot={"woman": (.12, .24, .5, .95), "raven": (.74, 0, .92, .08)}, say=dict(x=.03, y=.06, w=.3),
                  glass=dict(x=.545, y=.15, w=.4, h=.665)),

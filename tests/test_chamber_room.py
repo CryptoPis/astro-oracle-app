@@ -48,7 +48,7 @@ def test_both_scenes_are_video_loops_over_their_posters():
                                                                      + (["floor.webp"] if name == "room3" else []))
         # the sharp plate (Sprint 1): the room's and the tarot's (Veo, 2026-11-26) a cinemagraph still layer over the video (RGBA), the sphere's an x4v3 plate under it
         hd = j["hd"]
-        assert hd["file"] == "hd.webp" and hd["over"] == (name in ("room3", "tarot")) and (R2 / name / "hd.webp").stat().st_size <= 200_000
+        assert hd["file"] == "hd.webp" and hd["over"] == (name in ("room3", "tarot", "sphere")) and (R2 / name / "hd.webp").stat().st_size <= 200_000
         with Image.open(R2 / name / "hd.webp") as im:
             assert list(im.size) == [hd["w"], hd["h"]] and im.size[0] >= 720 and abs(im.size[1] / im.size[0] - size[1] / size[0]) < .002
             assert im.mode == ("RGBA" if hd["over"] else "RGB")
@@ -128,7 +128,7 @@ def test_the_slice_downloads_under_5_mb_and_the_originals_stay_outside():
     images = sum(f.stat().st_size for f in R2.rglob("*") if f.suffix in (".webp", ".png", ".json") and f.name not in ("last.webp", "hd.webp"))   # a last frame and a sharp plate come with the video, not while the room idles
     assert sum(f.stat().st_size for f in R2.rglob("last.webp")) < 1_800_000
     hds = [f.stat().st_size for f in R2.rglob("hd.webp")]
-    assert len(hds) == 10 and max(hds) <= 200_000 and sum(hds) < 2_300_000   # one sharp plate per scene (Sprint 1) but advisor and moon (Veo camera push: nothing still), each under the picture budget
+    assert len(hds) == 12 and max(hds) <= 200_000 and sum(hds) < 2_300_000   # one sharp plate per scene (Sprint 1; advisor and moon since their locked-camera retakes, 2026-11-27), each under the picture budget
     room = max((R2 / LIVE / f"{LIVE}.{ext}").stat().st_size for ext in ("webm", "mp4")) + (R2 / LIVE / "hd.webp").stat().st_size   # the room's own comes on the first visit
     audio = sum(f.stat().st_size for f in (CH / "audio").glob("*.m4a"))
     assert images < 1_700_000 and audio < 3 * 1024 * 1024   # all eleven stations' posters come while the room idles (lazy videos); 1.5 -> 1.7 MB for the Veo posters (2026-11-26, q82: richer detail)
@@ -379,7 +379,7 @@ def test_the_crystal_ball_is_set_over_its_video():
     say = j["say"]; face = (.40, .27, .62, .45)   # her lines: in the window beside her, never over her hood or face
     assert say["x"] + say["w"] <= face[0] and say["y"] > .19 and j["answer"]["y"] > b["y"] + b["r"] * 720 / 1280 + .02   # the advice under the glass
     src = (ROOT / "scripts" / "room2_assets.py").read_text(encoding="utf-8")
-    assert '"sphere": (src2("sphere-loop"), "scale=720:-2:flags=lanczos", .8, CAP, "once")' in src and "CAP = int(2.5 * 1024 * 1024)" in src
+    assert '"sphere": (src2("sphere-loop"), VEO, .8, CAP, "once")' in src and "CAP = int(2.5 * 1024 * 1024)" in src
     assert '"-an"' in src   # every scene is muted: the source's sound track is dropped
 
 

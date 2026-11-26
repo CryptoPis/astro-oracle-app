@@ -57,7 +57,7 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
   const kb = fetch(url("kb.json")).then((r) => r.json()).catch(() => ({}));
 
   let MN = { x: .356, y: .184, r: .062 }, SKY = { x: .47, y: .29 }, TRACK = [];
-  /* the painted moon pans with the video (a slow push, once: moon.json `track`, [time, dx, dy] in the
+  /* the painted moon drifts in the video (once: moon.json `track`, [time, dx, dy] in the
      painting's units, measured on its frames); the shadow and the glow follow it. The poster (LITE, or before the
      video plays) has it at rest. */
   const drift = () => {
