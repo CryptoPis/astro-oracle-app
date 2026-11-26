@@ -438,7 +438,8 @@ def test_the_tour_is_a_finger_guide():
     assert not (CH / "ghost.js").exists() and not (CH / "guide").exists()
     st = (CH / "stations.js").read_text(encoding="utf-8")
     assert not re.search(r"gh_\w+:|tour_hi|tour_last|tour_skip", st) and st.count("tour_replay:") == 3 and st.count("tour_chart:") == 3
-    for tour_text in ("It never lies… mostly.", "ის არასდროს ტყუის… თითქმის.", "Он никогда не врёт… почти."):
+    for tour_text in ("The star dome reads your sign: today, this week, this month.", "ვარსკვლავების გუმბათი შენს ნიშანს კითხულობს: დღეს, კვირას, თვეს.",
+                      "Купол звёзд читает твой знак: на день, неделю, месяц."):   # each line says what the station gives
         assert tour_text in st
 
 
