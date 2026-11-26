@@ -412,6 +412,11 @@ html #scroller { border-top-color: rgba(226,189,106,.62); box-shadow: 0 -24px 70
 .t2-moon.done .o { stroke: rgba(246,222,160,.9); fill: rgba(240,210,142,.08); }
 .t2-moon.done .l { fill: rgba(240,210,142,.88); stroke: rgba(246,222,160,.95); }
 .t2-moon.done svg { filter: drop-shadow(0 0 3px rgba(255,214,140,.55)); }
+/* the tarot's moons sit low, centred under the table (at the top they lay on her veiled face); each a 44 px touch area
+   round the same 15 px drawing; they step aside while the reading's scroll covers the bottom */
+#chTarot .t2-moons { top: auto; bottom: calc(var(--ch-bottom) + 8px); gap: 0; padding: 0; transition: opacity 400ms var(--ease); }
+#chTarot .t2-moon { width: 44px; height: 44px; padding: 14.5px; }
+#chTarot .t2-scroll.on ~ .t2-moons { opacity: 0; pointer-events: none; }
 /* the ghost hand: gold line art with a soft glow, its fingertip (left/top) on the object, its words under it; one
    gesture per class, restarted by the script (three rounds, then it rests) */
 .t2-hint { position: absolute; inset: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity 240ms var(--ease); }

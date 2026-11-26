@@ -23,7 +23,7 @@
    Back: the scroll closes first, then the scene (main.js walks back into the room).
    The way: during the first 3 rituals a ghost hand (gold line art, a soft glow) shows each step's gesture on its object,
    2-3 words under it (choose, hold the deck, swipe between the cards, touch to read); after that only when a step is
-   left untouched for 5 s; any touch hides it at once. Three small moons at the top (new, half, full) fill as the steps
+   left untouched for 5 s; any touch hides it at once. Three small moons at the bottom (new, half, full) fill as the steps
    are done: choose, shuffle, reveal (a long press names one). Her lines are whispers: short phrases, one line at a
    time, two at most. */
 
@@ -113,7 +113,7 @@ export function createTarot2({ root, B, T, V, L, St, life, conn, sound, onClose 
     const sayTop = Math.max(b.ay + b.ah * z.y, L.safeTop() + 64);   // under the insets and our top controls (the back arrow, the moons)
     Object.assign(say.style, { left: Math.max(16, b.ax + b.aw * z.x) + "px", top: sayTop + "px", width: Math.min(W - 32, b.aw * z.w) + "px" });
     Object.assign(qBtn.style, { left: Math.max(12, b.ax + b.aw * .06) + "px", top: Math.min(H - 64, b.ay + b.ah * PLANE.front - 50) + "px" });   // the table's near-left corner
-    const top = sayTop + 44 + 30, bottom = H - 128;   // the position over the card, its name, keywords, dots and the cue under it
+    const top = sayTop + 44 + 30, bottom = H - 128 - 44;   // the position over the card, its name, keywords, dots and the cue under it, the moons' row at the bottom
     BH = Math.max(200, Math.min(W * .8 * RATIO, bottom - top)); BW = BH / RATIO; CY = top + BH / 2;
     for (const [k, v] of [["--bw", BW], ["--bh", BH], ["--cy", CY], ["--sw", W]]) t2.style.setProperty(k, v + "px");
     layoutCards(true); slide(cur, true);
