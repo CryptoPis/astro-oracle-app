@@ -162,8 +162,9 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
   addEventListener("resize", () => { if (!host.hidden) requestAnimationFrame(place); });
 
   /* ── her voice: a whisper ── */
-  let sayT = [], sayGen = 0;
+  let sayT = [], sayGen = 0, said = null;
   function speak(key, vars) {
+    said = [key, vars];
     const lines = T(key, vars).split("|").map((x) => x.trim()).filter(Boolean), g = ++sayGen, old = [...say.children];
     sayT.forEach(clearTimeout); sayT = []; old.forEach((n) => n.classList.add("off"));
     const later = (ms, f) => sayT.push(setTimeout(() => { if (g === sayGen) f(); }, ms));
@@ -316,7 +317,9 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
   const takeFocus = (h) => { const prev = document.activeElement; h.tabIndex = -1; try { h.focus({ preventScroll: true }); } catch {}
     giveBack = () => { if (prev && prev !== document.body && prev.isConnected) { try { prev.focus({ preventScroll: true }); } catch {} } giveBack = null; }; };
   function face({ onShow, onHide, back: own = () => false, setTexts: texts = () => {}, extra = {} }) {
-    const setTexts = () => { host.setAttribute("aria-label", T("st_" + name)); back.setAttribute("aria-label", T("toRoom")); texts(); };
+    const setTexts = () => { host.setAttribute("aria-label", T("st_" + name)); back.setAttribute("aria-label", T("toRoom")); texts();
+      if (said && say.querySelector(".t2-line:not(.off)")) speak(...said);   // a whisper on screen is said again in the new language
+      if (hintOn) hcap.textContent = T(hintOn.k); tag.sync(); hideTip(0); };
     const goBack = () => (need.close() || closeScroll() || own());
     back.addEventListener("click", () => { B.haptic.tap(); if (!goBack()) onClose(); });
     lv.ready.then((ok) => { if (ok) place(); });

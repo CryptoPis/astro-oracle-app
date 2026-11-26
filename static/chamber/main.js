@@ -317,6 +317,7 @@ export async function start(B) {
       b.append(seal, art, txt, price, dot); b.addEventListener("click", () => { closeCompass(); open(s.id); }); return b; }));
     refreshNew(); syncPrices();
     if (tarot2) tarot2.setTexts(); if (sphere2) sphere2.setTexts(); Object.values(scenes).forEach((s) => s.setTexts());
+    if (state.panel && state.phead) setPanelHead(...state.phead);   // an open panel's title and tabs follow the language at once
   }
 
   /* ── the price pills in the list of practices: from the server's wallet (B.Wallet), never decided here ── */
@@ -347,7 +348,7 @@ export async function start(B) {
       const b = el("button", null, T(k)); b.type = "button"; b.setAttribute("aria-pressed", String(name === v)); b.addEventListener("click", () => B.go(v)); return b; }));
   }
   function openPanel(name, s) {
-    setPanelHead(name, s);
+    state.phead = [name, s]; setPanelHead(name, s);
     if (!state.panel) { state.panel = true; scroller.scrollTop = 0; requestAnimationFrame(() => scroller.classList.add("ch-open")); $("#chCatch").hidden = false; root.classList.add("panel-on"); }
     syncBack();
   }
