@@ -21,7 +21,7 @@ from scripts.chamber_check import STATIONS, flag
 from scripts.devserver import DIST, serve
 from scripts.pwrun import finish, parts
 from scripts.tg_insets_check import FAKE_TG, LS, SAFE, UA
-from scripts.living_check import PHONES, lv_expr
+from scripts.video_once_check import PHONES, lv_expr
 
 CONTENT = 48
 OUT = DIST / "audit" / "station-top"
