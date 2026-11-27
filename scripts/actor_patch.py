@@ -13,7 +13,7 @@ Steps: the clip is scaled to the scene's size and aligned to the plate (phase co
 compared with the plate inside the actor's region (RMS of the 1 px blurred RGB, 0-255): over --max-rms it is rejected,
 over BLEND_RMS the json asks for a 3-frame blend at the swaps (else a hard cut). The moving region is the mask of
 D:/AST/tools/sprint1/phaseb_mask2.py (tone spread OR band-pass shape change, grown, smoothstep feather), limited to the
-box. Out: room2/<scene>/actors/<actor>-<behaviour>.webm|mp4 (the crop) and -m.webp (white, alpha = the mask), and the
+box. Out: room2/<scene>/actors/<actor>-<behaviour>.webm|mp4 (the crop) and -m.webp (white, alpha = the mask, half size), and the
 scene json's `actors` entry:
     "actors": {"cat": {"tap": "look", "b": {"idle": {"file": "actors/cat-idle", "box": [x, y, w, h], "dur": 7.92,
                                                      "w": 1, "blend": 0, "rms": [3.1, 3.4]}}}}
@@ -157,7 +157,8 @@ def main(argv=None):
     crop = np.ascontiguousarray(fr[:, y0:y1, x0:x1])
     write(crop, out / f"{stem}.webm", "vp9", fps); write(crop, out / f"{stem}.mp4", "h264", fps)
     m = np.zeros((y1 - y0, x1 - x0, 4), np.uint8); m[..., :3] = 255; m[..., 3] = np.round(al[y0:y1, x0:x1] * 255)
-    Image.fromarray(m, "RGBA").save(out / f"{stem}-m.webp", quality=80, method=6)
+    mi = Image.fromarray(m, "RGBA")   # half size: a smooth feather, stretched over the box by the CSS (mask-size 100%)
+    mi.resize((max(1, mi.width // 2), max(1, mi.height // 2)), Image.LANCZOS).save(out / f"{stem}-m.webp", quality=80, method=6)
     r4 = lambda v: round(float(v), 4)
     act = j.setdefault("actors", {}).setdefault(a.actor, {"b": {}})
     act["b"][a.behaviour] = {"file": f"actors/{stem}", "box": [r4(x0 / W), r4(y0 / H), r4((x1 - x0) / W), r4((y1 - y0) / H)], "dur": dur,

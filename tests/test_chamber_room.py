@@ -45,7 +45,7 @@ def test_both_scenes_are_video_loops_over_their_posters():
         assert (R2 / name / j["lq"]).stat().st_size < 4000
         # the old cut-out layers (the still paintings) are gone: they no longer match the videos
         assert sorted(f.name for f in (R2 / name).iterdir()) == sorted(["last.webp", "plate-lq.webp", "plate.webp", "hd.webp", f"{name}.mp4", f"{name}.webm", f"{name}-idle.mp4", f"{name}-idle.webm"]
-                                                                     + (["floor.webp"] if name == "room3" else []))
+                                                                     + (["floor.webp"] if name == "room3" else []) + (["actors"] if j.get("actors") else []))
         # the sharp plate (Sprint 1): the room's and the tarot's (Veo, 2026-11-26) a cinemagraph still layer over the video (RGBA), the sphere's an x4v3 plate under it
         hd = j["hd"]
         assert hd["file"] == "hd.webp" and hd["over"] == (name in ("room3", "tarot", "sphere")) and (R2 / name / "hd.webp").stat().st_size <= 200_000
