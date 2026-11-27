@@ -6,6 +6,8 @@ phase and daily lucky numbers.
 import hashlib
 from datetime import date, datetime, timezone
 
+from app.locales import add_items
+
 SIGNS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
          "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"]
 
@@ -27,6 +29,7 @@ SIGN_NAMES = {
     "Aquarius": {"ka": "მერწყული", "ru": "Водолей", "en": "Aquarius"},
     "Pisces": {"ka": "თევზები", "ru": "Рыбы", "en": "Pisces"},
 }
+add_items(SIGN_NAMES, "astro.SIGN_NAMES")
 
 SIGN_ELEMENT = {"Aries": "fire", "Leo": "fire", "Sagittarius": "fire",
                 "Taurus": "earth", "Virgo": "earth", "Capricorn": "earth",
@@ -78,6 +81,7 @@ MOON_PHASE_NAMES = {
     "last_quarter":    {"ka": "ბოლო მეოთხედი",    "ru": "Последняя четверть", "en": "Last Quarter"},
     "waning_crescent": {"ka": "კლებადი ნამგალა",  "ru": "Убывающий месяц",    "en": "Waning Crescent"},
 }
+add_items(MOON_PHASE_NAMES, "astro.MOON_PHASE_NAMES")
 
 
 def moon_phase(lang: str = "en", now: datetime | None = None) -> dict:

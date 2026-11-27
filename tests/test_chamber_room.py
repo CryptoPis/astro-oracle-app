@@ -30,7 +30,7 @@ def inside(p, h):
 
 
 def test_both_scenes_are_video_loops_over_their_posters():
-    for name, size, cap in (("room3", [720, 1280], 3 * 1024 * 1024), ("tarot", [720, 1324], 2.5 * 1024 * 1024), ("sphere", [720, 1280], 2.5 * 1024 * 1024)):
+    for name, size, cap in (("room3", [720, 1280], 3 * 1024 * 1024), ("tarot", [720, 1280], 2.5 * 1024 * 1024), ("sphere", [720, 1280], 2.5 * 1024 * 1024)):
         j = scene(name)
         assert j["size"] == size and j["layers"] == [] and "hit" not in j, name
         v = j["video"]
@@ -44,10 +44,11 @@ def test_both_scenes_are_video_loops_over_their_posters():
             assert list(im.size) == size and im.mode == "RGB"
         assert (R2 / name / j["lq"]).stat().st_size < 4000
         # the old cut-out layers (the still paintings) are gone: they no longer match the videos
-        assert sorted(f.name for f in (R2 / name).iterdir()) == sorted(["last.webp", "plate-lq.webp", "plate.webp", "hd.webp", f"{name}.mp4", f"{name}.webm", f"{name}-idle.mp4", f"{name}-idle.webm"])
-        # the sharp plate (Sprint 1): the room's a cinemagraph still layer over the video (RGBA), the stations' an x4v3 plate under it
+        assert sorted(f.name for f in (R2 / name).iterdir()) == sorted(["last.webp", "plate-lq.webp", "plate.webp", "hd.webp", f"{name}.mp4", f"{name}.webm", f"{name}-idle.mp4", f"{name}-idle.webm"]
+                                                                     + (["floor.webp"] if name == "room3" else []))
+        # the sharp plate (Sprint 1): the room's and the tarot's (Veo, 2026-11-26) a cinemagraph still layer over the video (RGBA), the sphere's an x4v3 plate under it
         hd = j["hd"]
-        assert hd["file"] == "hd.webp" and hd["over"] == (name == "room3") and (R2 / name / "hd.webp").stat().st_size <= 200_000
+        assert hd["file"] == "hd.webp" and hd["over"] == (name in ("room3", "tarot", "sphere")) and (R2 / name / "hd.webp").stat().st_size <= 200_000
         with Image.open(R2 / name / "hd.webp") as im:
             assert list(im.size) == [hd["w"], hd["h"]] and im.size[0] >= 720 and abs(im.size[1] / im.size[0] - size[1] / size[0]) < .002
             assert im.mode == ("RGBA" if hd["over"] else "RGB")
@@ -64,7 +65,7 @@ def test_the_tarot_table_is_set_over_the_video():
     assert .8 < t["front"] < .95 and 70 <= t["tilt"] <= 85 and t["persp"] >= 2 and 0 < t["oy"] < .5
     assert 0 < d["u"] < 1 and 0 < d["v"] < 1
     tar = (CH / "tarot2.js").read_text(encoding="utf-8")
-    assert 'L.createLiving({ B, V, name: "tarot", life, host: t2, conn, camera: false, lazy: true });' in tar   # no veils, no drift
+    assert 'L.createLiving({ B, V, name: "tarot", life, host: t2, conn, camera: false, lazy: true, idle: false });' in tar   # no veils, no drift
     assert "if (J.table) PLANE = { ...PLANE, ...J.table }; if (J.deck) DECK = { ...DECK, ...J.deck };" in tar
     assert "t2-warm" not in tar and "t2-veil" not in tar and "lv.imgs.get(" not in tar   # the cut-out layers' life is gone
     assert "lift(" not in tar and "flip(c)" not in tar   # no manual turning any more: the cards turn over in the air
@@ -127,10 +128,10 @@ def test_the_slice_downloads_under_5_mb_and_the_originals_stay_outside():
     images = sum(f.stat().st_size for f in R2.rglob("*") if f.suffix in (".webp", ".png", ".json") and f.name not in ("last.webp", "hd.webp"))   # a last frame and a sharp plate come with the video, not while the room idles
     assert sum(f.stat().st_size for f in R2.rglob("last.webp")) < 1_800_000
     hds = [f.stat().st_size for f in R2.rglob("hd.webp")]
-    assert len(hds) == 12 and max(hds) <= 200_000 and sum(hds) < 2_300_000   # one sharp plate per scene (Sprint 1), each under the picture budget
+    assert len(hds) == 12 and max(hds) <= 200_000 and sum(hds) < 2_300_000   # one sharp plate per scene (Sprint 1; advisor and moon since their locked-camera retakes, 2026-11-27), each under the picture budget
     room = max((R2 / LIVE / f"{LIVE}.{ext}").stat().st_size for ext in ("webm", "mp4")) + (R2 / LIVE / "hd.webp").stat().st_size   # the room's own comes on the first visit
     audio = sum(f.stat().st_size for f in (CH / "audio").glob("*.m4a"))
-    assert images < 1_500_000 and audio < 3 * 1024 * 1024   # all eleven stations' posters come while the room idles (lazy videos)
+    assert images < 1_700_000 and audio < 3 * 1024 * 1024   # all eleven stations' posters come while the room idles (lazy videos); 1.5 -> 1.7 MB for the Veo posters (2026-11-26, q82: richer detail)
     assert images + room + audio < 6 * 1024 * 1024   # the first visit: the room (room3: a 12 s ping-pong, under 2 MB) and the posters (a station's loop comes when it opens)
     assert not (R2 / "video").exists() and not (R2 / "room").exists()   # the veils and the first room are gone
     originals = ("room2-full.png", "room2-empty.png", "tarot2-full.png", "tarot2-empty.png", "room3-loop.mp4", "tarot2-loop.mp4", "sphere-loop.mp4")
@@ -143,7 +144,8 @@ def test_the_room_video_falls_back_to_its_poster():
     assert 'if (!(painted && life === "full" && conn !== "save" && !B.reduced)) return false;' in living and "hasIdle() && visible" in living   # LITE, Data Saver, reduced motion: the poster; no video before the poster is painted
     assert "v.requestVideoFrameCallback(on1)" in living and 'v.classList.add("on")' in living   # shown once its first frame is presented
     assert "else { base.pause();" in living   # paused when hidden
-    assert "if (lazy && shown) { shown = false; baseVideo(false); }" in living   # a station lets its video go when it hides
+    assert "if (lazy && shown) { shown = false; if (!idle && base && !base.dataset.idle && base.classList.contains(\"on\")) finish(base); else baseVideo(false); }" in living   # a station lets its video go when it hides (play-once: held from where it was)
+    assert "if (done && !idle) { if (!base) holdLast(); }" in living   # play-once: coming back, the held frame (no restart)
     assert 'v.querySelectorAll("source").forEach((x) => x.remove()); v.removeAttribute("src"); v.load();' in living   # the decoder goes now
     css = (CH / "chamber.css").read_text(encoding="utf-8")
     assert ".lv-base { position: absolute;" in css and "opacity: 0;" in css and ".lv-base.on { opacity: 1; }" in css
@@ -153,8 +155,12 @@ def test_the_room_video_fits_the_width_and_extends_seamlessly():
     living = (CH / "living.js").read_text(encoding="utf-8")
     # fitted to the screen's width with 1.5% spare (never the sides cropped like a cover), the poster in the same frame
     assert "if (J && J.video) s = Math.min(W / IW, H / IH * 1.1) * 1.015;" in living
-    # the look around: horizontal only, never wider than the spare margin (minus the breath)
-    assert "vA = Math.max(0, Math.min(aw * .009, (aw - W) / 2 - aw * .0027));" in living
+    # the room alone covers the height: sides cropped only as far as every hotspot box stays whole (4 px of air), under
+    # Telegram's header (no fill above), the rest a short fill at the bottom
+    assert 'name: "room3", life, host: rv, conn, cover: true' in (CH / "room2.js").read_text(encoding="utf-8")
+    assert "Math.min(H / IH, (W - 8) / ((x1 - x0) * IW))" in living and "return { ax, ay: 0, aw, ah };" in living
+    # the look around: horizontal only, never wider than the narrower side margin (minus the breath)
+    assert "vA = Math.max(0, Math.min(aw * .009, Math.min(-box.ax, box.ax + aw - W) - aw * .0027));" in living
     assert "const A = J && J.video ? vA : aw * .012, ky = J && J.video ? 0 : .6" in living
     # above and below: its own edges mirrored, blurred (CSS), masked to melt into the picture, under a vignette
     assert "function drawExt()" in living and "c.scale(1, -1)" in living and "ext.style.maskImage" in living and "vig.style.background" in living
@@ -256,7 +262,7 @@ def test_tarot_plays_once_and_the_cards_lie_still():
     for ext in ("webm", "mp4"):
         assert (CH / "room2" / "tarot" / f"tarot.{ext}").stat().st_size <= 2.5 * 1024 * 1024
     liv = (CH / "living.js").read_text(encoding="utf-8")
-    assert 'camera = true, lazy = false }' in liv and "fixed = still || !camera" in liv and "br = fixed ? 0" in liv
+    assert 'camera = true, lazy = false, cover = false, idle = true }' in liv and "fixed = still || !camera" in liv and "br = fixed ? 0" in liv
     css = (CH / "chamber.css").read_text(encoding="utf-8")
     t2css = css[css.index("/* ── the tarot ritual (tarot2.js)"):]
     # nothing on the table moves by itself: the only endless animation is the riffle, while the deck is held
@@ -278,18 +284,25 @@ def test_tarot_choice_lies_on_the_table():
 
 
 def test_room_walks_straight_into_medea():
-    """The table's tap: the walk never goes dark, her scene (made while the room idled) fades in over the zoomed room, the room goes
-    only once she is there; back, the room is there at once under her fading scene: nothing behind them is ever seen"""
+    """The table's tap (2026-11-26: no walk, no zoom): her scene (made while the room idled, primed at the finger's touch)
+    fades in over the room in 180 ms once its picture is decoded, the room goes only once she is there; back: she is gone
+    and the room is there on its held frame in the same frame"""
     room = (CH / "room2.js").read_text(encoding="utf-8")
     main = (CH / "main.js").read_text(encoding="utf-8")
     liv = (CH / "living.js").read_text(encoding="utf-8")
     t = (CH / "tarot2.js").read_text(encoding="utf-8")
-    assert "if (SCENES.has(h.station)) return into(h);" in room and "lv.dolly(x, y, 1, 1050, 0)" in room and "const ok = await onPick(h.station)" in room
-    assert "function dolly(x, y, dir, ms = 1050, veil = 1)" in liv and "dol.v * Math.max(0, (dol.p - .55) / .45)" in liv
+    st = (CH / "station2.js").read_text(encoding="utf-8")
+    css = (CH / "chamber.css").read_text(encoding="utf-8")
+    assert "if (SCENES.has(h.station)) return into(h, g);" in room and "const ok = await onPick(h.station)" in room
+    assert "lv.dolly(" not in room   # no zoom into the object
+    assert "onWarm(h.station); onPrep(h.station); onDown(h.station);" in room   # the poster laid out and decoded at the finger's touch
+    assert "decoded() {" in liv and "last.decode ? last.decode()" in liv
     assert 'if (id === "tarot") return openTarot();' in main and "setTimeout(() => tarotScene()" in main
-    assert main.index("if (state.tarot) await t.show();") < main.index('if (state.room) { state.room = false; root.classList.remove("room-on"); rview.hide(); }')
+    assert main.index("if (state.tarot && n === opens) await t.show();") < main.index('if (state.room) { state.room = false; root.classList.remove("room-on"); rview.hide(); }')
     assert "showRoom({ instant: true })" in main and 'rv.style.transition = "none"' in room
-    assert 'setTimeout(r, B.reduced ? 0 : 440)' in t   # show() resolves once she has faded in
+    assert "await lv.decoded(); if (n !== seq) return;" in t and "await St.fadeIn(t2, B, () => n === seq);" in t and "St.gone(t2); lv.hide();" in t
+    assert "export async function fadeIn(host, B, live)" in st and "export function gone(host)" in st and 'setTimeout(r, B.reduced ? 0 : 200)' in st
+    assert ".t2, .s2 { position: fixed; inset: 0; z-index: 28; background: #050308; opacity: 0; transition: opacity 180ms ease-out; }" in css
 
 
 def test_tarot_hints_moons_and_whispers():
@@ -366,17 +379,17 @@ def test_the_crystal_ball_is_set_over_its_video():
     say = j["say"]; face = (.40, .27, .62, .45)   # her lines: in the window beside her, never over her hood or face
     assert say["x"] + say["w"] <= face[0] and say["y"] > .19 and j["answer"]["y"] > b["y"] + b["r"] * 720 / 1280 + .02   # the advice under the glass
     src = (ROOT / "scripts" / "room2_assets.py").read_text(encoding="utf-8")
-    assert '"sphere": (src2("sphere-loop"), "scale=720:-2:flags=lanczos", .8, CAP, "once")' in src and "CAP = int(2.5 * 1024 * 1024)" in src
+    assert '"sphere": (src2("sphere-loop"), VEO, .8, CAP, "once")' in src and "CAP = int(2.5 * 1024 * 1024)" in src
     assert '"-an"' in src   # every scene is muted: the source's sound track is dropped
 
 
 def test_the_room_walks_into_the_ball():
     room = (CH / "room2.js").read_text(encoding="utf-8")
     main = (CH / "main.js").read_text(encoding="utf-8")
-    assert 'const SCENES = new Set(["tarot", "sphere",' in room and "if (SCENES.has(h.station)) return into(h);" in room
-    assert 'h.station === "sphere" && lv.json.ball ? lv.json.ball' in room   # the walk aims at the glass itself
+    assert 'const SCENES = new Set(["tarot", "sphere",' in room and "if (SCENES.has(h.station)) return into(h, g);" in room
+    assert "lv.dolly(" not in room   # no walk (2026-11-26): her scene fades in over the room
     assert 'if (id === "sphere") return openSphere();' in main and main.count('return openSphere();') == 2   # from the room and from the list
-    assert main.index("if (state.sphere) await s.show();") < main.index('if (state.room) { state.room = false; root.classList.remove("room-on"); rview.hide(); }   // only now')
+    assert main.index("if (state.sphere && n === opens) await s.show();") < main.index('if (state.room) { state.room = false; root.classList.remove("room-on"); rview.hide(); }   // only now')
     assert "setTimeout(() => sphereScene().catch(() => { sphereP = null; }), 3400)" in main   # made while the room idles
     assert "if (state.sphere) { closeSphere(); return true; }" in main and "state.tarot || state.sphere || !!state.scene || state.panel" in main
     assert "if (state.tarot) closeTarot(false); if (state.sphere) closeSphere(false);" in main
@@ -386,7 +399,7 @@ def test_the_sphere_ritual_states_limit_and_sound():
     s = (CH / "sphere2.js").read_text(encoding="utf-8")
     css = (CH / "chamber.css").read_text(encoding="utf-8")
     snd = (CH / "sound.js").read_text(encoding="utf-8")
-    assert 'L.createLiving({ B, V, name: "sphere", life, host: s2, conn, camera: false, lazy: true });' in s
+    assert 'L.createLiving({ B, V, name: "sphere", life, host: s2, conn, camera: false, lazy: true, idle: false });' in s
     assert 'const STEPS = ["ask", "hold", "answer"], DONE = { ask: 0, hold: 1, reveal: 2, limit: 2, answer: 3 };' in s   # three moons
     for st in ("ask", "hold", "reveal", "answer", "limit"):
         assert f'setState("{st}")' in s, st
@@ -433,5 +446,21 @@ def test_the_tour_is_a_finger_guide():
     assert not (CH / "ghost.js").exists() and not (CH / "guide").exists()
     st = (CH / "stations.js").read_text(encoding="utf-8")
     assert not re.search(r"gh_\w+:|tour_hi|tour_last|tour_skip", st) and st.count("tour_replay:") == 3 and st.count("tour_chart:") == 3
-    for tour_text in ("It never lies… mostly.", "ის არასდროს ტყუის… თითქმის.", "Он никогда не врёт… почти."):
+    for tour_text in ("The star dome reads your sign: today, this week, this month.", "ვარსკვლავების გუმბათი შენს ნიშანს კითხულობს: დღეს, კვირას, თვეს.",
+                      "Купол звёзд читает твой знак: на день, неделю, месяц."):   # each line says what the station gives
         assert tour_text in st
+
+
+def test_the_room_has_a_static_floor_under_its_painting():
+    """the outpainted floor (D:/AST/tools/room_outpaint): the painting's width, 30% of its height under its bottom edge,
+    in the plate group (moves with it); the corner icons go low when the top corner covers a hotspot (Telegram's header)"""
+    j = scene("room3")
+    fl = j["floor"]
+    assert fl["file"] == "floor.webp" and abs(fl["h"] - .3) < 1e-9 and (R2 / "room3" / "floor.webp").stat().st_size <= 60_000
+    with Image.open(R2 / "room3" / "floor.webp") as im:
+        assert list(im.size) == [fl["w"], fl["hpx"]] and abs(im.size[1] / im.size[0] - fl["h"] * j["size"][1] / j["size"][0]) < .003 and im.mode == "RGB"
+    lv = (CH / "living.js").read_text(encoding="utf-8")
+    assert 'el("img", "lv-ground")' in lv and "groups.plate.append(ground)" in lv and "H - ay - ah - gh" in lv
+    room = (CH / "room2.js").read_text(encoding="utf-8")
+    assert 'ui.classList.add("low")' in room and "placeUi();" in room
+    assert ".r2-ui.low {" in (CH / "chamber.css").read_text(encoding="utf-8")

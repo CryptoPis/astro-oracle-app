@@ -8,8 +8,7 @@
      it; dust motes lit by the nearest flames; the dome's stars twinkle; glows pulse (the crystal ball). Scenes add their
      own drawing (onDraw) and DOM life (onTick).
    - a tap: hitAt() reads a tiny map of which object is under each point (nearest first).
-   - the dolly: dolly(x, y, 1) "walks" into a point: the layers scale about it at different speeds (the near ones
-     faster, the door frame flies past), then a black veil; dolly(x, y, -1) walks back out.
+   - (the dolly, a walk into a point, is gone since 2026-11-26: a station fades in over the room instead)
    life: "full" (everything), "lite" (6 light pools, no gyro, no video), "static" (reduced motion, Data Saver, weak
    phones: the still painting, only the light breathes, nothing downloaded beyond the images). Everything pauses
    while the page or the scene is hidden.
@@ -18,7 +17,8 @@
    overscaled), the dolly zooms into the point, the light pools flicker on its candles (no flame sprites: the video's
    own flames burn). FULL only and never on Data Saver or reduced motion; until it plays (or if it never may) the
    poster is the room. The tap areas are boxes (json hotspots), no hit map.
-   Its framing, on every phone: fitted to the screen's WIDTH (under 2.5% of it ever off screen: the cat and the moon
+   The room (cover: true) is framed by coverBox() instead: the screen's full height, the sides cropped no further than its
+   hotspots allow, under Telegram's header. A station's framing, on every phone: fitted to the screen's WIDTH (under 2.5% of it ever off screen: the cat and the moon
    window stay whole: 1.5% spare for the look around), the height left over above and below filled by its own edges mirrored, blurred and darkened
    (one small static canvas from the poster, over the picture, fading into it across the seam) under a vignette, so no
    band and no edge shows. The "look around" (tilt or drift) is
@@ -75,7 +75,7 @@ const paintings = new Set();
 /* lazy: a station made while the room idles downloads only its json and poster; its video is made (and downloaded) on
    its first show(), or a little earlier on warm() (the finger on its object in the room), over the poster that is
    already there (the video fades in on its first presented frame) */
-export function createLiving({ B, V, name, life, host, conn = "ok", camera = true, lazy = false }) {   // camera: false = no drift, no breath (things laid over the scene stay put on it)
+export function createLiving({ B, V, name, life, host, conn = "ok", camera = true, lazy = false, cover = false, idle = true }) {   // idle: false = the intro once, then its held still for good (the room); camera: false = no drift, no breath (things laid over the scene stay put on it); cover: the room's framing (coverBox)
   const el = B.el, url = (f) => new URL(`./room2/${f}?v=${V}`, import.meta.url).href;
   const root = el("div", "lv"); root.dataset.life = life; root.setAttribute("aria-hidden", "true");
   const bgImg = el("img", "lv-bg"), art = el("div", "lv-art"), lq = el("img", "lv-lq"), plate = el("img", "lv-plate"), last = el("img", "lv-last");
@@ -92,7 +92,8 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
   host.append(root);
 
   let J = null, IW = 941, IH = 1672, box = { ax: 0, ay: 0, aw: 1, ah: 1 }, hit = null, base = null, par = PAR, dolk = DOL, fxg = "mid";
-  let ext = null, vig = null, vA = 0;   // a video scene: the extension above and below, the vignette, the drift's reach
+  let ext = null, vig = null, vA = 0, lift = 0;   // lift: a station's painting this far below the screen's top (setLift)   // a video scene: the extension above and below, the vignette, the drift's reach
+  let ground = null, GH = 0, groundOk = false;   // the room's static floor under the painting (json floor), its height per the painting's
   const imgs = new Map(), draws = [], ticks = [];
   let dpr = 1, g2 = null, flames = [], motes = [], running = false, raf = 0, t0 = performance.now(), visible = false, shown = false;
   let painted = false, warmed = false, yielded = false, done = false;   // done: the video played once to its end, its last frame (last.webp) is the scene now
@@ -117,6 +118,14 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
       const i = el("img", "lv-layer"); i.alt = ""; i.decoding = "async"; i.draggable = false; i.dataset.id = l.id;
       Object.assign(i.style, { left: l.x * 100 + "%", top: l.y * 100 + "%", width: l.w * 100 + "%", height: l.h * 100 + "%" });
       i.src = url(`${name}/${l.file}`); groups[l.group].append(i); imgs.set(l.id, i);
+    }
+    /* the room's floor (json floor: an outpaint of the painting, downward): a still under the painting's bottom edge, its
+       width, in the plate group (the drift and the dolly move it with the painting). Only the video's area moves; the
+       picture above that edge is untouched, so every hotspot and the cinemagraph stay where they are */
+    if (j.floor) {
+      GH = j.floor.h; ground = el("img", "lv-ground"); ground.alt = ""; ground.decoding = "async"; ground.draggable = false;
+      ground.style.height = GH * 100 + "%"; ground.onload = () => { groundOk = true; drawExt(); };
+      ground.src = url(`${name}/${j.floor.file}`); groups.plate.append(ground);
     }
     if (j.hit) hit = await new Promise((res) => {   // the hit map: one byte per 4x4 painting pixels, the object's index x 16
       const im = new Image(); im.onload = () => { try { const c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
@@ -145,41 +154,62 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     if (1 - W / (IW * s) > .22 || 1 - H / (IH * s) > .22) s = Math.min(W / IW, H / IH);
     s *= 1.03;   // the margin the tilt moves in
     if (J && J.video) s = Math.min(W / IW, H / IH * 1.1) * 1.015;   // the width, 1.5% spare (a screen wider than the video: its height)
-    const aw = IW * s, ah = IH * s; box = { ax: (W - aw) / 2, ay: (H - ah) / 2, aw, ah, W, H };
+    let aw = IW * s, ah = IH * s; box = { ax: (W - aw) / 2, ay: (H - ah) / 2, aw, ah, W, H };
     if (J && J.pin === "top") {   // a scene whose important part is at its top (the star dome's ring): the ring's first medallion is always inside the VISIBLE area, whatever the screen
       const v = window.visualViewport, H0 = H, vt = v ? Math.min(Math.max(0, v.offsetTop), H0) : 0;   // the visible band starts at the visual viewport's top (a zoom, a keyboard, a toolbar), not always at 0
       const ys = Object.values(J.signs || {}).map((p) => p[1]), top0 = J.ringTop != null ? J.ringTop * ah : (ys.length ? Math.min(...ys) : 0) * ah - (J.medal || 0) * aw;   // the ring's highest edge inside the picture (ringTop: its painted rim, above medallions that are no sign)
       const st = vt + safeTop(), medTop = ys.length ? Math.min(...ys) * ah - (J.medal || 0) * aw : top0;
       const want = Math.max(st + 10 - top0, st + (J.pinClear || 0) - medTop);   // under the status bar / cutout (env safe-area, Telegram's insets) and 10 px of air; the topmost sign medallion also below the station's top controls (pinClear px)
-      box.ay = ah > H0 ? want : Math.max(box.ay, want);   // short screen: cut from the bottom, never the top; a tall one stays centred unless that would hide the ring
+      box.ay = ah > H0 ? want : Math.max(0, want);   // short screen: cut from the bottom, never the top; a tall one: the dome from the screen's top (no band above it) unless that would hide the ring
     }
-    /* a width-fitted video shorter than the screen: as low as it may go while its top stays under the top bar (the status
-       bar / Telegram's header + the scene's own top row, 56 px): the band left over goes up there, under the controls,
-       not to an empty dark bottom (Sprint 1). Telegram full screen: no band at the bottom at all on a 360x716 phone */
-    else if (J && J.video && ah < H) box.ay = Math.min(H - ah, Math.max(box.ay, safeTop() + 56));
-    vA = Math.max(0, Math.min(aw * .009, (aw - W) / 2 - aw * .0027));   // the drift's reach: inside the margin, the breath too
+    /* a width-fitted video shorter than the screen (a station): its top is the screen's top, as the room's: the painting
+       goes under the status bar and Telegram's header, sharp (a light shade behind their buttons: drawExt). The band left
+       over is at the bottom, under the station's own controls (2026-11-26: the band above, a blurred and darkened mirror
+       of the painting, made every station's top fifth look dark and soft) */
+    else if (J && J.video && cover && H / W > IH / IW) ({ aw, ah } = Object.assign(box, coverBox(W, H)));
+    else if (J && J.video && ah < H) box.ay = Math.min(lift, H - ah);
+    vA = Math.max(0, Math.min(aw * .009, Math.min(-box.ax, box.ax + aw - W) - aw * .0027));   // the drift's reach: inside the narrower side margin, the breath too
     Object.assign(art.style, { left: box.ax + "px", top: box.ay + "px", width: aw + "px", height: ah + "px" });
     dpr = Math.min(devicePixelRatio || 1, root.dataset.life === "full" ? 1.5 : 1);
     cv.width = Math.round(aw * dpr); cv.height = Math.round(ah * dpr); g2 = cv.getContext("2d");
     drawExt();
+  }
+  /* cover (the room, a portrait screen taller than the painting): as tall as the screen, cropping the sides only as far
+     as every hotspot box stays whole on screen (4 px of air, the drift stays inside it), centred on the hotspots, not
+     the picture. The top is the screen's top: the painting goes under the status bar and Telegram's header (only our
+     controls keep to the insets). A screen too tall for that (the hotspots span 92.5% of the width: past ~1.92 tall
+     per wide) keeps the widest crop and the rest is the room's floor (json floor, 30% of the painting's height: enough
+     to ~2.5 tall per wide), past it a short fill at the bottom (drawExt) */
+  function coverBox(W, H) {
+    const hs = J.hotspots || [], x0 = hs.length ? Math.min(...hs.map((h) => h.x)) : 0, x1 = hs.length ? Math.max(...hs.map((h) => h.x + h.w)) : 1;
+    const s = Math.max(W / IW * 1.015, Math.min(H / IH, (W - 8) / ((x1 - x0) * IW)));
+    const aw = IW * s, ah = IH * s, ax = Math.min(0, Math.max(W - aw, W / 2 - (x0 + x1) / 2 * aw));
+    return { ax, ay: 0, aw, ah };
   }
   /* above and below a width-fitted video: the picture mirrored at its edges (the edge row meets the picture), blurred
      and darkened by CSS; drawn over the picture, its mask opaque on the extensions and fading out a little way into the
      picture, so the seam melts. Under the sides of a screen wider than the video: the poster, cover */
   function drawExt() {
     if (!ext || !plate.naturalWidth || !box.W) return;
-    const { W, H, ax, ay, aw, ah } = box, k = .25, c = ext.getContext("2d"), top = Math.max(0, ay), bot = Math.max(0, H - ay - ah), r = IH / ah;
+    const { W, H, ax, ay, aw, ah } = box, k = .25, c = ext.getContext("2d"), gh = groundOk ? ah * GH : 0, top = Math.max(0, ay), bot = Math.max(0, H - ay - ah - gh), r = IH / ah;   // gh: the floor under the painting (once it is there)
     const o = 16;   // drawn past the screen's edges: the blur never fades them
     ext.width = Math.ceil((W + 2 * o) * k); ext.height = Math.ceil((H + 2 * o) * k); c.setTransform(k, 0, 0, k, o * k, o * k);
     const P0 = last.classList.contains("on") && last.naturalWidth ? last : plate;   // the picture as it is now: the held last frame once the video is done
     const cs = Math.max(W / IW, H / IH) * 1.1; c.drawImage(P0, (W - IW * cs) / 2, (H - IH * cs) / 2, IW * cs, IH * cs);
-    c.drawImage(P0, ax, ay, aw, ah);
-    if (top) { c.save(); c.translate(0, ay); c.scale(1, -1); c.drawImage(P0, 0, 0, IW, Math.min(IH, (top + 8) * r), ax, 0, aw, Math.min(ah, top + 8)); c.restore(); }
-    if (bot) { c.save(); c.translate(0, ay + ah); c.scale(1, -1); const h = Math.min(ah, bot + 8); c.drawImage(P0, 0, IH - h * r, IW, h * r, ax, -h, aw, h); c.restore(); }
-    const f = Math.max(24, ah * .05), m = `linear-gradient(to bottom, #000 0, #000 ${top + o}px, transparent ${top + o + f}px, transparent ${H + o - bot - f}px, #000 ${H + o - bot}px, #000 100%)`;
+    c.drawImage(P0, ax, ay, aw, ah); if (gh) c.drawImage(ground, ax, ay + ah, aw, gh);
+    if (top && !cover && J.video) { c.fillStyle = "#0b0810"; c.fillRect(-o, -o, W + 2 * o, top + o + 2); }   // a station lifted under Telegram's header: a flat dark strip, never a blurred mirror
+    else if (top) { c.save(); c.translate(0, ay); c.scale(1, -1); c.drawImage(P0, 0, 0, IW, Math.min(IH, (top + 8) * r), ax, 0, aw, Math.min(ah, top + 8)); c.restore(); }
+    if (bot && gh) { c.save(); c.translate(0, ay + ah + gh); c.scale(1, -1); const h = Math.min(gh, bot + 8), q = ground.naturalHeight / gh;   // past the floor (a screen taller still): the floor mirrored
+      c.drawImage(ground, 0, ground.naturalHeight - h * q, ground.naturalWidth, h * q, ax, -h, aw, h); c.restore(); }
+    else if (bot) { c.save(); c.translate(0, ay + ah); c.scale(1, -1); const h = Math.min(ah, bot + 8); c.drawImage(P0, 0, IH - h * r, IW, h * r, ax, -h, aw, h); c.restore(); }
+    const f = Math.max(24, ah * .05), m = `linear-gradient(to bottom, ${top ? `#000 0, #000 ${top + o}px, transparent ${top + o + f}px` : "transparent 0"}, transparent ${H + o - bot - f}px, ${bot ? `#000 ${H + o - bot}px, #000 100%` : "transparent 100%"})`;
     ext.style.webkitMaskImage = ext.style.maskImage = top || bot ? m : "linear-gradient(transparent, transparent)";
     const P = "7,5,12";   // the vignette: darker toward the screen's ends, a little at the sides
-    vig.style.background = `linear-gradient(to bottom, rgba(${P},.62) 0, rgba(${P},.12) ${top}px, rgba(${P},0) ${top + f}px, rgba(${P},0) ${H - bot - f}px, rgba(${P},.12) ${H - bot}px, rgba(${P},.62) ${H}px), radial-gradient(ellipse at 50% 50%, rgba(${P},0) 60%, rgba(${P},.32))`;
+    /* no fill above (the room, a station): only a light shade under the status bar and Telegram's header, for their
+       buttons, no blur: gone by 90 px (a station) */
+    const st = safeTop(), hi = top ? `rgba(${P},.62) 0, rgba(${P},.12) ${top}px, rgba(${P},0) ${top + f}px`
+      : cover ? `rgba(${P},.42) 0, rgba(${P},.14) ${st}px, rgba(${P},0) ${st + 28}px` : `rgba(${P},.4) 0, rgba(${P},.14) ${Math.min(st, 72)}px, rgba(${P},0) ${Math.min(90, st + 18)}px`;
+    vig.style.background = `linear-gradient(to bottom, ${hi}, rgba(${P},0) ${Math.max(top + f, H - bot - f)}px, rgba(${P},.12) ${H - bot}px, rgba(${P},.62) ${H}px), radial-gradient(ellipse at 50% 50%, rgba(${P},0) 60%, rgba(${P},.32))`;
   }
   addEventListener("resize", layout);
 
@@ -197,7 +227,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
   }
   /* a scene's video: its intro once (until done), then its idle tail (J.video.idle, a seamless loop: the scene stays alive) while the
      scene is on screen. LITE / Data Saver / reduced motion: neither, the still and the CSS life layer */
-  const hasIdle = () => !!(J && J.video && J.video.idle);
+  const hasIdle = () => !!(idle && J && J.video && J.video.idle);
   function wantVideo() {
     if (!(painted && life === "full" && conn !== "save" && !B.reduced)) return false;
     return done ? hasIdle() && visible && (!lazy || shown) : (!lazy || shown || warmed);
@@ -223,18 +253,20 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
      moves, transparent and feathered where the clip moves) laid ABOVE the video and the held frame; over: false = a
      full plate (general-x4v3) under the video, over the 720 poster. Fetched after the poster, with the scene's video (a
      lazy station: at its tap), never on Data Saver or the static life; it fades in over its own picture (no jump) */
-  let hd = null;
+  let hd = null, hdP = null;   // hdP: the sharp still decoded and on (decoded() waits a little for it: its first upload never falls in a fade)
   function hdLoad() {
     if (hd || !J || !J.hd || conn === "save" || life === "static") return;
     hd = el("img", "lv-hd"); hd.alt = ""; hd.decoding = "async"; hd.draggable = false;
-    hd.onload = () => (hd.decode ? hd.decode() : Promise.resolve()).then(() => hd.classList.add("on"), () => hd.classList.add("on"));
-    hd.onerror = () => { hd.remove(); };
+    hdP = new Promise((res) => {
+      hd.onload = () => (hd.decode ? hd.decode() : Promise.resolve()).then(() => hd.classList.add("on"), () => hd.classList.add("on")).then(res);
+      hd.onerror = () => { hd.remove(); res(); }; });
     if (J.hd.over) last.after(hd); else plate.after(hd);
     hd.src = url(`${name}/${J.hd.file}`);
   }
   const floor = () => (hd && J.hd && !J.hd.over && hd.isConnected ? hd : plate);   // what a video lies on
   /* the video's one forward play is over: its last frame (a still) holds the scene, the video and its decoder go.
-     Nothing ever plays again backwards, loops or restarts by itself; a station's next visit plays its intro once more */
+     Nothing ever plays again backwards, loops or restarts by itself; play-once (idle: false, every scene since 2026-11-26):
+     a station's next visit shows the same held frame */
   /* the idle tail: loops forever (the file's last frame flows into its first), starts where the intro ended. from: the ended
      intro, which holds its last frame until the tail shows its first, then goes (one decoder at a time) */
   let tail = null;
@@ -260,6 +292,13 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     if (!J.video.last) return hold();
     if (last.complete && last.naturalWidth) decoded();
     else last.addEventListener("load", decoded, { once: true });   // a slow link: the ended video holds its own last frame until the still is there
+  }
+  /* a play-once station coming back: its held frame (already decoded, or still on its way: the poster until it is there) */
+  function holdLast() {
+    if (!J.video.last || last.classList.contains("on")) return;
+    if (!last.src) { last.decoding = "async"; last.src = url(`${name}/${J.video.last}`); }
+    const on = () => { if (done && !base) { last.classList.add("on"); drawExt(); } };
+    if (last.complete && last.naturalWidth) on(); else last.addEventListener("load", on, { once: true });
   }
   /* a video let go: paused, its sources out and load(), so the decoder and its buffers go now, not at some later GC */
   function release(v) {
@@ -301,17 +340,23 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     lifeEl = el("div", "lv-life"); lifeEl.setAttribute("aria-hidden", "true");
     const at = (x, y, w, k) => { const i = el("i", k); i.style.cssText = `left:${(x * 100).toFixed(2)}%;top:${(y * 100).toFixed(2)}%;width:${(w * 100).toFixed(2)}%`; lifeEl.append(i); return i; };
     (L.glows || []).slice(0, LIFE_MAX.glows).forEach((q, i) => { const e = at(q.x, q.y, q.r * 3.4, "lg " + q.kind); e.style.animationDelay = `${(-i * 2.3).toFixed(1)}s`; });
-    (L.flames || []).slice(0, LIFE_MAX.flames).forEach((f, i) => { const e = at(f.x, f.y, Math.max(.05, f.s * IH / IW * 5), "lf");
+    const fl = (L.flames || []).slice(0, LIFE_MAX.flames);
+    /* the room's candle haze (room2.js stillLife), only where the scene has candles: a big faint warm breath over each
+       side's flames (their centre), drifting very slowly */
+    [fl.filter((f) => f.x < .5), fl.filter((f) => f.x >= .5)].filter((g) => g.length).forEach((g, i) => {
+      const e = at(g.reduce((s, f) => s + f.x, 0) / g.length, g.reduce((s, f) => s + f.y, 0) / g.length, .38, "lh"); e.style.animationDelay = `${-i * 17}s`; });
+    fl.forEach((f, i) => { const e = at(f.x, f.y, Math.max(.05, f.s * IH / IW * 5), "lf" + (i >= 4 ? " x" : ""));   // x: not on LITE
       e.style.animationDuration = `${(.9 + (i * .37) % .9).toFixed(2)}s`; e.style.animationDelay = `${(-(i * .53) % 1.7).toFixed(2)}s`; });
-    (L.motes || []).slice(0, LIFE_MAX.motes).forEach((m) => { const e = at(m.x, m.y, .007, "lm"); e.style.setProperty("--dx", `${(m.dx * 100).toFixed(1)}vw`); e.style.setProperty("--dy", `${(-m.dy * 100).toFixed(1)}vh`);
+    (L.motes || []).slice(0, LIFE_MAX.motes).forEach((m, i) => { const e = at(m.x, m.y, .007, "lm" + (i >= 3 ? " x" : "")); e.style.setProperty("--dx", `${(m.dx * 100).toFixed(1)}vw`); e.style.setProperty("--dy", `${(-m.dy * 100).toFixed(1)}vh`);
       e.style.animationDuration = `${m.t}s`; e.style.animationDelay = `${-m.d}s`; });
     groups.plate.append(lifeEl);
   }
-  /* the layer's state: full + the video done = alive; LITE / static / reduced motion = one calm static glow; else hidden */
+  /* the layer's state: full + the video done = alive; LITE = less (4 flames flicker, 3 motes, the haze; no video, so at
+     once); static / reduced motion = one calm static glow; else hidden */
   function lifeSync() {
     if (!J || !J.video || !J.life) return; lifeBuild();
-    const calm = life !== "full" || B.reduced, on = calm || (done && !(base && base.dataset.idle));
-    lifeEl.dataset.mode = calm ? "calm" : "alive"; lifeEl.classList.toggle("on", on); lifeEl.classList.toggle("off", !(running || calm));
+    const calm = life === "static" || B.reduced, lite = !calm && life !== "full", on = calm || lite || (done && !(base && base.dataset.idle));
+    lifeEl.dataset.mode = calm ? "calm" : lite ? "lite" : "alive"; lifeEl.classList.toggle("on", on); lifeEl.classList.toggle("off", !(running || calm));
   }
 
   /* ── the tilt: the gyroscope when it speaks, else a slow drift ── */
@@ -321,36 +366,9 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     if (!on && untilt) { untilt(); untilt = null; }
   }
 
-  /* ── the dolly ── */
-  let dol = { p: 0, x: .5, y: .5, v: 1 }, walk = [];
-  function dolly(x, y, dir, ms = 1050, veil = 1) {   // veil: how dark the end of the walk goes (0: none, the next scene crossfades over it)
-    dol.x = x; dol.y = y; dol.v = veil;
-    if (B.reduced || life === "static") ms = Math.min(ms, 260);
-    const from = dol.p, to = dir > 0 ? 1 : 0, t1 = performance.now();
-    const at = (k) => from + (to - from) * (dir > 0 ? k * k * k * (k * (6 * k - 15) + 10) : ease(k));
-    compositorWalk(at, ms);
-    return new Promise((res) => {
-      const step = () => { const k = Math.min(1, (performance.now() - t1) / ms); dol.p = at(k);
-        if (!running) frame(performance.now()); if (k < 1) requestAnimationFrame(step); else { frame(performance.now()); walk.forEach((a) => a.cancel()); walk = []; res(); } };
-      requestAnimationFrame(step);
-    });
-  }
-  /* the walk runs on the compositor: the same transforms and fades frame() writes, sampled into Web Animations (they
-     win over the inline styles while they run), so a busy main thread (a station being laid out, a video starting)
-     never stalls the zoom. frame() takes over again, at the same place, when it ends */
-  function compositorWalk(at, ms) {
-    walk.forEach((a) => a.cancel()); walk = [];
-    if (!box.W || !root.animate) return;
-    const N = 24, ox = dol.x * box.aw, oy = dol.y * box.ah, A = J && J.video ? vA : box.aw * .012, ky = J && J.video ? 0 : .6;
-    const ps = Array.from({ length: N + 1 }, (_, i) => at(i / N));
-    const anim = (node, frames) => { try { walk.push(node.animate(frames, { duration: ms, fill: "forwards", easing: "linear" })); } catch {} };
-    const nodes = [...["plate", ...GROUPS].filter((g) => g === "plate" || groups[g].childElementCount).map((g) => [groups[g], g, -tx * A * par[g], -ty * A * par[g] * ky]),
-      [cv, fxg, fxg === "plate" ? -tx * A * par.plate : 0, fxg === "plate" ? -ty * A * par.plate * ky : 0]];
-    for (const [node, g, px, py] of nodes) { node.style.transformOrigin = `${ox}px ${oy}px`; anim(node, ps.map((p) => ({ transform: dollyAt(p, g, ox, oy, px, py) }))); }
-    if (vig) { anim(vig, ps.map((p) => ({ opacity: 1 - p }))); anim(ext, ps.map((p) => ({ opacity: 1 - p }))); }
-    if (groups.fg.childElementCount) anim(groups.fg, ps.map((p) => ({ opacity: 1 - Math.min(1, p * 1.6) })));
-    anim(veil, ps.map((p) => ({ opacity: dol.v * Math.max(0, (p - .55) / .45) })));
-  }
+  /* ── the dolly: gone (2026-11-26: a station fades in over the room, no walk, no zoom); its progress stays 0, the depth
+     transforms (dollyAt) still place the drift ── */
+  const dol = { p: 0, x: .5, y: .5, v: 1 };
   function dollyAt(p, g, ox, oy, px, py) {
     const k = 1 + (dolk[g] - 1) * p * p * 1.6 + p * .6;
     const cx = (box.W / 2 - box.ax - ox) * p * .9, cy = (box.H / 2 - box.ay - oy) * p * .9;
@@ -413,11 +431,11 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
   try { if (B.tg && B.tg.onEvent) { B.tg.onEvent("deactivated", () => run(false)); B.tg.onEvent("activated", onVis); } } catch {}
 
   return {
-    el: root, ready, layout: () => layout(true), setLife, dolly, imgs, groups, safeTop, go,
+    el: root, ready, layout: () => layout(true), setLife, imgs, groups, safeTop, go,
     /* a lazy station, the tap in the room (its host shown but unseen): laid out now and its video downloading, while the
        room only glows; its show() then has nothing heavy left to do during the walk */
     prime() { if (lazy && !shown) { hdLoad(); if (!warmed) { warmed = true; baseVideo(wantVideo()); } layout(); } },
-    get json() { return J; }, get box() { return box; }, get life() { return life; }, get flames() { return flames; },
+    get json() { return J; }, get box() { return box; }, get ground() { return groundOk ? GH : 0; }, get life() { return life; }, get flames() { return flames; },
     get dollied() { return dol.p > .5; }, get video() { return base; }, get ended() { return done; },
     onDraw(f) { draws.push(f); }, onTick(f) { ticks.push(f); },
     /* the painting's units under a screen point, and the object there (nearest first) */
@@ -428,13 +446,29 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
       if (!hit) return J.hotspots.find((h) => x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) || null;   // boxes (a video scene)
       const i = hit.a[Math.floor(y * hit.h) * hit.w + Math.floor(x * hit.w)] - 1; return i >= 0 ? J.hotspots[i] || null : null;
     },
-    show() { visible = true; hdLoad(); if (lazy && !shown) { shown = true; warmed = false; done = false; held = true; for (const o of paintings) if (o !== me) o.yield();   // one decoder: the room's tail waits for the station's video
- last.classList.remove("on"); lifeSync(); baseVideo(wantVideo()); } else if (!lazy && done) baseVideo(wantVideo()); layout(); run(true); },
-    /* a station's video goes (its intro plays once again on the next show); the room's, if its intro is not over, jumps
-       to the held last frame: coming back it is never replayed */
-    hide() { visible = false; run(false); if (lazy && shown) { shown = false; baseVideo(false); } else if (!lazy && base) { if (base.dataset.idle) { baseVideo(false); lifeSync(); } else finish(base); } },   // a station: its video goes (comes again on show)
+    show() { visible = true; hdLoad(); if (!J) ready.then(() => { if (visible) hdLoad(); });   // shown before its json (opened from the list: no prime): its sharp still comes once it is there
+      if (lazy && !shown) { shown = true; warmed = false; held = true; for (const o of paintings) if (o !== me) o.yield();   // one decoder: the room's tail waits for the station's video
+ if (done && !idle) { if (!base) holdLast(); } else { done = false; last.classList.remove("on"); baseVideo(wantVideo()); }   // play-once (idle: false): seen once, its held frame for good (no restart, no fetch)
+ lifeSync(); } else if (!lazy && done) baseVideo(wantVideo()); layout(); run(true); },
+    /* a station's video goes; play-once (idle: false), once it has shown a frame, it jumps to its held last frame like the
+       room's (coming back it is never replayed); else (an idle scene, or a video that never showed) it plays again on the next show */
+    hide() { visible = false; run(false); if (lazy && shown) { shown = false; if (!idle && base && !base.dataset.idle && base.classList.contains("on")) finish(base); else baseVideo(false); } else if (!lazy && base) { if (base.dataset.idle) { baseVideo(false); lifeSync(); } else finish(base); } },
     /* a lazy station, before its show(): the finger is down on its object in the room (the glow), so its video starts
        downloading now (not played: only the room's video decodes); cool(): the tap was not completed, it goes again */
+    /* the picture this scene shows first, decoded (img.decode): its poster, or once its intro has played its held frame.
+       A scene fades in only over this: never a blank or soft frame in its fade */
+    /* a station's controls on its painting must stay under Telegram's header: the painting comes down this far (px) */
+    setLift(px) { px = Math.max(0, Math.round(px)); if (px === lift) return false; lift = px; layout(true); return true; },
+    get lift() { return lift; },
+    decoded() {
+      const cap = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
+      const sharp = () => Promise.all([hdP ? cap(hdP, 400) : null,   // the hd still, if on its way: 400 ms at most
+        base && base.readyState < 2 ? cap(new Promise((r) => { base.addEventListener("loadeddata", r, { once: true }); base.addEventListener("error", r, { once: true }); }), 350) : null]);   // the video's first frame decoded (its decoder set up) before the fade, 350 ms at most
+      return ready.then((ok) => { if (!ok || !J || !J.video) return; const s = sharp();
+        if (!J.video.last || !done) return s;
+        if (!last.src) { last.decoding = "async"; last.src = url(`${name}/${J.video.last}`); }
+        return Promise.all([last.decode ? last.decode().catch(() => {}) : null, s]); });
+    },
     warm() { if (lazy && !shown && !warmed) { warmed = true; hdLoad(); baseVideo(wantVideo()); } },
     cool() { if (warmed && !shown) { warmed = false; baseVideo(false); } },
     dispose() { run(false); removeEventListener("resize", layout); document.removeEventListener("visibilitychange", onVis); paintings.delete(me); if (base) release(base); root.remove(); },

@@ -61,6 +61,15 @@ def chamber_version() -> str:
 BOOT_MODULES = ("main", "budget", "stations", "room2", "living", "tour", "magic")
 
 
+def lang_version() -> str:
+    """Content hash of the language packs (static/lang): stamped into their URL, so a changed text is fetched anew."""
+    import hashlib
+    h = hashlib.sha256()
+    for f in sorted((ROOT / "static" / "lang").glob("*.json")):
+        h.update(f.name.encode()); h.update(f.read_bytes())
+    return h.hexdigest()[:10]
+
+
 def modulepreload(version: str) -> str:
     return "\n".join(f'<link rel="modulepreload" href="./static/chamber/{m}.js?v={version}">' for m in BOOT_MODULES)
 
@@ -68,7 +77,7 @@ def modulepreload(version: str) -> str:
 def copy_chamber_for_preview() -> None:
     """dist/preview.html loads the chamber from dist/static/... (the real app serves it from /static/)."""
     import shutil
-    for d in (*CHAMBER_DIRS, "static/img/tarot2"):   # + the new tarot deck's list and back (the app serves static/ itself)
+    for d in (*CHAMBER_DIRS, "static/img/tarot2", "static/lang", "static/fonts"):   # + the new tarot deck's list and back (the app serves static/ itself)
         dest = ROOT / "dist" / d
         shutil.rmtree(dest, ignore_errors=True)
         shutil.copytree(ROOT / d, dest)
@@ -78,12 +87,14 @@ def chamber_kb() -> None:
     """static/chamber/kb.json: the knowledge-base texts the chamber shows itself (moon-phase folklore after Harley),
     generated from app/astro_kb so the KB stays the single source. Written before the version hash is taken."""
     import json
-    data = json.loads((ROOT / "app" / "astro_kb" / "moon.json").read_text(encoding="utf-8"))
-    moon = {k: {lg: v[lg] for lg in ("ka", "en", "ru")} for k, v in data.items() if not k.startswith("_")}
+    sys.path.insert(0, str(ROOT))
+    from app.astro_kb import load   # with the later languages' texts (app/locales) laid over the files
+    from app.i18n import LANGUAGES
+    langs = ("ka", "en", "ru", *(c for c in LANGUAGES if c not in ("ka", "en", "ru")))
+    moon = {k: {lg: v[lg] for lg in langs if lg in v} for k, v in load("moon").items()}
     # the coffee grounds' symbols by their names in each language: the cup (coffee2.js) knows which ink sketch to draw
     # for the shape the reading names
-    cof = json.loads((ROOT / "app" / "astro_kb" / "coffee.json").read_text(encoding="utf-8"))["symbols"]
-    coffee = {k: [v[lg][0] for lg in ("en", "ka", "ru")] for k, v in cof.items()}
+    coffee = {k: [v[lg][0] for lg in ("en", "ka", "ru", *langs[3:]) if lg in v] for k, v in load("coffee")["symbols"].items()}
     out = json.dumps({"moon": moon, "coffee": coffee}, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     path = ROOT / "static" / "chamber" / "kb.json"
     if not path.exists() or path.read_text(encoding="utf-8") != out:
@@ -93,7 +104,8 @@ def chamber_kb() -> None:
 def main() -> None:
     chamber_kb()
     version = chamber_version()
-    src = SRC.read_text(encoding="utf-8").replace("__CHV__", version).replace("<!--CHPRELOAD-->", modulepreload(version))
+    src = (SRC.read_text(encoding="utf-8").replace("__CHV__", version).replace("__LV__", lang_version())
+           .replace("<!--CHPRELOAD-->", modulepreload(version)))
     head, body = src.split("<!--BODY-->", 1)
 
     (ROOT / "static" / "index.html").write_text(f"{HEAD}{head}</head>\n<body>{body}</body>\n</html>\n", encoding="utf-8")

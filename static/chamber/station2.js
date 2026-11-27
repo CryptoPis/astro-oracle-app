@@ -29,6 +29,25 @@ export { ICON };
    server's prices). A short balance dims it; a tap then opens the "not enough coins" parchment. ── */
 /* the tap in the room: a scene's host laid out now, unseen (visibility hidden: no paint, no touch), while the room only
    glows and before the walk moves; its show() then has nothing heavy left (perf: the stutter mid-walk was that work) */
+/* a scene in: two frames laid out and painted unseen (opacity 0, its own layer), then a 180 ms fade over the room.
+   The fade never waits on the scene's first paint (that stalled the first visit's fade ~300 ms at 4x CPU). live(): this
+   show is still the current one */
+export async function fadeIn(host, B, live) {
+  host.style.willChange = "opacity"; host.style.opacity = ".01";   // not 0: a layer at 0 is never rastered, its first raster would fall in the fade
+  if (!B.reduced) await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  host.style.opacity = "";
+  if (!live()) { host.style.willChange = ""; return; }
+  host.classList.add("on");
+  await new Promise((r) => setTimeout(r, B.reduced ? 0 : 200));
+  host.style.willChange = "";
+}
+
+/* a scene out at once: no fade (the room under it shows in the same frame) */
+export function gone(host) {
+  host.style.transition = "none"; host.classList.remove("on"); host.hidden = true;
+  requestAnimationFrame(() => { host.style.transition = ""; });
+}
+
 export function primer(host, lv, place) {
   let on = false;
   return {
@@ -138,7 +157,7 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
   const el = B.el, play = (n, o) => sound && sound.play(n, o);
   const host = el("div", `x2 x2-${name}`); host.id = "ch" + name[0].toUpperCase() + name.slice(1) + "2"; host.hidden = true;
   host.setAttribute("role", "dialog"); host.setAttribute("aria-modal", "true"); root.append(host);
-  const lv = L.createLiving({ B, V, name, life, host, conn, camera: false, lazy: true });
+  const lv = L.createLiving({ B, V, name, life, host, conn, camera: false, lazy: true, idle: false });   // play-once: its intro, then the held frame for good (as the room)
   const touch = el("div", "t2-touch"), layer = el("div", "x2-layer"), say = el("p", "t2-say"), back = el("button", "t2-back");
   back.type = "button"; back.innerHTML = ICON.back; say.setAttribute("aria-live", "polite");
   host.append(touch, layer, say, back);
@@ -149,7 +168,7 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
   function hideTip(ms = 0) { clearTimeout(tipT); tipT = setTimeout(() => tip.classList.remove("on"), ms); }
 
   /* ── places: the painting's units to the screen (the station lays its things on the painting) ── */
-  const placers = [];
+  const placers = [], anchors = [];   // anchors: controls laid on the painting (the moon's disc, the glass...)
   const box = () => lv.box;
   const at = (x, y) => { const b = lv.box; return { x: b.ax + x * b.aw, y: b.ay + y * b.ah }; };   // in the station's own box
   const wpx = (w) => w * lv.box.aw;
@@ -158,12 +177,28 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
     const z = J.say || { x: .03, y: .06, w: .3 };   // her lines: never over her face
     Object.assign(say.style, { left: Math.max(16, b.ax + b.aw * z.x) + "px", top: Math.max(b.ay + b.ah * z.y, L.safeTop() + 64) + "px", width: Math.min(W - 32, b.aw * z.w) + "px" });
     for (const f of placers) f(b, J, W, H);
+    if (!host.hidden && anchors.length && clear()) return place();   // lifted: laid out again, once
+    avoid();
+  }
+  /* the topmost control on the painting starts at least 6 px under the status bar / Telegram's header: else the painting
+     comes down by what is missing (only then: a thin flat strip above it), back up when the header is gone */
+  function clear() {
+    const rs = anchors.map((n) => n.getBoundingClientRect()).filter((r) => r.height > 0); if (!rs.length) return false;
+    const top0 = Math.min(...rs.map((r) => r.top)) - host.getBoundingClientRect().top - lv.box.ay;   // its top with the painting at the screen's top
+    return lv.setLift(L.safeTop() + 6 - top0);
+  }
+  /* her line never over a control on the painting: below it instead */
+  function avoid() {
+    const s = say.getBoundingClientRect(), bottom = s.top + Math.max(s.height, 110);   // laid out empty: room for a whisper of three lines
+    for (const n of anchors) { const r = n.getBoundingClientRect();
+      if (r.height && s.left < r.right + 8 && r.left - 8 < s.right && s.top < r.bottom && r.top < bottom) { say.style.top = r.bottom - host.getBoundingClientRect().top + 10 + "px"; return; } }   // 8 px: her italic lines reach past their box
   }
   addEventListener("resize", () => { if (!host.hidden) requestAnimationFrame(place); });
 
   /* ── her voice: a whisper ── */
-  let sayT = [], sayGen = 0;
+  let sayT = [], sayGen = 0, said = null;
   function speak(key, vars) {
+    said = [key, vars];
     const lines = T(key, vars).split("|").map((x) => x.trim()).filter(Boolean), g = ++sayGen, old = [...say.children];
     sayT.forEach(clearTimeout); sayT = []; old.forEach((n) => n.classList.add("off"));
     const later = (ms, f) => sayT.push(setTimeout(() => { if (g === sayGen) f(); }, ms));
@@ -316,33 +351,38 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
   const takeFocus = (h) => { const prev = document.activeElement; h.tabIndex = -1; try { h.focus({ preventScroll: true }); } catch {}
     giveBack = () => { if (prev && prev !== document.body && prev.isConnected) { try { prev.focus({ preventScroll: true }); } catch {} } giveBack = null; }; };
   function face({ onShow, onHide, back: own = () => false, setTexts: texts = () => {}, extra = {} }) {
-    const setTexts = () => { host.setAttribute("aria-label", T("st_" + name)); back.setAttribute("aria-label", T("toRoom")); texts(); };
+    const setTexts = () => { host.setAttribute("aria-label", T("st_" + name)); back.setAttribute("aria-label", T("toRoom")); texts();
+      if (said && say.querySelector(".t2-line:not(.off)")) speak(...said);   // a whisper on screen is said again in the new language
+      if (hintOn) hcap.textContent = T(hintOn.k); tag.sync(); hideTip(0); };
     const goBack = () => (need.close() || closeScroll() || own());
     back.addEventListener("click", () => { B.haptic.tap(); if (!goBack()) onClose(); });
     lv.ready.then((ok) => { if (ok) place(); });
     setTexts();
     const pre = primer(host, lv, place);
+    let seq = 0, hiding = false;   // a hide() during show()'s awaits ends it; a show() during hide()'s fade takes the scene back
     const api = {
       el: host, ready: lv.ready, setTexts, living: lv,
       get state() { return state; }, get open() { return !host.hidden && !pre.on; }, get hint() { return hintOn && hintOn.k; },
       get scrollOpen() { return scroll.classList.contains("on"); },
       prime: pre.prime,
       async show() {
-        if (!host.hidden && !pre.take()) return; host.hidden = false; lv.show(); await lv.ready; place();
+        if (!host.hidden && !pre.take() && !hiding) return; const n = ++seq; hiding = false; host.hidden = false; lv.show(); await lv.ready; if (n !== seq) return; place();
         if (sound && sound.setScene) sound.setScene(name);
         if (B.Wallet) B.Wallet.refresh();   // today's free uses and prices, fresh for the badge
-        await onShow();
-        await new Promise((r) => requestAnimationFrame(() => { host.classList.add("on"); setTimeout(r, B.reduced ? 0 : 440); }));   // in, over the room
+        await onShow(); if (n !== seq) return;
+        await lv.decoded(); if (n !== seq) return;   // its picture decoded first: the fade is over a sharp picture
+        await fadeIn(host, B, () => n === seq);   // in, over the room (180 ms)
+        if (n !== seq) return;
         lv.go();   // her video only now, once it can play on: nothing decodes during the walk or the fade
         takeFocus(host);
         hintLater();
       },
       back: goBack,
       async hide() {
-        if (host.hidden) return; pre.take(); host.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
+        if (host.hidden) return; seq++; hiding = false; pre.take(); if (sound && sound.setScene) sound.setScene("room");
         hideTip(); hideHint(); hush(); calmError(); scroll.classList.remove("on"); need.close();
         if (onHide) onHide();
-        await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); host.hidden = true; lv.hide();
+        gone(host); lv.hide();   // at once: the room is shown under it in the same frame (main.js closeScene)
         if (giveBack) giveBack();
       },
       setLife(level) { lv.setLife(level); },
@@ -353,7 +393,7 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
   }
 
   return {
-    el: host, lv, layer, say, play, speak, hush, setState, get state() { return state; }, place, onPlace: (f) => placers.push(f), at, wpx, box,
+    el: host, lv, layer, say, play, speak, hush, setState, get state() { return state; }, place, onPlace: (f) => placers.push(f), anchor: (...n) => { anchors.push(...n); }, at, wpx, box,
     showTip, hideTip, hintLater, hideHint, ritual, teaching, openScroll, closeScroll, onRolled: (f) => { onRolled = f; }, glint, oops, calmError, face, ICON, photoParch, need, priceTag: tag,
     get still() { return B.reduced || lv.life === "static"; },
   };

@@ -464,8 +464,8 @@ LP_WATCH = ("window.__lpSeen = false; new MutationObserver((ms) => { for (const 
 
 
 def lang_pick(browser, base, vp, tier):
-    """The first entry: a fresh phone sees the language picker (Telegram's guess, else English, highlighted; the three
-    lines in their languages; 48 px targets; Back does nothing) while the room's painting comes (the video on FULL only);
+    """The first entry: a fresh phone sees the language picker (Telegram's guess, else English, highlighted; the question
+    in English and the guess (every language while there are three or fewer); 48 px targets; Back does nothing) while the room's painting comes (the video on FULL only);
     a tap applies the language and opens the room, Medea's tour after it as before; the choice is stored and sent
     (nothing left pending). A second open never shows the picker, nor does a new phone whose account already chose."""
     tag, fails = f"{vp['width']}x{vp['height']} {tier} picker", []
@@ -485,10 +485,13 @@ def lang_pick(browser, base, vp, tier):
         info = page.evaluate("""() => { const b = document.getElementById('langPick');
             return { pre: [...b.querySelectorAll('.lp-opt.pre')].map((x) => x.dataset.lang),
                      heads: [...b.querySelectorAll('.lp-head [lang]')].map((x) => x.lang + ':' + x.textContent),
+                     opts: [...b.querySelectorAll('.lp-opt')].map((x) => x.dataset.lang),
                      h: Math.min(...[...b.querySelectorAll('.lp-opt')].map((x) => x.getBoundingClientRect().height)),
                      card: b.querySelector('.lp-card').getBoundingClientRect().toJSON(), stored: localStorage.getItem('astro.lang') }; }""")
         check(info["pre"] == ["en"], f"highlighted {info['pre']}, not English (no Telegram language)")
-        check(len(info["heads"]) == 3 and all(len(x) > 4 for x in info["heads"]), f"the three lines: {info['heads']}")
+        # the question in every language while there are three or fewer; with more, English and the guess (here English alone)
+        want = [x.split(":")[0] for x in info["heads"]] == (info["opts"] if len(info["opts"]) <= 3 else ["en"])
+        check(want and all(len(x) > 4 for x in info["heads"]), f"the question's lines: {info['heads']} ({len(info['opts'])} languages)")
         check(info["h"] >= 48, f"a choice is {info['h']:.0f} px tall")
         check(info["card"]["left"] >= 16 and info["card"]["right"] <= vp["width"] - 16, "the panel touches the screen's edge")
         check(info["stored"] is None, "a language was stored before the tap")

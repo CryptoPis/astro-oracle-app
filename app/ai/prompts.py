@@ -15,7 +15,9 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.astro_kb import context as KB
 
-LANG_NAMES = {"ka": "Georgian (ქართული, Mkhedruli script)", "ru": "Russian", "en": "English"}
+LANG_NAMES = {"ka": "Georgian (ქართული, Mkhedruli script)", "ru": "Russian", "en": "English", "es": "Spanish (español)",
+              "pt": "Brazilian Portuguese (português do Brasil)", "tr": "Turkish (Türkçe)",
+              "hi": "Hindi (हिन्दी, Devanagari script)"}
 
 BASE_RULES = """You write for an astrology & esoteric entertainment app inside Telegram.
 Rules:
@@ -52,6 +54,24 @@ KA_RULES = """შენ წერ ასტროლოგიისა და �
 RU_STYLE = """- Russian style: short sentences, natural everyday Russian, correct cases and agreement, address the reader as "ты".
   No anglicisms or calques, no invented words, do not repeat the same word again and again."""
 
+# per-language style lines: the reader's register, the script and the usual astrology/tarot words, so every practice
+# answers in natural text (quality.py then checks the script and the language's own letters)
+STYLE = {
+    "ru": RU_STYLE,
+    "es": """- Spanish style: natural neutral Spanish, short sentences, address the reader as "tú". Always write the accents and ñ
+  (á é í ó ú ñ, ¿ ¡). Usual terms: carta natal, ascendente, signo, casa, tránsito, retrógrado, Arcanos Mayores, tirada.
+  Never switch to Portuguese or English.""",
+    "pt": """- Brazilian Portuguese style: natural everyday Brazilian Portuguese, short sentences, address the reader as "você".
+  Always write the accents (ã õ ç á é í ó ú â ê ô à). Usual terms: mapa astral, ascendente, signo, casa, trânsito,
+  retrógrado, Arcanos Maiores, tiragem. Never switch to Spanish or English.""",
+    "tr": """- Turkish style: natural everyday Turkish, short sentences, address the reader as "sen". Always use the Turkish
+  letters (ç ğ ı İ ö ş ü); never replace them with plain Latin letters. Usual terms: doğum haritası, yükselen, burç, ev,
+  transit, retro, Büyük Arkana, açılım. Never switch to English.""",
+    "hi": """- Hindi style: simple natural Hindi in Devanagari script only (no Latin letters, no Hinglish or transliteration),
+  short sentences, address the reader as "तुम". Usual terms: राशि, लग्न, ग्रह, भाव, कुंडली, नक्षत्र, दशा, गोचर, वक्री,
+  टैरो कार्ड. Do not mix in Urdu script or English words.""",
+}
+
 
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
 _TAGS = re.compile(r"</?\s*(?:user_input|history)\s*>", re.I)
@@ -71,7 +91,7 @@ def _system(language_code: str, task: str, schema: str) -> str:
     if language_code == "ka":
         return f"{KA_RULES}\n\nOutput language code: ka\n\nTask: {task}\n\nJSON schema:\n{schema}"
     lang = LANG_NAMES.get(language_code, "English")
-    extra = f"\n{RU_STYLE}" if language_code == "ru" else ""
+    extra = f"\n{STYLE[language_code]}" if language_code in STYLE else ""
     return (f"{BASE_RULES.format(language=lang)}{extra}\n\nOutput language code: {language_code}"
             f"\n\nTask: {task}\n\nJSON schema:\n{schema}")
 

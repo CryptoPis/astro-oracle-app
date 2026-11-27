@@ -6,6 +6,8 @@ of the question (love / work / money / general), detected by simple keywords.
 """
 import secrets
 
+from app.locales import add_rows, table
+
 ANSWERS = {
     "ka": {
         "yes": ["ვარსკვლავები გიღიმიან: დიახ.", "გული სწორად გკარნახობს. ასე იქნება.", "კარი უკვე იღება, შედი თამამად.",
@@ -47,6 +49,7 @@ ANSWERS = {
                "Не сейчас. Отдохни и набирайся сил.", "Это не твой путь. Отпусти легко."],
     },
 }
+add_rows(ANSWERS, "sphere.ANSWERS")
 
 ADVICE = {
     "ka": {
@@ -92,6 +95,7 @@ ADVICE = {
         ("general", "no"): "Отпусти то, что тебя тяготит, и освободи место для нового.",
     },
 }
+add_rows(ADVICE, "sphere.ADVICE", lambda row: {tuple(k.split("|")): v for k, v in row.items()})
 
 # word stems, matched anywhere in the lowercased question (Georgian has no case, so stems cover the forms)
 TOPICS = {
@@ -107,6 +111,9 @@ TOPICS = {
               "money", "salary", "debt", "loan", "buy", "sell", "income", "business", "invest", "lottery", "rich",
               "деньг", "зарплат", "долг", "кредит", "купи", "купл", "прода", "доход", "бизнес", "инвест", "лотере"],
 }
+for _code, _stems in table("sphere.TOPICS").items():   # app/locales: the later languages' stems
+    for _topic, _words in _stems.items():
+        TOPICS[_topic] += _words
 TONE_WEIGHTS = [("yes", 5), ("wait", 4), ("no", 3)]
 _rng = secrets.SystemRandom()
 

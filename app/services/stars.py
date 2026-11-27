@@ -22,6 +22,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
+from app.locales import add_rows
 from app.models import Payment, User
 from app.services import economy
 
@@ -31,9 +32,10 @@ INVOICE_TTL = timedelta(hours=48)
 INVOICE_DAILY_CAP = 20          # invoices a person can start in a day
 PAID_STATES = ("paid", "refunding", "refunded")
 
-TITLE = {"en": "Astro Room coins", "ka": "Astro Room-ის ქოინები", "ru": "Монеты Astro Room"}
+TITLE = add_rows({"en": "Astro Room coins", "ka": "Astro Room-ის ქოინები", "ru": "Монеты Astro Room"}, "stars.TITLE")
 DESCRIPTION = {"en": "{coins} coins for readings in Astro Room", "ka": "{coins} ქოინი მკითხაობებისთვის Astro Room-ში",
                "ru": "{coins} монет для гаданий в Astro Room"}
+add_rows(DESCRIPTION, "stars.DESCRIPTION")
 
 
 class StarsError(Exception):

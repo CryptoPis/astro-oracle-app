@@ -30,9 +30,19 @@ def ffmpeg():
     return imageio_ffmpeg.get_ffmpeg_exe()
 
 
+REBUILT = ("tarot", "advisor", "dream", "coffee", "moon", "gift", "sphere")   # the Veo clips (2026-11-26/27): room2_assets <name> first, then this
+
+
 def source(name, tmp):
     if name in FRESH:   # a clip remade after the tag: its own source (720 x 1280, 24 fps, no mark), cut as it is
         return FRESH[name]
+    if name in REBUILT:   # the whole clip room2_assets just built (its frames exactly: phaseb_cine asserts the same cut)
+        j = json.loads((OUT / f"{name}.json").read_text(encoding="utf-8"))
+        if "idle" in j["video"]:
+            sys.exit(f"{name}: already cut (video.idle in its json): run room2_assets {name} first")
+        p = tmp / f"{name}.mp4"
+        p.write_bytes((OUT / name / f"{name}.mp4").read_bytes())
+        return p
     p = tmp / f"{name}.mp4"
     data = subprocess.run(["git", "show", f"{TAG}:static/chamber/room2/{name}/{name}.mp4"], cwd=ROOT, check=True, capture_output=True).stdout
     p.write_bytes(data)

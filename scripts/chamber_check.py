@@ -13,13 +13,11 @@ and on FULL a question's parchment rises above a 330 px keyboard. Exit code 1 if
 import json
 import sys
 
-from playwright.sync_api import sync_playwright
 
 from scripts.devserver import serve
+from scripts.pwrun import ARGS, finish, parts  # noqa: F401  (ARGS: imported from here by the other checks)
 
 VP = {"width": 390, "height": 844}
-ARGS = ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11", "--enable-unsafe-swiftshader",
-        "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]   # a test pattern as the camera (the aura selfie is live only)
 STATIONS = ["tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura", "horo", "num", "chart"]
 ROUNDS = 10
 
@@ -100,10 +98,11 @@ def check(browser, base, tier):
     got = page.evaluate("window.__chamber.tier()")
     if got != tier:
         fails.append(f"tier {got}, asked {tier}")
-    vid = page.evaluate("(() => { const v = document.querySelector('#chRoom video.lv-base'); return v ? { playing: !v.paused, ready: v.readyState } : null; })()")
-    if tier == "full" and not (vid and vid["playing"]):
+    # play-once: the room's intro (5.4 s, part of it under the splash) ends ~3.3 s after the splash, then its last frame holds
+    vid = page.evaluate("(() => { const v = document.querySelector('#chRoom video.lv-base'), lv = window.__chamber.roomView.living; return v ? { playing: !v.paused, ready: v.readyState } : { held: !!(lv && lv.ended && lv.el.querySelector('.lv-last.on')) }; })()")
+    if tier == "full" and not (vid and (vid.get("playing") or vid.get("held"))):
         fails.append(f"the room's video does not play: {vid}")
-    if tier == "lite" and vid:
+    if tier == "lite" and "ready" in vid:   # a <video> there
         fails.append("LITE loads the room's video")
 
     def snap():
@@ -165,13 +164,8 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     httpd = serve()
     base = f"http://127.0.0.1:{httpd.server_address[1]}/preview.html?demo=1"
-    with sync_playwright() as pw:
-        b = pw.chromium.launch(channel="chrome", headless=True, args=ARGS)
-        ok = all([check(b, base, "full"), check(b, base, "lite")])
-        b.close()
-    httpd.shutdown()
-    print("\nall chamber checks passed" if ok else "\nchamber check FAILED")
-    sys.exit(0 if ok else 1)
+    fails = parts(("full", "lite"), lambda b, tier: [] if check(b, base, tier) else [f"{tier}: chamber check FAILED"])   # each tier on a fresh Chrome
+    finish(fails, "\nall chamber checks passed")
 
 
 if __name__ == "__main__":
