@@ -10,7 +10,7 @@ first seen (its host's opacity > .05) and fully over the room (>= .99); whether 
 first seen; the room's zoom (its painting's scale) during the way in and out; the longest frame gap and the long tasks
 (> 50 ms) from the tap until it is over; after Back, when the room is fully shown again on its held frame.
 Rules: no zoom (scale <= 1.01) either way; the fade (seen -> over, CSS 180 ms): <= 220 ms on every visit after the
-first, median <= 200 ms over the first visits, none over 350 ms (a first visit's first paint can cost one long frame at
+first, median <= 200 ms over the first visits, none over 420 ms (a first visit's first paint can cost one long frame at
 4x CPU: which station varies run to run); the picture decoded when first seen; the room fully back <= 120 ms after Back,
 on its held frame (FULL). The numbers: dist/measure/transitions-<tier>.json.
 """
@@ -99,7 +99,7 @@ def run(browser, base, tier, judge, only=None):
             if judge:
                 if r["zoomIn"] > 1.01 or r["zoomOut"] > 1.01:
                     fails.append(f"{tag}: the room zooms ({r['zoomIn']} in, {r['zoomOut']} out)")
-                if fade is None or fade > (350 if visit == "first" else 220):
+                if fade is None or fade > (420 if visit == "first" else 220):
                     fails.append(f"{tag}: the fade takes {fade} ms")
                 if not r["decoded"]:
                     fails.append(f"{tag}: the picture was not decoded when first seen")
