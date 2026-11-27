@@ -23,7 +23,7 @@ from scripts.devserver import serve
 from scripts.pwrun import finish, parts
 from scripts.room_flows import tap
 from scripts.tg_insets_check import FAKE_TG, UA
-from scripts.video_once_check import HELD, PHONES
+from scripts.living_check import HELD, PHONES
 
 LS = "try { localStorage.setItem('astro.lang', 'ka'); localStorage.setItem('astro.chIntro', '1'); localStorage.setItem('astro.ghTour', '1'); } catch (e) {}"
 DELAYS = (40, 120, 220, 400, 2000)   # ms after the tap (no walk since 2026-11-26: her scene is over the room in ~0.4 s): asked for / loading / fading in / just over / long open

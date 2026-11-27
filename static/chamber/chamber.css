@@ -239,7 +239,6 @@ html #scroller { border-top-color: rgba(226,189,106,.62); box-shadow: 0 -24px 70
 .lv-art.loaded .lv-plate { opacity: 1; }
 .lv-layer { position: absolute; display: block; max-width: none; user-select: none; -webkit-user-drag: none; transition: filter 240ms var(--ease); }
 .lv-fx { width: 100%; height: 100%; mix-blend-mode: screen; }
-.lv-veil { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
 
 /* ── the Room v2 (room2.js): the start screen; no labels or buttons on the painting ── */
 .r2 { position: absolute; inset: 0; z-index: 8; background: #07050c; opacity: 0; transition: opacity 420ms var(--ease); }
@@ -904,6 +903,17 @@ button.x2-buy:focus-visible { outline: 2px solid var(--gold); outline-offset: 2p
 .t2-choice::before { top: -8px; bottom: -8px; }   /* the choices lie on the tilted table: their height shrinks on screen, the hit area is grown in the plane */
 .lv-last { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; pointer-events: none; }   /* the video's held last frame: shown at once, never faded */
 .lv-last.on { opacity: 1; }
+/* the living rest picture (living.js): actors' patches over the plate (masked to where they move), the window's canvas
+   (tonight's moon, clouds, a passing shadow), a snuffed candle's dark; the entry door over the room (room2.js door()) */
+.lv-acts { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.lv-act { position: absolute; display: block; object-fit: fill; opacity: 0; pointer-events: none; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.lv-act.on { opacity: 1; }
+.lv-sh { position: absolute; z-index: 1; pointer-events: none; }
+.lv-out { position: absolute; z-index: 2; opacity: 0; pointer-events: none; border-radius: 50%; transform: translate(-50%, -58%); background: radial-gradient(closest-side, rgba(16,10,7,.9), rgba(16,10,7,.55) 55%, rgba(16,10,7,0)); }
+.lv-door { position: absolute; inset: 0; z-index: 9; background: #000; pointer-events: none; transition: opacity .8s var(--ease); }
+.lv-door video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.lv-door video.on { opacity: 1; }
+.lv-door.gone { opacity: 0; }
 .lv-hd { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 300ms var(--ease); pointer-events: none; }   /* the sharp plate (json hd): fades in over its own picture */
 .lv-hd.on { opacity: 1; }
 /* the held frame's life (living.js lifeBuild): transform and opacity only; never a tap target; paused when hidden */

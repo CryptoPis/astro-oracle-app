@@ -1,16 +1,13 @@
 /* The Room (v2), the start screen: inside the witch's tower room. The painting lives (living.js): an AI-animated
-   intro (room2/room3/room3.webm|mp4 over its first frame, the poster) played once, then its sharp last frame held for
-   good (no idle loop), shifting gently with the phone's tilt, its candles flickering in code (stillLife). LITE, Data Saver, reduced motion or a refused autoplay: the poster alone. No
-   labels, no buttons on the painting: only a small menu and a sound icon in a corner.
-   - touching an object lights a soft rim round it (its json shape: an ellipse or a polygon in its box); on the very
-     first visit every object glows once, in turn;
-   - a long press shows its name (HTML in the person's language, fading in like smoke);
-   - a tap: the object glows, its station fades in over the room (onPick, no walk; the tarot table
-     opens the tarot ritual, the crystal ball Medea's ball). The way back walks out again (show() after a pick);
-   - the cat: a tap, its eyes catch the light and it purrs. The raven, rarely, caws; a tap: it caws.
-   Screen readers get one hidden button per object. The same interface as the room before it (main.js): ready, show,
-   hide, layout, setTexts, setNew, setLife, dispose.
-   The tour (tour.js, TR) lives here: the finger guide that points at each object in turn with a whispered line; never in a station. */
+   intro (room2/room3) played once over its poster, then its sharp rest picture alive: actors (json actors), candle
+   light, mist, dust, the moonbeam, tonight's moon behind clouds, rare events (living.js), the flame cores, haze and
+   embers here (stillLife); it shifts gently with the phone's tilt. LITE: the poster and the code life; static: calm.
+   No labels, no buttons on the painting: only a small menu and a sound icon in a corner.
+   - touching an object lights a soft rim round it (its json shape); on the very first visit every object glows once;
+   - a long press shows its name (fading in like smoke);
+   - a tap: the object glows, its station fades in over the room (onPick, no walk);
+   - the cat: a tap, its eyes catch the light, it purrs (and looks, once it has that clip). The raven: a tap, it caws.
+   Screen readers get one hidden button per object. The tour (tour.js, TR) lives here, never in a station. */
 
 const ICON = {
   menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M5 7.5h14M7 12h10M9 16.5h6"/></svg>',
@@ -18,13 +15,13 @@ const ICON = {
 };
 const NAME = (h) => (h.station ? "st_" + h.station : "obj_" + h.id);
 const HOLD_MS = 520;
-const SCENES = new Set(["tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura", "horo", "num", "chart"]);   // Medea's own scenes: the walk crossfades straight into them
+const SCENES = new Set(["tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura", "horo", "num", "chart"]);   // Medea's own scenes: they fade in over the room
 
 export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, sound, canTour = () => true, onWarm = () => {}, onCool = () => {}, onDown = () => {}, onPrep = () => {} }) {
   const el = B.el;
   const rv = el("div", "r2"); rv.id = "chRoom"; rv.hidden = true;
   root.querySelector(".ch-stage").after(rv);
-  const lv = L.createLiving({ B, V, name: "room3", life, host: rv, conn, cover: true, idle: false });   // the wider room: room2/room3 + room3.json; its intro once, then the held still (no idle loop)
+  const lv = L.createLiving({ B, V, name: "room3", life, host: rv, conn, cover: true, sound });   // the wider room: room2/room3 + room3.json; its intro once, then its rest picture alive
   const touch = el("div", "r2-touch"), name = el("div", "r2-name"), sr = el("div", "r2-sr");
   const ui = el("div", "r2-ui"), mute = el("button", "r2-ic"), menu = el("button", "r2-ic");
   mute.type = menu.type = "button"; mute.innerHTML = ICON.sound; menu.innerHTML = ICON.menu;
@@ -78,7 +75,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     }
     for (const f of fl) {   // the flames' cores: their pool's flicker (f.k, smooth), a little taller than wide
       const R = Math.max(4, f.s * ah * 2.4) * (.94 + .1 * f.k), a = still ? .24 : clamp(.24 + .8 * (f.k - 1), .14, .36);
-      c.globalAlpha = fa * a; c.drawImage(core, f.x * aw + bx - R, f.y * ah + by - R * 1.5, R * 2, R * 2.6);
+      c.globalAlpha = fa * a * Math.min(1, f.o); c.drawImage(core, f.x * aw + bx - R, f.y * ah + by - R * 1.5, R * 2, R * 2.6);
     }
     const n = still ? 0 : lite ? 4 : 9, src = fl.slice(0, 8);
     if (embers.length > n) embers.length = n;
@@ -137,7 +134,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     clearTimeout(nameT); nameT = setTimeout(() => name.classList.remove("on"), 2200);
   }
   touch.addEventListener("pointerdown", (e) => {
-    if (busy) return; const p = lv.toArt(e.clientX, e.clientY), h = lv.hitAt(p.x, p.y);
+    if (busy) return; if (lv.life === "full") L.askTilt(B); const p = lv.toArt(e.clientX, e.clientY), h = lv.hitAt(p.x, p.y);
     down = { h, x: e.clientX, y: e.clientY, held: false }; if (!h) return;
     rim(h, true); try { touch.setPointerCapture(e.pointerId); } catch {}
     if (h.station) { onWarm(h.station); onPrep(h.station); onDown(h.station); }   // the glow starts: the station's scene is laid out unseen and its picture decoded, its video starts downloading (cancelled if the tap is not completed), its own sound at once
@@ -154,8 +151,8 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
 
   function tap(h) {
     if (busy || !rv.classList.contains("on")) return;
-    if (h.id === "cat") { B.haptic.soft && B.haptic.soft(); glintAt = performance.now(); if (sound) sound.play("purr", { gain: .8, pan: -.5 }); return; }
-    if (h.id === "raven") { B.haptic.tap(); ravenCaw(); return; }
+    if (h.id === "cat") { B.haptic.soft && B.haptic.soft(); glintAt = performance.now(); lv.actor("cat"); if (sound) sound.play("purr", { gain: .8, pan: -.5 }); return; }
+    if (h.id === "raven") { B.haptic.tap(); ravenCaw(); lv.actor("raven"); return; }
     pick(h);
   }
   /* an opening in flight (`going`); `gen` moves on when Back cancels it, so each step after an await checks it is still
@@ -225,6 +222,20 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     },
     hide() { rv.classList.remove("on", "out"); rv.hidden = true; lv.hide(); creatures(false); if (tour) tour.stop(); },
     get tour() { return tour; },
+    /* the first entry: the door once (json door, FULL; the room's intro waits), else a fade from black */
+    door() {
+      const J = lv.json, d = el("div", "lv-door"); rv.append(d); busy = true;
+      const out = () => { d.classList.add("gone"); busy = false; lv.go(); setTimeout(() => d.remove(), 900); };
+      if (!(J && J.door && lv.life === "full" && conn !== "save" && !B.reduced)) return requestAnimationFrame(() => requestAnimationFrame(out));
+      lv.hold(); if (sound) sound.play("creak");
+      const v = el("video"); v.muted = v.playsInline = true; v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.preload = "auto";
+      for (const [e, ty] of [["webm", 'video/webm; codecs="vp9"'], ["mp4", "video/mp4"]]) { const s = el("source"); s.type = ty; s.src = new URL(`./room2/${J.door.file}.${e}?v=${V}`, import.meta.url).href; v.append(s); }
+      let gone = false; const end = () => { if (gone) return; gone = true; out(); setTimeout(() => { v.pause(); v.remove(); }, 900); };
+      v.addEventListener("playing", () => v.classList.add("on"), { once: true });
+      v.addEventListener("ended", end); v.addEventListener("error", end, true);
+      setTimeout(() => { if (!v.classList.contains("on")) end(); }, 3000);   // never kept behind a door that does not play
+      d.append(v); const p = v.play(); if (p && p.catch) p.catch(end);
+    },
     replayTour() { if (tour) { tour.replay(); return true; } return false; },
     setNew() {},   // no badges on the painting: what is new today glows when the room is first touched
     setLife(level) { lv.setLife(level); if (tour) tour.setLife(level); },

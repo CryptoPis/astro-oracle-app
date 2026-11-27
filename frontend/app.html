@@ -2978,7 +2978,7 @@ async function boot() {
     else store.set("astro.langPending", ""); }   // the server already has it (or nothing was pending): a newer switch elsewhere must win next time
   catch (e) { return splashFail(e); }
   /* the first entry: the picker, while the room's painting comes ahead (chamber preload: the poster; the video on FULL) */
-  if (pick) await LangPick.ask(guessLang(tgLang), room.then((m) => (m && m.preload ? m.preload(bridge()) : null)).catch(() => null));
+  if (pick) { await LangPick.ask(guessLang(tgLang), room.then((m) => (m && m.preload ? m.preload(bridge()) : null)).catch(() => null)); S.entryDoor = true; }   // the room opens through its door (chamber room2.js door())
   /* the room: its FULL tier falls back to LITE by itself (no WebGL, too slow, an error); only a module that cannot
      load or start at all stops here, and the splash says so with a button that reloads: never an empty screen */
   try { const mod = await room; if (!mod) throw new Error("the module did not load"); await mod.start(bridge()); }
