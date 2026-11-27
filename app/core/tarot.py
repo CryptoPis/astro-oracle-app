@@ -10,8 +10,6 @@ needs to change.
 import secrets
 from dataclasses import dataclass
 
-from app.locales import add_items, add_rows
-
 
 @dataclass(frozen=True)
 class Card:
@@ -77,8 +75,7 @@ CARD_NAMES: dict[str, dict[str, str]] = {
     "judgement": {"ka": "განკითხვა", "ru": "Суд", "en": "Judgement"},
     "world": {"ka": "სამყარო", "ru": "Мир", "en": "The World"},
 }
-add_items(CARD_NAMES, "tarot.CARD_NAMES")
-REVERSED_LABEL = add_rows({"ka": "შებრუნებული", "ru": "перевёрнутая", "en": "reversed"}, "tarot.REVERSED_LABEL")
+REVERSED_LABEL = {"ka": "შებრუნებული", "ru": "перевёрнутая", "en": "reversed"}
 
 
 def card_name(slug: str, lang: str) -> str:

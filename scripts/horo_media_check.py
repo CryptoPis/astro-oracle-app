@@ -12,7 +12,6 @@ import sys
 from playwright.sync_api import sync_playwright
 
 from scripts.chamber_check import ARGS
-from scripts.pwrun import guard
 from scripts.devserver import DIST, serve
 
 OUT = DIST / "motion" / "room2" / "horo"
@@ -124,4 +123,4 @@ def main():
 
 
 if __name__ == "__main__":
-    guard(main)
+    main()

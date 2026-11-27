@@ -6,7 +6,6 @@ os.environ.setdefault("BOT_TOKEN", "123456:TEST-TOKEN")
 
 from app.ai import prompts as P  # noqa: E402
 from app.ai import quality  # noqa: E402
-from app.i18n import LANGUAGES  # noqa: E402
 from app.ai.fallbacks import safe_payload  # noqa: E402
 from app.ai.provider import GroqProvider, LanguageRouter, PaidProviderStub, lang_of  # noqa: E402
 from app.core import sphere, tarot  # noqa: E402
@@ -99,7 +98,7 @@ def test_paid_provider_slot_falls_back_to_default():
 def test_card_names_are_static_and_nominative():
     assert set(tarot.CARD_NAMES) == {c.slug for c in tarot.DECK}
     for slug, names in tarot.CARD_NAMES.items():
-        assert set(names) >= {"ka", "ru", "en"} and set(names) >= set(LANGUAGES) and all(names.values())
+        assert set(names) == {"ka", "ru", "en"} and all(names.values())
         assert "(" not in names["ka"] and tarot.REVERSED_LABEL["ka"] not in names["ka"]
     assert tarot.card_name("sun", "ka") == "მზე" and tarot.card_name("world", "ru") == "Мир"
     assert "card_title" not in P.TAROT_SCHEMA   # the AI is no longer asked to name cards

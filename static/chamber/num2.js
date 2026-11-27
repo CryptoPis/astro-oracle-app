@@ -30,7 +30,7 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
   ask = el("button", "x2-retry n2-ask"); ask.type = "button";
   for (const n of [slip, big, yr]) n.setAttribute("aria-hidden", "true");
   big.setAttribute("aria-live", "polite");
-  host.append(disc, slip, fly, big, yr, ask); S.anchor(disc);   // on the painted sphere: kept under Telegram's header
+  host.append(disc, slip, fly, big, yr, ask);
 
   let SPH = { x: .743, y: .295, r: .25 }, HEART = { x: .725, y: .32 }, YEAR = { x: .875, y: .405 }, SLIP = { x: .7, y: .56, w: .42 };
   S.onPlace((b, J, W) => {

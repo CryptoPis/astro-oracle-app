@@ -16,9 +16,10 @@ top is 24 too (CDP override). dist/preview.html stays in demo mode under it (PRE
 """
 import sys
 
+from playwright.sync_api import sync_playwright
+
 from scripts.chamber_check import ARGS, STATIONS, flag
 from scripts.devserver import serve
-from scripts.pwrun import finish, parts
 
 UA = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
 SIZES = [(360, 740), (412, 915)]
@@ -182,21 +183,27 @@ def run_browser(browser, base):
     return fails
 
 
-def main():
+def main() -> int:
     httpd = serve()
     base = f"http://127.0.0.1:{httpd.server_address[1]}/preview.html?demo=1&tier=full"
-
-    def part(browser, item):
-        if item == "plain":
-            f = run_browser(browser, base); print(f"plain browser: {'ok' if not f else str(len(f)) + ' problems'}", flush=True)
-        else:
-            (w, h), c = item
-            f = run_tg(browser, base, w, h, c); print(f"telegram {w}x{h} content {c}: {'ok' if not f else str(len(f)) + ' problems'}", flush=True)
-        return f
-    items = [((w, h), c) for w, h in SIZES for c in CONTENT] + ["plain"]
-    fails = parts(items, part, name=lambda it: it if isinstance(it, str) else f"telegram {it[0][0]}x{it[0][1]} c{it[1]}")
-    finish([f"FAIL {x}" for x in fails], "tg_insets_check: OK")
+    fails = []
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True, args=ARGS)
+        try:
+            for w, h in SIZES:
+                for c in CONTENT:
+                    f = run_tg(browser, base, w, h, c); fails += f
+                    print(f"telegram {w}x{h} content {c}: {'ok' if not f else str(len(f)) + ' problems'}", flush=True)
+            f = run_browser(browser, base); fails += f
+            print(f"plain browser: {'ok' if not f else str(len(f)) + ' problems'}", flush=True)
+        finally:
+            browser.close()
+            httpd.shutdown()
+    for x in fails:
+        print("FAIL", x)
+    print("tg_insets_check:", "OK" if not fails else f"{len(fails)} FAIL")
+    return 1 if fails else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -11,7 +11,9 @@
 """
 import sys
 
-from scripts.pwrun import finish, parts
+from playwright.sync_api import sync_playwright
+
+from scripts.chamber_check import ARGS
 from scripts.devserver import DIST, serve
 from scripts.room_flows import back, tap
 
@@ -135,19 +137,25 @@ def offset_top(g):
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")
     httpd = serve()
     base = f"http://127.0.0.1:{httpd.server_address[1]}/preview.html?demo=1"
-    items = [("run", vp["width"], vp["height"], None, tier) for vp in PHONES for tier in ("full", "lite")]
-    items += [("geometry", w, h, inset, tier) for (w, h) in MOBILE for inset in INSETS for tier in ("full", "lite")]
-
-    def part(browser, it):   # each on a fresh Chrome (pwrun): one browser for 86 pages crashed / hung
-        kind, w, h, inset, tier = it
-        f = run(browser, base, {"width": w, "height": h}, tier) if kind == "run" else geometry(browser, base, w, h, inset, tier)
-        print(f"{name(it)}: {'ok' if not f else str(len(f)) + ' problems'}", flush=True)
-        return f
-    name = lambda it: f"{'' if it[0] == 'run' else 'geometry '}{it[1]}x{it[2]}{'' if it[3] is None else f' inset{it[3]}'} {it[4]}"   # noqa: E731
-    fails = parts(items, part, name=name)
-    finish(fails, "the dome: any sign can be chosen again, all 12 medallions stay on screen and tappable")
+    fails = []
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True, args=ARGS)
+        for vp in PHONES:
+            for tier in ("full", "lite"):
+                f = run(browser, base, vp, tier); fails += f
+                print(f"{vp['width']}x{vp['height']} {tier}: {'ok' if not f else str(len(f)) + ' problems'}", flush=True)
+        for (w, h) in MOBILE:
+            for inset in INSETS:
+                for tier in ("full", "lite"):
+                    f = geometry(browser, base, w, h, inset, tier); fails += f
+                    print(f"geometry {w}x{h} inset{inset} {tier}: {'ok' if not f else str(len(f)) + ' problems'}", flush=True)
+        browser.close()
+    httpd.shutdown()
+    print("\n".join(fails) or "the dome: any sign can be chosen again, all 12 medallions stay on screen and tappable")
+    sys.exit(1 if fails else 0)
 
 
 if __name__ == "__main__":

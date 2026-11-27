@@ -15,7 +15,6 @@ from app.bot.delivery import send_safely, set_push_blocked
 from app.config import get_settings
 from app.db import SessionLocal
 from app.i18n import normalize, pick
-from app.locales import add_items, add_rows
 from app.models import User
 from app.services.users import apply_referral, get_or_create, parse_ref
 
@@ -236,15 +235,6 @@ PAY_SUPPORT = {
 }
 PAY_SUPPORT_SOON = {"en": "Purchase support is being set up. For now there is nothing to buy.",
                     "ka": "შეძენის მხარდაჭერა მზადდება. ახლა საყიდელი არაფერია.", "ru": "Поддержка покупок готовится. Пока покупать нечего."}
-
-# the later languages' rows (app/locales/<code>.json): every bot text above, in one place
-for _name, _tbl in (("WELCOME", WELCOME), ("OPEN_BTN", OPEN_BTN), ("LEGAL_OPEN", LEGAL_OPEN), ("DELETE_ASK", DELETE_ASK),
-                    ("DELETE_YES", DELETE_YES), ("DELETE_NO", DELETE_NO), ("DELETE_DONE", DELETE_DONE),
-                    ("DELETE_CANCELLED", DELETE_CANCELLED), ("DELETE_NONE", DELETE_NONE), ("PAY_REFUSED", PAY_REFUSED),
-                    ("PAY_DONE", PAY_DONE), ("PAY_REVIEW", PAY_REVIEW), ("PAY_SUPPORT", PAY_SUPPORT), ("PAY_SUPPORT_SOON", PAY_SUPPORT_SOON)):
-    add_rows(_tbl, f"bot.{_name}")
-add_items(LEGAL_SOON, "bot.LEGAL_SOON")
-add_items(LEGAL_TITLE, "bot.LEGAL_TITLE")
 
 
 @router.message(Command("paysupport"))

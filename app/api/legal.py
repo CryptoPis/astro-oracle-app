@@ -1,6 +1,5 @@
-"""The privacy policy and the terms of use as our own pages: /privacy and /terms, in every registered language (?lang=,
-else the browser's language, else English). ka / en / ru are written here; the later languages come from
-app/locales/<code>.json ("legal": a machine translation marked as such at the top until a native speaker reviews it). Written from docs/legal/ and checked against the code on 2026-11-25 (version v1).
+"""The privacy policy and the terms of use as our own pages: /privacy and /terms, in ka / en / ru (?lang=, else the
+browser's language, else English). Written from docs/legal/ and checked against the code on 2026-11-25 (version v1).
 
 Only what the code does is promised here: the photo path (practices2.vision: re-encoded in memory, sent to Groq, never
 stored), the erasure (services/erasure.py, /delete_me), the share cards (api/share.py: memory only, one hour), the refunds
@@ -12,12 +11,11 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
 from app.config import get_settings
-from app.i18n import LANGUAGES
-from app.locales import section
 
 router = APIRouter(tags=["legal"])
 
 VERSION, DATE = "v1", "2026-11-25"
+LANGS = ("ka", "en", "ru")
 
 # A string block is a paragraph; a list block is a bulleted list. {bot}, {contact}, {privacy} are filled in at render.
 T = {
@@ -251,22 +249,14 @@ T = {
     },
 }
 
-for _code, _texts in section("legal").items():
-    T.setdefault(_code, _texts)
-LANGS = tuple(c for c in LANGUAGES if c in T)   # the registry's order; a language needs its texts here first
-
-# Devanagari is not in the Google fonts the pages load: our own subset (static/fonts), fetched only for Hindi text
-DEVANAGARI = ("@font-face{font-family:'Noto Serif Devanagari';font-weight:400 600;font-display:swap;"
-              "src:url(/static/fonts/noto-serif-devanagari.woff2) format('woff2');unicode-range:U+0900-097F,U+200C-200D,U+25CC}")
-
 CSS = """
 :root{color-scheme:dark;--bg:#120d09;--ink:#eadfca;--muted:#b9a88a;--gold:#d8b25e;--line:rgba(216,178,94,.25)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg) radial-gradient(ellipse at 50% -10%,#2a1c10 0,transparent 60%) no-repeat;color:var(--ink);
-  font:400 16px/1.6 "Noto Serif Georgian","Cormorant","Noto Serif Devanagari",Georgia,serif;-webkit-text-size-adjust:100%}
+  font:400 16px/1.6 "Noto Serif Georgian","Cormorant",Georgia,serif;-webkit-text-size-adjust:100%}
 main{max-width:680px;margin:0 auto;padding:28px 18px 56px}
-h1{font:600 1.9rem/1.2 "Cormorant","Noto Serif Georgian","Noto Serif Devanagari",Georgia,serif;color:var(--gold);margin:6px 0 4px}
-h2{font:600 1.15rem/1.3 "Cormorant","Noto Serif Georgian","Noto Serif Devanagari",Georgia,serif;color:var(--gold);margin:28px 0 6px;letter-spacing:.02em}
+h1{font:600 1.9rem/1.2 "Cormorant","Noto Serif Georgian",Georgia,serif;color:var(--gold);margin:6px 0 4px}
+h2{font:600 1.15rem/1.3 "Cormorant","Noto Serif Georgian",Georgia,serif;color:var(--gold);margin:28px 0 6px;letter-spacing:.02em}
 p,li{margin:8px 0}
 ul{padding-left:1.2em}
 b{color:#f4e7cc;font-weight:600}
@@ -274,8 +264,6 @@ b{color:#f4e7cc;font-weight:600}
 .langs a{color:var(--muted);text-decoration:none;margin-left:10px;padding:2px 4px;border-bottom:1px solid transparent}
 .langs a[aria-current]{color:var(--gold);border-color:var(--gold)}
 .meta{color:var(--muted);font-size:.85rem;margin:0 0 18px;padding-bottom:14px;border-bottom:1px solid var(--line)}
-.notice{font-size:.85rem;color:var(--muted);border-left:2px solid var(--line);padding-left:10px}
-:lang(hi) p,:lang(hi) li{line-height:1.75}
 .other{margin-top:36px;padding-top:14px;border-top:1px solid var(--line);font-size:.92rem}
 a{color:var(--gold)}
 """
@@ -312,10 +300,9 @@ def render(which: str, lang: str) -> str:
     title = L["names"][which]
     return (f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1"><title>{title} · Astro Room</title>'
-            f'<link rel="stylesheet" href="{FONTS}"><style>{DEVANAGARI}{CSS}</style></head><body><main>'
+            f'<link rel="stylesheet" href="{FONTS}"><style>{CSS}</style></head><body><main>'
             f'<div class="top"><span>Astro Room</span><nav class="langs">{langs}</nav></div>'
             f'<h1>{title}</h1><p class="meta">{L["version"]} {VERSION} · {L["updated"]} {DATE}</p>'
-            + (f'<p class="notice">{L["notice"]}</p>' if L.get("notice") else "")
             + "".join(out) +
             f'<p class="other"><a href="/{other}?lang={lang}">{L["names"][other]}</a> · '
             f'<a href="https://t.me/{html.escape(s.bot_username)}">{L["back"]}</a></p></main></body></html>')

@@ -8,8 +8,6 @@ from typing import Literal, get_args, get_origin
 
 from pydantic import BaseModel
 
-from app.locales import add_rows
-
 T = {
     "ka": {
         "overview": "შენი რუკა წონასწორობასა და შინაგან ძალაზე მიუთითებს.",
@@ -118,7 +116,6 @@ T = {
                  "growth": ("Growth", "Learning something new together helps you both grow.")},
     },
 }
-add_rows(T, "fallbacks.T")
 _BODY_FIELDS = {"summary", "text", "interpretation", "synthesis", "reading", "essence", "overview", "ascendant",
                 "moon", "sun", "navamsa", "dasha", "meaning"}
 _WORD_FIELDS = {"mood", "energy", "focus", "theme"}

@@ -36,10 +36,8 @@ def walk(node, path=""):
 def kb_gaps(code: str) -> dict[str, list[str]]:
     out = {}
     for f in sorted((ROOT / "app" / "astro_kb").glob("*.json")):
-        from app.locales import overlay_kb   # the later languages keep their KB texts in app/locales/<code>.json
         data = json.loads(f.read_text(encoding="utf-8"))
         data.pop("_about", None)
-        data = overlay_kb(f.stem, data)
         nodes = list(walk(data))
         missing = [p for p, n in nodes if code not in n]
         # top-level language blocks ({"ka": {...}, "en": {...}}) are caught by the rule above only when their leaves are
@@ -73,39 +71,25 @@ def table_gaps(code: str) -> dict[str, list[str]]:
 
 
 def frontend_gaps(code: str) -> dict[str, list[str]]:
-    """The Mini App's own tables: I18N (frontend/app.html), TX/TX2 (static/chamber/stations.js), the chamber modules' TX;
-    for a later language, its pack (static/lang/<code>.json) against the English of all of them."""
+    """The Mini App's own tables: I18N (frontend/app.html), TX/TX2 (static/chamber/stations.js), the chamber modules' TX."""
     import shutil
     if not shutil.which("node"):
         return {"frontend (node is not installed, skipped)": []}
-    from tests.test_i18n import CH, LANGS, i18n, lang_blocks
+    from tests.test_i18n import CH, i18n, lang_blocks
     out = {}
     tx = i18n()
     en = set(tx["en"])
-    if code not in tx and (p := pack(code)) is not None:
-        # a later language: its texts are a pack (static/lang/<code>.json); the room's part holds TX and TX2
-        out[f"static/lang/{code}.json app"] = sorted(en - set(p.get("app", {})))
-        st = CH / "stations.js"
-        room = set(lang_blocks(st)["en"]) | set(lang_blocks(st, ("en",), "const TX2 = {")["en"])
-        out[f"static/lang/{code}.json tx"] = sorted(room - set(p.get("tx", {})))
-        return out
     out["app.html I18N"] = sorted(en - set(tx.get(code, {}))) if code in tx else sorted(en)
     for f in sorted(CH.glob("*.js")):
         if "const TX = {" not in f.read_text(encoding="utf-8"):
             continue
         try:
-            blocks = lang_blocks(f, (*LANGS, code) if code not in LANGS else LANGS)
+            blocks = lang_blocks(f)
         except AssertionError:   # a module whose table has only some of the codes
             out[f"chamber/{f.name} TX"] = [code]
             continue
         out[f"chamber/{f.name} TX"] = sorted(set(blocks["en"]) - set(blocks.get(code, {}))) if code in blocks else sorted(blocks["en"])
     return out
-
-
-def pack(code: str) -> dict | None:
-    """The Mini App's text pack of a later language (static/lang/<code>.json), or None."""
-    f = ROOT / "static" / "lang" / f"{code}.json"
-    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
 
 
 def gaps(code: str) -> dict[str, list[str]]:

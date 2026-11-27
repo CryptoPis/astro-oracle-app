@@ -5,7 +5,7 @@
 - JSON mode plus Pydantic validation, with one automatic repair retry.
 - Switchable provider: AI_PROVIDER=groq | mock. Add OpenAI or Claude by
   implementing `complete_json` in another class.
-- Answers in the guarded languages (quality.GUARDED: ka, ru, es, pt, tr, hi) pass a quality guard (app/ai/quality.py). A rejected answer is retried once
+- Georgian and Russian answers pass a quality guard (app/ai/quality.py). A rejected answer is retried once
   (lower temperature, repetition penalties), then the next model is tried, then a short hand-written text
   (app/ai/fallbacks.py) is returned and marked so it is never cached.
 - Per-language routing: GROQ_MODEL_KA / GROQ_MODEL_RU pick the model; AI_PROVIDER_KA / AI_PROVIDER_RU can
@@ -254,7 +254,7 @@ class GroqProvider:
 
     async def _complete(self, system, user, schema, *, fast, max_tokens, image):
         lang = lang_of(system)
-        guarded = lang in quality.GUARDED
+        guarded = lang in ("ka", "ru")
         preferred = self.vision_model if image else (self.lang_models.get(lang) or (self.fast_model if fast else self.text_model))
         content = user
         if image:  # sent inline as base64; never as a Telegram file URL (that would leak the bot token)

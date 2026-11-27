@@ -13,7 +13,6 @@ import sys
 from playwright.sync_api import sync_playwright
 
 from scripts.chamber_check import ARGS
-from scripts.pwrun import guard
 from scripts.devserver import serve
 from scripts.room_flows import back
 from scripts.room2_stations import S, center, give_photo, hold, live_selfie, wait_state
@@ -95,4 +94,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    guard(main)
+    sys.exit(main())

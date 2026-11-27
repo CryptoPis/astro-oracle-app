@@ -5,7 +5,7 @@ lists what is missing, and tests/test_lang_registry.py fails if a registered lan
 """
 
 # code -> its own name (shown in the picker); the order is the picker's order
-LANGUAGES = {"ka": "ქართული", "en": "English", "ru": "Русский", "es": "Español", "pt": "Português (Brasil)", "tr": "Türkçe", "hi": "हिन्दी"}
+LANGUAGES = {"ka": "ქართული", "en": "English", "ru": "Русский"}
 DEFAULT_LANG = "en"
 SUPPORTED_LANGS = tuple(LANGUAGES)
 RTL_LANGS: frozenset[str] = frozenset()     # codes written right to left (none yet)

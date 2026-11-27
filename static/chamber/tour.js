@@ -156,9 +156,7 @@ export function createTour({ host, B, T, lv, sound, glow, openAt = () => {}, can
   }
 
   return {
-    el: layer, setTexts() {   // a bubble on screen speaks the new language at once, in its place
-      if (!lit || !bub.classList.contains("on")) return; const p = place(lit, T("tour_" + lit)); if (!p) return;
-      Object.assign(bub.style, { left: p.bx + "px", top: p.by + "px" }); bub.style.setProperty("--tx", clamp(p.fx - p.bx, 14, p.bw - 14).toFixed(0) + "px"); bub.classList.toggle("below", p.below); },
+    el: layer, setTexts() {},
     get mode() { return mode; }, get step() { return step; }, get plan() { return plan.slice(); }, get hand() { return hand; }, get nudges() { return nudges; },
     start() { launch(false); },
     replay() { if (mode === "tour") return; if (mode === "nudge") endNudge(); launch(true); },

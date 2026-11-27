@@ -13,7 +13,6 @@ import sys
 from playwright.sync_api import sync_playwright
 
 from scripts.chamber_check import ARGS
-from scripts.pwrun import guard
 from scripts.devserver import serve
 from scripts.room_flows import back
 from scripts.room2_stations import wait_state
@@ -122,4 +121,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    guard(main)
+    sys.exit(main())

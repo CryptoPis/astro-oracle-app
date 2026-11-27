@@ -24,7 +24,7 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
     live: async (c) => { const LV = await import(new URL(`./liveness.js?v=${V}`, import.meta.url).href); return LV.guide(c, { base, v: V, fake: fake() }); } });
   glassBtn = el("button", "u2-glass"); glassBtn.type = "button";
   const names = el("div", "u2-names"); names.setAttribute("aria-live", "polite");
-  host.append(glassBtn, names); S.anchor(glassBtn);   // on the painted glass: kept under Telegram's header
+  host.append(glassBtn, names);
 
   let G = { x: .545, y: .15, w: .4, h: .665 };
   S.onPlace((b, J, W) => {

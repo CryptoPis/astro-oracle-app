@@ -124,11 +124,11 @@ def _object_after(src: str, start: int) -> str:
     raise AssertionError("unbalanced object")
 
 
-def lang_blocks(path: Path, langs=LANGS, marker: str = "const TX = {") -> dict:
+def lang_blocks(path: Path) -> dict:
     src = path.read_text(encoding="utf-8")
-    tx = _object_after(src, src.index(marker))
+    tx = _object_after(src, src.index("const TX = {"))
     out = {}
-    for lang in langs:
+    for lang in LANGS:
         m = re.search(r"(?:^|\n|,)\s*" + lang + r": \{", tx)
         assert m, f"{path.name}: no {lang} block"
         out[lang] = dict(re.findall(r'(\w+): "((?:[^"\\]|\\.)*)"', _object_after(tx, m.end() - 1)))
@@ -219,8 +219,8 @@ def test_first_entry_language_picker():
     t = i18n()
     assert GEORGIAN.search(t["ka"]["pickLang"]) and CYRILLIC.search(t["ru"]["pickLang"]) and t["en"]["pickLang"]
     # the buttons of the picker and of Profile are built from the one registry line per language
-    assert 'const LANGUAGES = [{ code: "ka", name: "ქართული" }, { code: "en", name: "English" }, { code: "ru", name: "Русский" }' in src
+    assert 'const LANGUAGES = [{ code: "ka", name: "ქართული" }, { code: "en", name: "English" }, { code: "ru", name: "Русский" }];' in src
     assert "renderLangButtons();" in src and 'const DEFAULT_LANG = "en";' in src
-    assert "ensureLang(l).then(() => { setLang(l).catch(" in src and "await setLang(b.dataset.lang); } catch (err) { showError(err); }" in src
+    assert "setLang(b.dataset.lang).catch(" in src and "await setLang(b.dataset.lang); } catch (err) { showError(err); }" in src
     assert 'if (!pick) store.set("astro.lang", S.lang);' in src   # closed at the picker: it asks again next time
     assert "function goBack() { if (S.langPick) return;" in src and "tg.BackButton.onClick(goBack)" in src

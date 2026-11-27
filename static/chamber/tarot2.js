@@ -23,7 +23,7 @@
    Back: the scroll closes first, then the scene (main.js walks back into the room).
    The way: during the first 3 rituals a ghost hand (gold line art, a soft glow) shows each step's gesture on its object,
    2-3 words under it (choose, hold the deck, swipe between the cards, touch to read); after that only when a step is
-   left untouched for 5 s; any touch hides it at once. Three small moons at the bottom (new, half, full) fill as the steps
+   left untouched for 5 s; any touch hides it at once. Three small moons at the top (new, half, full) fill as the steps
    are done: choose, shuffle, reveal (a long press names one). Her lines are whispers: short phrases, one line at a
    time, two at most. */
 
@@ -42,12 +42,12 @@ export function createTarot2({ root, B, T, V, L, St, life, conn, sound, onClose 
   const purse = St.needCoins({ B, T, host: t2, play }), tag = St.priceTag({ B, T, host: t2, onShort: (d) => purse.open(d) });
   const item = () => (spread === "daily" ? "tarot_daily" : "tarot_" + spread);
   const spent = (c) => { const n = c && c.charged; if (!(n > 0)) return null; const g = el("span", "t2-spent", `−${n}`); g.setAttribute("aria-label", T("x2_coinsAria", { n: -n })); return g; };
-  const lv = L.createLiving({ B, V, name: "tarot", life, host: t2, conn, camera: false, lazy: true, sound });   // its intro once, then alive (as the room)
+  const lv = L.createLiving({ B, V, name: "tarot", life, host: t2, conn, camera: false, lazy: true });
   const pre = St.primer(t2, lv, () => place());   // the tap in the room: laid out unseen before the walk moves   // no veils: the video lives; no drift: the cards lie still on its table; made while the room idles: its poster only, the video on the first show
   const touch = el("div", "t2-touch"), stage = el("div", "t2-stage"), persp = el("div", "t2-persp"), plane = el("div", "t2-plane");
   const say = el("p", "t2-say"), back = el("button", "t2-back"), scroll = el("section", "t2-scroll"), parch = el("div", "t2-ask");
   back.type = "button"; back.innerHTML = ICON.back; say.setAttribute("aria-live", "polite");
-  persp.append(plane); stage.append(persp); lv.pin(stage); t2.append(touch, stage, say, parch, scroll, back);
+  persp.append(plane); stage.append(persp); t2.append(touch, stage, say, parch, scroll, back);
 
   /* ── the table's things: the two choices (face-down cards), 22 cards (the deck, and the drawn ones laid down at the end), a ring for the hold ── */
   const backImgs = [];   // every back is the deck's own image: the new deck's (deck.json), else the app's ornate back
@@ -113,7 +113,7 @@ export function createTarot2({ root, B, T, V, L, St, life, conn, sound, onClose 
     const sayTop = Math.max(b.ay + b.ah * z.y, L.safeTop() + 64);   // under the insets and our top controls (the back arrow, the moons)
     Object.assign(say.style, { left: Math.max(16, b.ax + b.aw * z.x) + "px", top: sayTop + "px", width: Math.min(W - 32, b.aw * z.w) + "px" });
     Object.assign(qBtn.style, { left: Math.max(12, b.ax + b.aw * .06) + "px", top: Math.min(H - 64, b.ay + b.ah * PLANE.front - 50) + "px" });   // the table's near-left corner
-    const top = sayTop + 44 + 30, bottom = H - 128 - 44;   // the position over the card, its name, keywords, dots and the cue under it, the moons' row at the bottom
+    const top = sayTop + 44 + 30, bottom = H - 128;   // the position over the card, its name, keywords, dots and the cue under it
     BH = Math.max(200, Math.min(W * .8 * RATIO, bottom - top)); BW = BH / RATIO; CY = top + BH / 2;
     for (const [k, v] of [["--bw", BW], ["--bh", BH], ["--cy", CY], ["--sw", W]]) t2.style.setProperty(k, v + "px");
     layoutCards(true); slide(cur, true);
@@ -411,17 +411,15 @@ export function createTarot2({ root, B, T, V, L, St, life, conn, sound, onClose 
   }
   setTexts();
 
-  let giveBack = null, seq = 0, hiding = false;   // a hide() during show()'s awaits ends it; a show() during hide()'s fade takes it back
+  let giveBack = null;
   return {
     el: t2, ready: lv.ready, setTexts, living: lv,
     get state() { return state; }, get open() { return !t2.hidden && !pre.on; }, prime: () => pre.prime(), get hint() { return hintOn && hintOn.k; }, get cur() { return cur; },
     async show() {
-      if (!t2.hidden && !pre.take() && !hiding) return; const n = ++seq; hiding = false; t2.hidden = false; lv.show(); await lv.ready; if (n !== seq) return; place();
+      if (!t2.hidden && !pre.take()) return; t2.hidden = false; lv.show(); await lv.ready; place();
       if (sound && sound.setScene) sound.setScene("tarot");
       if (state === "off") { reset(); speak("t2_hello"); setTimeout(() => { if (state === "choose") speak("t2_choose"); }, 2800); }
-      await lv.decoded(); if (n !== seq) return;   // its picture decoded first
-      await St.fadeIn(t2, B, () => n === seq);   // in, over the room (180 ms)
-      if (n !== seq) return;   // hidden meanwhile (Back while it came)
+      await new Promise((r) => requestAnimationFrame(() => { t2.classList.add("on"); setTimeout(r, B.reduced ? 0 : 440); }));   // in, over the room
       lv.go();   // her video only now, once it can play on
       { const prev = document.activeElement; t2.tabIndex = -1; try { t2.focus({ preventScroll: true }); } catch {}   // focus goes in, and back out on hide
         giveBack = () => { if (prev && prev !== document.body && prev.isConnected) { try { prev.focus({ preventScroll: true }); } catch {} } giveBack = null; }; }
@@ -430,9 +428,9 @@ export function createTarot2({ root, B, T, V, L, St, life, conn, sound, onClose 
     /* Back: the scroll first; false = nothing left to close here */
     back() { return purse.close() || closeScroll(); },
     async hide() {
-      if (t2.hidden) return; seq++; hiding = false; pre.take(); if (sound && sound.setScene) sound.setScene("room");
+      if (t2.hidden) return; pre.take(); t2.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
       if (holdAt) holdEnd(false); scroll.classList.remove("on"); purse.close(); hideTip(); hideHint();
-      St.gone(t2); lv.hide();   // at once: the room is shown under it in the same frame
+      await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); t2.hidden = true; lv.hide();
       if (giveBack) giveBack();
       if (["wait", "reveal", "shown", "rest"].includes(state)) reset();   // a fresh table next time
     },

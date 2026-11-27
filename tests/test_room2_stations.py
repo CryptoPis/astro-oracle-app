@@ -38,26 +38,20 @@ def overlap(a, b):
     return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
 
-NOHD = ()   # every station has a sharp layer (advisor and moon since their locked-camera retakes, 2026-11-27)
-
 def test_every_station_is_a_muted_loop_over_its_poster():
     for sid in built():
         j, d = scene(sid), R2 / sid
         v = j["video"]
         assert j["size"] == [v["w"], v["h"]] and v["w"] == 720 and 1240 <= v["h"] <= 1290, sid   # upscaled to 720 wide, the shape kept
-        assert v["loop"] == "once" and v["last"] == "last.webp" and v["fps"] == 24 and 2 < v["dur"] < 16 and "idle" not in v, sid
+        assert v["loop"] == "once" and v["last"] == "last.webp" and v["fps"] == 24 and 2 < v["dur"] < 16 and v["idle"]["file"] == f"{sid}-idle", sid
         for f in (f"{sid}.webm", f"{sid}.mp4"):
             assert (d / f).stat().st_size <= CAP, f
         assert (d / "plate.webp").stat().st_size < 200 * 1024 and (d / "plate-lq.webp").stat().st_size < 4 * 1024
-        assert sorted(p.name for p in d.iterdir()) == sorted(["plate.webp", "plate-lq.webp", "last.webp", *(["hd.webp"] if sid not in NOHD else []), f"{sid}.webm", f"{sid}.mp4"]
-                                                             + [l["file"] for l in j["layers"]] + (["actors"] if j.get("actors") else []))   # its static overlay layers (the dome's re-carved medallions)
-        # the sharp plate (Sprint 1): num, chart and the Veo coffee, dream, gift, advisor, moon are cinemagraphs (the art
-        # original, RGBA, over the video), the rest an x4v3 plate under it
-        if sid in NOHD:
-            assert "hd" not in j, sid
-            continue
+        assert sorted(p.name for p in d.iterdir()) == sorted(["plate.webp", "plate-lq.webp", "last.webp", "hd.webp", f"{sid}.webm", f"{sid}.mp4", f"{sid}-idle.webm", f"{sid}-idle.mp4"]
+                                                             + [l["file"] for l in j["layers"]])   # its static overlay layers (the dome's re-carved medallions)
+        # the sharp plate (Sprint 1): num and chart are cinemagraphs (the art original, RGBA, over the video), the rest an x4v3 plate under it
         hd = j["hd"]
-        assert hd["file"] == "hd.webp" and hd["over"] == (sid in ("num", "chart", "coffee", "dream", "gift", "advisor", "moon")) and (d / "hd.webp").stat().st_size <= 200_000, sid
+        assert hd["file"] == "hd.webp" and hd["over"] == (sid in ("num", "chart")) and (d / "hd.webp").stat().st_size <= 200_000, sid
         with Image.open(d / "hd.webp") as im:
             assert list(im.size) == [hd["w"], hd["h"]] and im.size[0] >= 720 and im.mode == ("RGBA" if hd["over"] else "RGB"), sid
             assert abs(im.size[1] / im.size[0] - v["h"] / v["w"]) < .002, sid   # the video's own frame
@@ -67,9 +61,8 @@ def test_the_sources_are_processed_as_asked():
     src = (ROOT / "scripts" / "room2_assets.py").read_text(encoding="utf-8")
     assert 'UP = "scale=720:-2:flags=lanczos,unsharp=5:5:.55:5:5:0,noise=c0s=3:c0f=t"' in src   # Grok: lanczos, unsharp, grain
     assert 'VIDU = "crop=iw*.94:ih*.94:0:0,scale=720:-2:flags=lanczos"' in src                # Vidu: its mark cropped off
-    assert 'VEO = "scale=720:-2:flags=lanczos"' in src   # Google Flow (Veo 3.1 Lite): native 720, no upscale, no grain
-    for sid, stem in (("tarot", "tarot2"), ("coffee", "coffee"), ("advisor", "advisor"), ("dream", "dream"), ("moon", "moon"), ("gift", "gift"), ("sphere", "sphere")):
-        assert f'"{sid}": (src2("{stem}-loop"), VEO, .8, CAP, "once")' in src
+    for sid in ("gift", "coffee", "advisor", "dream", "moon"):
+        assert f'"{sid}": (src2("{sid}-loop"), UP, .8, CAP, "once")' in src
     assert re.search(r'"aura": \(src2\("aura-loop"\), VIDU[^)]*, "once"\)', src)
     assert '"horo": (HORO_SRC, "scale=720:-2:flags=lanczos", .8, CAP, "once")' in src   # Firefly remake: 720 x 1280, no mark
     assert 'for name in (f"{stem}.mp4", f"{stem}.mp4.mp4")' in src and '"-an"' in src
@@ -322,7 +315,7 @@ def test_only_posters_come_while_the_room_idles():
         assert "lazy: true" in (CH / f).read_text(encoding="utf-8"), f      # every scene's video waits for its first show
     g = (CH / "tour.js").read_text(encoding="utf-8")
     b = (ROOT / "scripts" / "build_frontend.py").read_text(encoding="utf-8")
-    assert '(*CHAMBER_DIRS, "static/img/tarot2"' in b                                  # the preview serves the deck's list (no 404)
+    assert '(*CHAMBER_DIRS, "static/img/tarot2")' in b                                  # the preview serves the deck's list (no 404)
 
 
 def test_numerology_at_the_armillary_sphere():

@@ -36,7 +36,7 @@ export function chooseTier(B) {   // { tier, why }: why says what chose LITE (di
    living.js asks for, so the Room is ready right after the tap. Resolves to the poster's URL (the picker's blurred
    backdrop) or null; never throws: the picker works without any of it. */
 const ROOM_NAME = "room3";   // the start room, as room2.js names it
-let warmVideo = null, doorU = null;
+let warmVideo = null;
 export async function preload(B) {
   try {
     const u = (f) => new URL(`./room2/${f}?v=${V}`, import.meta.url).href;
@@ -52,8 +52,6 @@ export async function preload(B) {
         for (const [ext, type] of [["webm", 'video/webm; codecs="vp9"'], ["mp4", "video/mp4"]]) {
           const s = document.createElement("source"); s.src = u(`${ROOM_NAME}/${j.video.file}.${ext}`); s.type = type; v.append(s); }
         v.load(); warmVideo = v;
-        if (j.door) fetch(u(`${j.door.file}.${v.canPlayType('video/webm; codecs="vp9"') ? "webm" : "mp4"}`)).then((r) => (r.ok ? r.blob() : null))
-          .then((b) => { if (doorU === false) return; if (b) doorU = URL.createObjectURL(b); }, () => {});
       };
       if (img.complete) go(); else { img.onload = img.onerror = go; }
     }
@@ -168,7 +166,7 @@ export async function start(B) {
   if (rview) {
     const r = await Promise.race([rview.ready, new Promise((res) => setTimeout(() => res(null), 2500))]);
     if (r === false) { rview.dispose(); rview = null; }
-    else { showRoom(); if (B.S.entryDoor) { B.S.entryDoor = false; rview.door(doorU); doorU = false; } rview.ready.then((ok) => { if (!ok) dropRoom(); }); }   // the first entry: the door, then the room
+    else { showRoom(); rview.ready.then((ok) => { if (!ok) dropRoom(); }); }
   }
   setTimeout(dropWarmVideo, 4000);
   /* the stations' seals (magic.js) in the list of practices */
@@ -209,9 +207,6 @@ export async function start(B) {
   /* ── the tarot ritual (tarot2.js): its own living scene over everything; Back closes its scroll, then walks back
      out into the Room ── */
   let tarot2 = null, tarotP = null;
-  /* one count for every opening (tarot, the ball, her stations) and every close: an open whose count moved on while it
-     awaited (Back while her scene came) neither hides the Room nor reports success */
-  let opens = 0;
   /* made while the Room idles (its poster decoded, its video buffering, hidden): a tap on the table crossfades straight
      into it */
   if (rview) rview.ready.then((ok) => { if (ok) setTimeout(() => tarotScene().catch(() => { tarotP = null; }), 1800); });
@@ -226,16 +221,14 @@ export async function start(B) {
     if (state.panel) await closeAll();
     B.store.set("astro.chSeen.tarot", B.todayKey());
     syncBack();
-    const n = ++opens;
-    try { const t = await tarotScene(); if (state.tarot && n === opens) await t.show(); }
-    catch (e) { console.warn("tarot scene", e); if (n !== opens) return false; state.tarot = false; if (rview) showRoom(); syncBack(); return false; }
-    if (!state.tarot || n !== opens) return false;   // Back while it opened: closeTarot has brought the Room back
+    try { const t = await tarotScene(); if (state.tarot) await t.show(); }
+    catch (e) { console.warn("tarot scene", e); state.tarot = false; if (rview) showRoom(); syncBack(); return false; }
     /* the Room (tapped, or under the list) goes only now: under her scene's fade only the Room is ever seen */
     if (state.room) { state.room = false; root.classList.remove("room-on"); rview.hide(); }
     syncBack(); return true;
   }
   async function closeTarot(toRoom = true) {
-    if (!state.tarot) return; state.tarot = false; opens++; syncBack();
+    if (!state.tarot) return; state.tarot = false; syncBack();
     const hid = tarot2 ? tarot2.hide() : null;
     if (toRoom && rview) showRoom({ instant: true });   // under her fading scene, at once
     await hid; syncBack();
@@ -254,15 +247,13 @@ export async function start(B) {
     closeCompass(); if (B.S.sheetOpen && B.Sheet) B.Sheet.close();
     if (state.panel) await closeAll();
     syncBack();
-    const n = ++opens;
-    try { const s = await sphereScene(); if (state.sphere && n === opens) await s.show(); }
-    catch (e) { console.warn("sphere scene", e); if (n !== opens) return false; state.sphere = false; if (rview) showRoom(); syncBack(); return false; }
-    if (!state.sphere || n !== opens) return false;   // Back while it opened
+    try { const s = await sphereScene(); if (state.sphere) await s.show(); }
+    catch (e) { console.warn("sphere scene", e); state.sphere = false; if (rview) showRoom(); syncBack(); return false; }
     if (state.room) { state.room = false; root.classList.remove("room-on"); rview.hide(); }   // only now: under its fade only the Room is seen
     syncBack(); return true;
   }
   async function closeSphere(toRoom = true) {
-    if (!state.sphere) return; state.sphere = false; opens++; syncBack();
+    if (!state.sphere) return; state.sphere = false; syncBack();
     const hid = sphere2 ? sphere2.hide() : null;
     if (toRoom && rview) showRoom({ instant: true });
     await hid; syncBack();
@@ -288,15 +279,13 @@ export async function start(B) {
     if (["horo", "moon"].includes(id)) B.store.set("astro.chSeen." + id, B.todayKey());
     B.store.set("astro.lastStation", id);   // made first while the room idles next time
     syncBack();
-    const n = ++opens;
-    try { const s = await stationScene(id); if (state.scene === id && n === opens) await s.show(); }
-    catch (e) { console.warn("station scene", id, e); if (n !== opens) return false; if (state.scene === id) state.scene = null; if (rview) showRoom(); syncBack(); return false; }
-    if (state.scene !== id || n !== opens) return false;   // Back while it opened: closeScene has brought the Room back
+    try { const s = await stationScene(id); if (state.scene === id) await s.show(); }
+    catch (e) { console.warn("station scene", id, e); if (state.scene === id) state.scene = null; if (rview) showRoom(); syncBack(); return false; }
     if (state.room) { state.room = false; root.classList.remove("room-on"); rview.hide(); }   // only now: under its fade only the Room is seen
     syncBack(); return true;
   }
   async function closeScene(toRoom = true) {
-    const id = state.scene; if (!id) return; state.scene = null; opens++; syncBack();
+    const id = state.scene; if (!id) return; state.scene = null; syncBack();
     const hid = scenes[id] ? scenes[id].hide() : null;
     if (toRoom && rview) showRoom({ instant: true });
     await hid; refreshNew(); syncBack();
@@ -328,7 +317,6 @@ export async function start(B) {
       b.append(seal, art, txt, price, dot); b.addEventListener("click", () => { closeCompass(); open(s.id); }); return b; }));
     refreshNew(); syncPrices();
     if (tarot2) tarot2.setTexts(); if (sphere2) sphere2.setTexts(); Object.values(scenes).forEach((s) => s.setTexts());
-    if (state.panel && state.phead) setPanelHead(...state.phead);   // an open panel's title and tabs follow the language at once
   }
 
   /* ── the price pills in the list of practices: from the server's wallet (B.Wallet), never decided here ── */
@@ -359,7 +347,7 @@ export async function start(B) {
       const b = el("button", null, T(k)); b.type = "button"; b.setAttribute("aria-pressed", String(name === v)); b.addEventListener("click", () => B.go(v)); return b; }));
   }
   function openPanel(name, s) {
-    state.phead = [name, s]; setPanelHead(name, s);
+    setPanelHead(name, s);
     if (!state.panel) { state.panel = true; scroller.scrollTop = 0; requestAnimationFrame(() => scroller.classList.add("ch-open")); $("#chCatch").hidden = false; root.classList.add("panel-on"); }
     syncBack();
   }
@@ -381,8 +369,6 @@ export async function start(B) {
   B.S.onBack = () => {
     if (state.compass) { closeCompass(); return true; }
     if (state.tarot || state.sphere || state.scene) B.haptic.tap();   // as our arrow did
-    /* Back in the walk in, before her scene is asked for: the walk turns round */
-    if (rview && rview.opening && !state.tarot && !state.sphere && !state.scene) { B.haptic.tap(); rview.show(); return true; }
     if (state.tarot) { if (!(tarot2 && tarot2.back())) closeTarot(); return true; }
     if (state.sphere) { closeSphere(); return true; }
     if (state.scene) { const s = scenes[state.scene]; if (!(s && s.back())) closeScene(); return true; }

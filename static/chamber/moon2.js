@@ -53,11 +53,11 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
     Object.assign(shadeEl.dataset, { kind: shape.kind, waxing: String(shape.waxing), f: shape.f.toFixed(2) });
   }
   try { shade(B.moonNow()); } catch { shade({ illumination: 100 }); }
-  host.append(shadeEl, disc, ph); S.anchor(disc); S.lv.pin(shadeEl);   // on the painted moon: kept under Telegram's header
+  host.append(shadeEl, disc, ph);
   const kb = fetch(url("kb.json")).then((r) => r.json()).catch(() => ({}));
 
   let MN = { x: .356, y: .184, r: .062 }, SKY = { x: .47, y: .29 }, TRACK = [];
-  /* the painted moon drifts in the video (once: moon.json `track`, [time, dx, dy] in the
+  /* the painted moon pans with the video (a slow push, once: moon.json `track`, [time, dx, dy] in the
      painting's units, measured on its frames); the shadow and the glow follow it. The poster (LITE, or before the
      video plays) has it at rest. */
   const drift = () => {
@@ -66,6 +66,13 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
     const at = (t) => { let i = 1; while (i < n - 1 && TRACK[i][0] < t) i++;
       const a = TRACK[i - 1], b = TRACK[i], k = Math.max(0, Math.min(1, (t - a[0]) / ((b[0] - a[0]) || 1)));
       return [a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; };
+    const I = J.video.idle;
+    if (v && v.dataset.idle && I) {   // the idle tail (its clip time: the middle as it was, then the cross-dissolve of the clip's end into the tail's start): the shade follows the painted moon's weighted position
+      const u = v.currentTime - I.mid;
+      if (u < 0) return at(J.video.dur + v.currentTime);
+      const w = Math.min(1, u / I.blend), p = at(I.out + u), q = at(I.in + u);
+      return [p[0] + (q[0] - p[0]) * w, p[1] + (q[1] - p[1]) * w];
+    }
     return at(S.lv.ended ? (J.video.dur || 0) : v.currentTime);   // the intro plays once: the moon holds the offset where it ended
   };
   let shadeAt = "";

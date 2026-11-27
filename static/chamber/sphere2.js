@@ -48,13 +48,13 @@ export function createSphere2({ root, B, T, V, L, St, life, conn, sound, onClose
   const purse = St.needCoins({ B, T, host: s2, play }), tag = St.priceTag({ B, T, host: s2, onShort: (d) => purse.open(d) });
   const spent = (c) => { const n = c && c.charged; if (!(n > 0)) return null; const g = el("span", "t2-spent", `−${n}`); g.setAttribute("aria-label", T("x2_coinsAria", { n: -n })); return g; };
   root.append(s2);
-  const lv = L.createLiving({ B, V, name: "sphere", life, host: s2, conn, camera: false, lazy: true, sound });   // its intro once, then alive (as the room)   // no drift: the light stays on the glass; its poster only until it opens
+  const lv = L.createLiving({ B, V, name: "sphere", life, host: s2, conn, camera: false, lazy: true });   // no drift: the light stays on the glass; its poster only until it opens
   const touch = el("div", "t2-touch"), dim = el("i", "s2-dim"), ans = el("p", "s2-ans"), orb = el("button", "s2-orb");
   const say = el("p", "t2-say"), back = el("button", "t2-back"), parch = el("div", "t2-ask s2-ask"), adv = el("div", "s2-adv");
   orb.type = back.type = "button"; back.innerHTML = ICON.back; say.setAttribute("aria-live", "polite"); ans.setAttribute("aria-live", "polite");
   orb.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="tr" cx="50" cy="50" r="48"/><circle class="fl" cx="50" cy="50" r="48"/></svg>';
   dim.setAttribute("aria-hidden", "true");
-  s2.append(touch, dim, ans, orb, say, parch, adv, back); lv.pin(orb);
+  s2.append(touch, dim, ans, orb, say, parch, adv, back);
   const tip = el("p", "t2-tip"); tip.setAttribute("aria-hidden", "true"); s2.append(tip);
   let tipT = 0;
   function showTip(node, text) { clearTimeout(tipT); tip.textContent = text; const r = node.getBoundingClientRect();
@@ -280,21 +280,19 @@ export function createSphere2({ root, B, T, V, L, St, life, conn, sound, onClose
   }
   setTexts();
 
-  let giveBack = null, seq = 0, hiding = false;   // a hide() during show()'s awaits ends it; a show() during hide()'s fade takes it back
+  let giveBack = null;
   return {
     el: s2, ready: lv.ready, setTexts, living: lv,
     get state() { return state; }, get open() { return !s2.hidden && !pre.on; }, prime: () => pre.prime(), get hint() { return hintOn && hintOn.k; },
     get ball() { const r = orb.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2.24 }; },   // scripts
     async show() {
-      if (!s2.hidden && !pre.take() && !hiding) return; const n = ++seq; hiding = false; s2.hidden = false; lv.show(); await lv.ready; if (n !== seq) return; place();
+      if (!s2.hidden && !pre.take()) return; s2.hidden = false; lv.show(); await lv.ready; place();
       if (sound && sound.setScene) sound.setScene("sphere");
       const tired = B.store.get("astro.s2Limit") === B.todayKey();
       if (tired) { if (state !== "limit") limit(); }
       else if (state === "off" || state === "limit") { s2.classList.remove("dim"); speak("s2_hello"); setState("hello");
         setTimeout(() => { if (state === "hello" && !s2.hidden) invite("s2_ask"); }, 2400); }
-      await lv.decoded(); if (n !== seq) return;   // its picture decoded first
-      await St.fadeIn(s2, B, () => n === seq);   // in, over the room (180 ms)
-      if (n !== seq) return;   // hidden meanwhile (Back while it came)
+      await new Promise((r) => requestAnimationFrame(() => { s2.classList.add("on"); setTimeout(r, B.reduced ? 0 : 440); }));   // in, over the room
       lv.go();   // its video only now, once it can play on
       { const prev = document.activeElement; s2.tabIndex = -1; try { s2.focus({ preventScroll: true }); } catch {}   // focus goes in, and back out on hide
         giveBack = () => { if (prev && prev !== document.body && prev.isConnected) { try { prev.focus({ preventScroll: true }); } catch {} } giveBack = null; }; }
@@ -302,9 +300,9 @@ export function createSphere2({ root, B, T, V, L, St, life, conn, sound, onClose
     },
     back() { return purse.close(); },
     async hide() {
-      if (s2.hidden) return; seq++; hiding = false; pre.take(); if (sound && sound.setScene) sound.setScene("room");
+      if (s2.hidden) return; pre.take(); s2.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
       hideTip(); hideHint(); calm(); purse.close();
-      St.gone(s2); lv.hide();   // at once: the room is shown under it in the same frame
+      await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); s2.hidden = true; lv.hide();
       if (giveBack) giveBack();
     },
     setLife(level) { lv.setLife(level); },

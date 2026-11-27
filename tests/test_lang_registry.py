@@ -10,7 +10,7 @@ def test_normalize_and_pick():
     from app.i18n import DEFAULT_LANG, LANGUAGES, normalize, pick
     assert DEFAULT_LANG == "en" and "en" in LANGUAGES
     assert [normalize(c) for c in ("ka", "ru-RU", "EN", "de", None, "", "pt_BR", "ka_GE")] == \
-        ["ka", "ru", "en", "en", "en", "en", "pt" if "pt" in LANGUAGES else "en", "ka"]
+        ["ka", "ru", "en", "en", "en", "en", "en", "ka"]
     assert pick({"en": "a", "ka": "b"}, "ka") == "b"
     assert pick({"en": "a"}, "xx") == "a"            # a missing language: English
     assert pick({"ka": "b"}, "xx", "z") == "z"

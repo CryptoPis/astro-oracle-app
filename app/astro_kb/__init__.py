@@ -12,9 +12,8 @@ _DIR = Path(__file__).resolve().parent
 
 @lru_cache
 def load(name: str) -> dict:
-    from app.locales import overlay_kb   # the later languages' texts live in app/locales/<code>.json
     data = json.loads((_DIR / f"{name}.json").read_text(encoding="utf-8"))
-    return overlay_kb(name, {k: v for k, v in data.items() if not k.startswith("_")})
+    return {k: v for k, v in data.items() if not k.startswith("_")}
 
 
 def planet(pid: str, lang: str) -> dict:
