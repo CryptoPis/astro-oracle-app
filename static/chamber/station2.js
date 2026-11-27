@@ -157,10 +157,10 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
   const el = B.el, play = (n, o) => sound && sound.play(n, o);
   const host = el("div", `x2 x2-${name}`); host.id = "ch" + name[0].toUpperCase() + name.slice(1) + "2"; host.hidden = true;
   host.setAttribute("role", "dialog"); host.setAttribute("aria-modal", "true"); root.append(host);
-  const lv = L.createLiving({ B, V, name, life, host, conn, camera: false, lazy: true, idle: false });   // play-once: its intro, then the held frame for good (as the room)
+  const lv = L.createLiving({ B, V, name, life, host, conn, camera: false, lazy: true, sound });   // its intro once, then its rest picture alive (as the room)
   const touch = el("div", "t2-touch"), layer = el("div", "x2-layer"), say = el("p", "t2-say"), back = el("button", "t2-back");
   back.type = "button"; back.innerHTML = ICON.back; say.setAttribute("aria-live", "polite");
-  host.append(touch, layer, say, back);
+  host.append(touch, layer, say, back); lv.pin(layer);   // things laid on the painting move with its tilt
   const tip = el("p", "t2-tip"); tip.setAttribute("aria-hidden", "true"); host.append(tip);
   let tipT = 0;
   function showTip(node, text) { clearTimeout(tipT); tip.textContent = text; const r = node.getBoundingClientRect(), R = host.getBoundingClientRect();
@@ -393,7 +393,7 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
   }
 
   return {
-    el: host, lv, layer, say, play, speak, hush, setState, get state() { return state; }, place, onPlace: (f) => placers.push(f), anchor: (...n) => { anchors.push(...n); }, at, wpx, box,
+    el: host, lv, layer, say, play, speak, hush, setState, get state() { return state; }, place, onPlace: (f) => placers.push(f), anchor: (...n) => { anchors.push(...n); n.forEach(lv.pin); }, at, wpx, box,
     showTip, hideTip, hintLater, hideHint, ritual, teaching, openScroll, closeScroll, onRolled: (f) => { onRolled = f; }, glint, oops, calmError, face, ICON, photoParch, need, priceTag: tag,
     get still() { return B.reduced || lv.life === "static"; },
   };

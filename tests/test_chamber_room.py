@@ -45,7 +45,7 @@ def test_both_scenes_are_video_loops_over_their_posters():
         assert (R2 / name / j["lq"]).stat().st_size < 4000
         # the old cut-out layers (the still paintings) are gone: they no longer match the videos
         assert sorted(f.name for f in (R2 / name).iterdir()) == sorted(["last.webp", "plate-lq.webp", "plate.webp", "hd.webp", f"{name}.mp4", f"{name}.webm", f"{name}-idle.mp4", f"{name}-idle.webm"]
-                                                                     + (["floor.webp"] if name == "room3" else []))
+                                                                     + (["floor.webp"] if name == "room3" else []) + (["actors"] if j.get("actors") else []))
         # the sharp plate (Sprint 1): the room's and the tarot's (Veo, 2026-11-26) a cinemagraph still layer over the video (RGBA), the sphere's an x4v3 plate under it
         hd = j["hd"]
         assert hd["file"] == "hd.webp" and hd["over"] == (name in ("room3", "tarot", "sphere")) and (R2 / name / "hd.webp").stat().st_size <= 200_000
@@ -65,7 +65,7 @@ def test_the_tarot_table_is_set_over_the_video():
     assert .8 < t["front"] < .95 and 70 <= t["tilt"] <= 85 and t["persp"] >= 2 and 0 < t["oy"] < .5
     assert 0 < d["u"] < 1 and 0 < d["v"] < 1
     tar = (CH / "tarot2.js").read_text(encoding="utf-8")
-    assert 'L.createLiving({ B, V, name: "tarot", life, host: t2, conn, camera: false, lazy: true, idle: false });' in tar   # no veils, no drift
+    assert 'L.createLiving({ B, V, name: "tarot", life, host: t2, conn, camera: false, lazy: true, sound });' in tar   # no veils, no drift
     assert "if (J.table) PLANE = { ...PLANE, ...J.table }; if (J.deck) DECK = { ...DECK, ...J.deck };" in tar
     assert "t2-warm" not in tar and "t2-veil" not in tar and "lv.imgs.get(" not in tar   # the cut-out layers' life is gone
     assert "lift(" not in tar and "flip(c)" not in tar   # no manual turning any more: the cards turn over in the air
@@ -109,7 +109,7 @@ def test_hotspots_are_valid_and_never_overlap():
         aw = 360 * 1.015
         assert h["w"] * aw >= 44 and h["h"] * aw * 1280 / 720 >= 44, h["id"]
     living = (CH / "living.js").read_text(encoding="utf-8")
-    assert "if (!hit) return J.hotspots.find((h) => x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) || null;" in living
+    assert "return J.hotspots.find((h) => x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) || null;" in living
 
 
 def test_flames_and_creatures_are_in_the_painting():
@@ -141,11 +141,12 @@ def test_the_slice_downloads_under_5_mb_and_the_originals_stay_outside():
 
 def test_the_room_video_falls_back_to_its_poster():
     living = (CH / "living.js").read_text(encoding="utf-8")
-    assert 'if (!(painted && life === "full" && conn !== "save" && !B.reduced)) return false;' in living and "hasIdle() && visible" in living   # LITE, Data Saver, reduced motion: the poster; no video before the poster is painted
+    assert 'if (!(painted && life === "full" && conn !== "save" && !B.reduced)) return false;' in living and "return !done && (!lazy || shown || warmed);" in living   # LITE, Data Saver, reduced motion: the poster; no video before the poster is painted
     assert "v.requestVideoFrameCallback(on1)" in living and 'v.classList.add("on")' in living   # shown once its first frame is presented
     assert "else { base.pause();" in living   # paused when hidden
-    assert "if (lazy && shown) { shown = false; if (!idle && base && !base.dataset.idle && base.classList.contains(\"on\")) finish(base); else baseVideo(false); }" in living   # a station lets its video go when it hides (play-once: held from where it was)
-    assert "if (done && !idle) { if (!base) holdLast(); }" in living   # play-once: coming back, the held frame (no restart)
+    assert "if (lazy && shown) { shown = false; if (base && base.classList.contains(\"on\")) finish(base); else baseVideo(false); }" in living   # a station lets its video go when it hides (its rest picture from where it was)
+    assert "if (done) { if (!base) holdLast(); }" in living   # coming back: its rest picture, alive (the intro never replays)
+    assert "aGo();" in living and "aStop();" in living and "function spook(kind)" in living   # the rest picture lives: actors and events, paused when hidden
     assert 'v.querySelectorAll("source").forEach((x) => x.remove()); v.removeAttribute("src"); v.load();' in living   # the decoder goes now
     css = (CH / "chamber.css").read_text(encoding="utf-8")
     assert ".lv-base { position: absolute;" in css and "opacity: 0;" in css and ".lv-base.on { opacity: 1; }" in css
@@ -160,7 +161,7 @@ def test_the_room_video_fits_the_width_and_extends_seamlessly():
     assert 'name: "room3", life, host: rv, conn, cover: true' in (CH / "room2.js").read_text(encoding="utf-8")
     assert "Math.min(H / IH, (W - 8) / ((x1 - x0) * IW))" in living and "return { ax, ay: 0, aw, ah };" in living
     # the look around: horizontal only, never wider than the narrower side margin (minus the breath)
-    assert "vA = Math.max(0, Math.min(aw * .009, Math.min(-box.ax, box.ax + aw - W) - aw * .0027));" in living
+    assert "vA = Math.max(0, Math.min(6, aw * .009, Math.min(-box.ax, box.ax + aw - W) - aw * .0027));" in living   # 6 px at most
     assert "const A = J && J.video ? vA : aw * .012, ky = J && J.video ? 0 : .6" in living
     # above and below: its own edges mirrored, blurred (CSS), masked to melt into the picture, under a vignette
     assert "function drawExt()" in living and "c.scale(1, -1)" in living and "ext.style.maskImage" in living and "vig.style.background" in living
@@ -262,7 +263,7 @@ def test_tarot_plays_once_and_the_cards_lie_still():
     for ext in ("webm", "mp4"):
         assert (CH / "room2" / "tarot" / f"tarot.{ext}").stat().st_size <= 2.5 * 1024 * 1024
     liv = (CH / "living.js").read_text(encoding="utf-8")
-    assert 'camera = true, lazy = false, cover = false, idle = true }' in liv and "fixed = still || !camera" in liv and "br = fixed ? 0" in liv
+    assert 'camera = true, lazy = false, cover = false, sound = null }' in liv and "fixed = still || !camera" in liv and "br = fixed ? 0" in liv
     css = (CH / "chamber.css").read_text(encoding="utf-8")
     t2css = css[css.index("/* ── the tarot ritual (tarot2.js)"):]
     # nothing on the table moves by itself: the only endless animation is the riffle, while the deck is held
@@ -399,7 +400,7 @@ def test_the_sphere_ritual_states_limit_and_sound():
     s = (CH / "sphere2.js").read_text(encoding="utf-8")
     css = (CH / "chamber.css").read_text(encoding="utf-8")
     snd = (CH / "sound.js").read_text(encoding="utf-8")
-    assert 'L.createLiving({ B, V, name: "sphere", life, host: s2, conn, camera: false, lazy: true, idle: false });' in s
+    assert 'L.createLiving({ B, V, name: "sphere", life, host: s2, conn, camera: false, lazy: true, sound });' in s
     assert 'const STEPS = ["ask", "hold", "answer"], DONE = { ask: 0, hold: 1, reveal: 2, limit: 2, answer: 3 };' in s   # three moons
     for st in ("ask", "hold", "reveal", "answer", "limit"):
         assert f'setState("{st}")' in s, st

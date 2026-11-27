@@ -48,13 +48,13 @@ export function createSphere2({ root, B, T, V, L, St, life, conn, sound, onClose
   const purse = St.needCoins({ B, T, host: s2, play }), tag = St.priceTag({ B, T, host: s2, onShort: (d) => purse.open(d) });
   const spent = (c) => { const n = c && c.charged; if (!(n > 0)) return null; const g = el("span", "t2-spent", `−${n}`); g.setAttribute("aria-label", T("x2_coinsAria", { n: -n })); return g; };
   root.append(s2);
-  const lv = L.createLiving({ B, V, name: "sphere", life, host: s2, conn, camera: false, lazy: true, idle: false });   // play-once (as the room)   // no drift: the light stays on the glass; its poster only until it opens
+  const lv = L.createLiving({ B, V, name: "sphere", life, host: s2, conn, camera: false, lazy: true, sound });   // its intro once, then alive (as the room)   // no drift: the light stays on the glass; its poster only until it opens
   const touch = el("div", "t2-touch"), dim = el("i", "s2-dim"), ans = el("p", "s2-ans"), orb = el("button", "s2-orb");
   const say = el("p", "t2-say"), back = el("button", "t2-back"), parch = el("div", "t2-ask s2-ask"), adv = el("div", "s2-adv");
   orb.type = back.type = "button"; back.innerHTML = ICON.back; say.setAttribute("aria-live", "polite"); ans.setAttribute("aria-live", "polite");
   orb.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="tr" cx="50" cy="50" r="48"/><circle class="fl" cx="50" cy="50" r="48"/></svg>';
   dim.setAttribute("aria-hidden", "true");
-  s2.append(touch, dim, ans, orb, say, parch, adv, back);
+  s2.append(touch, dim, ans, orb, say, parch, adv, back); lv.pin(orb);
   const tip = el("p", "t2-tip"); tip.setAttribute("aria-hidden", "true"); s2.append(tip);
   let tipT = 0;
   function showTip(node, text) { clearTimeout(tipT); tip.textContent = text; const r = node.getBoundingClientRect();

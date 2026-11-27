@@ -42,12 +42,12 @@ export function createTarot2({ root, B, T, V, L, St, life, conn, sound, onClose 
   const purse = St.needCoins({ B, T, host: t2, play }), tag = St.priceTag({ B, T, host: t2, onShort: (d) => purse.open(d) });
   const item = () => (spread === "daily" ? "tarot_daily" : "tarot_" + spread);
   const spent = (c) => { const n = c && c.charged; if (!(n > 0)) return null; const g = el("span", "t2-spent", `−${n}`); g.setAttribute("aria-label", T("x2_coinsAria", { n: -n })); return g; };
-  const lv = L.createLiving({ B, V, name: "tarot", life, host: t2, conn, camera: false, lazy: true, idle: false });   // play-once (as the room)
+  const lv = L.createLiving({ B, V, name: "tarot", life, host: t2, conn, camera: false, lazy: true, sound });   // its intro once, then alive (as the room)
   const pre = St.primer(t2, lv, () => place());   // the tap in the room: laid out unseen before the walk moves   // no veils: the video lives; no drift: the cards lie still on its table; made while the room idles: its poster only, the video on the first show
   const touch = el("div", "t2-touch"), stage = el("div", "t2-stage"), persp = el("div", "t2-persp"), plane = el("div", "t2-plane");
   const say = el("p", "t2-say"), back = el("button", "t2-back"), scroll = el("section", "t2-scroll"), parch = el("div", "t2-ask");
   back.type = "button"; back.innerHTML = ICON.back; say.setAttribute("aria-live", "polite");
-  persp.append(plane); stage.append(persp); t2.append(touch, stage, say, parch, scroll, back);
+  persp.append(plane); stage.append(persp); lv.pin(stage); t2.append(touch, stage, say, parch, scroll, back);
 
   /* ── the table's things: the two choices (face-down cards), 22 cards (the deck, and the drawn ones laid down at the end), a ring for the hold ── */
   const backImgs = [];   // every back is the deck's own image: the new deck's (deck.json), else the app's ornate back

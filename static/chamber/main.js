@@ -166,7 +166,7 @@ export async function start(B) {
   if (rview) {
     const r = await Promise.race([rview.ready, new Promise((res) => setTimeout(() => res(null), 2500))]);
     if (r === false) { rview.dispose(); rview = null; }
-    else { showRoom(); rview.ready.then((ok) => { if (!ok) dropRoom(); }); }
+    else { showRoom(); if (B.S.entryDoor) { B.S.entryDoor = false; rview.door(); } rview.ready.then((ok) => { if (!ok) dropRoom(); }); }   // the first entry: the door, then the room
   }
   setTimeout(dropWarmVideo, 4000);
   /* the stations' seals (magic.js) in the list of practices */

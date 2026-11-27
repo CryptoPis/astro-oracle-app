@@ -130,8 +130,17 @@ export function createSound({ ctx, B, conn = "ok", files = {}, pre = null }) {
     reveal() { [79, 83, 86, 91].forEach((n, i) => bell(NOTE(n), { gain: .04, at: i * .13, dur: 3.2 })); },
     chime() { bell(NOTE(86), { gain: .05, dur: 4.2, wet: .85 }); bell(NOTE(93), { gain: .028, at: .14, dur: 3.6, wet: .9 }); },   // the answer, in the glass
     breath() { hiss({ dur: 1.2, freq: 500, type: "lowpass", q: .5, gain: .08, sweep: [[.5, 1400], [1, 400]], attack: .5, wet: .5 }); },
+    /* the room's rare life (living.js): a board or the door creaks (a stick-slip sawtooth), a whisper, a candle snuffed */
+    creak() { const t = now(), d = .8 + Math.random() * .7, o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(), n = Math.round(d * 26);
+      o.type = "sawtooth"; o.frequency.setValueAtTime(90 + Math.random() * 50, t); o.frequency.linearRampToValueAtTime(70 + Math.random() * 70, t + d);
+      f.type = "bandpass"; f.frequency.value = 650 + Math.random() * 350; f.Q.value = 3; g.gain.setValueAtTime(0, t);
+      for (let i = 0; i < n; i++) g.gain.setValueAtTime(i % 2 ? .005 : .05 * Math.sin(Math.PI * (i + 1) / (n + 1)) * (.6 + .4 * Math.random()), t + i * d / n);
+      g.gain.linearRampToValueAtTime(0, t + d + .03); o.connect(f); f.connect(g); g.connect(sfx); const w = ctx.createGain(); w.gain.value = .5; g.connect(w); w.connect(verbIn); o.start(t); o.stop(t + d + .06); },
+    whisper() { for (let i = 0, at = 0, n = 4 + Math.random() * 3; i < n; i++) { const d = .12 + Math.random() * .22;
+      hiss({ dur: d, freq: 1400 + Math.random() * 2200, q: 4 + Math.random() * 4, gain: .028, at, attack: d * .4, wet: .85, sweep: [[1, 900 + Math.random() * 2600]] }); at += d * (.7 + Math.random() * .5); } },
+    puff() { hiss({ dur: .35, freq: 900, type: "lowpass", q: .5, gain: .09, sweep: [[1, 220]], attack: .01, wet: .3 }); },
   };
-  const GAP = { wipe: 90, whoosh: 280, tap: 60, coin: 200, raven: 4000, purr: 3000 };
+  const GAP = { wipe: 90, whoosh: 280, tap: 60, coin: 200, raven: 4000, purr: 3000, creak: 15000, whisper: 15000 };
   function duck(ms = 2600) { ducked = true; levels(.25); clearTimeout(unduck); unduck = setTimeout(() => { ducked = false; levels(1.6); }, ms); }
   function playBuffer(buf, { gain = 1, rate = 1, pan = 0 } = {}) {
     const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = rate; g.gain.value = gain; s.connect(g);
