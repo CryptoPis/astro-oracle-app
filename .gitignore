@@ -12,3 +12,4 @@ scripts/hero/node_modules/
 backups/
 art-reference/
 *.sqlite*
+check-videos/

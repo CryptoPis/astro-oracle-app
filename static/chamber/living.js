@@ -190,7 +190,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     clouds = J.moon ? [0, 1].map((i) => ({ u: -1.6 + i * 1.7, sp: rnd(.035, .06), y: rnd(-.7, .7), s: rnd(.9, 1.4) })) : [];
     baseVideo(wantVideo()); lifeSync();
     if (running) playVideos(true);
-    if (level !== "full") aStop(true); else aGo();
+    if (level !== "full") aStop(); else aGo();
   }
   /* a scene's intro: once (until done). LITE / Data Saver / reduced motion: never */
   function wantVideo() {
@@ -203,13 +203,13 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     if (!on) { release(base); base = null; yielded = false; for (const o of paintings) if (o !== me) o.resume(); return; }
     if (done) return;
     const v = base = video(`${name}/${J.video.file}`, ""); v.className = "lv-base";
-    const fetchLast = () => { if (J.video.last && !last.src) { last.decoding = "async"; last.src = url(`${name}/${J.video.last}`); } };
-    v.addEventListener("playing", fetchLast, { once: true });
-    v.addEventListener("ended", () => { fetchLast(); if (base === v) finish(v); });
+    v.addEventListener("playing", lastSrc, { once: true });
+    v.addEventListener("ended", () => finish(v));
+    v.addEventListener("waiting", () => setTimeout(() => { if (v.classList.contains("on") && v.readyState < 3) finish(v); }, 1500));
     const on1 = () => { if (base === v) v.classList.add("on"); };
     v.addEventListener("playing", () => (v.requestVideoFrameCallback ? v.requestVideoFrameCallback(on1) : on1()), { once: true });
     v.addEventListener("playing", () => { if (base === v) for (const o of paintings) if (o !== me) o.yield(); });
-    base.addEventListener("error", () => baseVideo(false), true);
+    base.addEventListener("error", () => finish(v), true);
     floor().after(base);
   }
   /* the sharp plate (json hd): over = a cinemagraph still ABOVE the video and the held frame, else a plate under it */
@@ -225,9 +225,10 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
   }
   const floor = () => (hd && J.hd && !J.hd.over && hd.isConnected ? hd : plate);
   /* the intro is over (or left): its last frame is the rest picture, the decoder goes, the actors take over */
+  const lastSrc = () => { if (J.video.last && !last.src) { last.decoding = "async"; last.src = url(`${name}/${J.video.last}`); } };
   function finish(v) {
     if (base !== v) return;
-    done = true;
+    done = true; lastSrc();
     const hold = () => { if (base !== v) return; last.classList.add("on"); drawExt(); lifeSync(); requestAnimationFrame(() => { if (base !== v) return; release(base); base = null; yielded = false; for (const o of paintings) if (o !== me) o.resume(); aGo(); }); };
     const decoded = () => (last.decode ? last.decode() : Promise.resolve()).then(hold, hold);
     if (!J.video.last) return hold();
@@ -236,7 +237,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
   }
   function holdLast() {
     if (!J.video.last || last.classList.contains("on")) return;
-    if (!last.src) { last.decoding = "async"; last.src = url(`${name}/${J.video.last}`); }
+    lastSrc();
     const on = () => { if (done && !base) { last.classList.add("on"); drawExt(); } };
     if (last.complete && last.naturalWidth) on(); else last.addEventListener("load", on, { once: true });
   }
@@ -252,37 +253,35 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     const m = document.createElement("source"); m.src = url(`${dir}${n}.mp4`); m.type = "video/mp4";
     v.append(w, m); return v;
   }
-  /* held: a station's (or the room's, behind the door) intro waits, downloaded but not played, until go() */
+  /* held until go(), which plays at once (a paused video may have loaded nothing: iOS, cellular) */
   let held = false;
-  function go() {
-    held = false; const v = base; if (!v || !running) return;
-    if (v.readyState >= 3) playVideos(true);
-    else v.addEventListener("canplay", () => { if (base === v && running && !held) playVideos(true); }, { once: true });
-  }
+  function go() { held = false; if (running) playVideos(true); }
+  /* a refused play() (iOS Low Power) or no frame in 5 s: the rest picture */
   function playVideos(on) {
     if (!base || base.ended) return;
     if (on && held) return;
-    if (on) { yielded = false; const p = base.play(); if (p && p.catch) p.catch(() => {}); }
+    if (on) { yielded = false; const v = base, p = v.play(); if (p && p.catch) p.catch((e) => { if (e.name !== "AbortError") finish(v); });
+      setTimeout(() => { if (running && !held && !yielded && !v.classList.contains("on")) finish(v); }, 5000); }
     else { base.pause(); for (const o of paintings) if (o !== me) o.resume(); }
   }
 
-  /* ── actors (json actors, scripts/actor_patch.py) ── */
+  /* ── actors (actor_patch.py): shown from a real frame, hidden at the cut; error/stall/refusal: dropped; <= 2 videos play ── */
   const acts = [], stats = { swaps: [], ends: [], events: [] };
   let actHost = null, mc = null; const mk = new Map();
   const aOK = () => running && done && !base && J && J.actors && life === "full" && conn !== "save" && !B.reduced;
   function aGo() {
     if (!aOK()) return;
     if (!actHost) { actHost = el("div", "lv-acts"); groups.plate.append(actHost); for (const [id, A] of Object.entries(J.actors)) acts.push({ id, A }); }
-    for (const a of acts) { if (a.on) continue; a.on = true;
-      const v = a.pend || (a.cur && !a.cur.ended ? a.cur : null); if (v) v.play().catch(() => {}); else rest(a, !a.cur); }
+    for (const a of acts) if (!a.on && !a.dead) { a.on = true; rest(a, true); }
   }
-  function aStop(drop) {
-    for (const a of acts) { a.on = false; clearTimeout(a.t); a.t = 0;
-      for (const v of [a.cur, a.pend, a.nxt && a.nxt.v]) if (v) { if (drop) release(v); else v.pause(); }
-      if (drop) a.cur = a.pend = a.nxt = null; }
+  function clear(a) {
+    a.on = false; clearTimeout(a.t); a.t = 0;
+    for (const v of [a.cur, a.pend, a.nxt && a.nxt.v]) if (v) { v.style.transition = "none"; v.classList.remove("on"); release(v); }
+    a.cur = a.pend = a.nxt = a.q = null;
   }
+  const aStop = () => acts.forEach(clear), drop = (a) => { clear(a); a.dead = true; };
   function pick(a) {
-    const b = a.A.b, ks = Object.keys(b).filter((k) => k !== "idle" && !b[k].bad); if (!ks.length) return b.idle ? "idle" : null;
+    const b = a.A.b, ks = Object.keys(b).filter((k) => k !== "idle"); if (!ks.length) return b.idle ? "idle" : null;
     let r = Math.random() * ks.reduce((s, k) => s + (b[k].w || 1), 0);
     for (const k of ks) if ((r -= b[k].w || 1) < 0) return k; return ks[0];
   }
@@ -297,8 +296,8 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
   function rest(a, first) {
     a.mode = "rest"; const ms = first ? rnd(600, 2600) : rnd(2000, 8000); a.until = performance.now() + ms;
     if (!a.nxt) { const k = pick(a); if (k && k !== "idle") a.nxt = prep(a, k); }
-    if (a.A.b.idle && !a.A.b.idle.bad) return play(a, "idle");
-    if (a.cur) { const o = a.cur; a.cur = null; o.classList.remove("on"); setTimeout(() => release(o), 200); }
+    if (a.A.b.idle) return play(a, "idle");
+    if (a.cur) { const o = a.cur; a.cur = null; o.classList.remove("on"); setTimeout(() => release(o), 200); }   // the cut
     a.t = setTimeout(() => { a.t = 0; if (a.on) act(a); }, ms);
   }
   function act(a) { a.mode = "act"; const k = (a.nxt && a.nxt.k) || pick(a); if (k) play(a, k); }
@@ -308,17 +307,24 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     if (a.mode === "rest") return act(a);
     rest(a);
   }
+  const playing = () => [...document.querySelectorAll("video")].filter((x) => !x.paused && !x.ended).length;
   function play(a, k) {
-    clearTimeout(a.t); a.t = 0; a.k = k;
+    clearTimeout(a.t); a.t = 0;
+    if (playing() >= 2) { a.t = setTimeout(() => { a.t = 0; if (a.on) act(a); }, 3000); return; }
+    a.k = k;
     const n = a.nxt && a.nxt.k === k ? a.nxt : prep(a, k), v = n.v, b = a.A.b[k]; if (a.nxt === n) a.nxt = null;
     if (a.pend && a.pend !== v) release(a.pend); a.pend = v;
-    const show = () => { if (a.pend !== v) return; a.pend = null; v.classList.add("on");
-      if (window.__lvMeasure) stats.swaps.push({ id: a.id, k, from: a.cur ? "clip" : "plate", rms: seam(v, b) });
-      const o = a.cur; a.cur = v; if (o && o !== v) requestAnimationFrame(() => release(o)); };
-    v.addEventListener("playing", () => (v.requestVideoFrameCallback ? v.requestVideoFrameCallback(show) : show()), { once: true });
+    const bad = () => { if (a.on && (a.pend === v || a.cur === v)) drop(a); };
+    const seen = () => { a.fr = performance.now(); if (a.cur === v && v.requestVideoFrameCallback) v.requestVideoFrameCallback(seen); };
+    const show = () => { if (a.pend !== v) return; const o = a.cur; a.pend = null; v.classList.add("on"); a.cur = v; seen();
+      if (window.__lvMeasure) stats.swaps.push({ id: a.id, k, from: o ? "clip" : "plate", rms: seam(v, b) });
+      if (o && o !== v) requestAnimationFrame(() => release(o)); };
+    v.addEventListener("playing", () => (v.requestVideoFrameCallback ? v.requestVideoFrameCallback(show)
+      : v.addEventListener("timeupdate", function f() { if (v.currentTime > 0) { v.removeEventListener("timeupdate", f); v.ontimeupdate = () => { a.fr = performance.now(); }; show(); } })), { once: true });
     v.addEventListener("ended", () => { if (window.__lvMeasure) stats.ends.push({ id: a.id, k, rms: seam(v, b) }); if (a.cur === v && a.on) next(a); });
-    v.addEventListener("error", () => { b.bad = true; if (a.pend === v) a.pend = null; if (a.cur === v) a.cur = null; release(v); if (a.on && !a.t) a.t = setTimeout(() => { a.t = 0; rest(a); }, 3000); }, true);
-    if (a.on) v.play().catch(() => {});
+    v.addEventListener("error", bad, true); v.addEventListener("waiting", () => { if (a.cur === v) bad(); }); v.addEventListener("emptied", () => { if (a.cur === v) bad(); });
+    setTimeout(() => { if (a.pend === v) bad(); }, 6000);
+    if (a.on) v.play().catch(bad);
   }
   /* living_check's measure (window.__lvMeasure): RMS 0-255, rest picture vs a clip's frame in its box, by its mask */
   function seam(v, b) {
@@ -431,6 +437,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     shift = -tx * A * par; const sy = -ty * A * par * ky; place(groups.plate, shift, sy); place(cv, shift, sy);
     const pv = `${shift.toFixed(1)}px ${sy.toFixed(1)}px`; if (pv !== pinAt) { pinAt = pv; for (const n of pins) n.style.translate = pv; }
     for (const f of ticks) f(t, now);
+    for (const a of acts) if (a.cur && !a.cur.ended && now - a.fr > 800) drop(a);
     if (!g2 || !J) return;
     if (!still) events(dt);
     if (sh) shDraw(dt, still);
@@ -491,7 +498,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
     get video() { return base; }, get ended() { return done; }, get shift() { return shift; }, get stats() { return { ...stats, actors: acts.map((a) => ({ id: a.id, on: !!a.on, k: a.k, mode: a.mode, playing: !!(a.cur && !a.cur.paused && !a.cur.ended) })), lt }; },
     onDraw(f) { draws.push(f); }, onTick(f) { ticks.push(f); },
     pin(n) { pins.push(n); n.style.translate = pinAt; },
-    actor(id, k) { const a = acts.find((x) => x.id === id); if (!a || !a.on) return false; k = k || a.A.tap; if (!k || !a.A.b[k] || a.A.b[k].bad) return false;
+    actor(id, k) { const a = acts.find((x) => x.id === id); if (!a || !a.on) return false; k = k || a.A.tap; if (!k || !a.A.b[k]) return false;
       if (a.mode === "rest" && !a.cur && !a.pend) { a.mode = "act"; play(a, k); } else a.q = k; return true; },
     spook,
     hold() { held = true; if (base && !base.paused) base.pause(); },
@@ -516,12 +523,12 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
         base && base.readyState < 2 ? cap(new Promise((r) => { base.addEventListener("loadeddata", r, { once: true }); base.addEventListener("error", r, { once: true }); }), 350) : null]);
       return ready.then((ok) => { if (!ok || !J || !J.video) return; const s = sharp();
         if (!J.video.last || !done) return s;
-        if (!last.src) { last.decoding = "async"; last.src = url(`${name}/${J.video.last}`); }
+        lastSrc();
         return Promise.all([last.decode ? last.decode().catch(() => {}) : null, s]); });
     },
     warm() { if (lazy && !shown && !warmed) { warmed = true; hdLoad(); baseVideo(wantVideo()); } },
     cool() { if (warmed && !shown) { warmed = false; baseVideo(false); } },
-    dispose() { run(false); aStop(true); removeEventListener("resize", layout); removeEventListener("lv-tilt", reTilt); document.removeEventListener("visibilitychange", onVis); paintings.delete(me); if (base) release(base); root.remove(); },
+    dispose() { run(false); aStop(); removeEventListener("resize", layout); removeEventListener("lv-tilt", reTilt); document.removeEventListener("visibilitychange", onVis); paintings.delete(me); if (base) release(base); root.remove(); },
   };
 }
 

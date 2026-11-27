@@ -14,11 +14,20 @@ actors (412x915 FULL): a test-only actor routed into room3.json (its idle and "a
   a tap queues "act", the page hidden pauses everything (no life time, no patch playing), shown again it goes on.
 door (360x780 FULL and LITE): the first entry - the language picker, then the door (FULL: its clip plays while the
   room's intro waits, then the room's intro plays; LITE: a fade from black, no video).
+mobile (the owner's phone, 2026-11-27): android = Chrome as a Pixel 7 (touch, 4x CPU, Fast 3G, and preload forced to
+  "none": iOS and Android on cellular / Data Saver may load nothing for a paused video); iphone = WebKit as an iPhone 13.
+  Fresh storage: the picker shows (nothing covers it, no door before the choice) -> the door -> the room -> the tarot ->
+  Back -> the room; then a returning visit (no picker, no door). Videos recorded to check-videos/<engine>-<LV_LABEL>-*.webm;
+  no 2 s with no change on screen after the choice (measured on the recording: scripts/vstill.py, OpenCV), each intro
+  hands over to its living rest picture within 15 s, an actor moves (android), and window.__mon in the page: at most 2
+  videos playing, none playing offscreen, no actor patch shown before a real frame, blank, black or stalled on screen.
+  LV_DIST=<dist dir> runs it against another build (e.g. a worktree of an older commit).
 Every part: no console error. Exit code 1 on a failure.
 """
 import io
 import json
 import os
+import subprocess
 import sys
 
 import numpy as np
@@ -232,18 +241,200 @@ def door(browser, base, vp, tier):
     return fails
 
 
-KINDS = {"scenes": scenes, "actors": actors, "door": door}
+# ── mobile (2026-11-27, the owner's phone): Android Chrome (Pixel 7, touch, 4x CPU, Fast 3G) and WebKit (iPhone 13) ──
+# from fresh storage: the picker -> the door -> the room -> the tarot -> Back -> the room; then a returning visit.
+# window.__mon (below) samples every 100 ms in the page; screenshots every ~250 ms give the still stretches.
+MON = r"""(() => { const M = window.__mon = { ev: [], maxPlay: 0, bad: [] }, t = () => Math.round(performance.now());
+  const c = document.createElement('canvas'); c.width = c.height = 8; let x = null; const last = new WeakMap();
+  const name = (v) => (v.className || 'video') + ':' + String(v.currentSrc || '').split('/').pop().split('?')[0];
+  const seen = {}; const once = (k) => { if (!seen[k]) { seen[k] = 1; M.ev.push([t(), k]); } };
+  new MutationObserver((ms) => { for (const m of ms) { const v = m.target; if (!(v instanceof HTMLVideoElement) || !v.classList.contains('lv-act') || !v.classList.contains('on') || String(m.oldValue).includes('on')) continue;
+    const q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality().totalVideoFrames : 1;
+    if (v.readyState < 2 || (v.currentTime === 0 && q === 0)) M.bad.push([t(), 'shown before a frame', name(v), v.readyState, v.currentTime]); } })
+    .observe(document, { attributes: true, attributeFilter: ['class'], attributeOldValue: true, subtree: true });
+  setInterval(() => {
+    if (document.querySelector('#langPick.on')) once('picker'); if (document.querySelector('.lv-door')) once('door'); if (document.querySelector('.lv-door video.on')) once('door video');
+    if (seen.door && !document.querySelector('.lv-door')) once('door gone');
+    const C = window.__chamber; try { once('tier ' + C.roomView.living.life); if (C.roomView.living.ended) once('room alive'); if (C.state.tarot) once('tarot open'); if (C.tarot2.living.ended) once('tarot alive'); } catch (e) {} if (document.querySelector('video.lv-act.on')) once('patch on');
+    const vs = [...document.querySelectorAll('video')], pl = vs.filter((v) => !v.paused && !v.ended && v.readyState >= 2);
+    if (pl.length > M.maxPlay) { M.maxPlay = pl.length; M.ev.push([t(), 'playing ' + pl.length, pl.map(name)]); }
+    for (const v of pl) { const r = v.getBoundingClientRect(), vis = (!v.checkVisibility || v.checkVisibility()) && r.width > 0 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
+      if (!vis) M.bad.push([t(), 'playing offscreen', name(v)]); }
+    for (const v of document.querySelectorAll('video.lv-act.on')) {
+      if (+getComputedStyle(v).opacity < .5 || v.closest('[hidden]') || document.hidden) continue;
+      if (v.readyState < 2 || !v.videoWidth) { M.bad.push([t(), 'blank patch', name(v), v.readyState]); continue; }
+      try { x = x || c.getContext('2d', { willReadFrequently: true }); x.clearRect(0, 0, 8, 8); x.drawImage(v, 0, 0, 8, 8); const d = x.getImageData(0, 0, 8, 8).data; let a = 0, l = 0;
+        for (let i = 0; i < d.length; i += 4) { a += d[i + 3]; l += d[i] + d[i + 1] + d[i + 2]; }
+        if (a / 64 < 128) M.bad.push([t(), 'empty patch frame', name(v)]); else if (l / 192 < 3) M.bad.push([t(), 'black patch frame', name(v)]); } catch (e) {}
+      const p = last.get(v); if (!v.paused && !v.ended && p && p[0] === v.currentTime && t() - p[1] > 700) M.bad.push([t(), 'patch stalled on screen', name(v), v.currentTime]);
+      if (!p || p[0] !== v.currentTime) last.set(v, [v.currentTime, t()]); }
+  }, 100); })();"""
+VIDEOS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "check-videos")
+
+
+def mobile(browser, base, eng):
+    import time
+    from scripts import pwrun
+    tag, fails, label = f"{eng} mobile", [], os.environ.get("LV_LABEL", "build")
+    tap, novid = None, False
+    os.makedirs(VIDEOS, exist_ok=True)
+    pw = pwrun._pw
+    dev = dict(pw.devices["Pixel 7" if eng == "android" else "iPhone 13"]); dev.pop("default_browser_type", None)
+    if eng == "iphone":
+        browser = pw.webkit.launch()
+    vp = dev["viewport"]
+    ctx = browser.new_context(**dev, record_video_dir=VIDEOS, record_video_size=vp)
+    ctx.add_init_script(MON)
+    if eng == "android":   # a paused video loads nothing until play(): iOS, and Android on cellular / Data Saver, may ignore preload=auto
+        ctx.add_init_script("Object.defineProperty(HTMLMediaElement.prototype, 'preload', { configurable: true, get() { return 'none'; }, set() { this.setAttribute('preload', 'none'); } });")
+    errors = []
+
+    def page_open():
+        p = ctx.new_page(); p._t0 = time.time(); marks.clear()
+        p.on("console", lambda m: errors.append(m.text) if m.type == "error" and "favicon" not in m.text + str((m.location or {}).get("url", "")) else None)
+        p.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
+        if eng == "android":
+            cdp = ctx.new_cdp_session(p)
+            cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
+            cdp.send("Network.enable")
+            cdp.send("Network.emulateNetworkConditions", {"offline": False, "latency": 562.5, "downloadThroughput": 180000, "uploadThroughput": 84375, "connectionType": "cellular3g"})
+        return p
+
+    marks = []
+
+    def phase(p, secs, what):
+        marks.append((time.time() - p._t0, what)); p.wait_for_timeout(secs * 1000)
+
+    def stills(path, t0, since, novid=False):
+        """the recording's still stretches after `since` (s from the page's start), each named by its phase"""
+        try:
+            from scripts.vstill import runs
+            import cv2  # noqa: F401
+            rs = runs(path, since)
+        except ImportError:
+            py = os.environ.get("LV_CV", r"D:/AST/tools/sr-venv/Scripts/python.exe")
+            if not os.path.exists(py):
+                fails.append(f"{tag}: no OpenCV to measure the recording (set LV_CV to a Python with cv2)"); return
+            rs = json.loads(subprocess.run([py, os.path.join(os.path.dirname(__file__), "vstill.py"), path, str(since)], capture_output=True, text=True, check=True).stdout)
+        name = lambda t: ([w for s, w in marks if s <= t] or ["load"])[-1]
+        lim = 3 if novid else 2   # an engine that decodes no video here (WebKit on Windows): only the code life moves
+        print(f"{tag}: still stretches {[(s, d, name(s)) for s, d in rs]}" + (" (no video in this engine: limit 3 s)" if novid else ""), flush=True)
+        for s, d in rs:
+            if d < lim:
+                continue
+            fails.append(f"{tag}: {d:.1f} s with no change on screen at {s:.1f} s ({name(s)})")
+
+    def save(p, name):
+        try:
+            v = p.video
+            p.close()
+            dst = os.path.join(VIDEOS, f"{eng}-{label}-{name}.webm")
+            if os.path.exists(dst):
+                os.remove(dst)
+            v.save_as(dst); v.delete()
+            print(f"{tag}: video {dst}", flush=True)
+            return dst
+        except Exception as e:   # noqa: BLE001
+            print(f"{tag}: no video ({e})", flush=True)
+
+    def mon(p, what):
+        m = p.evaluate("window.__mon")
+        print(f"{tag} {what}: events {m['ev']}", flush=True)
+        if m["maxPlay"] > 2:
+            fails.append(f"{tag}: {what}: {m['maxPlay']} videos playing at once")
+        if m["bad"]:
+            fails.append(f"{tag}: {what}: {len(m['bad'])} bad actor/video frames, first {m['bad'][:3]}")
+        return m
+
+    url = f"{base}&tier=full"
+    # a fresh visitor
+    p = page_open()
+    p.goto(url, wait_until="commit")
+    try:
+        p.wait_for_selector("#langPick.on", timeout=120000)
+    except Exception:   # noqa: BLE001
+        fails.append(f"{tag}: fresh: the language picker never appeared")
+    else:
+        p.wait_for_timeout(1500)
+        top = p.evaluate("(() => { const b = document.querySelector('#langPick .lp-opt').getBoundingClientRect(), e = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return !!(e && e.closest('#langPick')); })()")
+        if not top:
+            fails.append(f"{tag}: fresh: something covers the language picker")
+        if p.evaluate("!!document.querySelector('.lv-door')"):
+            fails.append(f"{tag}: fresh: the door is there before the choice")
+        p.tap("#langPick .lp-opt"); tap = time.time() - p._t0
+        phase(p, 22, "fresh: choice -> door -> room")
+        try:
+            p.wait_for_function("window.__chamber && window.__chamber.state.room && !document.querySelector('.lv-door') && document.getElementById('splash').hidden", timeout=60000)
+        except Exception:   # noqa: BLE001
+            fails.append(f"{tag}: fresh: the room never opened after the choice")
+        phase(p, 18, "fresh: room (actors)")
+        tp = p.evaluate("(() => { const r = window.__chamber.roomView.living, h = r.json.hotspots.find((x) => x.id === 'tarot'); return r.toScreen(h.x + h.w / 2, h.y + h.h / 2); })()")
+        p.touchscreen.tap(tp["x"], tp["y"])
+        try:
+            p.wait_for_function("window.__chamber.state.tarot", timeout=8000)
+        except Exception:   # noqa: BLE001
+            p.evaluate("window.__chamber.roomView.tap('tarot')")
+        try:
+            p.wait_for_function("window.__chamber.state.tarot", timeout=30000)
+            p.wait_for_timeout(1000)
+            phase(p, 12, "fresh: tarot")
+        except Exception:   # noqa: BLE001
+            fails.append(f"{tag}: fresh: the tarot never opened")
+        marks.append((time.time() - p._t0, "fresh: Back")); back(p)
+        phase(p, 12, "fresh: room after Back")
+        m = mon(p, "fresh"); novid = m["maxPlay"] == 0
+        ev = {k: t for t, k, *_ in m["ev"]}
+        for a, b in (("door gone", "room alive"), ("tarot open", "tarot alive")):   # the intro hands over to the living rest picture
+            if a in ev and not (b in ev and ev[b] - ev[a] < 15000):
+                fails.append(f"{tag}: fresh: {b.split()[0]}: its intro never handed over within 15 s of '{a}' (events {m['ev']})")
+        if eng == "android" and "patch on" not in ev:   # (WebKit on Windows plays no video)
+            fails.append(f"{tag}: fresh: no actor ever moved")
+        if "door" in ev and ev["door"] < ev.get("picker", 0):
+            fails.append(f"{tag}: fresh: the door came before the picker")
+    v = save(p, "fresh")
+    if v and tap is not None:
+        stills(v, 0, tap, novid)
+    # a returning visitor (the same storage: the language is stored)
+    p = page_open()
+    p.goto(url, wait_until="commit")
+    try:
+        p.wait_for_function("window.__chamber && window.__chamber.state.room && document.getElementById('splash').hidden", timeout=120000)
+    except Exception:   # noqa: BLE001
+        fails.append(f"{tag}: returning: the room never opened")
+    since = time.time() - p._t0
+    phase(p, 12, "returning: room")
+    m = mon(p, "returning")
+    ks = [k for _, k, *_ in m["ev"]]
+    if "picker" in ks:
+        fails.append(f"{tag}: returning: the language picker came again")
+    if "door" in ks:
+        fails.append(f"{tag}: returning: the door played again")
+    if "tier full" in ks and "room alive" not in ks:
+        fails.append(f"{tag}: returning: the room's intro never handed over to its living rest picture")
+    v = save(p, "returning")
+    if v:
+        stills(v, 0, since, m["maxPlay"] == 0)
+    if errors:
+        fails.append(f"{tag}: console errors: {errors[:3]}")
+    ctx.close()
+    if eng == "iphone":
+        browser.close()
+    return fails
+
+
+KINDS = {"scenes": scenes, "actors": actors, "door": door, "mobile": lambda b, base, vp, tier: mobile(b, base, vp)}
 
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    httpd = serve()
+    httpd = serve(os.environ.get("LV_DIST"))
     base = f"http://127.0.0.1:{httpd.server_address[1]}/preview.html?demo=1"
     items = [(vp, tier, "scenes") for vp in PHONES[:2] for tier in ("full", "lite")]
     items += [(PHONES[1], "full", "actors"), (PHONES[0], "full", "door"), (PHONES[0], "lite", "door")]
+    items += [("android", "full", "mobile"), ("iphone", "full", "mobile")]
     if os.environ.get("LV_ONE"):
         items = items[:1]
-    fails = parts(items, lambda b, it: KINDS[it[2]](b, base, it[0], it[1]), name=lambda it: f"{it[0]['width']}x{it[0]['height']} {it[1]} {it[2]}", limit=600)
+    fails = parts(items, lambda b, it: KINDS[it[2]](b, base, it[0], it[1]), name=lambda it: f"{it[0]} {it[2]}" if isinstance(it[0], str) else f"{it[0]['width']}x{it[0]['height']} {it[1]} {it[2]}", limit=600)
     finish(fails, "the room and every station live: nothing stops, actors swap on their pose, events come and go, the door opens the room")
 
 

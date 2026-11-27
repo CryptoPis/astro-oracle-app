@@ -39,11 +39,34 @@ def test_the_entry_door():
     assert d["file"] == "door/door" and 2 < d["dur"] < 12
     assert (R2 / "door" / "door.webm").stat().st_size <= 2_000_000 and (R2 / "door" / "door.mp4").exists()
     room = (CH / "room2.js").read_text(encoding="utf-8")
-    assert "door() {" in room and "lv.hold();" in room and "lv.go();" in room   # the room's intro waits behind the door
-    assert "setTimeout(() => { if (!v.classList.contains(\"on\")) end(); }, 3000);" in room   # never stuck behind it
-    assert 'lv.life === "full" && conn !== "save" && !B.reduced' in room   # else a fade from black
-    assert "if (B.S.entryDoor) { B.S.entryDoor = false; rview.door(); }" in (CH / "main.js").read_text(encoding="utf-8")
+    assert "door(src) {" in room and "lv.hold();" in room and "lv.go();" in room   # the room's intro waits behind the door
+    assert "if (!(src && J && J.door" in room   # only a whole clip (a blob fetched during the picker), else a fade from black
+    assert "performance.now() - fr > 700) end()" in room and "J.door.dur * 1000 + 2000" in room and "p.catch(end)" in room   # never stuck behind it
+    main = (CH / "main.js").read_text(encoding="utf-8")
+    assert "rview.door(doorU); doorU = false;" in main and "URL.createObjectURL(b)" in main
     assert "S.entryDoor = true;" in (ROOT / "frontend" / "app.html").read_text(encoding="utf-8")   # only after the language choice
+
+
+def test_a_held_intro_never_freezes():
+    """go() plays at once (a paused video may have loaded nothing: iOS, Android on cellular); 5 s without a start, a
+    stall mid-way or an error: the rest picture"""
+    assert "canplay" not in LIV
+    assert "function go() { held = false; if (running) playVideos(true); }" in LIV
+    assert 'if (e.name !== "AbortError") finish(v);' in LIV and '!v.classList.contains("on")) finish(v); }, 5000);' in LIV   # refused (iOS Low Power) / no start
+    assert 'base.addEventListener("error", () => finish(v), true);' in LIV
+
+
+def test_actors_show_real_frames_and_drop_on_trouble():
+    assert "requestVideoFrameCallback(show)" in LIV and "v.currentTime > 0" in LIV   # shown from a real frame
+    assert "now - a.fr > 800) drop(a)" in LIV   # frames stopped: the rest picture
+    assert 'v.addEventListener("error", bad, true)' in LIV and "v.play().catch(bad)" in LIV and "if (a.pend === v) bad(); }, 6000)" in LIV
+    assert "if (playing() >= 2)" in LIV   # a scene and one actor at most
+    assert "const aStop = () => acts.forEach(clear)" in LIV   # hidden: every patch goes
+
+
+def test_no_code_only_cat_glow():
+    room = (CH / "room2.js").read_text(encoding="utf-8")
+    assert "glintAt" not in room and "J.eyes" not in room and 'lv.actor("cat")' not in room
 
 
 def test_the_code_life_and_the_tilt():
