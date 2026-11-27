@@ -66,7 +66,9 @@ def test_actors_show_real_frames_and_drop_on_trouble():
 
 def test_no_code_only_cat_glow():
     room = (CH / "room2.js").read_text(encoding="utf-8")
-    assert "glintAt" not in room and "J.eyes" not in room and 'lv.actor("cat")' not in room
+    assert "glintAt" not in room and "J.eyes" not in room
+    # the slot (owner, 2026-11-27): a tap asks the cat's actor, which exists only once a real clip passes actor_patch --tap
+    assert 'lv.actor("cat")' in room and "cat" not in (scenes()["room3"].get("actors") or {})
 
 
 def test_the_code_life_and_the_tilt():

@@ -2,22 +2,25 @@
 
     python -m scripts.build_frontend
     py -3.13 -m scripts.living_check                 # every part, each on a fresh Chrome (scripts/pwrun.py)
-    py -3.13 -m scripts.living_check 412 full scenes # words pick parts: a width, a tier, scenes / actors / door
+    py -3.13 -m scripts.living_check 412 full scenes # words pick parts: a width, a tier, scenes / actors / door / frozen
 
 scenes (360x780, 412x915; FULL and LITE): the room, then each of the 11 stations, on its rest picture (FULL: after its
   intro). Screenshots every second (the room 20 s, a station 6 s), the screen cut into a 6 x 12 grid: no run of 2 s with
   no change anywhere, and every cell with a flame (the candle light) changes. The room's rare events forced once each
   (a candle snuffed: its dark spot shows, then goes; a shadow past the window).
-actors (412x915 FULL): a test-only actor routed into room3.json (its idle and "act" behaviours: room3-idle, which starts
-  and ends on the intro's last frame) - its scheduler swaps (>= 3 in 25 s), every swap's first frame and every clip's
+actors (412x915 FULL): a test-only actor routed into room3.json (its idle and "act" behaviours: the raven's tilt and
+  preen clips, which start and end on the rest picture) - its scheduler swaps (>= 3 in 25 s), every swap's first frame and every clip's
   last frame within SEAM RMS of the rest picture (measured in the page: window.__lvMeasure), at most 3 patches at once,
   a tap queues "act", the page hidden pauses everything (no life time, no patch playing), shown again it goes on.
 door (360x780 FULL and LITE): the first entry - the language picker, then the door (FULL: its clip plays while the
   room's intro waits, then the room's intro plays; LITE: a fade from black, no video).
+frozen (no browser): every rest picture (last.webp where hd does not cover it) against its plate - no white veil (smoke,
+  steam, mist the plate has not) over scripts/frozen_rest.py AREA px outside the json `steady` boxes (2026-11-27: a smoke
+  cloud stood still above the crystal ball on the owner's phone).
 mobile (the owner's phone, 2026-11-27): android = Chrome as a Pixel 7 (touch, 4x CPU, Fast 3G, and preload forced to
   "none": iOS and Android on cellular / Data Saver may load nothing for a paused video); iphone = WebKit as an iPhone 13.
-  Fresh storage: the picker shows (nothing covers it, no door before the choice) -> the door -> the room -> the tarot ->
-  Back -> the room; then a returning visit (no picker, no door). Videos recorded to check-videos/<engine>-<LV_LABEL>-*.webm;
+  Fresh storage: the picker shows (nothing covers it, no door before the choice) -> the door -> the room (20 s) -> every
+  station (10 s each, Back) -> the room; then a returning visit (no picker, no door). LV_WALK=tarot: the tarot only. Videos recorded to check-videos/<engine>-<LV_LABEL>-*.webm;
   no 2 s with no change on screen after the choice (measured on the recording: scripts/vstill.py, OpenCV), each intro
   hands over to its living rest picture within 15 s, an actor moves (android), and window.__mon in the page: at most 2
   videos playing, none playing offscreen, no actor patch shown before a real frame, blank, black or stalled on screen.
@@ -34,7 +37,7 @@ import numpy as np
 from PIL import Image
 
 from scripts.devserver import serve
-from scripts.pwrun import finish, parts
+from scripts.pwrun import finish, parts, picked
 from scripts.room_flows import back
 
 PHONES = ({"width": 360, "height": 780}, {"width": 412, "height": 915}, {"width": 358, "height": 800})
@@ -44,9 +47,8 @@ ROOM = "window.__chamber.roomView.living"
 HELD = "(() => { const lv = %s; return !!lv && lv.ended && !lv.video && !lv.el.querySelector('video.lv-base') && !!lv.el.querySelector('.lv-last.on'); })()"
 COLS, ROWS, CELL, T = 6, 12, 20, .12   # the grid; a cell "moves" when its mean grey changes by more than T (0-255)
 SEAM = 12.0
-FIXTURE = {"test": {"tap": "act", "b": {
-    "idle": {"file": "room3-idle", "box": [0, 0, 1, 1], "dur": 2.5, "w": 1, "blend": 0},
-    "act": {"file": "room3-idle", "box": [0, 0, 1, 1], "dur": 2.5, "w": 1, "blend": 0}}}}
+RAVEN = {"box": [0.7139, 0.1453, 0.2611, 0.1391], "dur": 7.92, "w": 1, "blend": 3, "rms": [6.4, 6.8]}   # room3.json's raven (actor_patch)
+FIXTURE = {"test": {"tap": "act", "b": {"idle": {"file": "actors/raven-tilt", **RAVEN}, "act": {"file": "actors/raven-preen", **RAVEN}}}}
 INIT = "try { localStorage.setItem('astro.chIntro', '1'); localStorage.setItem('astro.ghTour', '1'); localStorage.setItem('astro.r2Seen', '1'); } catch (e) {} window.__lvMeasure = true;"
 
 
@@ -255,7 +257,8 @@ MON = r"""(() => { const M = window.__mon = { ev: [], maxPlay: 0, bad: [] }, t =
   setInterval(() => {
     if (document.querySelector('#langPick.on')) once('picker'); if (document.querySelector('.lv-door')) once('door'); if (document.querySelector('.lv-door video.on')) once('door video');
     if (seen.door && !document.querySelector('.lv-door')) once('door gone');
-    const C = window.__chamber; try { once('tier ' + C.roomView.living.life); if (C.roomView.living.ended) once('room alive'); if (C.state.tarot) once('tarot open'); if (C.tarot2.living.ended) once('tarot alive'); } catch (e) {} if (document.querySelector('video.lv-act.on')) once('patch on');
+    const C = window.__chamber; try { once('tier ' + C.roomView.living.life); if (C.roomView.living.ended) once('room alive'); const s = C.state, o = s.tarot ? 'tarot' : s.sphere ? 'sphere' : s.scene; if (o) once(o + ' open');
+      for (const [k, v] of Object.entries({ tarot: C.tarot2, sphere: C.sphere2, ...C.scenes })) if (v && v.living && v.living.ended) once(k + ' alive'); } catch (e) {} if (document.querySelector('video.lv-act.on')) once('patch on');
     const vs = [...document.querySelectorAll('video')], pl = vs.filter((v) => !v.paused && !v.ended && v.readyState >= 2);
     if (pl.length > M.maxPlay) { M.maxPlay = pl.length; M.ev.push([t(), 'playing ' + pl.length, pl.map(name)]); }
     for (const v of pl) { const r = v.getBoundingClientRect(), vis = (!v.checkVisibility || v.checkVisibility()) && r.width > 0 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
@@ -301,6 +304,27 @@ def mobile(browser, base, eng):
         return p
 
     marks = []
+
+    def visit(p, sid):
+        """a finger on the station's hotspot (roomView.tap if the finger missed), 10 s there, Back, the room again"""
+        is_open = {"tarot": "window.__chamber.state.tarot", "sphere": "window.__chamber.state.sphere"}.get(sid, f"window.__chamber.state.scene === '{sid}'")
+        tp = p.evaluate(f"(() => {{ const r = window.__chamber.roomView.living, h = r.json.hotspots.find((x) => x.id === '{sid}'); return r.toScreen(h.x + h.w / 2, h.y + h.h / 2); }})()")
+        p.touchscreen.tap(tp["x"], tp["y"])
+        try:
+            p.wait_for_function(is_open, timeout=6000)
+        except Exception:   # noqa: BLE001
+            p.evaluate(f"window.__chamber.roomView.tap('{sid}')")
+        try:
+            p.wait_for_function(is_open, timeout=30000)
+        except Exception:   # noqa: BLE001
+            fails.append(f"{tag}: fresh: {sid} never opened"); return
+        phase(p, 10, f"fresh: {sid}")
+        marks.append((time.time() - p._t0, f"fresh: {sid} Back")); back(p)
+        try:
+            p.wait_for_function("window.__chamber.state.room && !window.__chamber.state.scene && !window.__chamber.state.tarot && !window.__chamber.state.sphere", timeout=8000)
+        except Exception:   # noqa: BLE001
+            fails.append(f"{tag}: fresh: Back from {sid} never reached the room"); to_room(p)
+        phase(p, 2, f"fresh: room after {sid}")
 
     def phase(p, secs, what):
         marks.append((time.time() - p._t0, what)); p.wait_for_timeout(secs * 1000)
@@ -367,24 +391,14 @@ def mobile(browser, base, eng):
             p.wait_for_function("window.__chamber && window.__chamber.state.room && !document.querySelector('.lv-door') && document.getElementById('splash').hidden", timeout=60000)
         except Exception:   # noqa: BLE001
             fails.append(f"{tag}: fresh: the room never opened after the choice")
-        phase(p, 18, "fresh: room (actors)")
-        tp = p.evaluate("(() => { const r = window.__chamber.roomView.living, h = r.json.hotspots.find((x) => x.id === 'tarot'); return r.toScreen(h.x + h.w / 2, h.y + h.h / 2); })()")
-        p.touchscreen.tap(tp["x"], tp["y"])
-        try:
-            p.wait_for_function("window.__chamber.state.tarot", timeout=8000)
-        except Exception:   # noqa: BLE001
-            p.evaluate("window.__chamber.roomView.tap('tarot')")
-        try:
-            p.wait_for_function("window.__chamber.state.tarot", timeout=30000)
-            p.wait_for_timeout(1000)
-            phase(p, 12, "fresh: tarot")
-        except Exception:   # noqa: BLE001
-            fails.append(f"{tag}: fresh: the tarot never opened")
-        marks.append((time.time() - p._t0, "fresh: Back")); back(p)
-        phase(p, 12, "fresh: room after Back")
+        phase(p, 20, "fresh: room (actors)")
+        walk = ["tarot"] if os.environ.get("LV_WALK") == "tarot" else STATIONS
+        for sid in walk:
+            visit(p, sid)
+        phase(p, 10, "fresh: room after the walk")
         m = mon(p, "fresh"); novid = m["maxPlay"] == 0
         ev = {k: t for t, k, *_ in m["ev"]}
-        for a, b in (("door gone", "room alive"), ("tarot open", "tarot alive")):   # the intro hands over to the living rest picture
+        for a, b in [("door gone", "room alive")] + [(f"{x} open", f"{x} alive") for x in walk]:   # each intro hands over to its living rest picture
             if a in ev and not (b in ev and ev[b] - ev[a] < 15000):
                 fails.append(f"{tag}: fresh: {b.split()[0]}: its intro never handed over within 15 s of '{a}' (events {m['ev']})")
         if eng == "android" and "patch on" not in ev:   # (WebKit on Windows plays no video)
@@ -434,7 +448,15 @@ def main():
     items += [("android", "full", "mobile"), ("iphone", "full", "mobile")]
     if os.environ.get("LV_ONE"):
         items = items[:1]
-    fails = parts(items, lambda b, it: KINDS[it[2]](b, base, it[0], it[1]), name=lambda it: f"{it[0]} {it[2]}" if isinstance(it[0], str) else f"{it[0]['width']}x{it[0]['height']} {it[1]} {it[2]}", limit=600)
+    fails = []
+    if picked("rest frozen"):   # no browser: the rest pictures themselves
+        from scripts.frozen_rest import SCENES, frozen
+        for sid in SCENES:
+            f = frozen(sid)
+            print(f"rest frozen {sid}: {'FROZEN ' + str(f[:3]) if f else 'ok'}", flush=True)
+            if f:
+                fails.append(f"rest frozen: {sid}: a white veil the plate has not (smoke/steam held still; blobs px, x, y, w, h at 720x1280): {f[:3]}")
+    fails += parts(items, lambda b, it: KINDS[it[2]](b, base, it[0], it[1]), name=lambda it: f"{it[0]} {it[2]}" if isinstance(it[0], str) else f"{it[0]['width']}x{it[0]['height']} {it[1]} {it[2]}", limit=900)
     finish(fails, "the room and every station live: nothing stops, actors swap on their pose, events come and go, the door opens the room")
 
 

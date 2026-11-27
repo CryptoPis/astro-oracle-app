@@ -229,7 +229,8 @@ export function createLiving({ B, V, name, life, host, conn = "ok", camera = tru
   function finish(v) {
     if (base !== v) return;
     done = true; lastSrc();
-    const hold = () => { if (base !== v) return; last.classList.add("on"); drawExt(); lifeSync(); requestAnimationFrame(() => { if (base !== v) return; release(base); base = null; yielded = false; for (const o of paintings) if (o !== me) o.resume(); aGo(); }); };
+    const f = J.video.fade * 1e3 || 0;   // frozen_rest.py: the intro's end cross-fades into a clean rest (no smoke held)
+    const hold = () => { if (base !== v) return; last.style.transition = f ? `opacity ${f}ms` : ""; last.classList.add("on"); drawExt(); lifeSync(); setTimeout(() => requestAnimationFrame(() => { if (base !== v) return; release(base); base = null; yielded = false; for (const o of paintings) if (o !== me) o.resume(); aGo(); }), f); };
     const decoded = () => (last.decode ? last.decode() : Promise.resolve()).then(hold, hold);
     if (!J.video.last) return hold();
     if (last.complete && last.naturalWidth) decoded();

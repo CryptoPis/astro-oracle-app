@@ -7,6 +7,8 @@ the scene's rest picture (its plate pose), shown over the plate only where the a
       --weight W     how often the scheduler picks it (default 1; "idle" plays between the other behaviours)
       --tap          a tap on the actor plays this behaviour
       --max-rms R    reject when the first or last frame differs from the plate more than this (default 12)
+      --scale S      encode the patch at S x its size (default 1; CSS stretches it over its box: big glows and sparks)
+      --crf C        the VP9 CRF (default 34; the MP4 gets C - 11)
       --dry          measure and report only
 
 Steps: the clip is scaled to the scene's size and aligned to the plate (phase correlation); its first and last frames are
@@ -101,11 +103,11 @@ def align(fr, plate):
     return np.stack([cv2.warpAffine(f, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) for f in fr]), (dx, dy)
 
 
-def write(frames, path, codec, fps):
+def write(frames, path, codec, fps, crf=34):
     import imageio_ffmpeg
     H, W = frames[0].shape[:2]
-    params = (["-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "34", "-row-mt", "1", "-deadline", "good", "-cpu-used", "2", "-an"] if codec == "vp9"
-              else ["-c:v", "libx264", "-crf", "23", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an"])
+    params = (["-c:v", "libvpx-vp9", "-b:v", "0", "-crf", str(crf), "-row-mt", "1", "-deadline", "good", "-cpu-used", "2", "-an"] if codec == "vp9"
+              else ["-c:v", "libx264", "-crf", str(crf - 11), "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an"])
     w = imageio_ffmpeg.write_frames(str(path), (W, H), fps=fps, codec=None, quality=None, macro_block_size=2, output_params=params, pix_fmt_out="yuv420p")
     w.send(None)
     for f in frames:
@@ -118,6 +120,7 @@ def main(argv=None):
     ap.add_argument("scene"); ap.add_argument("actor"); ap.add_argument("behaviour"); ap.add_argument("clip")
     ap.add_argument("--plate"); ap.add_argument("--box"); ap.add_argument("--weight", type=float, default=1.0)
     ap.add_argument("--tap", action="store_true"); ap.add_argument("--max-rms", type=float, default=12.0); ap.add_argument("--dry", action="store_true")
+    ap.add_argument("--scale", type=float, default=1.0); ap.add_argument("--crf", type=int, default=34)
     a = ap.parse_args(argv)
     jp = R2 / f"{a.scene}.json"; j = json.loads(jp.read_text(encoding="utf-8")); W, H = j["size"]
     plate = np.asarray(Image.open(a.plate).convert("RGB").resize((W, H), Image.LANCZOS)) if a.plate else rest_picture(a.scene, j, W, H)
@@ -155,7 +158,10 @@ def main(argv=None):
     out = R2 / a.scene / "actors"; out.mkdir(exist_ok=True)
     stem = f"{a.actor}-{a.behaviour}"
     crop = np.ascontiguousarray(fr[:, y0:y1, x0:x1])
-    write(crop, out / f"{stem}.webm", "vp9", fps); write(crop, out / f"{stem}.mp4", "h264", fps)
+    if a.scale != 1:
+        sw, sh = max(2, round((x1 - x0) * a.scale / 2) * 2), max(2, round((y1 - y0) * a.scale / 2) * 2)
+        crop = np.stack([cv2.resize(f, (sw, sh), interpolation=cv2.INTER_AREA) for f in crop])
+    write(crop, out / f"{stem}.webm", "vp9", fps, a.crf); write(crop, out / f"{stem}.mp4", "h264", fps, a.crf)
     m = np.zeros((y1 - y0, x1 - x0, 4), np.uint8); m[..., :3] = 255; m[..., 3] = np.round(al[y0:y1, x0:x1] * 255)
     mi = Image.fromarray(m, "RGBA")   # half size: a smooth feather, stretched over the box by the CSS (mask-size 100%)
     mi.resize((max(1, mi.width // 2), max(1, mi.height // 2)), Image.LANCZOS).save(out / f"{stem}-m.webp", quality=80, method=6)

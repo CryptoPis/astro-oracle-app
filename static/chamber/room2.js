@@ -6,7 +6,7 @@
    - touching an object lights a soft rim round it (its json shape); on the very first visit every object glows once;
    - a long press shows its name (fading in like smoke);
    - a tap: the object glows, its station fades in over the room (onPick, no walk);
-   - the cat: a tap, it purrs (no eye glow in code: it moves once it has its own clip). The raven: a tap, it caws.
+   - the cat: a tap, it purrs (and plays its actor_patch --tap clip once one is registered). The raven: a tap, it caws.
    Screen readers get one hidden button per object. The tour (tour.js, TR) lives here, never in a station. */
 
 const ICON = {
@@ -146,7 +146,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
 
   function tap(h) {
     if (busy || !rv.classList.contains("on")) return;
-    if (h.id === "cat") { B.haptic.soft && B.haptic.soft(); if (sound) sound.play("purr", { gain: .8, pan: -.5 }); return; }
+    if (h.id === "cat") { B.haptic.soft && B.haptic.soft(); if (sound) sound.play("purr", { gain: .8, pan: -.5 }); lv.actor("cat"); return; }
     if (h.id === "raven") { B.haptic.tap(); ravenCaw(); lv.actor("raven"); return; }
     pick(h);
   }
