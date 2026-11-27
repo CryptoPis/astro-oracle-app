@@ -50,7 +50,7 @@ def test_every_station_is_a_muted_loop_over_its_poster():
             assert (d / f).stat().st_size <= CAP, f
         assert (d / "plate.webp").stat().st_size < 200 * 1024 and (d / "plate-lq.webp").stat().st_size < 4 * 1024
         assert sorted(p.name for p in d.iterdir()) == sorted(["plate.webp", "plate-lq.webp", "last.webp", *(["hd.webp"] if sid not in NOHD else []), f"{sid}.webm", f"{sid}.mp4", f"{sid}-idle.webm", f"{sid}-idle.mp4"]
-                                                             + [l["file"] for l in j["layers"]])   # its static overlay layers (the dome's re-carved medallions)
+                                                             + [l["file"] for l in j["layers"]] + (["actors"] if j.get("actors") else []))   # its static overlay layers (the dome's re-carved medallions)
         # the sharp plate (Sprint 1): num, chart and the Veo coffee, dream, gift, advisor, moon are cinemagraphs (the art
         # original, RGBA, over the video), the rest an x4v3 plate under it
         if sid in NOHD:

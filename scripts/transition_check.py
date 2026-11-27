@@ -21,7 +21,7 @@ from scripts.chamber_check import STATIONS
 from scripts.devserver import DIST, serve
 from scripts.pwrun import finish, parts
 from scripts.tg_insets_check import UA
-from scripts.video_once_check import HELD
+from scripts.living_check import HELD
 
 VP = {"width": 412, "height": 915}
 LS = "try { localStorage.setItem('astro.lang', 'en'); localStorage.setItem('astro.chIntro', '1'); localStorage.setItem('astro.ghTour', '1'); localStorage.setItem('astro.r2Seen', '1'); } catch (e) {}"
