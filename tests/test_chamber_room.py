@@ -35,16 +35,16 @@ def test_both_scenes_are_video_loops_over_their_posters():
         assert j["size"] == size and j["layers"] == [] and "hit" not in j, name
         v = j["video"]
         assert v["file"] == name and [v["w"], v["h"]] == size and v["fps"] <= 30 and 2 < v["dur"] < 9 and v.get("loop") == "once" and v["last"] == "last.webp"
-        assert v["idle"]["file"] == f"{name}-idle" and 2 < v["idle"]["dur"] < 3
+        assert "idle" not in v and 2 < v["cut"]["dur"] < 3   # the idle tail no longer ships (nothing plays it: the rest picture lives)
         for ext in ("webm", "mp4"):
             f = R2 / name / f"{name}.{ext}"
             assert f.exists() and 100_000 < f.stat().st_size <= cap, f
-            assert 100_000 < (R2 / name / f"{name}-idle.{ext}").stat().st_size <= cap, name   # the idle tail
+            assert not (R2 / name / f"{name}-idle.{ext}").exists(), name
         with Image.open(R2 / name / j["plate"]) as im:   # the poster: the loop's first frame
             assert list(im.size) == size and im.mode == "RGB"
         assert (R2 / name / j["lq"]).stat().st_size < 4000
         # the old cut-out layers (the still paintings) are gone: they no longer match the videos
-        assert sorted(f.name for f in (R2 / name).iterdir()) == sorted(["last.webp", "plate-lq.webp", "plate.webp", "hd.webp", f"{name}.mp4", f"{name}.webm", f"{name}-idle.mp4", f"{name}-idle.webm"]
+        assert sorted(f.name for f in (R2 / name).iterdir()) == sorted(["last.webp", "plate-lq.webp", "plate.webp", "hd.webp", f"{name}.mp4", f"{name}.webm"]
                                                                      + (["floor.webp"] if name == "room3" else []) + (["actors"] if j.get("actors") else []))
         # the sharp plate (Sprint 1): the room's and the tarot's (Veo, 2026-11-26) a cinemagraph still layer over the video (RGBA), the sphere's an x4v3 plate under it
         hd = j["hd"]
@@ -125,7 +125,7 @@ def test_flames_and_creatures_are_in_the_painting():
 
 
 def test_the_slice_downloads_under_5_mb_and_the_originals_stay_outside():
-    images = sum(f.stat().st_size for f in R2.rglob("*") if f.suffix in (".webp", ".png", ".json") and f.name not in ("last.webp", "hd.webp"))   # a last frame and a sharp plate come with the video, not while the room idles
+    images = sum(f.stat().st_size for f in R2.rglob("*") if f.suffix in (".webp", ".png", ".json") and f.name not in ("last.webp", "hd.webp") and f.parent.name != "actors")   # a last frame, a sharp plate and an actor's mask come with the video, not while the room idles
     assert sum(f.stat().st_size for f in R2.rglob("last.webp")) < 1_800_000
     hds = [f.stat().st_size for f in R2.rglob("hd.webp")]
     assert len(hds) == 12 and max(hds) <= 200_000 and sum(hds) < 2_300_000   # one sharp plate per scene (Sprint 1; advisor and moon since their locked-camera retakes, 2026-11-27), each under the picture budget

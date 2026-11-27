@@ -6,7 +6,7 @@
    - touching an object lights a soft rim round it (its json shape); on the very first visit every object glows once;
    - a long press shows its name (fading in like smoke);
    - a tap: the object glows, its station fades in over the room (onPick, no walk);
-   - the cat: a tap, its eyes catch the light, it purrs (and looks, once it has that clip). The raven: a tap, it caws.
+   - the cat: a tap, it purrs (and plays its actor_patch --tap clip once one is registered). The raven: a tap, it caws.
    Screen readers get one hidden button per object. The tour (tour.js, TR) lives here, never in a station. */
 
 const ICON = {
@@ -43,7 +43,6 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
   const tour = TR ? TR.createTour({ host: rv, B, T, lv, sound, glow: hotRim, life, openAt: (x, y) => { const p = lv.toArt(x, y), h = lv.hitAt(p.x, p.y); if (h) tap(h); }, canShow: () => canTour() && !busy && rv.classList.contains("on"), onTourEnd: () => pulseAll() }) : null;
 
   /* ── the creatures ── */
-  let glintAt = -1e9;
   lv.ready.then((ok) => {
     if (!ok) return; const J = lv.json;
     lv.onDraw((c, t, { aw, ah, off, S, still }) => {
@@ -52,9 +51,6 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
         c.globalAlpha = (still ? .3 : .26 * k); c.drawImage(S.violet, J.ball.x * aw + bx - r, J.ball.y * ah + by - r, r * 2, r * 2); }
       if (J.moon) { const r = J.moon.r * aw * 3.4; c.globalAlpha = .18 + (still ? 0 : .05 * Math.sin(t * .3)); c.drawImage(S.cold, J.moon.x * aw - r, J.moon.y * ah - r, r * 2, r * 2); }
       stillLife(c, t, aw, ah, bx, by, S, still, lv.flames);
-      const g = (performance.now() - glintAt) / 700;   // the cat's eyes catch the light
-      if (g >= 0 && g < 1 && J.eyes) { const a = Math.sin(g * Math.PI);
-        for (const e of J.eyes) { const r = Math.max(5, aw * .012) * (.6 + .6 * a); c.globalAlpha = .95 * a; c.drawImage(S.dot, e.x * aw + bx - r, e.y * ah + by - r, r * 2, r * 2); } }
     });
   });
   /* the held still's life (no video plays: the intro is over, or LITE / static never had one): a warm flickering core
@@ -92,9 +88,8 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
   let creatureT = 0, cawT = 0;
   function creatures(on) {
     clearTimeout(creatureT); clearTimeout(cawT); if (!on || lv.life === "static") return;
-    const glint = () => { creatureT = setTimeout(() => { glintAt = performance.now(); glint(); }, 6000 + Math.random() * 9000); };
     const caw = () => { cawT = setTimeout(() => { if (Math.random() < .5) ravenCaw(); caw(); }, 45000 + Math.random() * 70000); };   // rare
-    glint(); caw();
+    caw();
   }
   function ravenCaw() { if (sound) sound.play("raven", { gain: .55, pan: .4 }); }
 
@@ -151,7 +146,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
 
   function tap(h) {
     if (busy || !rv.classList.contains("on")) return;
-    if (h.id === "cat") { B.haptic.soft && B.haptic.soft(); glintAt = performance.now(); lv.actor("cat"); if (sound) sound.play("purr", { gain: .8, pan: -.5 }); return; }
+    if (h.id === "cat") { B.haptic.soft && B.haptic.soft(); if (sound) sound.play("purr", { gain: .8, pan: -.5 }); lv.actor("cat"); return; }
     if (h.id === "raven") { B.haptic.tap(); ravenCaw(); lv.actor("raven"); return; }
     pick(h);
   }
@@ -222,18 +217,20 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     },
     hide() { rv.classList.remove("on", "out"); rv.hidden = true; lv.hide(); creatures(false); if (tour) tour.stop(); },
     get tour() { return tour; },
-    /* the first entry: the door once (json door, FULL; the room's intro waits), else a fade from black */
-    door() {
+    /* the first entry: the door clip only when whole (src: a blob, main.js), else a fade; a stall opens the room */
+    door(src) {
       const J = lv.json, d = el("div", "lv-door"); rv.append(d); busy = true;
       const out = () => { d.classList.add("gone"); busy = false; lv.go(); setTimeout(() => d.remove(), 900); };
-      if (!(J && J.door && lv.life === "full" && conn !== "save" && !B.reduced)) return requestAnimationFrame(() => requestAnimationFrame(out));
+      if (!(src && J && J.door && lv.life === "full")) return requestAnimationFrame(() => requestAnimationFrame(out));
       lv.hold(); if (sound) sound.play("creak");
-      const v = el("video"); v.muted = v.playsInline = true; v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.preload = "auto";
-      for (const [e, ty] of [["webm", 'video/webm; codecs="vp9"'], ["mp4", "video/mp4"]]) { const s = el("source"); s.type = ty; s.src = new URL(`./room2/${J.door.file}.${e}?v=${V}`, import.meta.url).href; v.append(s); }
-      let gone = false; const end = () => { if (gone) return; gone = true; out(); setTimeout(() => { v.pause(); v.remove(); }, 900); };
-      v.addEventListener("playing", () => v.classList.add("on"), { once: true });
-      v.addEventListener("ended", end); v.addEventListener("error", end, true);
-      setTimeout(() => { if (!v.classList.contains("on")) end(); }, 3000);   // never kept behind a door that does not play
+      const v = el("video"); v.muted = v.playsInline = true; v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.src = src;
+      let gone = false, fr = performance.now() + 800;
+      const end = () => { if (gone) return; gone = true; clearInterval(w); out(); setTimeout(() => { v.pause(); v.remove(); URL.revokeObjectURL(src); }, 900); };
+      const seen = () => { fr = performance.now(); v.classList.add("on"); if (v.requestVideoFrameCallback && !gone) v.requestVideoFrameCallback(seen); };
+      const w = setInterval(() => { if (performance.now() - fr > 700) end(); }, 150);
+      setTimeout(end, J.door.dur * 1000 + 2000);
+      v.addEventListener("playing", () => (v.requestVideoFrameCallback ? v.requestVideoFrameCallback(seen) : (v.ontimeupdate = seen)), { once: true });
+      v.addEventListener("ended", end); v.addEventListener("error", end);
       d.append(v); const p = v.play(); if (p && p.catch) p.catch(end);
     },
     replayTour() { if (tour) { tour.replay(); return true; } return false; },

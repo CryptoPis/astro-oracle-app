@@ -36,7 +36,7 @@ export function chooseTier(B) {   // { tier, why }: why says what chose LITE (di
    living.js asks for, so the Room is ready right after the tap. Resolves to the poster's URL (the picker's blurred
    backdrop) or null; never throws: the picker works without any of it. */
 const ROOM_NAME = "room3";   // the start room, as room2.js names it
-let warmVideo = null;
+let warmVideo = null, doorU = null;
 export async function preload(B) {
   try {
     const u = (f) => new URL(`./room2/${f}?v=${V}`, import.meta.url).href;
@@ -52,6 +52,8 @@ export async function preload(B) {
         for (const [ext, type] of [["webm", 'video/webm; codecs="vp9"'], ["mp4", "video/mp4"]]) {
           const s = document.createElement("source"); s.src = u(`${ROOM_NAME}/${j.video.file}.${ext}`); s.type = type; v.append(s); }
         v.load(); warmVideo = v;
+        if (j.door) fetch(u(`${j.door.file}.${v.canPlayType('video/webm; codecs="vp9"') ? "webm" : "mp4"}`)).then((r) => (r.ok ? r.blob() : null))
+          .then((b) => { if (doorU === false) return; if (b) doorU = URL.createObjectURL(b); }, () => {});
       };
       if (img.complete) go(); else { img.onload = img.onerror = go; }
     }
@@ -166,7 +168,7 @@ export async function start(B) {
   if (rview) {
     const r = await Promise.race([rview.ready, new Promise((res) => setTimeout(() => res(null), 2500))]);
     if (r === false) { rview.dispose(); rview = null; }
-    else { showRoom(); if (B.S.entryDoor) { B.S.entryDoor = false; rview.door(); } rview.ready.then((ok) => { if (!ok) dropRoom(); }); }   // the first entry: the door, then the room
+    else { showRoom(); if (B.S.entryDoor) { B.S.entryDoor = false; rview.door(doorU); doorU = false; } rview.ready.then((ok) => { if (!ok) dropRoom(); }); }   // the first entry: the door, then the room
   }
   setTimeout(dropWarmVideo, 4000);
   /* the stations' seals (magic.js) in the list of practices */

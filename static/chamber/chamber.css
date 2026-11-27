@@ -901,7 +901,7 @@ button.x2-buy:focus-visible { outline: 2px solid var(--gold); outline-offset: 2p
   content: ""; position: absolute; left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2));
   top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); }
 .t2-choice::before { top: -8px; bottom: -8px; }   /* the choices lie on the tilted table: their height shrinks on screen, the hit area is grown in the plane */
-.lv-last { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; pointer-events: none; }   /* the video's held last frame: shown at once, never faded */
+.lv-last { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; pointer-events: none; }   /* the video's held last frame: shown at once (json video.fade: cross-faded in, living.js finish) */
 .lv-last.on { opacity: 1; }
 /* the living rest picture (living.js): actors' patches over the plate (masked to where they move), the window's canvas
    (tonight's moon, clouds, a passing shadow), a snuffed candle's dark; the entry door over the room (room2.js door()) */
