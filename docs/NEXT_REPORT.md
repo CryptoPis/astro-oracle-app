@@ -161,3 +161,46 @@ py -3.13 D:\AST\canary-tools\next_analyze.py check-videos\next-<hash>.json
 ```
 
 To check live `/` with the same script, set `NEXT_PATH=` (empty) and use part `all`.
+
+## Phone-video fixes (2026-11-28)
+
+The owner filmed 8 minutes of /next on an Android phone. Four fixes, /next only.
+
+1. **Room order** (`static/next/chamber/room-player.js`, `living.js`).
+   - The room loops now play in a fixed, repeating order: cat-idle, raven-preen, cat-lick, smoke, raven-tilt, cat-look, cat-yawn.
+   - A loop that has not downloaded yet is skipped. The next downloaded one in the order plays instead.
+   - The same clip never plays twice in a row while another one is ready.
+   - The smoke never plays twice within 5 clips (new `rare` / `rareGap` options).
+   - Download queue: the first 3 loops in that order, then the station clips, then the other 4 loops. Downloads are still one at a time and still pause while a station is open.
+   - **Note:** this /next copy of `room-player.js` is no longer a byte copy of `static/canary/room-player.js`. The repo-root `room-player.js` (the owner's master copy) was not changed.
+2. **Long press** (`frontend/app-next.html`).
+   - CSS: `-webkit-touch-callout: none` and `user-select: none` on the page; `-webkit-user-drag: none` on img, video and canvas. Text fields are exempt.
+   - JS: `contextmenu` and `dragstart` are cancelled everywhere except in input, textarea, select and contenteditable.
+   - Every img, video and canvas gets `draggable = false`, including ones added later (MutationObserver).
+3. **Horo labels** (`station2.js` `showTip`).
+   - The tip is measured and kept 10 px inside the screen. A tip wider than the screen wraps. A tip with no room below its target goes above it.
+   - Before, the tip's centre was clamped at 70 px from the edge, which cut long Georgian names.
+   - The tarot and ball tips get the same horizontal clamp.
+4. **No blended scenes** (`station2.js` `cut`, `tarot2.js`, `sphere2.js`, `main.js`, `chamber.css`).
+   - Scene hosts no longer fade over each other; they cut.
+   - Opening: the zoomed room fades to the station's bar colour (200 ms). The station is put under the colour, then the colour fades away (220 ms).
+   - Back: the station fades to its bar colour. The room is shown under the colour (`hide(under)`), then the colour fades away while the room walks out.
+
+Checks (`D:\AST\canary-tools\next_fix_check.py` + `next_fix_analyze.py`, `next_check.py` with `PHONE=tall`). Logs are in `check-videos/fix/` (not committed).
+
+- **Smoke** (Fast 3G, 4× CPU, 8 station visits in the first 2 min).
+  - Smoke played 0 times on both phones. It is downloaded only after the station clips.
+  - The room cycled cat-idle → raven-preen → cat-lick.
+- **Long press** (CDP touch; headless Chrome never fires the long-press `contextmenu`, so the check fires that event at the touched element).
+  - The menu and drag are cancelled on the room, coffee, the tarot picture, the spread choice, the deck and a card.
+  - 0 of 66–72 img/video/canvas elements are draggable.
+  - Control: a textarea keeps its menu.
+  - Hold-to-shuffle still completes (hold → shown).
+- **Horo, ka:** all 12 labels are fully on screen on Pixel 7 and 1080×2400.
+- **Transitions:**
+  - Per-frame (rAF) log: 0 frames with two scenes visible (> 3 %) out of ~7,550 per phone (16 transitions each) and ~1,190 per phone in the blend run.
+  - CDP screencast of the coffee and tarot back transitions: 45–98 fps, saved as JPEGs.
+- **10 round trips, both phones:**
+  - The room is never still after Back (first motion 0.13–0.25 s).
+  - 0 doubled videos.
+  - On cold Fast 3G, dream showed no motion within its 8 s. This is the known slow-download problem, and it is now slightly later because two room loops download before the station clips.

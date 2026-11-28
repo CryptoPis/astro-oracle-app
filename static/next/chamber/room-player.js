@@ -68,10 +68,18 @@ export class RoomPlayer {
    * @param {string|null} clips.poster first frame of the first clip (shown only at startup)
    * @param {string[]} clips.prefetch other clips (e.g. station clips) to download in the
    *   background after the room loops, one at a time, only while the room is visible
+   * @param {string[]} clips.rare   loops that may play at most once in any `rareGap` clips in a row (/next: the smoke)
+   * @param {number} clips.rareGap
+   * @param {number} clips.early    how many loops (counting the first) download before the prefetch
    */
-  constructor(container, { loops, intro = null, poster = null, prefetch = [] }) {
+  constructor(container, { loops, intro = null, poster = null, prefetch = [], rare = [], rareGap = 5, early = 3 }) {
     if (!loops || !loops.length) throw new Error('RoomPlayer: no loop clips');
-    this.loops = loops;
+    this.loops = loops;       // /next: played in THIS order, repeating (not at random)
+    this.rare = new Set(rare);
+    this.rareGap = rareGap;
+    this.early = Math.max(1, early);
+    this.pos = -1;            // index in `loops` of the clip chosen last
+    this.played = [];         // the last clips chosen (and replays), newest last
     this.intro = intro;
     this.prefetch = prefetch;
     this.ready = new Set();   // loop clips fully downloaded
@@ -136,13 +144,14 @@ export class RoomPlayer {
     this.ready.add(firstLoop);
     // The rest download in the background ONE AT A TIME, room loops first,
     // and stop while a station is open, so the station's clip gets the bandwidth.
-    // Order: one more room loop (so the room has variety), then the station
-    // clips (so stations open fast), then the remaining room loops.
+    // Order (/next): the first `early` loops in play order (the first one is
+    // already here), then the station clips (so stations open fast), then the
+    // remaining room loops, still in play order.
     const otherLoops = this.loops.filter((u) => u !== firstLoop);
     this.queue = [
-      ...otherLoops.slice(0, 1),
+      ...otherLoops.slice(0, this.early - 1),
       ...this.prefetch.filter((u) => !this.loops.includes(u)),
-      ...otherLoops.slice(1),
+      ...otherLoops.slice(this.early - 1),
     ];
     this.runQueue();
 
@@ -191,18 +200,29 @@ export class RoomPlayer {
 
   // ---- internals ----
 
-  // Random loop, never the same twice in a row. With `fromReady`, only clips
-  // already downloaded (returns null if no other one is ready yet).
+  // /next: the loops in their fixed order, repeating. The next one in that order
+  // that is downloaded (with `fromReady`), never the clip just chosen, and a
+  // `rare` clip never twice within `rareGap` clips. Returns null when nothing
+  // else may play yet: the current clip then replays (seamless).
   pickLoop(fromReady = false) {
-    let pool = this.loops.filter((u) => u !== this.lastLoop);
-    if (!pool.length) pool = this.loops;   // only one loop
-    if (fromReady) {
-      pool = pool.filter((u) => this.ready.has(u));
-      if (!pool.length) return null;
+    const n = this.loops.length;
+    const recent = this.played.slice(-(this.rareGap - 1));
+    for (let k = 1; k <= n; k++) {
+      const i = (this.pos + k) % n, url = this.loops[i];
+      if (n > 1 && url === this.lastLoop) continue;
+      if (fromReady && !this.ready.has(url)) continue;
+      if (this.rare.has(url) && recent.includes(url)) continue;
+      this.pos = i;
+      this.note(url);
+      return url;
     }
-    const url = pool[Math.floor(Math.random() * pool.length)];
+    return null;
+  }
+
+  note(url) {
     this.lastLoop = url;
-    return url;
+    this.played.push(url);
+    if (this.played.length > 16) this.played.shift();
   }
 
   // Background downloads, one at a time, only while the room is visible.
@@ -260,6 +280,7 @@ export class RoomPlayer {
       // Next clip not downloaded yet: replay the current one.
       // It ends on the same painting it starts on, so this is seamless.
       if (!this.preparing) this.prepareBack();
+      if (this.lastLoop) this.note(this.lastLoop);   // a replay counts as a clip played (the rare-clip gap)
       this.front.currentTime = 0;
       if (this.wanted) this.playFront();
       return;

@@ -8,13 +8,13 @@
 <title>Astro Room</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#0d0a24">
-<link rel="modulepreload" href="./static/next/chamber/main.js?v=83a94abcdb">
-<link rel="modulepreload" href="./static/next/chamber/budget.js?v=83a94abcdb">
-<link rel="modulepreload" href="./static/next/chamber/stations.js?v=83a94abcdb">
-<link rel="modulepreload" href="./static/next/chamber/room2.js?v=83a94abcdb">
-<link rel="modulepreload" href="./static/next/chamber/living.js?v=83a94abcdb">
-<link rel="modulepreload" href="./static/next/chamber/tour.js?v=83a94abcdb">
-<link rel="modulepreload" href="./static/next/chamber/magic.js?v=83a94abcdb">
+<link rel="modulepreload" href="./static/next/chamber/main.js?v=3891f974a5">
+<link rel="modulepreload" href="./static/next/chamber/budget.js?v=3891f974a5">
+<link rel="modulepreload" href="./static/next/chamber/stations.js?v=3891f974a5">
+<link rel="modulepreload" href="./static/next/chamber/room2.js?v=3891f974a5">
+<link rel="modulepreload" href="./static/next/chamber/living.js?v=3891f974a5">
+<link rel="modulepreload" href="./static/next/chamber/tour.js?v=3891f974a5">
+<link rel="modulepreload" href="./static/next/chamber/magic.js?v=3891f974a5">
 <link rel="modulepreload" href="./static/next/chamber/room-player.js">
 <link rel="modulepreload" href="./static/next/chamber/media.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -751,6 +751,11 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+/* /next: a long press (the tarot deck asks for one) never opens the browser's image menu (Open in / Download / Copy
+   link) and never selects text; text fields keep both */
+html, body { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+img, video, canvas { -webkit-user-drag: none; user-drag: none; -webkit-touch-callout: none; }
+input, textarea, select, [contenteditable]:not([contenteditable="false"]) { -webkit-touch-callout: default; -webkit-user-select: text; user-select: text; }
 </style>
 </head>
 <body>
@@ -1036,6 +1041,19 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
   </form>
 </div>
 
+<script>
+/* /next: no browser menu on a long press, no dragged picture: every img/video/canvas draggable=false (now and when added),
+   contextmenu and dragstart prevented except in text fields */
+(() => {
+  const field = (t) => t && t.closest && t.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+  document.addEventListener('contextmenu', (e) => { if (!field(e.target)) e.preventDefault(); }, true);
+  document.addEventListener('dragstart', (e) => { if (!field(e.target)) e.preventDefault(); }, true);
+  const SEL = 'img, video, canvas';
+  const fix = (n) => { if (n.nodeType !== 1) return; if (n.matches(SEL)) n.draggable = false; if (n.firstElementChild) n.querySelectorAll(SEL).forEach((m) => { m.draggable = false; }); };
+  new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) fix(n); }).observe(document.documentElement, { childList: true, subtree: true });
+  fix(document.documentElement);
+})();
+</script>
 <script>
 (() => {
 "use strict";
@@ -1374,7 +1392,7 @@ window.__astroAudio = (() => {
   return A;
 })();
 /* the room (static/chamber/) is the interface: its module is loaded at boot; the build stamps a content hash */
-const CHAMBER_URL = "./static/next/chamber/main.js?v=83a94abcdb";
+const CHAMBER_URL = "./static/next/chamber/main.js?v=3891f974a5";
 
 /* PICK_LANG: the interface language at boot. The server's user.lang (written by every explicit switch, on any device)
    wins over this device's stored choice, which can be stale (another device switched since): otherwise the app's own

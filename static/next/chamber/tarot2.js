@@ -43,6 +43,7 @@ export function createTarot2({ root, B, T, V, L, St, life, conn, sound, onClose 
   const item = () => (spread === "daily" ? "tarot_daily" : "tarot_" + spread);
   const spent = (c) => { const n = c && c.charged; if (!(n > 0)) return null; const g = el("span", "t2-spent", `−${n}`); g.setAttribute("aria-label", T("x2_coinsAria", { n: -n })); return g; };
   const lv = L.createLiving({ B, V, name: "tarot", life, host: t2, conn, camera: false, lazy: true });
+  let turn = 0;   // show/hide in flight: a later one wins
   const pre = St.primer(t2, lv, () => place());   // the tap in the room: laid out unseen before the walk moves   // no veils: the video lives; no drift: the cards lie still on its table; made while the room idles: its poster only, the video on the first show
   const touch = el("div", "t2-touch"), stage = el("div", "t2-stage"), persp = el("div", "t2-persp"), plane = el("div", "t2-plane");
   const say = el("p", "t2-say"), back = el("button", "t2-back"), scroll = el("section", "t2-scroll"), parch = el("div", "t2-ask");
@@ -52,12 +53,14 @@ export function createTarot2({ root, B, T, V, L, St, life, conn, sound, onClose 
   /* ── the table's things: the two choices (face-down cards), 22 cards (the deck, and the drawn ones laid down at the end), a ring for the hold ── */
   const backImgs = [];   // every back is the deck's own image: the new deck's (deck.json), else the app's ornate back
   const backNode = () => { const b = el("span", "t2-bk"), i = el("img"); i.alt = ""; i.draggable = false; i.decoding = "async"; b.append(i); backImgs.push(i); return b; };
+  /* /next: the tip's centre, kept so the whole tip stays on screen (10 px from each edge) */
+  const tipX = (tip, box, r) => { tip.style.left = "0px"; const W = box.clientWidth, w = Math.min(tip.offsetWidth, W - 20); return Math.max(10 + w / 2, Math.min(W - 10 - w / 2, r.left + r.width / 2)); };
   const tip = el("p", "t2-tip"); tip.setAttribute("aria-hidden", "true"); t2.append(tip);
   let tipT = 0;
   function showTip(node, text, below) {   // a name in HTML by a thing on the table, in the screen's plane
     clearTimeout(tipT); tip.textContent = text; const r = node.getBoundingClientRect(), H = t2.clientHeight;
     const y = below && r.bottom + 44 < H ? r.bottom + 8 : Math.max(8, r.top - 40);
-    Object.assign(tip.style, { left: r.left + r.width / 2 + "px", top: y + "px" }); tip.classList.add("on");
+    Object.assign(tip.style, { left: tipX(tip, t2, r) + "px", top: y + "px" }); tip.classList.add("on");
   }
   function hideTip(ms = 0) { clearTimeout(tipT); tipT = setTimeout(() => tip.classList.remove("on"), ms); }
   let press = null;
@@ -419,7 +422,12 @@ export function createTarot2({ root, B, T, V, L, St, life, conn, sound, onClose 
       if (!t2.hidden && !pre.take()) return; t2.hidden = false; lv.show(); await lv.ready; place();
       if (sound && sound.setScene) sound.setScene("tarot");
       if (state === "off") { reset(); speak("t2_hello"); setTimeout(() => { if (state === "choose") speak("t2_choose"); }, 2800); }
-      await new Promise((r) => requestAnimationFrame(() => { t2.classList.add("on"); setTimeout(r, B.reduced ? 0 : 440); }));   // in, over the room
+      const my = ++turn;
+      await St.cut.cover(lv.bar, t2.parentElement, B.reduced);   // the zoomed room fades to the bar colour
+      if (my !== turn) return;   // Back already
+      t2.classList.add("on");   // at once, under the colour
+      await St.cut.reveal(B.reduced);   // the scene comes out of the colour
+      if (my !== turn) return;
       lv.go();   // her video only now, once it can play on
       { const prev = document.activeElement; t2.tabIndex = -1; try { t2.focus({ preventScroll: true }); } catch {}   // focus goes in, and back out on hide
         giveBack = () => { if (prev && prev !== document.body && prev.isConnected) { try { prev.focus({ preventScroll: true }); } catch {} } giveBack = null; }; }
@@ -427,11 +435,17 @@ export function createTarot2({ root, B, T, V, L, St, life, conn, sound, onClose 
     },
     /* Back: the scroll first; false = nothing left to close here */
     back() { return purse.close() || closeScroll(); },
-    async hide() {
-      if (t2.hidden) return; pre.take(); t2.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
+    /* under: shows the room (main.js), called once the colour covers the scene */
+    async hide(under) {
+      if (t2.hidden) { if (under) under(); return; }
+      const my = ++turn, seen = !pre.take();   // only primed (laid out unseen): nothing to fade
+      if (sound && sound.setScene) sound.setScene("room");
       if (holdAt) holdEnd(false); scroll.classList.remove("on"); purse.close(); hideTip(); hideHint();
-      await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); t2.hidden = true; lv.hide();
+      if (seen) await St.cut.cover(lv.bar, t2.parentElement, B.reduced);   // the scene fades to its bar colour
+      t2.classList.remove("on"); t2.hidden = true; lv.hide();
+      if (under) under();   // the room, at once, under the colour
       if (giveBack) giveBack();
+      if (seen && my === turn) await St.cut.reveal(B.reduced);   // then the room's own walk out, out of the colour
       if (["wait", "reveal", "shown", "rest"].includes(state)) reset();   // a fresh table next time
     },
     setLife(level) { lv.setLife(level); },

@@ -66,6 +66,10 @@ let barNow = null, barHooked = false;   // the colour of the scene on screen; Te
 const ROOM = "room3";
 const ORDER = ["horo", "moon", "aura", "num", "dream", "sphere", "tarot", "coffee", "advisor", "gift", "chart"];   // on-screen order, top to bottom (the room's prefetch)
 const clipsOf = (m) => (m && (m.clips || (m.clip ? [m.clip] : []))) || [];
+/* the room's loops play in this fixed order, repeating (room-player.js); the first 3 download before the station clips.
+   The smoke is `rare`: never twice within 5 clips */
+const LOOP_ORDER = ["cat-idle", "raven-preen", "cat-lick", "smoke", "raven-tilt", "cat-look", "cat-yawn"];
+const loopRank = (u) => { const f = u.split("/").pop(), i = LOOP_ORDER.findIndex((k) => f.startsWith(k + ".") || f.startsWith(k + "-")); return i < 0 ? LOOP_ORDER.length : i; };
 const players = new Set();   // every scene's control: a scene that shows pauses the others
 
 export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false }) {
@@ -99,7 +103,11 @@ export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false
   function makePlayer() {
     if (player || !moving()) return player;
     const opts = { loops: loops.map(MEDIA_URL), intro: null, poster: MEDIA_URL(med.poster) };
-    if (name === ROOM) opts.prefetch = ORDER.flatMap((id) => clipsOf(MEDIA.stations[id]).map(MEDIA_URL));
+    if (name === ROOM) {
+      opts.loops = opts.loops.slice().sort((p, q) => loopRank(p) - loopRank(q));
+      opts.rare = opts.loops.filter((u) => loopRank(u) === LOOP_ORDER.indexOf("smoke")); opts.rareGap = 5; opts.early = 3;
+      opts.prefetch = ORDER.flatMap((id) => clipsOf(MEDIA.stations[id]).map(MEDIA_URL));
+    }
     player = new RoomPlayer(box9, opts);
     box9.style.backgroundColor = "transparent";   // the inline first frame shows until the poster has arrived
     return player;
@@ -195,6 +203,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false
     get json() { return J; }, get box() { return box; }, get life() { return life; }, get flames() { return []; },
     get dollied() { return dol.p > .5; }, get video() { return player ? player.front : null; }, get ended() { return false; },
     get player() { return player; },
+    get bar() { return bar; },
     onDraw(f) { draws.push(f); run(true); }, onTick(f) { ticks.push(f); run(true); },
     toArt(cx, cy) { const r = root.getBoundingClientRect(); return { x: (cx - r.left - box.ax) / box.aw, y: (cy - r.top - box.ay) / box.ah }; },
     toScreen(x, y) { const r = root.getBoundingClientRect(); return { x: r.left + box.ax + x * box.aw, y: r.top + box.ay + y * box.ah }; },

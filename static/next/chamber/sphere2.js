@@ -55,10 +55,12 @@ export function createSphere2({ root, B, T, V, L, St, life, conn, sound, onClose
   orb.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="tr" cx="50" cy="50" r="48"/><circle class="fl" cx="50" cy="50" r="48"/></svg>';
   dim.setAttribute("aria-hidden", "true");
   s2.append(touch, dim, ans, orb, say, parch, adv, back);
+  /* /next: the tip's centre, kept so the whole tip stays on screen (10 px from each edge) */
+  const tipX = (tip, box, r) => { tip.style.left = "0px"; const W = box.clientWidth, w = Math.min(tip.offsetWidth, W - 20); return Math.max(10 + w / 2, Math.min(W - 10 - w / 2, r.left + r.width / 2)); };
   const tip = el("p", "t2-tip"); tip.setAttribute("aria-hidden", "true"); s2.append(tip);
   let tipT = 0;
   function showTip(node, text) { clearTimeout(tipT); tip.textContent = text; const r = node.getBoundingClientRect();
-    Object.assign(tip.style, { left: r.left + r.width / 2 + "px", top: r.bottom + 8 + "px" }); tip.classList.add("on"); }
+    Object.assign(tip.style, { left: tipX(tip, s2, r) + "px", top: r.bottom + 8 + "px" }); tip.classList.add("on"); }
   function hideTip(ms = 0) { clearTimeout(tipT); tipT = setTimeout(() => tip.classList.remove("on"), ms); }
 
   /* the question's parchment: a line, the quill, the text, and the button that keeps it in the heart (or, written, goes on) */
@@ -272,6 +274,7 @@ export function createSphere2({ root, B, T, V, L, St, life, conn, sound, onClose
   });
   back.addEventListener("click", () => { B.haptic.tap(); if (!purse.close()) onClose(); });   // the same path as Telegram's Back
   lv.ready.then((ok) => { if (ok) place(); });
+  let turn = 0;   // show/hide in flight: a later one wins
   const pre = St.primer(s2, lv, place);
 
   function setTexts() {
@@ -292,18 +295,29 @@ export function createSphere2({ root, B, T, V, L, St, life, conn, sound, onClose
       if (tired) { if (state !== "limit") limit(); }
       else if (state === "off" || state === "limit") { s2.classList.remove("dim"); speak("s2_hello"); setState("hello");
         setTimeout(() => { if (state === "hello" && !s2.hidden) invite("s2_ask"); }, 2400); }
-      await new Promise((r) => requestAnimationFrame(() => { s2.classList.add("on"); setTimeout(r, B.reduced ? 0 : 440); }));   // in, over the room
+      const my = ++turn;
+      await St.cut.cover(lv.bar, s2.parentElement, B.reduced);   // the zoomed room fades to the bar colour
+      if (my !== turn) return;   // Back already
+      s2.classList.add("on");   // at once, under the colour
+      await St.cut.reveal(B.reduced);   // the scene comes out of the colour
+      if (my !== turn) return;
       lv.go();   // its video only now, once it can play on
       { const prev = document.activeElement; s2.tabIndex = -1; try { s2.focus({ preventScroll: true }); } catch {}   // focus goes in, and back out on hide
         giveBack = () => { if (prev && prev !== document.body && prev.isConnected) { try { prev.focus({ preventScroll: true }); } catch {} } giveBack = null; }; }
       hintLater();
     },
     back() { return purse.close(); },
-    async hide() {
-      if (s2.hidden) return; pre.take(); s2.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
+    /* under: shows the room (main.js), called once the colour covers the scene */
+    async hide(under) {
+      if (s2.hidden) { if (under) under(); return; }
+      const my = ++turn, seen = !pre.take();   // only primed (laid out unseen): nothing to fade
+      if (sound && sound.setScene) sound.setScene("room");
       hideTip(); hideHint(); calm(); purse.close();
-      await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); s2.hidden = true; lv.hide();
+      if (seen) await St.cut.cover(lv.bar, s2.parentElement, B.reduced);   // the scene fades to its bar colour
+      s2.classList.remove("on"); s2.hidden = true; lv.hide();
+      if (under) under();   // the room, at once, under the colour
       if (giveBack) giveBack();
+      if (seen && my === turn) await St.cut.reveal(B.reduced);   // then the room's own walk out, out of the colour
     },
     setLife(level) { lv.setLife(level); },
     dispose() { lv.dispose(); s2.remove(); },
