@@ -271,6 +271,13 @@ async def cmd_stars_audit(message: Message, bot: Bot):
                          + (": " + ", ".join(res["missing"][:10]) if res["missing"] else "") + f". Finished {done} half-done payment(s).")
 
 
+@router.message(Command("canary"), F.func(is_admin))
+async def cmd_canary(message: Message):
+    """Hidden (not in the command menu): a button that opens the room-player canary at /canary."""
+    await message.answer("Canary room player", reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="Open canary", web_app=WebAppInfo(url=f"{settings.public_base_url}/canary"))]]))
+
+
 def build_bot() -> tuple[Bot, Dispatcher]:
     bot = Bot(token=settings.bot_token, default=DefaultBotProperties(parse_mode="HTML"))
     dp = Dispatcher()
