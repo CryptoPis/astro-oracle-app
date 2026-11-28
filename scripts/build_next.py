@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "frontend" / "app-next.html"
 CH = ROOT / "static" / "next" / "chamber"
 OUT = ROOT / "static" / "next" / "index.html"
-NEXT_BOOT = BOOT_MODULES + ("room-player", "media")
+NEXT_STATIC = ("room-player", "media")   # living.js imports these statically: preloaded under that very URL (no ?v=)
 
 
 def media_module() -> None:
@@ -48,7 +48,8 @@ def version() -> str:
 def main() -> None:
     media_module()
     v = version()
-    pre = "\n".join(f'<link rel="modulepreload" href="./static/next/chamber/{m}.js?v={v}">' for m in NEXT_BOOT)
+    pre = "\n".join([f'<link rel="modulepreload" href="./static/next/chamber/{m}.js?v={v}">' for m in BOOT_MODULES]
+                    + [f'<link rel="modulepreload" href="./static/next/chamber/{m}.js">' for m in NEXT_STATIC])
     src = SRC.read_text(encoding="utf-8").replace("__CHV__", v).replace("<!--CHPRELOAD-->", pre)
     head, body = src.split("<!--BODY-->", 1)
     head = head.replace("<title>", '<meta name="robots" content="noindex">\n<title>', 1)

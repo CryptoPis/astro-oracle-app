@@ -106,6 +106,8 @@ export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false
     J = j; [IW, IH] = j.size; if (j.canary) FR = j.canary;
     if (!moving()) box9.style.background = `url("${MEDIA_URL(med.poster)}") center / cover no-repeat`;
     layout(true);
+    /* ready once the poster has arrived (as the old plate's decode): the boot veil waits for the painted room */
+    await new Promise((res) => { const i = new Image(); i.onload = i.onerror = res; i.src = MEDIA_URL(med.poster); });
     if (name === ROOM && !started) { makePlayer(); if (player) { started = true; player.start(); if (!visible) player.pause(); } }   // the room: at once, stays mounted
     return true;
   }).catch((e) => { console.warn("living painting", name, e); return false; });
