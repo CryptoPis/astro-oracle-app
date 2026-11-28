@@ -69,7 +69,12 @@ async function fetchClip(url, signal) {
   return URL.createObjectURL(await res.blob());
 }
 
+// Clips a scene asked for directly (not background prefetch). The room never
+// aborts a background download that a station is now waiting for.
+const foreground = new Set();
+
 function loadClip(url, signal) {
+  if (!signal) foreground.add(url);
   if (!clipCache.has(url)) {
     const p = fetchClip(url, signal);
     p.catch(() => clipCache.delete(url)); // a failed download can be retried later
@@ -120,6 +125,8 @@ class RoomPlayer {
     this.queue = [];          // background downloads, one at a time
     this.bgRunning = false;
     this.bgAbort = null;
+    this.bgUrl = null;
+    this.abortTimer = null;
     this.lastLoop = null;
     this.wanted = false;      // should the room be playing right now?
     this.destroyed = false;
@@ -176,9 +183,13 @@ class RoomPlayer {
     this.ready.add(firstLoop);
     // The rest download in the background ONE AT A TIME, room loops first,
     // and stop while a station is open, so the station's clip gets the bandwidth.
+    // Order: one more room loop (so the room has variety), then the station
+    // clips (so stations open fast), then the remaining room loops.
+    const otherLoops = this.loops.filter((u) => u !== firstLoop);
     this.queue = [
-      ...this.loops.filter((u) => u !== firstLoop),
+      ...otherLoops.slice(0, 1),
       ...this.prefetch.filter((u) => !this.loops.includes(u)),
+      ...otherLoops.slice(1),
     ];
     this.runQueue();
 
@@ -194,7 +205,13 @@ class RoomPlayer {
     this.wanted = false;
     this.cancelSwap();
     this.pauseVideos();
-    if (this.bgAbort) this.bgAbort.abort(); // free the network for the station
+    // Free the network for the station, but a moment later, so the station
+    // can first claim the clip if the room is already downloading it.
+    // That download is then kept and finishes for the station.
+    clearTimeout(this.abortTimer);
+    this.abortTimer = setTimeout(() => {
+      if (!this.wanted && this.bgAbort && !foreground.has(this.bgUrl)) this.bgAbort.abort();
+    }, 150);
   }
 
   /** Call on Back to the room. Continues exactly where it stopped. */
@@ -202,6 +219,7 @@ class RoomPlayer {
     if (this.destroyed) return;
     this.wanted = true;
     this.lastMove = Date.now();
+    clearTimeout(this.abortTimer);
     this.runQueue();
     if (!this.front.src) return;          // first download still running
     if (this.front.ended) this.advance();
@@ -210,6 +228,7 @@ class RoomPlayer {
 
   destroy() {
     this.destroyed = true;
+    clearTimeout(this.abortTimer);
     if (this.bgAbort) this.bgAbort.abort();
     clearInterval(this.watchdog);
     document.removeEventListener('visibilitychange', this.onVisibility);
@@ -241,6 +260,7 @@ class RoomPlayer {
       const url = this.queue[0];
       const ctrl = new AbortController();
       this.bgAbort = ctrl;
+      this.bgUrl = url;
       try {
         await loadClip(url, ctrl.signal);
         this.queue.shift();
@@ -256,6 +276,7 @@ class RoomPlayer {
       }
     }
     this.bgAbort = null;
+    this.bgUrl = null;
     this.bgRunning = false;
   }
 
