@@ -24,6 +24,34 @@ export function safeTop() {
   return parseFloat(getComputedStyle(tp).paddingTop) || 0;
 }
 
+/* /next: a tip (a sign's name, a card's, the ball's) is kept inside the LIVE viewport, 12 px from each side: measured as
+   drawn (getBoundingClientRect, after its font renders), shifted back by what crosses, wrapped when it is wider than the
+   screen. Its parent may be scaled or wider than the screen: the shift is converted into the parent's own px. Re-run while
+   it shows: on resize, Telegram's viewportChanged, and when its own size changes (a late font). */
+const tips = new Set();
+const vw = () => Math.min(document.documentElement.clientWidth || innerWidth, (window.visualViewport && visualViewport.width) || innerWidth, innerWidth, (screen && screen.width) || innerWidth);
+export function clampTip(tip, M = 12) {
+  if (typeof document === "undefined" || !tip.isConnected) return;
+  const W = vw(), p = tip.offsetParent || tip.parentElement, pr = p.getBoundingClientRect(), k = p.offsetWidth ? pr.width / p.offsetWidth : 1;
+  tip.style.maxWidth = (W - 2 * M) / k + "px";
+  if (tip.scrollWidth > tip.clientWidth + 1) tip.style.whiteSpace = "normal";
+  const left = parseFloat(tip.style.left) || 0, r = tip.getBoundingClientRect();
+  let dx = 0; if (r.left < M) dx = M - r.left; else if (r.right > W - M) dx = W - M - r.right;
+  if (dx) tip.style.left = left + dx / k + "px";
+  if (!tips.has(tip)) {
+    tips.add(tip);
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => tip.classList.contains("on") && clampTip(tip, M)).observe(tip);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => tip.classList.contains("on") && clampTip(tip, M));
+  }
+  requestAnimationFrame(() => tip.classList.contains("on") && clampTipOnce(tip, M));
+}
+function clampTipOnce(tip, M) { const r = tip.getBoundingClientRect(), W = vw(); if (r.left < M - 0.5 || r.right > W - M + 0.5) clampTip(tip, M); }
+if (typeof window !== "undefined") {
+  const again = () => { for (const t of tips) if (t.isConnected && t.classList.contains("on")) clampTip(t); };
+  addEventListener("resize", again);
+  try { const tg = window.Telegram && Telegram.WebApp; if (tg && tg.onEvent) tg.onEvent("viewportChanged", again); } catch {}
+}
+
 export function tilt(B, onTilt) {
   const tg = B.tg; let base = null, stop = () => {};
   const feed = (beta, gamma) => {
@@ -139,7 +167,8 @@ export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false
   function layout(force) {
     const W = root.clientWidth, H = root.clientHeight; if (!W || !H) return;
     const k = [W, H, J ? 1 : 0].join(); if (k === lkey && force !== true) return; lkey = k;
-    const vw = Math.min(W, H * 9 / 16), vh = vw * 16 / 9, vx = Math.round((W - vw) / 2), vy = Math.round((H - vh) / 2);    box = { ax: vx + FR.x * vw, ay: vy + FR.y * vh, aw: FR.w * vw, ah: FR.h * vh, W, H };
+    const vw = Math.min(W, H * 9 / 16), vh = vw * 16 / 9, vx = Math.round((W - vw) / 2), vy = Math.round((H - vh) / 2);    box = { ax: vx + FR.x * vw, ay: vy + FR.y * vh, aw: FR.w * vw, ah: FR.h * vh, W, H, vy, vh };   // vy/vh: the clip's own box (the room's bottom panel sits under it)
+    root.dispatchEvent(new Event("lv-layout"));
     Object.assign(art.style, { left: box.ax + "px", top: box.ay + "px", width: box.aw + "px", height: box.ah + "px" });
     Object.assign(stage.style, { left: -FR.x / FR.w * 100 + "%", top: -FR.y / FR.h * 100 + "%", width: 100 / FR.w + "%", height: 100 / FR.h + "%" });
     dpr = Math.min(devicePixelRatio || 1, 1.5);

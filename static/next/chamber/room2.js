@@ -26,10 +26,11 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
   root.querySelector(".ch-stage").after(rv);
   const lv = L.createLiving({ B, V, name: "room3", life, host: rv, conn });   // the wider room: room2/room3 + room3.json
   const touch = el("div", "r2-touch"), name = el("div", "r2-name"), sr = el("div", "r2-sr");
-  const ui = el("div", "r2-ui"), mute = el("button", "r2-ic"), menu = el("button", "r2-ic");
+  const mute = el("button", "r2-ic"), menu = el("button", "r2-ic");
   mute.type = menu.type = "button"; mute.innerHTML = ICON.sound; menu.innerHTML = ICON.menu;
-  ui.append(mute, menu); name.setAttribute("aria-hidden", "true");
-  rv.append(touch, name, ui, sr);
+  name.setAttribute("aria-hidden", "true");
+  const panel = createPanel({ B, T, lv, mute, menu, openTarot: () => { const h = lv.json && lv.json.hotspots.find((x) => x.station === "tarot"); if (h) tap(h); } });
+  rv.append(touch, name, panel.el, sr);
   const hotRim = (id, on) => { const h = lv.json && lv.json.hotspots.find((x) => x.id === id); if (h) rim(h, on); };
   const tour = TR ? TR.createTour({ host: rv, B, T, lv, sound, glow: hotRim, life, openAt: (x, y) => { const p = lv.toArt(x, y), h = lv.hitAt(p.x, p.y); if (h) tap(h); }, canShow: () => canTour() && !busy && rv.classList.contains("on"), onTourEnd: () => pulseAll() }) : null;
 
@@ -102,7 +103,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     pick(h);
   }
   async function pick(h) {
-    busy = true; last = h; onPrep(h.station); B.haptic.tap(); rim(h, true); if (sound) sound.play("whoosh"); if (tour) { tour.opened(h.station); tour.stop(); }
+    busy = true; last = h; panel.off(true); onPrep(h.station); B.haptic.tap(); rim(h, true); if (sound) sound.play("whoosh"); if (tour) { tour.opened(h.station); tour.stop(); }
     await new Promise((r) => setTimeout(r, B.reduced ? 0 : 220));
     if (SCENES.has(h.station)) return into(h);
     await lv.dolly(h.x + h.w / 2, h.y + h.h / 2, 1);
@@ -120,7 +121,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     const { x, y } = aim(h), walk = lv.dolly(x, y, 1, 1050, 0);
     await new Promise((r) => setTimeout(r, B.reduced ? 0 : 520));
     const ok = await onPick(h.station); await walk; rim(h, false);
-    if (ok === false) { last = null; if (sound && sound.setScene) sound.setScene("room"); await lv.dolly(x, y, -1, 1050, 0); busy = false; return; }
+    if (ok === false) { last = null; if (sound && sound.setScene) sound.setScene("room"); await lv.dolly(x, y, -1, 1050, 0); busy = false; panel.off(false); return; }
     await new Promise((r) => setTimeout(r, B.reduced ? 0 : 720));   // her scene is fully opaque before the room goes (a slow frame must never show a gap between the two)
     rv.classList.remove("on", "out"); rv.hidden = true; lv.hide(); creatures(false); busy = false;
   }
@@ -132,7 +133,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     setTexts(); });
   function setTexts() {
     for (const [id, b] of buttons) { const h = lv.json.hotspots.find((x) => x.id === id); b.textContent = T(NAME(h)); }
-    menu.setAttribute("aria-label", T("compass")); syncMute(); if (tour) tour.setTexts();
+    menu.setAttribute("aria-label", T("compass")); syncMute(); panel.setTexts(); if (tour) tour.setTexts();
   }
   /* a faint pulse on the sound button until the audio runs (a muted profile has none) */
   const waiting = () => B.store.get("astro.sound") !== "off" && document.documentElement.dataset.audio !== "running";
@@ -154,18 +155,85 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     get visible() { return !rv.hidden; },
     /* instant: at once, no fade in (under a scene that fades out over it: nothing behind the room is ever seen) */
     show({ instant } = {}) {
-      if (!rv.hidden) return; rv.hidden = false; lv.show(); syncMute(); creatures(true); if (tour) lv.ready.then(() => { if (!rv.hidden) tour.start(); });
+      if (!rv.hidden) return; rv.hidden = false; lv.show(); syncMute(); creatures(true); panel.on(); if (tour) lv.ready.then(() => { if (!rv.hidden) tour.start(); });
       if (instant) { rv.style.transition = "none"; rv.classList.add("on"); void rv.offsetWidth; rv.style.transition = ""; }
       else requestAnimationFrame(() => rv.classList.add("on"));
       if (last) { const h = last, p = aim(h); last = null; busy = true; lv.dolly(p.x, p.y, -1, 1050, SCENES.has(h.station) ? 0 : 1).then(() => { busy = false; }); }
       else lv.ready.then(firstPulse);
     },
-    hide() { rv.classList.remove("on", "out"); rv.hidden = true; lv.hide(); creatures(false); if (tour) tour.stop(); },
+    hide() { rv.classList.remove("on", "out"); rv.hidden = true; lv.hide(); creatures(false); panel.stop(); if (tour) tour.stop(); },
+    get panel() { return panel; },
     get tour() { return tour; },
     replayTour() { if (tour) { tour.replay(); return true; } return false; },
     setNew() {},   // no badges on the painting: what is new today glows when the room is first touched
     setLife(level) { lv.setLife(level); if (tour) tour.setLife(level); },
     tap(id) { const h = lv.json && lv.json.hotspots.find((x) => x.id === id); if (h) tap(h); },   // scripts and tests
     dispose() { creatures(false); if (tour) tour.dispose(); lv.dispose(); rv.remove(); },
+  };
+}
+
+/* ── /next: the room's own bottom panel. On a tall phone the 9:16 picture leaves a strip under it (Telegram full screen
+   on a 1080x2412 phone: ~10% of the screen); the panel fills it, from the picture's bottom to the bottom safe area (the
+   gesture bar), at least 56 px. A smaller strip: a slim bar over the picture's bottom edge, lowered (36 px at least)
+   until it covers no hotspot; `touches` lists any it still would. It holds the sound and menu buttons (no longer at the
+   top), the balance, one line of Medea's own offers turning every ~6 s (a tap opens it) and, only when the server says
+   STARS_ENABLED, the slot of the coin packs and Medea's Circle. No images, no network of its own, no sound. ── */
+const COIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#e2bd6a"/><circle cx="12" cy="12" r="8.2" fill="none" stroke="#7d5c24" stroke-width=".8"/><path d="M12 6.5l1.4 4.1 4.1 1.4-4.1 1.4L12 17.5l-1.4-4.1L6.5 12l4.1-1.4z" fill="#5b3f12"/></svg>';
+const PN_MIN = 56, PN_SLIM = 44, PN_LOW = 36, PN_TURN = 6000;
+function createPanel({ B, T, lv, mute, menu, openTarot }) {
+  const el = B.el, pn = el("div", "r2-pn"), coins = el("span", "r2-pn-coins"), val = el("b"), slot = el("button", "r2-pn-slot"), msg = el("button", "r2-pn-msg"), txt = el("span");
+  msg.type = slot.type = "button"; coins.innerHTML = COIN; coins.append(val); slot.innerHTML = COIN + "<i>+</i>"; slot.hidden = true; msg.append(txt);
+  pn.append(mute, coins, slot, msg, menu);
+  /* the balance mirrors the app's coin pill (#chCoinVal: setCoins writes it, its count-up included) */
+  const src = document.getElementById("chCoinVal");
+  const syncCoins = () => { val.textContent = src && src.textContent ? src.textContent : String((B.S.user && B.S.user.coins) || 0); };
+  if (src && typeof MutationObserver !== "undefined") new MutationObserver(syncCoins).observe(src, { childList: true, characterData: true, subtree: true });
+  const openLink = (url) => { try { if (B.tg && B.tg.openTelegramLink && /^https:\/\/t\.me\//.test(url)) return B.tg.openTelegramLink(url); } catch {} window.open(url, "_blank", "noopener"); };
+  let items = [], i = 0, timer = 0, live = false, joined = false, touches = [], hgt = 0;
+  /* the offers: the free card of the day (the tarot table), an invite (the invite share), the channel (only when the
+     server lists that quest: QUEST_CHANNEL set; first a tap opens the channel, then a tap collects) */
+  function build() {
+    const w = (B.Wallet && B.Wallet.w) || {}, e = w.earn || {}, out = [{ id: "card", text: T("pn_card"), go: openTarot }];
+    if (e.invite) out.push({ id: "invite", text: T("pn_invite", { a: e.invite.reward, b: e.invite.friend_reward }),
+      go: () => openLink(`https://t.me/share/url?url=${encodeURIComponent(e.invite.link)}&text=${encodeURIComponent(T("x2_nc_inviteText"))}`) });
+    const q = (e.quests || []).find((x) => x.id === "channel" && x.url && !x.done);
+    if (q) out.push({ id: "channel", text: T(joined ? "pn_collect" : "pn_channel", { n: q.reward }), go: () => channel(q) });
+    items = out; slot.hidden = !(w.stars && w.stars.enabled);
+  }
+  async function channel(q) {
+    if (!joined) { joined = true; openLink(q.url); build(); put(); return; }
+    try { await B.api("POST", "/api/quests/channel/claim"); await B.Wallet.refresh(); }
+    catch (err) { B.toast(err.code === "not_ready" ? T("x2_nc_notyet") : B.errText(err)); }
+  }
+  function put() { if (!items.length) return; i %= items.length; const it = items[i]; txt.textContent = it.text; msg.dataset.id = it.id; msg.setAttribute("aria-label", it.text); }
+  function turn() {
+    clearTimeout(timer); if (!live || items.length < 2) return;
+    timer = setTimeout(() => { msg.classList.add("fade"); timer = setTimeout(() => { i = (i + 1) % items.length; put(); msg.classList.remove("fade"); turn(); }, B.reduced ? 0 : 420); }, PN_TURN);
+  }
+  msg.addEventListener("click", () => { const it = items[i]; if (!it || !live) return; B.haptic.tap(); it.go(); });
+  slot.addEventListener("click", () => { B.haptic.tap(); document.dispatchEvent(new CustomEvent("astro:packs")); });
+  document.addEventListener("astro:wallet", () => { build(); put(); turn(); });
+  /* the height: the strip under the clip's own box (living.js box.vy/vh) above the bottom safe area (the padding) */
+  function fit() {
+    const b = lv.box; if (!b || !b.H || b.vh == null) return;
+    const safe = parseFloat(getComputedStyle(pn).paddingBottom) || 0, strip = Math.floor(b.H - (b.vy + b.vh) - safe), spots = lv.json ? lv.json.hotspots : [];
+    const hits = (h) => spots.filter((s) => b.ay + (s.y + s.h) * b.ah > b.H - safe - h && b.ax + (s.x + s.w) * b.aw > 0 && b.ax + s.x * b.aw < b.W).map((s) => s.id);
+    let h = strip, slim = strip < PN_MIN;
+    if (slim) { h = PN_SLIM; const lowest = Math.max(0, ...spots.filter((s) => hits(h).includes(s.id)).map((s) => b.ay + (s.y + s.h) * b.ah));
+      if (lowest) h = Math.max(PN_LOW, Math.floor(b.H - safe - lowest)); }
+    touches = hits(h); hgt = h;
+    pn.style.height = h + safe + "px"; pn.classList.toggle("slim", slim); pn.dataset.h = h;
+  }
+  lv.el.addEventListener("lv-layout", fit);
+  try { const tg = B.tg; if (tg && tg.onEvent) for (const ev of ["viewportChanged", "safeAreaChanged", "contentSafeAreaChanged"]) tg.onEvent(ev, () => requestAnimationFrame(fit)); } catch {}
+  lv.ready.then(() => { fit(); build(); put(); });
+  function setTexts() { slot.setAttribute("aria-label", T("pn_packs")); coins.setAttribute("aria-label", T("pn_coins")); build(); put(); }
+  return {
+    el: pn, fit, setTexts,
+    on() { live = true; pn.classList.remove("off"); syncCoins(); build(); put(); fit(); requestAnimationFrame(fit); turn(); },
+    off(x) { if (!x) return this.on(); live = false; clearTimeout(timer); msg.classList.remove("fade"); pn.classList.add("off"); },
+    stop() { live = false; clearTimeout(timer); pn.classList.add("off"); },
+    get items() { return items.map((x) => x.id); }, get current() { return items[i] ? items[i].id : null; },
+    get touches() { return touches; }, get height() { return hgt; },
   };
 }

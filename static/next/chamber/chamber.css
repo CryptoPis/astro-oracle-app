@@ -920,3 +920,27 @@ button.x2-buy:focus-visible { outline: 2px solid var(--gold); outline-offset: 2p
 .lv-stage { position: absolute; }
 .lv-player { position: absolute; inset: 0; }
 .lv-fx { mix-blend-mode: normal; }
+
+/* /next: the room's bottom panel (room2.js createPanel): dark wood like the bar, a thin gold line on top, gold text. Its
+   height is set by the script (the strip under the picture + the bottom safe area, which is its padding) */
+.r2-pn { position: absolute; z-index: 6; left: 0; right: 0; bottom: 0; height: 56px; box-sizing: border-box; display: flex; align-items: center; gap: 6px;
+  padding: 0 max(10px, env(safe-area-inset-right, 0px)) var(--ch-bottom) max(10px, env(safe-area-inset-left, 0px));
+  background: repeating-linear-gradient(90deg, rgba(255,205,150,.022) 0 2px, transparent 2px 9px), linear-gradient(#2a1409, #1a0b04 70%);
+  border-top: 1px solid rgba(226,189,106,.62); box-shadow: 0 -1px 0 rgba(0,0,0,.55), inset 0 1px 0 rgba(255,222,160,.07);
+  color: var(--gold-hi); font-family: var(--oracle); transition: opacity 180ms var(--ease); -webkit-tap-highlight-color: transparent; }
+.r2-pn.slim { background: linear-gradient(rgba(36,18,8,.86), rgba(24,11,4,.92)); }
+.r2-pn.off { opacity: 0; pointer-events: none; transition-duration: 120ms; }
+.r2-pn .r2-ic { flex: none; background: rgba(0,0,0,.22); }
+.r2-pn-coins { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 0 2px; font: 600 16px/1 var(--oracle); color: var(--gold-hi); font-variant-numeric: tabular-nums; }
+.r2-pn-coins svg { width: 17px; height: 17px; flex: none; }
+.r2-pn-slot { flex: none; position: relative; display: inline-flex; align-items: center; height: 30px; padding: 0 7px; border: 1px solid rgba(226,189,106,.5); border-radius: 99px;
+  background: rgba(226,189,106,.08); color: var(--gold-hi); font: 600 15px/1 var(--oracle); }
+.r2-pn-slot[hidden] { display: none; }
+.r2-pn-slot svg { width: 15px; height: 15px; } .r2-pn-slot i { font-style: normal; margin-left: 2px; }
+.r2-pn-msg { flex: 1 1 auto; min-width: 0; height: 40px; padding: 0 4px; border: 0; background: none; color: var(--gold-hi); text-align: center;
+  font: 500 15.5px/1.2 var(--oracle); letter-spacing: .01em; text-shadow: 0 1px 2px rgba(0,0,0,.6); transition: opacity 400ms var(--ease); }
+.r2-pn-msg span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.r2-pn-msg.fade { opacity: 0; }
+.r2-pn-msg:focus-visible, .r2-pn-slot:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; border-radius: 8px; }
+@media (prefers-reduced-motion: reduce) { .r2-pn, .r2-pn-msg { transition: none; } }
+.ch > .x2-need { z-index: 9; }   /* /next: opened over the room (the panel's packs slot), above it */

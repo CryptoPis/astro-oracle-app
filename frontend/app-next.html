@@ -1723,13 +1723,14 @@ const Demo = (() => {
   /* coin packs for Stars: off in the demo like on the server by default; open the demo with ?stars to see the buttons (a tap "pays" at once) */
   const PACKS = [{ id: "s50", stars: 50, coins: 100 }, { id: "s150", stars: 150, coins: 330 }, { id: "s400", stars: 400, coins: 950 }, { id: "s1000", stars: 1000, coins: 2600 }];
   const DEMO_STARS = new URLSearchParams(location.search).has("stars");
+  const DEMO_NOCHANNEL = new URLSearchParams(location.search).has("nochannel");   // as the server with QUEST_CHANNEL unset: no channel quest
   const wallet = () => ({ balance: db.user.coins, charging: true, prices: PRICES, free_daily: FREE_DAILY, always_free: ["horoscope_day", "tarot_daily", "moon"],
     free_left: Object.fromEntries(Object.entries(FREE_DAILY).map(([k, n]) => [k, Math.max(0, n - (wal.used[k] || 0))])),
     owned: Object.fromEntries(OWNABLE.map((k) => [k, !!wal.owned[k]])),
     earn: { chest: { available: db.user.daily_reward_available, min: 10, max: 25, streak_rewards: STREAK },
       invite: { reward: 50, friend_reward: 50, link: "https://t.me/astrogm2026bot/app?startapp=ref_777" },
       quests: [{ id: "profile", reward: 20, done: !!wal.quests.profile, ready: !!(db.user.birth_date && db.user.birth_time && db.user.birth_city) },
-        { id: "channel", reward: 30, done: !!wal.quests.channel, url: "https://t.me/astrogm2026bot" }],
+        ...(DEMO_NOCHANNEL ? [] : [{ id: "channel", reward: 30, done: !!wal.quests.channel, url: "https://t.me/astrogm2026bot" }])],
       share: { reward: 10, available: !wal.shared } },
     soon: { packs: PACKS.map(({ stars, coins }) => ({ stars, coins })),
       circle: { stars: 299, days: 30, daily_coins: 60, discount: 50 } },
