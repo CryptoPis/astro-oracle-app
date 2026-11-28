@@ -173,7 +173,9 @@ export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false
 
   return {
     el: root, ready, layout: () => layout(true), dolly, imgs, groups, safeTop,
-    go() {},   // the player plays from show(): nothing is held
+    /* a station: its scene has faded in over the room (station2/tarot2/sphere2 call go() then): only now the room pauses and
+       its own player starts, so the room never stands still while it is still seen */
+    go() { if (lazy && visible) play(); },
     setLife(level) { root.dataset.life = level; life = level; },
     prime() { if (lazy && med && med.poster) { const i = new Image(); i.src = MEDIA_URL(med.poster); } layout(); },
     warm() {}, cool() {},
@@ -187,7 +189,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false
       if (!J || x < 0 || y < 0 || x >= 1 || y >= 1) return null;
       return J.hotspots.find((h) => x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) || null;
     },
-    show() { visible = true; layout(); play(); run(true); },
+    show() { visible = true; layout(); if (!lazy) play(); else makePlayer(); run(true); },   // the room: at once (Back)
     hide() { visible = false; run(false); if (player && started) player.pause(); },
     dispose() { run(false); visible = false; removeEventListener("resize", layout); document.removeEventListener("visibilitychange", onVis); players.delete(me); if (player) player.destroy(); root.remove(); },
   };
