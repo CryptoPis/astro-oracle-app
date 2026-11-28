@@ -24,6 +24,41 @@ const ICON = {
 ICON.coin = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#e2bd6a"/><circle cx="12" cy="12" r="8.2" fill="none" stroke="#7d5c24" stroke-width=".8"/><path d="M12 6.5l1.4 4.1 4.1 1.4-4.1 1.4L12 17.5l-1.4-4.1L6.5 12l4.1-1.4z" fill="#5b3f12"/></svg>';
 export { ICON };
 
+/* ── /next: two scenes are never seen blended. A station comes in and goes out through one solid colour (the scene's
+   bar colour): the scene on screen fades to it, the next scene is put under it at once, the colour fades away. The
+   scene hosts themselves have no opacity transition (chamber.css): they cut ── */
+const CUT_IN = 200, CUT_OUT = 220;
+let cutEl = null, cutGen = 0;
+const frame2 = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+function cutNode(parent) {
+  if (!cutEl || !cutEl.isConnected) {
+    cutEl = document.createElement("div"); cutEl.className = "ch-cut"; cutEl.setAttribute("aria-hidden", "true");
+    cutEl.style.cssText = "position:fixed;inset:0;z-index:29;pointer-events:none;opacity:0;";
+  }
+  if (parent && cutEl.parentElement !== parent) parent.append(cutEl);
+  else if (!cutEl.isConnected) document.body.append(cutEl);
+  return cutEl;
+}
+export const cut = {
+  /* the scene on screen fades to `colour`; resolves once the colour is fully opaque (the next scene may then go under it) */
+  async cover(colour, parent, reduced) {
+    const c = cutNode(parent), g = ++cutGen; c.style.background = colour || "#07050c";
+    if (+c.style.opacity >= 1 || reduced) { c.style.transition = "none"; c.style.opacity = "1"; return; }
+    c.style.transition = `opacity ${CUT_IN}ms linear`; void c.offsetWidth; c.style.opacity = "1";
+    await new Promise((r) => setTimeout(r, CUT_IN));
+    if (g === cutGen) { c.style.transition = "none"; c.style.opacity = "1"; }
+    await frame2();   // one painted frame at full colour before anything is swapped under it
+  },
+  /* the colour fades away over what is now under it */
+  async reveal(reduced) {
+    const c = cutNode(null), g = ++cutGen;
+    if (reduced) { c.style.transition = "none"; c.style.opacity = "0"; return; }
+    c.style.transition = `opacity ${CUT_OUT}ms linear`; void c.offsetWidth; c.style.opacity = "0";
+    await new Promise((r) => setTimeout(r, CUT_OUT));
+    if (g === cutGen) c.style.transition = "none";
+  },
+};
+
 /* ── the price at a ritual's start (one small gold coin and the number under the moons), or "free today"; nothing for
    a reading already paid for, an always-free one, or when the server's charging is off. All from B.Wallet (the
    server's prices). A short balance dims it; a tap then opens the "not enough coins" parchment. ── */
@@ -144,8 +179,14 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
   host.append(touch, layer, say, back);
   const tip = el("p", "t2-tip"); tip.setAttribute("aria-hidden", "true"); host.append(tip);
   let tipT = 0;
-  function showTip(node, text) { clearTimeout(tipT); tip.textContent = text; const r = node.getBoundingClientRect(), R = host.getBoundingClientRect();
-    Object.assign(tip.style, { left: Math.max(70, Math.min(R.width - 70, r.left + r.width / 2 - R.left)) + "px", top: r.bottom - R.top + 8 + "px" }); tip.classList.add("on"); }
+  /* /next: the tip (a sign's name...) is measured and kept fully on screen, 10 px from each edge; too wide for one line
+     it wraps; no room below its target it goes above */
+  function showTip(node, text) { clearTimeout(tipT); tip.textContent = text; const r = node.getBoundingClientRect(), R = host.getBoundingClientRect(), M = 10;
+    Object.assign(tip.style, { left: "0px", whiteSpace: "", maxWidth: R.width - 2 * M + "px" });   // measured at the left edge: its full width
+    let w = tip.offsetWidth; if (tip.scrollWidth > w + 1 || w > R.width - 2 * M) { tip.style.whiteSpace = "normal"; w = tip.offsetWidth; }
+    const h = tip.offsetHeight, cx = Math.max(M + w / 2, Math.min(R.width - M - w / 2, r.left + r.width / 2 - R.left));
+    let top = r.bottom - R.top + 8; if (top + h > R.height - M) top = Math.max(M, r.top - R.top - 8 - h);
+    Object.assign(tip.style, { left: cx + "px", top: top + "px" }); tip.classList.add("on"); }
   function hideTip(ms = 0) { clearTimeout(tipT); tipT = setTimeout(() => tip.classList.remove("on"), ms); }
 
   /* ── places: the painting's units to the screen (the station lays its things on the painting) ── */
@@ -322,6 +363,7 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
     lv.ready.then((ok) => { if (ok) place(); });
     setTexts();
     const pre = primer(host, lv, place);
+    let turn = 0;   // show/hide in flight: a later one wins
     const api = {
       el: host, ready: lv.ready, setTexts, living: lv,
       get state() { return state; }, get open() { return !host.hidden && !pre.on; }, get hint() { return hintOn && hintOn.k; },
@@ -332,18 +374,29 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
         if (sound && sound.setScene) sound.setScene(name);
         if (B.Wallet) B.Wallet.refresh();   // today's free uses and prices, fresh for the badge
         await onShow();
-        await new Promise((r) => requestAnimationFrame(() => { host.classList.add("on"); setTimeout(r, B.reduced ? 0 : 440); }));   // in, over the room
+        const my = ++turn;
+        await cut.cover(lv.bar, host.parentElement, B.reduced);   // the zoomed room fades to the bar colour
+        if (my !== turn) return;   // Back already
+        host.classList.add("on");   // at once, under the colour
+        await cut.reveal(B.reduced);   // the station comes out of the colour
+        if (my !== turn) return;
         lv.go();   // her video only now, once it can play on: nothing decodes during the walk or the fade
         takeFocus(host);
         hintLater();
       },
       back: goBack,
-      async hide() {
-        if (host.hidden) return; pre.take(); host.classList.remove("on"); if (sound && sound.setScene) sound.setScene("room");
+      /* under: shows the room (main.js), called once the colour covers the station */
+      async hide(under) {
+        if (host.hidden) { if (under) under(); return; }
+        const my = ++turn, seen = !pre.take();   // only primed (laid out unseen): nothing to fade
+        if (sound && sound.setScene) sound.setScene("room");
         hideTip(); hideHint(); hush(); calmError(); scroll.classList.remove("on"); need.close();
         if (onHide) onHide();
-        await new Promise((r) => setTimeout(r, B.reduced ? 0 : 380)); host.hidden = true; lv.hide();
+        if (seen) await cut.cover(lv.bar, host.parentElement, B.reduced);   // the station fades to its bar colour
+        host.classList.remove("on"); host.hidden = true; lv.hide();
+        if (under) under();   // the room, at once, under the colour
         if (giveBack) giveBack();
+        if (seen && my === turn) await cut.reveal(B.reduced);   // then the room's own walk out, out of the colour
       },
       setLife(level) { lv.setLife(level); },
       dispose() { lv.dispose(); host.remove(); },

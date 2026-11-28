@@ -216,9 +216,9 @@ export async function start(B) {
   }
   async function closeTarot(toRoom = true) {
     if (!state.tarot) return; state.tarot = false; syncBack();
-    const hid = tarot2 ? tarot2.hide() : null;
-    if (toRoom && rview) showRoom({ instant: true });   // under her fading scene, at once
-    await hid; syncBack();
+    const under = toRoom && rview ? () => showRoom({ instant: true }) : null;   // /next: under the colour her scene fades to, at once
+    if (tarot2) await tarot2.hide(under); else if (under) under();
+    syncBack();
   }
   /* ── the crystal ball (sphere2.js): Medea's second scene, the same way: made while the Room idles (after hers at the
      table), a tap on the ball walks in and crossfades straight into it; Back walks back out into the Room ── */
@@ -241,9 +241,9 @@ export async function start(B) {
   }
   async function closeSphere(toRoom = true) {
     if (!state.sphere) return; state.sphere = false; syncBack();
-    const hid = sphere2 ? sphere2.hide() : null;
-    if (toRoom && rview) showRoom({ instant: true });
-    await hid; syncBack();
+    const under = toRoom && rview ? () => showRoom({ instant: true }) : null;   // /next: under the colour, at once
+    if (sphere2) await sphere2.hide(under); else if (under) under();
+    syncBack();
   }
   /* ── Medea's other stations (station2.js + one module each): the same way as the ball. Each is made while the Room
      idles, one after another after hers (only its json and poster come then: its video on its first show); a tap on the
@@ -273,9 +273,9 @@ export async function start(B) {
   }
   async function closeScene(toRoom = true) {
     const id = state.scene; if (!id) return; state.scene = null; syncBack();
-    const hid = scenes[id] ? scenes[id].hide() : null;
-    if (toRoom && rview) showRoom({ instant: true });
-    await hid; refreshNew(); syncBack();
+    const under = toRoom && rview ? () => showRoom({ instant: true }) : null;   // /next: under the colour, at once
+    if (scenes[id]) await scenes[id].hide(under); else if (under) under();
+    refreshNew(); syncBack();
   }
   function dropRoom() {   // the painting failed after all: the room as before
     if (!rview) return; const was = state.room; rview.dispose(); rview = null; state.room = false;

@@ -528,7 +528,9 @@ html[data-tgback] .t2-back { display: none; }   /* inside Telegram: its header's
 /* ── Medea's other stations (station2.js): the tarot's and the ball's frame, made common ── */
 .x2 { position: fixed; inset: 0; z-index: 28; background: #050308; opacity: 0; transition: opacity 420ms var(--ease); }
 .x2.on { opacity: 1; }
-.x2 .lv-plate { transition: none; }   /* her poster is there at once: the scene itself fades in */
+.x2 .lv-plate { transition: none; }
+/* /next: a scene host never fades over another scene; it cuts under one solid colour (station2.js cut) */
+.t2, .s2, .x2 { transition: none; }   /* her poster is there at once: the scene itself fades in */
 .x2-layer { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .x2-layer > * { pointer-events: auto; }
 /* a sheet of aged parchment: torn, a little burnt at the edge, paper grain, dark brown serif ink */

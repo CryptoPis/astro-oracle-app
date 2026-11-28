@@ -736,6 +736,11 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+/* /next: a long press (the tarot deck asks for one) never opens the browser's image menu (Open in / Download / Copy
+   link) and never selects text; text fields keep both */
+html, body { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+img, video, canvas { -webkit-user-drag: none; user-drag: none; -webkit-touch-callout: none; }
+input, textarea, select, [contenteditable]:not([contenteditable="false"]) { -webkit-touch-callout: default; -webkit-user-select: text; user-select: text; }
 </style>
 <!--BODY-->
 <div id="splash" role="status" aria-live="polite">
@@ -1020,6 +1025,19 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
   </form>
 </div>
 
+<script>
+/* /next: no browser menu on a long press, no dragged picture: every img/video/canvas draggable=false (now and when added),
+   contextmenu and dragstart prevented except in text fields */
+(() => {
+  const field = (t) => t && t.closest && t.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+  document.addEventListener('contextmenu', (e) => { if (!field(e.target)) e.preventDefault(); }, true);
+  document.addEventListener('dragstart', (e) => { if (!field(e.target)) e.preventDefault(); }, true);
+  const SEL = 'img, video, canvas';
+  const fix = (n) => { if (n.nodeType !== 1) return; if (n.matches(SEL)) n.draggable = false; if (n.firstElementChild) n.querySelectorAll(SEL).forEach((m) => { m.draggable = false; }); };
+  new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) fix(n); }).observe(document.documentElement, { childList: true, subtree: true });
+  fix(document.documentElement);
+})();
+</script>
 <script>
 (() => {
 "use strict";
