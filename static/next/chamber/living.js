@@ -167,7 +167,8 @@ export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false
   function layout(force) {
     const W = root.clientWidth, H = root.clientHeight; if (!W || !H) return;
     const k = [W, H, J ? 1 : 0].join(); if (k === lkey && force !== true) return; lkey = k;
-    const vw = Math.min(W, H * 9 / 16), vh = vw * 16 / 9, vx = Math.round((W - vw) / 2), vy = Math.round((H - vh) / 2);    box = { ax: vx + FR.x * vw, ay: vy + FR.y * vh, aw: FR.w * vw, ah: FR.h * vh, W, H };
+    const vw = Math.min(W, H * 9 / 16), vh = vw * 16 / 9, vx = Math.round((W - vw) / 2), vy = Math.round((H - vh) / 2);    box = { ax: vx + FR.x * vw, ay: vy + FR.y * vh, aw: FR.w * vw, ah: FR.h * vh, W, H, vy, vh };   // vy/vh: the clip's own box (the room's bottom panel sits under it)
+    root.dispatchEvent(new Event("lv-layout"));
     Object.assign(art.style, { left: box.ax + "px", top: box.ay + "px", width: box.aw + "px", height: box.ah + "px" });
     Object.assign(stage.style, { left: -FR.x / FR.w * 100 + "%", top: -FR.y / FR.h * 100 + "%", width: 100 / FR.w + "%", height: 100 / FR.h + "%" });
     dpr = Math.min(devicePixelRatio || 1, 1.5);

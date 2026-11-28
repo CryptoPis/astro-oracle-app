@@ -128,8 +128,10 @@ export function needCoins({ B, T, host, play }) {
   function render() {
     const w = B.Wallet.w, earn = w.earn || {}, bal = (B.S.user && B.S.user.coins) || 0, price = need.price || 0, missing = Math.max(0, price - bal);
     const ink = el("div", "ch-parch ch-ink x2-need-ink");
-    ink.append(el("p", "x2-need-say", T("x2_nc_need", { price, balance: bal })));
-    const miss = el("p", "x2-need-miss"); miss.innerHTML = ICON.coin; miss.append(missing ? T("x2_nc_more", { n: missing }) : T("x2_nc_enough")); ink.append(miss);
+    if (need.price != null) {   // /next: opened from the room panel's packs slot there is no reading to pay for
+      ink.append(el("p", "x2-need-say", T("x2_nc_need", { price, balance: bal })));
+      const miss = el("p", "x2-need-miss"); miss.innerHTML = ICON.coin; miss.append(missing ? T("x2_nc_more", { n: missing }) : T("x2_nc_enough")); ink.append(miss);
+    }
     ink.append(el("h4", "x2-need-h", T("x2_nc_free")));
     const ul = el("ul", "x2-ways"), ch = earn.chest || {};
     ul.append(row(T("x2_nc_chest"), `+${ch.min || 10}–${ch.max || 25}`, ch.available === false ? el("span", "x2-way-done", T("x2_nc_chestDone")) : btn(T("x2_nc_open"), () => goTo("gift"))));

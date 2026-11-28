@@ -315,6 +315,9 @@ export async function start(B) {
   document.addEventListener("astro:wallet", syncPrices);
   /* the "not enough coins" parchment's ways: the chest, the profile */
   document.addEventListener("astro:open", (e) => { if (e.detail) open(e.detail); });
+  /* /next: the room panel's packs slot (shown only with STARS_ENABLED): the same parchment, over the room, no price */
+  let purse = null;
+  document.addEventListener("astro:packs", () => load("station2").then((St) => { purse = purse || St.needCoins({ B, T, host: root, play: sound.play }); purse.open({}); }));
 
   /* ── "something new today" glow ── */
   function newMap() {
