@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex">
+<title>Canary room</title>
+<link rel="preload" as="image" href="/static/canary/media/room-poster.3a1304e200.webp">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+  #app { position: fixed; inset: 0; overflow: hidden; background: #000; }
+  /* one box per scene, with the clip's own 9:16 shape, covering the screen, painting from the screen top */
+  .stage { position: absolute; top: 0; left: 50%; width: var(--sw, 100vw); height: var(--sh, 177.78vw);
+           transform: translateX(-50%); }
+  .fill { position: absolute; inset: 0; }
+  #hot { z-index: 2; }
+  .hs { position: absolute; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer;
+        -webkit-tap-highlight-color: transparent; }
+  #station { position: fixed; inset: 0; z-index: 10; background: #000; overflow: hidden; }
+  #back { position: fixed; z-index: 20; left: calc(12px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top));
+          width: 44px; height: 44px; border-radius: 22px; border: 1px solid rgba(255, 230, 190, .35);
+          background: rgba(10, 8, 14, .55); color: #f3e6cc; font: 22px/1 system-ui, sans-serif; }
+  [hidden] { display: none !important; }
+</style>
+<script>
+  // stage size: the clip's 9:16 box that covers the screen (height-fit on phones), set before anything paints
+  (function () {
+    function fit() {
+      var W = window.innerWidth, H = window.innerHeight, w = Math.max(W, H * 9 / 16), r = document.documentElement.style;
+      r.setProperty('--sw', w + 'px'); r.setProperty('--sh', (w * 16 / 9) + 'px');
+    }
+    fit(); window.addEventListener('resize', fit);
+  })();
+</script>
+<script type="application/json" id="media">{"room":{"loops":["cat-idle.1019502658.mp4","cat-lick.7e1cba2d0e.mp4","cat-yawn.75c642a7ed.mp4","cat-look.090b4958df.mp4","raven-preen.15576c515a.mp4","raven-tilt.2fa4e64dbf.mp4"],"poster":"room-poster.3a1304e200.webp","lq":"data:image/webp;base64,UklGRogCAABXRUJQVlA4IHwCAADwDQCdASokAEAAPrVSoUwnJKMiKrQLAOAWiUATpmABFQVHzEs7e/GMV1kasrob5v38tvfDfYsocULnuajsVk1HqJa50xjd1jekiqu50fDxxzdFWU7dd7cytLp7+2us5C2BmdnkSzU4j0Oxyyono6YjNA8WTbdKoAAA/vscL+eh+9fmKi3NjVBjCBc3WEUGapUVliz/pLuU4FJQfcl13XSSokP4QwLSVF8VIQKX7o0Sdw/xx9m+2vW8bvk1zB5UW9vFvNjX/I8/diw7fM+xOjwYaRpQdKHS641edFD1g0SGxTxo/V/VifvKDjj9VxXV+O4aZzKnfYW+zIR9AzfGe3Znnp+rNsvmOB8Tc/GXFpUtonO4e++1KUs/e/l0N6rxzsuoxe5FpyXvn6FSxyAI9zOAZXC4VRKuO9jBN/bFs1XJWxf9qAHPrCChC/5wmAV236weF8H2Lu/kBqh2w2Dq4WHdmWwXacEEGNFCk+TXKlWxBfB4tm/J5n7Xt5qpLqVRevg+mJt6FCDAa1SQ0AUu+puZWHrm1PC/KB4UJzn/TLws0M+YEH2nDscufTWSGR+2N4R/OwqQQ4f8ozSEYlabKgELIZWLRCy1cz1X/Ut6+6qCdcqJnxWcLLd0izfK+AJTdufG44TllJwnA2r044XdAFp4bxXOpZMfK0KQJnbrk/xMPXVfi20fM55NLJow4p2+k8Izx0hkylHH+XiU4eBlzN8LOP/JKPPWcrr/7KZrHKHxitF2yO41B2lHoibs5hlzLnuyHnEQlp1ievqULb+lU3Zn3GPo9IJO2oRGeWe3AtXmkR28cZeIqAMjUdBy06lTqCbiJUQCb46QfAPAAAA="},"stations":{"tarot":{"clip":"tarot.19cdc45637.mp4","poster":"tarot-poster.4261285f8d.webp","lq":"data:image/webp;base64,UklGRqYBAABXRUJQVlA4IJoBAACwCQCdASokAEAAPrVUo02nJKMyIqxaQBaJYwCsM8ZKreAA8VNHoqjVPo6F+GSFyusfGyVngw7zRRwLLBTxV796WZu/4AofuelXOfy1DD/V73laDYVzkAD++wb8G7uXuswsc/xh31HVJMRqx0CrdbmQ8eY94N4hvWWi2SsPmuUG62j+TljEK76laZXaVVmw4xACoKrWJ6lktSmHXyYA5WCeEVFBGRIPneRmCUDq2Lpd07Bf7TCvvOLtJVZncVTdYa58eiKe7YMRyHMWYsYotRRpFLOWMvDcyd1Cp1m/gD8vee9xKHd5AapdLb+Q4Bn5/UXAvYTfce3iUfVJeMAjozHAMMbX0R6OW8EbXLI3QWFs2Mzq6i4k7jW59Z62pkGasdO0f38INZnCi9TRQhQJYxdI8abOfDCBTfHF/0FSPXCbozdwO+jVYf39VmB9V0cCXZndYtydq2B/Rx3mwtfhpD8dRmpXnN7Za47NRfK2WrYiNbVredf0HfhZPKkb2TqmYnrwHNJXmEeRAsUALgt0dfZ1Dm/z3MAc/wAAAA=="},"sphere":{"clip":"sphere.fac5dfe297.mp4","poster":"sphere-poster.231bafbfb0.webp","lq":"data:image/webp;base64,UklGRsoCAABXRUJQVlA4IL4CAAAwDgCdASokAEAAPrVInEonJCKhsBgMAOAWiWQAnTOTScBmOVHF/WPtyOdz05mOAeEtbAb27Su9qws1m80rwhtZCHkp7aBvlNc85ji1gl8gXyrxA5eLLe9OWtGffgpcgUBqUUD7R9TUaPvPr20i/pgTn1dBa4ThJNVYAAD++dcSWt6q/yin2KiPixiOnAi8LSRNHuibdUKsbby/i7hMAB6o5g9DcguL+ff/9yCcK8X86fJ8V8hbcIwM18knjfRjg6pocENEBHgHAS118Rp2BL6JYkuJ+/f2aagiQ2N9E4x1qdYKG38AY8hJc8AHkcpgV662BpB2sv01xqeS7v303nc+M5edo4IJylhaGQqOUBEknip+3wxCSMjrLpG6Ktnf0U3fV/QZO1zQeQJ5so/3eAnIBK5iyUnBpvxj91l+7lJKBQqGhmtH8kbE7sg2uks5BlwwZHweQj2doFiN1KvLyJneJ/OiF534a83CsuELgQ/1HoamSZrJFM3Obcp88Gf6KT8J5hXVrZQiZweo/fuLHaElEz+s59S4yl/N3hOpfogv3bPLpOqD3HD4orOGf/NuDX8+XRbfXJ4P3LptX9ypnJCj81s2DXG8MxufT3hY3aNGKzFZkRPskymg0g33AXTW99cqEdDJRA/Mb39Q8DaGU2P8zBRfri+xsPIq77Q58gTEIAEnOfWL2jtBPi48pBl3A8mRE/HrOQ3PimoUdmJLnqHctJS2qi0ZPhajnyJdVUuzaJEMip+XOGyaxWmXn8JhnKZIxsjX3VWLm4KZ0a5V9Bnom/LPS/uJeZChGqXpfuvJ1sTHg4/YJ6138AZMFgPhwziK3mnUSQa/JBAYSgXMfpykX0U9sahWK6f/OCzwoYCRV8m64ZTG2/qLnDs2syEmQ1BmB7wTjEf5goUUr0ZvUxxRgzNhdy+33nS8hqcLaAA="},"coffee":{"clip":"coffee.d7ffeef3b6.mp4","poster":"coffee-poster.c43f3475f1.webp","lq":"data:image/webp;base64,UklGRswCAABXRUJQVlA4IMACAACwDwCdASokAEAAPrFKnkmnJKKhMBgMAOAWCWIAsR72EUo13RWF70IcaB78OeNZsVeONBvJlzac5ook8PxB3iIoFxnYt8IkZ55Z4dn3qnwXzlFkHHKIAuAf4IM7dIqymE3axl4JRyK5Lm7ocq2UBt9tt+LEzocNsBnElNeSmRCr7F+a0uQ9UAD++nFBk7VokCfeU0kVV8P5V1ivSOiU0KilZDVUkZXbp03TDFHGxZmmG+sS22YctrzjF7/UMnMSKQfudQmtYFfI4qbitQU2xK8iWvmHUJmNWr520HhdBgJWqWsxlHg8s0VAJq9f1v22dgqZBOw320xJYVRofrT+12Zd+Jw94m1eIJ915lxC9hba8/Kld9dtlvplJrz3CYuie668uGVGJPQC7FASIcSv/AbOGLj1oIjfoyvl9yV8PltwG+M/FyBzblcnjvBhYYfEcAMJ3R3dZ04HI3Gz4iuuomyVqtQeJqU8PSyskMl384RnVHm+DRm6kucpFrt7yQunjYz3WE+2SB3lBGbg1i0UObgJ9M4luR+6b95zJ8bI+pE4r1SlXcg1UTPP/tU+cbWg3tHVsLqX1dphod5E1Qxzr3w6+LdqYIsi8bNgP94OUo2gx9NYk5xDsyv7YAaqDc1loTRWmSoL3KtWS3u7mquPuU9KOr1aC2ObgPGl7jL/zW4alnvJ6DuiHaJ0J90e65vA14IhfKfVR4FH8LJb8S1JRxVqwIE/q4eSBgGylcdM1ku2w6tPlHXhMVqJOxJCs/+cnIgDG/f43OqFV1+pBcm4HOuO1jcfcefkzEp5mjAg++vArh6On2DwrHOFT3pfXlZVnYMxJhVl/X5EbnzxlRJnEwqgk3blh6fG9xMGUHtxxhUYhAmgesoLVGGOZEECET/yFasIyZc85fXYmlNK0+v/4HJg+3muPIiYLZ/uvE7rfAAAAA=="},"moon":{"clip":"moon.cb75cf0f60.mp4","poster":"moon-poster.3fe75a0656.webp","lq":"data:image/webp;base64,UklGRhICAABXRUJQVlA4IAYCAABwDACdASokAEAAPrVMnEmnJKKhMBgMAOAWiUAVJOeQy8/6mxeB7js+tpv2oSUDdGKJUyQNv/A9YUxFvPNA0SarOQ+HgEcNsFvgxDKAM5dtkSU/qxPnLW+B6c0lBdnMv9EvK0QfcLj7Ia894swA/vrqyEHUbqX+2wUC5vvXcImJA87U81fZUSgoSHskSi+bPsPDgaOp5tjMO6U1CuXnGAfPFe+sHbwuMaUzoZb1q2d4uzeeW2noKfuoehaMZHgv8deRXcLtHwbDCK+LOXXMuwC/C7Gd6JSb7TVhK9lkni79cUIyKAJ3S3ZogytjwRaDcItVxcoGKfKr3Rb0zycCl0+ynmv7YBmFk1IZcqfsGQ22C1Ob5QIBccqrXy1uiVbjP9a/XdrQixo8TMRKyUnhvMQXwa+sJJiUEecdjp8QptXfXH2WZ04HjPNuZ6tuwyqYSH43BrAQMP/d6y1Sv1WCRQvZ/PgenpZJL7MeYKQp05XKT1ZabmBEr/UsgrqZbjZt1jv4ELiqSC5LUqU2v347Xd2fzQSIVj072dM8FExOKDVoILOFbRAahV4GR/3IsXP8NWGUsqlAA/1yp9x71taTfW6KdZj/hMpZO52S2KH54IPHZihyWToh0UBJQb27Wtyjh4UKd/MYhoST9oha2ZVXIlbDQeBaaKzRZxIfrDDDK9LVt8+IQAAAAA=="},"dream":{"clip":"dream.fb2e9f7454.mp4","poster":"dream-poster.fb2a87249b.webp","lq":"data:image/webp;base64,UklGRtACAABXRUJQVlA4IMQCAABQDgCdASokAEAAPrVInUmnJCKhMBgMAOAWiWQAnTOFArrj7BvrYwnqx7aBS1UqfHsblZaJ3aMVQvCOin5FkfqaVw9yaHzwCaphPGad6Bpz2pXhxHEA3X/NtMjXenae9az3u/UOTP9+SoDW2KO/VrqmVRXvLhvc9XmHcygA/vkpJqhcldXuA0ULDlg4rWgFXBRyo5Nk8D/8mhITOJmWJ0ENz6ssVxhBCDGdfl9camu5JxmEh96Z5564zE004l8zLZ7Mim4A+uLPchrtbUxpUBT+f0ywuR6ILO/T39o5XVFfte0R1uVdDfjSnszGeLZ9kEz9HMc02c/3T5W/35d1Ny644MK3kl1VnFNuV8l1z9OdSYmBQVyT3MtUUX/HEiBC3pc/I+161zf2J2GP5Vdo7fnGdXyT87eA/gcZgkSF9S94OAJq8y/teFebxg+wgyxrs0wC0eG78MqX29bRE1pYlCInrwkgRHjvyknJqZwTb2JNOpwyYQPJZQfPy4iUtkdHzdO67oLHu7A8sC85J9tB6uyiYRHLtUfJjPnOL1lL5r0pAIk8G9DlSYjQdvgiVF6YOzldJTn0w/YDn6ygFu95ujGc/XRhwawhYeKAxsfeMATGsJ2Ayk0i95WChUV7Oj+fkgoasiN9zjF434MfwjBRsCoyriFWk7ENN5Ix3iJULwtklohfTa/6nH4cE2/Ba7WcVv6Yz5bHGqOaJWDoKkNv4EBqT+cy4TKRn0mK7DGjTFsFrgtH9qOHkQz0ftm648QUGY/jKBy0rF9xP2yM59NgjxQ4zSWaEpyMt7qPx47DSTLdcjTgihpFSE+7WXSlzQxBFDg9mfWA0/xt0Vq2yeqvc/knIBEaVyBiGiB7rnr9mhz6SWGudSi6CLRQ2j/iiQcDkCbMESM65f4DgpnhZ3lIFitp8TmPtaZvDknWckhNnPaJndAAAAA="},"advisor":{"clip":"advisor.025b4208bc.mp4","poster":"advisor-poster.b97476e055.webp","lq":"data:image/webp;base64,UklGRsYCAABXRUJQVlA4ILoCAACwDQCdASokAEAAPrVMn0mnJCKhMBgKqOAWiWIAnTMpbtHIHw/PeM2QEiW4BkCs9u5fGlan53hoSteSk8IuIYThD15f8IXGQ6myWYsBS4UyzuY0RXUGOyZndYK9qY8n+wBMgtG8z02lcRNi3+LGYSydIc/9fFYAAP75yHmFZfL0COGNUWqTpHc7/DLeQFBYtSB4vN4HlW1rQZuCdSjtMmQlCFJ+FxW3VMyU9cmHQrYZyffRpv6A9vPKctVgvluombFwLAQz1xIbBVTsx/F4sV1dv9Xuw2evaKn22lb+E3jZdC60PMVHrDAQdzRRK+zfMSN9azsTG77GvNpN2ZxAXfLsP4heNKYjwDW6R0FbnKRCYjT6GHRKh3vcRIo43cz4ij693CrzczxgtfM6Uxdtzn0zCGdrkLXbHtdIrwuFenPv42lyXU9hJLiVvWL0DXbMrzlmsgkhXjz0mLifwUKT1j4WonW4QFOfz4/iKVKH/fCSZPFwKsl/SLtRxzxOzp+5ZHz/1yuYjGGDvgK0xf1ZE2ktw5/jCXBAPjMzyVV9mFajgMLhy0SgosDioztHcVq4cE9Sr95fLwKp95ezwccAH79U76FBWSgr5ii12glZMKZuYaGbAB3ruWcJlRXtvw0cj3n4Guln3WMsFxhlG1K70UntIXls5iS/FVV0dImEHhE217MmiOwQlP63//DxtnoRAXFMHnSyULq7mSVd1y5wcEeUDVAn3wVvOrcoTolhQ7A0cWyOoq0YozbF1d9XSapcCMGqfCI1BO2uR6UDTLD4XwPRgJm7kZK0fvWjAOtjMjpfYqTpvbctANssa6cBbJLRwKagYUBS9nNHF6UDC5Pht8CNSHc34tOILzx0d4CdLfd8u/3MEduWp6lxNetvfieQZObgep44Nb2w4qeZ4zdTfxpAmkwUzgiGsMAAAA=="},"gift":{"clip":"gift.ec0c27123c.mp4","poster":"gift-poster.39bf1723d5.webp","lq":"data:image/webp;base64,UklGRnoCAABXRUJQVlA4IG4CAACQDQCdASokAEAAPqVImkmmJKKhNVQN+MAUiUAUf/eYE6zl27BAPV4U20r6dZlC114p/83sTeHz2OcfKGLMVzyHmDK2KoydMIrOCJylKZXnpS9H0qXZRv/WKoXPipnfkynZyh4o5uAxGYSqfM+cTyySGJmRsAAA/veDXQxi8BC+tuBdz2FOAMLjGnPBdyBDEPheuNaUfKyBqO1uuIcWuDKddyoQ7sRYFceKCoHaevSHfDwSdKNMzLLbsGfn1uVAqOj0oboxq7SlIdaBUsVaOmPpHmGtny/SfdwMGjttl7vZ3tnhoAzit2oYFdqBmtjQLzGDk7+jn124cIXE1hZlD4Iwa9geDCsIcTNd5OD59B5K+ojinrRr0VJMzEf3iBULCdeAt6SfqilM0XOWuPkZXLfVtblDvLgLXmOZzB0La/LTOLU6hGZuRBmVG/Fz+n7VSS4trmPJibZTGMt39aCY/yOQTr8E8QGMIZ2CvX46e5A+G+RFHb93YZIqsEqjwi5oSUEIc6ySeccyeR1a2qe8j/xazKCG7KNZu0GiEGpedKkQneLNmRkp/ODyNKJSZslxheyBWUe8JJjWh6/v84ZSpKecf/R78wibjTX1/mMS3kuEPAu6/UnRw8wH3Lnn1YnMieC/uDHVEjOwdUGm59OS29f8tBbz4Du9+1f4Yk5Shp4X7gto6LDB9/LmOdn5c9mQpfqioHNtIJ5q/oNvRvkFvivPh/AvCKJxUYaPwC1iZ9wwvZPhSqeVzoPkpqlScAExdNgEcY/gqZJfo22yUrwx71fsSjpT6l7IGLIfA06g0PU6gfL5Xgu9IiGmt0MrAAAA"},"aura":{"clip":"aura.c8558c4553.mp4","poster":"aura-poster.5da8f35c85.webp","lq":"data:image/webp;base64,UklGRowCAABXRUJQVlA4IIACAABQDQCdASokAEAAPrVKnkunJCKhsBK8AOAWiWYAnTNid5W/hzNvbzwCmVVdDphyCrycCv4AcsA4oW4KhRocH0Q8nlaW1lx6PPeryRp/zpSDByCyS9iNlkDoP43fe8YUgT3A8asXLzVRiWT5UntkyNhvK4JAAP757/qQCwsIeIve8bajBwcTEBx4Eew37/o5RjSGtLNANoah8fxAklY/nGhLHh/soiy7+T51sabShmJFGLo/UImUDT9LEVLNWsERKGGZTBanZweI2nXIwAR0ezxgnjN5o8LRxd9ueCT3qr41/II7hpf00LI6AzF77TQFWgm916DD9L+2FORzJi/TdJp9a5qsV9+gqiSi702G4znQhP6rwZTgJPTjXT2eU3LrNxT+0KI7MIbt7+3h3NMrIZprtmDiIF21NPPI4qxr3mMHhJNcpmUwIXdzoyH0o/IYiSxXKnH0x79TI3QLUEbRPHGjqLnCNakD0e/JeDPcGC9aKYGIDLEN7sI5AaqE+UW+7YGDVV2Wj3A5lNNFkFg/rYsEaMbrKLiaFt/pCgQBG3NgSJF6jtYlVAW6I+z2ujudl0B+Eh7TgVBxc3Cus3nc1GkPS961rrdURa6ObOeIVCbo1/vQ0psvnunYet63/fhfJrb5RgmOzwzdbRXxm2oBD1pbzUjpl6hM3QtpWy4FXC8CRxwelUeaUJOkdsm+alWVHXVNgai2kZ6q+uxQehE24cQi6WzasRya1wqNnbm/AKSXEO669MCMdv6EkIUvLHcBfMgGCCLfL/b2dodETaEMSmkazj7wRxVy4ZCT/U6ut3Rk7xFwqHPHz3busfbjjVCC6sT9g3A7fcA02nTe/wqZ8AAA"},"horo":{"clip":"horo.598e688269.mp4","poster":"horo-poster.75051f1a8b.webp","lq":"data:image/webp;base64,UklGRkQCAABXRUJQVlA4IDgCAADQDACdASokAEAAPrVInEqnJCKhtVIMAOAWiWIAnTPti0hiu0Hp12wSmGCPG3ncoSrgQz/0MOGZbTwwNN3/acjNdICLv7ZdkBn0DjYwlnPSxoYl+qnYOWs6kX4Ubd1+wre6CxzE279NIO29jEuVZ8AA/vpls0/wtoMIDikBN011sQtggClvbThrHMzkEC20SpGWyp9vqEmQQhDd33sFZrc9StOsuwdwjZr77Pcamcl+6gmuf3Pg3fRj58ibUgdv+8JY+L3yBQSZro3fzWbv2Epz7f2hqJoufcslWEuX2E/n+YeuDXce3ZlegxNl3i6+tfaLsKOhEtm3gdZN+K76VTeKRwYgCYG1XCcJM7VjsX2fNAZwyZn3vxSFpZaCaqSiNvGeb9e5SyoIOMfpQKdxYSbmjwY88R20AIeX6xururYvVVMYsVjeYe4WuUeK74XBWy4Fygg42T5hZoLqDC/hWcOIMzc0mlf+cctNbFaLb3Csm02Ey0Ozn65fKn2WruCOH+YupiRYnsbY1pa6wpb7/ajETixiR66RdkqWDA2OO/2cfkVD7CnWYTGkKOOZRM4W167tDWjzx1hhhv4b+uWBigHPoRSAawUV8PgqfJNDFSpIVhoT7EEXO72grCrl3nm9ldK3J0Uzlv/pd6ttfiabBYbtnDOevAlF3nSBOtop1uSqNQkKr5TIlG73FnX9t0gRRfrx8lPbys4bxqMAzYQsG2V9Ky1iQMk0obFgr/oADhRVAY+fRTbEAAAA"},"num":{"clip":"num.eb1d1961fb.mp4","poster":"num-poster.32ce00f22f.webp","lq":"data:image/webp;base64,UklGRsQCAABXRUJQVlA4ILgCAACQDQCdASokAEAAPrVInEsnJCKhsBgKqOAWiUAU6OJhKgmMMxmt+PcFsaDcrLL0uLRhHqogA1exFa13alOxRJs8jZJ6uleTjx/5o0SQoGGAjhcjDG3qGGIOUf81vFqb0rKArV6ARdY4SBBFzDcnEZTEADL6V4AA/vp6zLuj4e9+XFmvf9ZiutfgtotbylMSyGeabtR/cNQdTZ7WJHJ3B8xumgmG0LA0eiCTsiwfK7Zb8+VVaFs+NSsK0fUrNjZiEXnCiXrByRfKDaU1izpQuQBdBbgHNV9ZzVe3XneE84S4aSfyOzrLxwxAXi93WLEhEvaDfikEPmmk2RxC98TRMVICco+eX6ru6iXVNEEzDXDT0pi5uHjWQXcODDQMQTF26KD7MrZ4+TVC6w89C4QmQ02KDRWb7OZ2PX6mEUWABqZ16T07rXI0JyjfYnsDroGwMqQPkgwRr/acdEPZlcCnVTUhoCuVsLoenXwEYWCoXAarbeRLNpOkUUzwApxhAXfwBtWGjseq8w844t9O5909H9ngJwsPCUndvRSTB22KwkulvVmtWX6/OEVQpOsK+NRGp1pfLtk7BkV/Oj/2eezyXCuYlPn57pjNaVMhVue33M+IjZ/ep5mCC3W1eKXMLhtE1jQimA05BiK6ZhB6xcDiO+ImAM/8Bi455ZS/l0TOixctmQFbyIpCOfsGu+Gwd3AVfQJ6kZlu7xfWYSz2dONQ9MsG9PWaDpAzqlfuA9ll7aWPF92E7ghL9zEhozPBuh26Se8AoXMwM1xEJVsTA7eEUcSykCmZ/PnrRZvsnnjDefRRao9tpFMuXgLi0F5SYjF0N+eTDPT4TwxoDZAbv+kfeiVsvOhB40/yd14fS1ScgJbTk+ZCPMXZv348GhevlWJiqWMbLqfhPxLaMTqCebjVoVXgPd3FrWPAAAA="},"chart":{"clip":"chart.1ecdf807fb.mp4","poster":"chart-poster.128c6f6282.webp","lq":"data:image/webp;base64,UklGRtYCAABXRUJQVlA4IMoCAAAwDgCdASokAEAAPrVGn0mnI6KhMBqqqOAWiWQArDO8uWnc7gTnprHqoCjTGpwd5uRFd/eM4/Jaz84ujGSWOr3zjgbpCF3Kyd4Chg0WDhFnApv1c/CilZDkJpklIM1EJH9+YMQ87fBz5HgpMz4wT+uEgf8MQ06QZawxgAD+++EpgHx4U+CUhBS6DMcjrNqTwY8ATtPIa5Z3H//2p93b6Gp0SFtowifrXTMbXucfY45Es+1O/121gN9Ut/FSb3EcefVK9B9QfZY+Hm0tIAjt4kWvp6n3D4vsfK6xGYBls0hORlbuE7ozMs9BdqS6wSmgrn/CYTx2TYPwxfjPN05/0aMEjzm/jyOtN8uub9tV/NlJhesjl+lQf/gTw8cLkkT5deHc44bV6pWrgZnQEPDuFhsK/9RI2qKLajpPazCmXl+IBJbx+IylJqkZKsN6OiWffjHYLXmoofo39M7uXtfiKjNCYQvUMdVY2mUa/tVmlUYaLtz+toQ/BChLkvL9n9iVBgUDBGKXdhDqjDpgT0wRasfHr2fdk3Hq6940fIdr6TCkn8Tp+aRSVcSwuqA2n9D9leHsy00yipESDntH64JnMcmPHkSnRyiUIND67OKfnbR3ILjI19dkoyB3eSVFBbruX+turqVTUU5IjDIgZtTnntHNSDlMlSICR+u9NWSdzLhQCTp4TRMEF6ig3NAoLW2b4x/3rZKuXL8ozt/SyCu7iZHCZfMvuoCESgUgSSlBJO2/1SzHSDUDjRHO4iIVnAuH8tWOumGFBDbGGpsmZAXC7ymogU3ASlv3qJ9vVniCCAp9XsYEF0Ujd0xLVinIdUfhv4gUTJem6d+OOlGCtNC7HSBh8seuQAXemDAp5SOep7qJDnuwJdZUABcTmmNBw940DU5sjr2Zq4n1mu5bmbnzdkp2vGGL4SZHVWXdU+gboRHv8kakpMk6HlwQAAA="}}}</script>
+<script async src="https://telegram.org/js/telegram-web-app.js" onload="window.dispatchEvent(new Event('tgready'))"></script>
+</head>
+<body>
+<div id="app">
+  <div id="roomwrap" class="stage"><div id="room" class="fill"></div></div>
+  <div id="hot" class="stage"></div>
+</div>
+<div id="station" hidden></div>
+<button id="back" type="button" aria-label="Back" hidden>&#8592;</button>
+<!-- room-player.js + canary.js, inlined by the build (sources: /static/canary/room-player.js, canary.js) -->
+<script type="module">
+// ---- room-player.js (inlined, `export` dropped) ----
+// room-player.js (canary copy of the repo-root room-player.js; logic unchanged)
+// Canary: no held last frames, no patches/actors/delta clips, no blends, no blur / mix-blend-mode, no mirror band,
+// no room intro (intro = null). Stations use this same class with one ping-pong clip each.
+// Room scene: one always-playing full-screen video.
+// No patches, no held frames, no blends, no blur filters, no reverse playback.
+// Two stacked <video> elements: the hidden one takes over with an INSTANT
+// opacity switch, and only after it is really playing (no black frame, no fade).
+// Every loop clip starts and ends on the same painting, so the switch is invisible.
+
+const CACHE_NAME = 'room-clips-v1';
+const clipCache = new Map(); // url -> Promise<objectURL>
+
+// Download a clip ourselves. Never rely on preload: phones on mobile data
+// ignore it, which is why the station videos never started (audit, 2b018f1).
+async function fetchClip(url) {
+  let cache = null;
+  try { cache = await caches.open(CACHE_NAME); } catch (_) { /* no Cache API */ }
+  let res = cache ? await cache.match(url).catch(() => null) : null;
+  if (!res) {
+    res = await fetch(url);
+    if (!res.ok) throw new Error(`clip ${url}: HTTP ${res.status}`);
+    if (cache) cache.put(url, res.clone()).catch(() => {});
+  }
+  return URL.createObjectURL(await res.blob());
+}
+
+function loadClip(url) {
+  if (!clipCache.has(url)) {
+    const p = fetchClip(url);
+    p.catch(() => clipCache.delete(url)); // a failed download can be retried later
+    clipCache.set(url, p);
+  }
+  return clipCache.get(url);
+}
+
+function makeVideo() {
+  const v = document.createElement('video');
+  v.muted = true;
+  v.defaultMuted = true;
+  v.playsInline = true;
+  v.setAttribute('muted', '');
+  v.setAttribute('playsinline', '');
+  v.setAttribute('webkit-playsinline', 'true');
+  v.preload = 'auto';               // harmless, but nothing waits for it
+  v.disablePictureInPicture = true;
+  Object.assign(v.style, {
+    position: 'absolute',
+    inset: '0',
+    width: '100%',
+    height: '100%',
+    objectFit: 'cover',             // fills the screen: no blurred mirror band
+    opacity: '0',
+    transform: 'translateZ(0)',     // GPU layer
+    pointerEvents: 'none',
+  });
+  return v;
+}
+
+class RoomPlayer {
+  /**
+   * @param {HTMLElement} container  full-screen box for the room (stays mounted)
+   * @param {object} clips
+   * @param {string[]} clips.loops   closed clips: first frame = last frame = same painting
+   * @param {string|null} clips.intro optional clip that ENDS on that same painting
+   * @param {string|null} clips.poster first frame of the first clip (shown only at startup)
+   */
+  constructor(container, { loops, intro = null, poster = null }) {
+    if (!loops || !loops.length) throw new Error('RoomPlayer: no loop clips');
+    this.loops = loops;
+    this.intro = intro;
+    this.lastLoop = null;
+    this.wanted = false;      // should the room be playing right now?
+    this.destroyed = false;
+    this.backUrl = null;      // clip ready in the hidden element
+    this.preparing = false;
+    this.swapping = false;
+    this.swapStart = 0;
+    this.pendingSwap = null;
+    this.lastTime = -1;
+    this.lastMove = Date.now();
+    this.touchArmed = false;
+
+    if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
+    container.style.overflow = 'hidden';
+    container.style.background = poster
+      ? `#000 url("${poster}") center / cover no-repeat`
+      : '#000';
+
+    this.front = makeVideo();
+    this.back = makeVideo();
+    container.append(this.front, this.back);
+
+    this.onEnded = (e) => { if (e.target === this.front) this.advance(); };
+    this.front.addEventListener('ended', this.onEnded);
+    this.back.addEventListener('ended', this.onEnded);
+
+    this.onVisibility = () => {
+      if (document.hidden) this.pauseVideos();
+      else if (this.wanted) this.resume();
+    };
+    document.addEventListener('visibilitychange', this.onVisibility);
+
+    this.watchdog = setInterval(() => this.check(), 1000);
+  }
+
+  /** Call once when the app opens. */
+  start() {
+    this.wanted = true;
+    return this.load();
+  }
+
+  async load() {
+    const firstLoop = this.pickLoop();
+    const first = this.intro || firstLoop;
+    let firstSrc;
+    try {
+      [firstSrc] = await Promise.all([loadClip(first), loadClip(firstLoop)]);
+    } catch (e) {
+      console.warn('[room] first clip failed, retrying:', e);
+      setTimeout(() => { if (!this.destroyed) this.load(); }, 3000);
+      return;
+    }
+    if (this.destroyed) return;
+    this.loops.forEach((u) => loadClip(u).catch(() => {})); // the rest, in background
+
+    const v = this.front;
+    v.addEventListener('playing', () => { v.style.opacity = '1'; }, { once: true });
+    v.src = firstSrc;
+    if (this.wanted) this.playFront();
+    this.prepareBack(this.intro ? firstLoop : null);
+  }
+
+  /** Call when a station opens. Everything stays in memory. */
+  pause() {
+    this.wanted = false;
+    this.cancelSwap();
+    this.pauseVideos();
+  }
+
+  /** Call on Back to the room. Continues exactly where it stopped. */
+  resume() {
+    if (this.destroyed) return;
+    this.wanted = true;
+    this.lastMove = Date.now();
+    if (!this.front.src) return;          // first download still running
+    if (this.front.ended) this.advance();
+    else this.playFront();
+  }
+
+  destroy() {
+    this.destroyed = true;
+    clearInterval(this.watchdog);
+    document.removeEventListener('visibilitychange', this.onVisibility);
+    this.front.remove();
+    this.back.remove();
+  }
+
+  // ---- internals ----
+
+  pickLoop() {
+    const pool = this.loops.length > 1
+      ? this.loops.filter((u) => u !== this.lastLoop)
+      : this.loops;
+    const url = pool[Math.floor(Math.random() * pool.length)];
+    this.lastLoop = url;
+    return url;
+  }
+
+  async prepareBack(url = null) {
+    if (this.preparing) return;
+    this.preparing = true;
+    this.backUrl = null;
+    const want = url || this.pickLoop();
+    try {
+      const src = await loadClip(want);
+      if (this.destroyed) return;
+      this.back.src = src;
+      this.back.load();
+      this.backUrl = want;
+    } catch (e) {
+      console.warn('[room] next clip not ready:', e);
+    } finally {
+      this.preparing = false;
+    }
+  }
+
+  advance() {
+    if (this.destroyed || this.swapping) return;
+    if (!this.backUrl) {
+      // Next clip not downloaded yet: replay the current one.
+      // It ends on the same painting it starts on, so this is seamless.
+      if (!this.preparing) this.prepareBack();
+      this.front.currentTime = 0;
+      if (this.wanted) this.playFront();
+      return;
+    }
+    if (!this.wanted) return; // resume() will call advance() again
+
+    const next = this.back;
+    const onPlaying = () => {
+      next.removeEventListener('playing', onPlaying);
+      this.pendingSwap = null;
+      next.style.opacity = '1';           // instant switch, no fade, no blend
+      this.front.style.opacity = '0';
+      this.front.pause();
+      this.back = this.front;
+      this.front = next;
+      this.swapping = false;
+      this.lastTime = -1;
+      this.lastMove = Date.now();
+      if (!this.wanted) this.front.pause();
+      this.prepareBack();
+    };
+    this.swapping = true;
+    this.swapStart = Date.now();
+    this.pendingSwap = onPlaying;
+    next.addEventListener('playing', onPlaying);
+    next.currentTime = 0;
+    const p = next.play();
+    if (p) p.catch(() => { this.cancelSwap(); this.armTouchRetry(); });
+  }
+
+  cancelSwap() {
+    if (!this.swapping) return;
+    if (this.pendingSwap) this.back.removeEventListener('playing', this.pendingSwap);
+    this.pendingSwap = null;
+    this.back.pause();
+    this.swapping = false;
+  }
+
+  playFront() {
+    const p = this.front.play();
+    if (p) p.catch(() => this.armTouchRetry());
+  }
+
+  pauseVideos() {
+    this.front.pause();
+    this.back.pause();
+  }
+
+  // Some WebViews refuse play() until the user touches the screen once.
+  armTouchRetry() {
+    if (this.touchArmed) return;
+    this.touchArmed = true;
+    const retry = () => {
+      window.removeEventListener('pointerdown', retry, true);
+      this.touchArmed = false;
+      if (this.wanted) this.resume();
+    };
+    window.addEventListener('pointerdown', retry, true);
+  }
+
+  // Safety net: if the video has not moved for 2.5 s while the room is
+  // visible (network stall, WebView paused it), get it moving again.
+  check() {
+    if (!this.wanted || document.hidden || !this.front.src || this.destroyed) return;
+    const now = Date.now();
+    if (this.swapping) {
+      if (now - this.swapStart > 4000) { this.cancelSwap(); this.lastMove = 0; }
+      return;
+    }
+    const t = this.front.currentTime;
+    if (t !== this.lastTime) { this.lastTime = t; this.lastMove = now; return; }
+    if (now - this.lastMove < 2500) return;
+    this.lastMove = now;
+    if (this.front.ended) this.advance();
+    else if (this.front.paused) this.playFront();
+    else if (this.backUrl) this.advance();
+    else { this.front.currentTime = 0; this.playFront(); }
+  }
+}
+
+/* ---------------- Usage ----------------
+
+Plain JS:
+  import { RoomPlayer } from './room-player.js';
+  const room = new RoomPlayer(document.getElementById('room'), {
+    intro: null, // add the door clip only after it is checked to END on room3-full.png
+    loops: [
+      '/canary/media/cat-idle.<hash>.mp4',
+      '/canary/media/cat-lick.<hash>.mp4',
+      '/canary/media/cat-yawn.<hash>.mp4',
+      '/canary/media/cat-look.<hash>.mp4',
+      '/canary/media/raven-preen.<hash>.mp4',
+      '/canary/media/raven-tilt.<hash>.mp4',
+    ],
+    poster: '/canary/media/room-first-frame.<hash>.webp',
+  });
+  room.start();
+  // station opens  -> room.pause();
+  // Back to room   -> room.resume();
+
+React (keep the room MOUNTED; hide it with CSS when a station is open):
+  const boxRef = useRef(null);
+  const player = useRef(null);
+  useEffect(() => {
+    player.current = new RoomPlayer(boxRef.current, ROOM_CLIPS);
+    player.current.start();
+    return () => player.current.destroy();
+  }, []);
+  useEffect(() => {
+    if (!player.current) return;
+    roomVisible ? player.current.resume() : player.current.pause();
+  }, [roomVisible]);
+  // <div ref={boxRef} className="room-video" />
+*/
+
+// ---- canary.js (inlined) ----
+// Canary shell (owner-only, /canary): the room and every station as one always-playing RoomPlayer each.
+// The room's element is created once and stays mounted; a station's player is created on its first open and kept.
+// Station opens -> room.pause(); Back -> station pause + room.resume(). No held frames, no blends, no intro.
+
+const MEDIA = JSON.parse(document.getElementById('media').textContent);
+const M = (f) => `/static/canary/media/${f}`;
+
+// Room hotspots: room3.json frame fractions (720x1280), as bounding boxes. null = no station (cat, raven).
+const HOTSPOTS = [
+  ['horo', 0.3, 0, 0.46, 0.23], ['moon', 0.06, 0.215, 0.175, 0.135], ['aura', 0.265, 0.285, 0.17, 0.235],
+  ['num', 0.74, 0.28, 0.16, 0.135], ['dream', 0.695, 0.42, 0.24, 0.11], ['sphere', 0.445, 0.45, 0.165, 0.205],
+  ['tarot', 0.04, 0.565, 0.4, 0.2], ['coffee', 0.79, 0.595, 0.17, 0.075], ['advisor', 0.445, 0.67, 0.13, 0.15],
+  ['gift', 0.73, 0.68, 0.235, 0.205], ['chart', 0.04, 0.765, 0.38, 0.105],
+];
+
+let tg = null;   // Telegram.WebApp, once its script (async) has loaded
+const roomBox = document.getElementById('room');
+const stationLayer = document.getElementById('station');
+const backBtn = document.getElementById('back');
+
+const room = new RoomPlayer(roomBox, {
+  loops: MEDIA.room.loops.map(M),
+  intro: null,
+  poster: M(MEDIA.room.poster),
+});
+roomBox.style.backgroundColor = 'transparent';   // #roomwrap's tiny inline first frame shows until the poster arrives
+document.getElementById('roomwrap').style.background = `#000 url("${MEDIA.room.lq}") center / cover no-repeat`;
+room.start();
+
+const hot = document.getElementById('hot');
+for (const [id, x, y, w, h] of HOTSPOTS) {
+  const b = document.createElement('button');
+  b.className = 'hs';
+  b.dataset.station = id;
+  b.setAttribute('aria-label', id);
+  Object.assign(b.style, { left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` });
+  b.addEventListener('click', () => openStation(id));
+  hot.append(b);
+}
+
+const players = new Map();   // station id -> { box, player }
+let open = null;
+
+function stationPlayer(id) {
+  if (players.has(id)) return players.get(id);
+  const m = MEDIA.stations[id];
+  // wrapper: the scene's 9:16 box with the tiny inline first frame; inside it the player's own box (poster, videos)
+  const box = document.createElement('div');
+  box.className = 'stage';
+  if (m && m.lq) box.style.background = `#000 url("${m.lq}") center / cover no-repeat`;
+  const inner = document.createElement('div');
+  inner.className = 'fill';
+  inner.dataset.station = id;
+  box.append(inner);
+  stationLayer.append(box);
+  let player = null;
+  if (m && m.clip) {
+    player = new RoomPlayer(inner, { loops: [M(m.clip)], intro: null, poster: M(m.poster) });
+    inner.style.backgroundColor = 'transparent';   // the placeholder shows until the poster has arrived
+  } else if (m && m.still) {
+    inner.style.background = `url("${M(m.still)}") center top / cover no-repeat`;
+  }
+  const s = { box, player, started: false };
+  players.set(id, s);
+  return s;
+}
+
+function openStation(id) {
+  if (open) return;
+  open = id;
+  room.pause();
+  const s = stationPlayer(id);
+  for (const p of players.values()) p.box.hidden = p !== s;
+  stationLayer.hidden = false;
+  backBtn.hidden = false;
+  if (tg && tg.BackButton) tg.BackButton.show();
+  if (s.player) {
+    if (!s.started) {
+      s.started = true;
+      // a background prefetch of this very clip: let it finish (it lands in the Cache API) instead of a 2nd download
+      const url = M(MEDIA.stations[id].clip);
+      const wait = inflight && inflight.url === url ? inflight.done : Promise.resolve();
+      wait.then(() => { s.player.start(); if (open !== id) s.player.pause(); });
+    } else s.player.resume();
+  }
+}
+
+function back() {
+  if (!open) return;
+  const s = players.get(open);
+  if (s && s.player) s.player.pause();
+  stationLayer.hidden = true;
+  backBtn.hidden = true;
+  if (tg && tg.BackButton) tg.BackButton.hide();
+  open = null;
+  room.resume();
+  prefetchSoon();
+}
+
+backBtn.addEventListener('click', back);
+function initTg() {
+  tg = window.Telegram && window.Telegram.WebApp;
+  if (!tg) return;
+  try { tg.ready(); tg.expand(); if (tg.BackButton) { tg.BackButton.onClick(back); if (open) tg.BackButton.show(); } } catch (_) { /* old client */ }
+}
+if (window.Telegram) initTg(); else window.addEventListener('tgready', initTg, { once: true });
+
+// Station posters, then clips: fetched on first open; while the room is idle, fetched one by one so later opens start
+// at once. The room's own loops go first (RoomPlayer starts them), so this waits a little and never runs while a station
+// is open. Posters go to the HTTP cache (immutable), clips to the Cache API that RoomPlayer reads.
+const ST = Object.values(MEDIA.stations).filter((m) => m && m.clip);
+const queue = [...ST.map((m) => M(m.poster)), ...ST.map((m) => M(m.clip))];
+let inflight = null;   // { url, done }
+function prefetchSoon() { setTimeout(prefetchNext, 8000); }
+async function fetchToCache(url) {
+  if (url.endsWith('.webp')) { const r = await fetch(url, { priority: 'low' }); await r.blob(); return; }
+  const cache = await caches.open('room-clips-v1').catch(() => null);
+  if (!cache || await cache.match(url).catch(() => null)) return;
+  const r = await fetch(url, { priority: 'low' });
+  if (r.ok) await cache.put(url, r);
+}
+function prefetchNext() {
+  if (inflight || open || !queue.length) return;
+  const url = queue.shift();
+  const done = fetchToCache(url).catch(() => {});
+  inflight = { url, done };
+  done.then(() => { inflight = null; if (!open) setTimeout(prefetchNext, 500); });
+}
+prefetchSoon();
+
+// For the checks (no effect on the page): the active scene and its visible player.
+window.__canary = { room, players, open: openStation, back, state: () => open };
+</script>
+</body>
+</html>
