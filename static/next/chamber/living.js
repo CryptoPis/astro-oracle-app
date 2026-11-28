@@ -50,10 +50,19 @@ export function tilt(B, onTilt) {
    clip(s), its player made on its first show() and kept. A scene that shows pauses every other scene's player (one
    decoder at a time); the room resumes on Back exactly where it stopped. No held frames, no rest pictures, no actors,
    patches or delta clips, no cross-fades between videos, no blur or blend on the video, no mirror band, no intro.
-   Framing (as /canary): the clip's 9:16 box covers the screen, painted from the screen top. A scene's json (its tap
-   areas, its overlays) is in the old painting's units; its `canary` rect says where that painting lies in the clip
-   (fractions of the clip), so every overlay still lands on its object. */
-const MEDIA_URL = (f) => `/static/canary/media/${f}`;
+   Framing: the whole clip is always seen (nothing cut at a side): the clip's 9:16 box takes the screen's full width,
+   centred vertically; on a screen wider than 9:16 it takes the full height instead, centred across. The gap above and
+   below (or beside) is one solid colour, the clip's top edge (media.js `bar`), and Telegram's header and background
+   take that same colour while the scene shows. A scene's json (its tap areas, its overlays) is in the old painting's
+   units; its `canary` rect says where that painting lies in the clip (fractions of the clip), so every overlay, tap
+   area and the dolly still land on their object. Clip speed: media.js `speed` (every clip); the slowed ones are
+   re-encoded at that speed (`baked`), so every clip plays at rate 1. */
+const MEDIA_URL = (f) => (f.startsWith("/") ? f : `/static/canary/media/${f}`);   // /next's own clips carry their full path
+function paintTg(B, c) {
+  const tg = B.tg; if (!c || !tg || !tg.initData) return;
+  try { tg.setHeaderColor(c); tg.setBackgroundColor(c); tg.setBottomBarColor && tg.setBottomBarColor(c); } catch {}
+}
+let barNow = null, barHooked = false;   // the colour of the scene on screen; Telegram's theme change repaints it (the app's handler paints its own first)
 const ROOM = "room3";
 const ORDER = ["horo", "moon", "aura", "num", "dream", "sphere", "tarot", "coffee", "advisor", "gift", "chart"];   // on-screen order, top to bottom (the room's prefetch)
 const clipsOf = (m) => (m && (m.clips || (m.clip ? [m.clip] : []))) || [];
@@ -68,7 +77,11 @@ export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false
   const groups = { plate: el("div", "lv-g") };
   for (const g of ["far", "mid", "near", "fg"]) groups[g] = el("div", "lv-g");
   const cv = el("canvas", "lv-fx"), veil = el("div", "lv-veil");
-  if (med && med.lq) stage.style.background = `#07050c url("${med.lq}") center / cover no-repeat`;   // the tiny inline first frame, until the poster
+  const bar = (med && med.bar) || "#07050c";
+  root.style.background = bar;   // the bars: one solid colour, no blur, no mirror
+  if (med && med.lq) stage.style.background = `${bar} url("${med.lq}") center / cover no-repeat`;   // the tiny inline first frame, until the poster
+  const paint = () => { barNow = bar; paintTg(B, bar);
+    if (!barHooked && B.tg && B.tg.onEvent) { barHooked = true; try { B.tg.onEvent("themeChanged", () => paintTg(B, barNow)); } catch {} } };
   stage.append(box9); groups.plate.append(stage);
   art.append(groups.plate, groups.far, groups.mid, groups.near, cv, groups.fg);
   root.append(art, veil); host.append(root);
@@ -112,13 +125,13 @@ export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false
     return true;
   }).catch((e) => { console.warn("living painting", name, e); return false; });
 
-  /* ── layout: the clip's 9:16 box covers the screen from its top; the json's painting box inside it ── */
+  /* ── layout: the clip's 9:16 box at the screen's full width, centred vertically (full height on a screen wider than
+     9:16); the json's painting box inside it. Whole px, so the bars' edges are crisp ── */
   let lkey = "";
   function layout(force) {
     const W = root.clientWidth, H = root.clientHeight; if (!W || !H) return;
     const k = [W, H, J ? 1 : 0].join(); if (k === lkey && force !== true) return; lkey = k;
-    const vw = Math.max(W, H * 9 / 16), vh = vw * 16 / 9, vx = (W - vw) / 2, vy = 0;
-    box = { ax: vx + FR.x * vw, ay: vy + FR.y * vh, aw: FR.w * vw, ah: FR.h * vh, W, H };
+    const vw = Math.min(W, H * 9 / 16), vh = vw * 16 / 9, vx = Math.round((W - vw) / 2), vy = Math.round((H - vh) / 2);    box = { ax: vx + FR.x * vw, ay: vy + FR.y * vh, aw: FR.w * vw, ah: FR.h * vh, W, H };
     Object.assign(art.style, { left: box.ax + "px", top: box.ay + "px", width: box.aw + "px", height: box.ah + "px" });
     Object.assign(stage.style, { left: -FR.x / FR.w * 100 + "%", top: -FR.y / FR.h * 100 + "%", width: 100 / FR.w + "%", height: 100 / FR.h + "%" });
     dpr = Math.min(devicePixelRatio || 1, 1.5);
@@ -189,7 +202,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false
       if (!J || x < 0 || y < 0 || x >= 1 || y >= 1) return null;
       return J.hotspots.find((h) => x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) || null;
     },
-    show() { visible = true; layout(); if (!lazy) play(); else makePlayer(); run(true); },   // the room: at once (Back)
+    show() { visible = true; layout(); paint(); if (!lazy) play(); else makePlayer(); run(true); },   // the room: at once (Back)
     hide() { visible = false; run(false); if (player && started) player.pause(); },
     dispose() { run(false); visible = false; removeEventListener("resize", layout); document.removeEventListener("visibilitychange", onVis); players.delete(me); if (player) player.destroy(); root.remove(); },
   };
