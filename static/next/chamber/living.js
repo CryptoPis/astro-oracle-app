@@ -118,18 +118,26 @@ export function tilt(B, onTilt) {
    decoder at a time); the room resumes on Back exactly where it stopped. No held frames, no rest pictures, no actors,
    patches or delta clips, no cross-fades between videos, no blur or blend on the video, no mirror band, no intro.
    Framing: the whole clip is always seen (nothing cut at a side): the clip's 9:16 box takes the screen's full width,
-   centred vertically; on a screen wider than 9:16 it takes the full height instead, centred across. The gap above and
-   below (or beside) is one solid colour, the clip's top edge (media.js `bar`), and Telegram's header and background
-   take that same colour while the scene shows. A scene's json (its tap areas, its overlays) is in the old painting's
+   centred vertically; on a screen wider than 9:16 it takes the full height instead, centred across. Never cropped, never
+   zoomed. The band above the picture is one flat colour, the mean of the poster's top rows (media.js `barTop`, made by
+   build_next.py), the band below the mean of its bottom rows (`barBottom`); the picture's top and bottom 48 px fade into
+   them (static gradients inside the clip's own box, so they follow the fit and the dolly, under every label and tap area;
+   no blur, filter or blend), so picture and band read as one painting. Telegram's header takes the top colour, its
+   background and bottom bar the bottom one, on every scene change. A scene with painted continuations (media.js
+   `extTop` / `extBottom`) shows them in the bands, behind the fades, instead of the flat colour. A scene's json (its tap areas, its overlays) is in the old painting's
    units; its `canary` rect says where that painting lies in the clip (fractions of the clip), so every overlay, tap
    area and the dolly still land on their object. Clip speed: media.js `speed` (every clip); the slowed ones are
    re-encoded at that speed (`baked`), so every clip plays at rate 1. */
 const MEDIA_URL = (f) => (f.startsWith("/") ? f : `/static/canary/media/${f}`);   // /next's own clips carry their full path
-function paintTg(B, c) {
+function paintTg(B, c) {   // c: [top, bottom]
   const tg = B.tg; if (!c || !tg || !tg.initData) return;
-  try { tg.setHeaderColor(c); tg.setBackgroundColor(c); tg.setBottomBarColor && tg.setBottomBarColor(c); } catch {}
+  try { tg.setHeaderColor(c[0]); tg.setBackgroundColor(c[1]); tg.setBottomBarColor && tg.setBottomBarColor(c[1]); } catch {}
 }
-let barNow = null, barHooked = false;   // the colour of the scene on screen; Telegram's theme change repaints it (the app's handler paints its own first)
+let barNow = null, barHooked = false;   // the colours of the scene on screen; Telegram's theme change repaints them (the app's handler paints its own first)
+/* the edge fades: 48 CSS px, an eased ramp (no visible step where it ends), opaque band colour at the picture's edge */
+const FADE = 48, RAMP = [[0, 1], [.12, .93], [.26, .78], [.42, .56], [.58, .34], [.74, .16], [.88, .05], [1, 0]];
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1, 7), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+const ramp = (c, dir) => `linear-gradient(${dir},${rgba(c, 1)} 0px,${RAMP.map(([o, a]) => `${rgba(c, a)} ${2 + o * FADE}px`).join(",")})`;   // opaque for the 2 px past the edge
 const ROOM = "room3";
 const ORDER = ["horo", "moon", "aura", "num", "dream", "sphere", "tarot", "coffee", "advisor", "gift", "chart"];   // on-screen order, top to bottom (the room's prefetch)
 const clipsOf = (m) => (m && (m.clips || (m.clip ? [m.clip] : []))) || [];
@@ -148,13 +156,23 @@ export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false
   const groups = { plate: el("div", "lv-g") };
   for (const g of ["far", "mid", "near", "fg"]) groups[g] = el("div", "lv-g");
   const cv = el("canvas", "lv-fx"), veil = el("div", "lv-veil");
-  const bar = (med && med.bar) || "#07050c";
-  root.style.background = bar;   // the bars: one solid colour, no blur, no mirror
-  if (med && med.lq) stage.style.background = `${bar} url("${med.lq}") center / cover no-repeat`;   // the tiny inline first frame, until the poster
-  const paint = () => { barNow = bar; paintTg(B, bar);
+  const top = (med && (med.barTop || med.bar)) || "#07050c", bot = (med && med.barBottom) || top, bars = [top, bot];
+  root.style.background = top;   // the bands (layout() sets both): flat colours, no blur, no mirror
+  if (med && med.lq) stage.style.background = `${top} url("${med.lq}") center / cover no-repeat`;   // the tiny inline first frame, until the poster
+  const paint = () => { barNow = bars; paintTg(B, bars);
     if (!barHooked && B.tg && B.tg.onEvent) { barHooked = true; try { B.tg.onEvent("themeChanged", () => paintTg(B, barNow)); } catch {} } };
   const fl = name === ROOM ? candles(B) : null;
-  stage.append(box9); if (fl) stage.append(fl.el); groups.plate.append(stage);
+  stage.append(box9); if (fl) stage.append(fl.el);
+  /* the painted continuations (optional): full clip width, natural height, against the picture's edge, in the stage so the
+     dolly carries them; a missing or broken file leaves the flat band */
+  for (const [key, at] of [["extTop", "bottom"], ["extBottom", "top"]]) if (med && med[key]) {
+    const im = new Image(); im.alt = ""; im.decoding = "async"; im.className = "lv-band"; im.onerror = () => im.remove();
+    im.style.cssText = `position:absolute;left:0;width:100%;height:auto;${at}:100%;pointer-events:none`; im.src = MEDIA_URL(med[key]); stage.prepend(im);
+  }
+  for (const [c, edge, dir] of [[top, "top", "to bottom"], [bot, "bottom", "to top"]]) {   // 2 px past the edge: no sub-pixel seam
+    const f = el("i", "lv-fade"); f.style.cssText = `position:absolute;left:0;right:0;${edge}:-2px;height:${FADE + 2}px;pointer-events:none;background:${ramp(c, dir)}`; stage.append(f);
+  }
+  groups.plate.append(stage);
   art.append(groups.plate, groups.far, groups.mid, groups.near, cv, groups.fg);
   root.append(art, veil); host.append(root);
 
@@ -207,7 +225,11 @@ export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false
   function layout(force) {
     const W = root.clientWidth, H = root.clientHeight; if (!W || !H) return;
     const k = [W, H, J ? 1 : 0].join(); if (k === lkey && force !== true) return; lkey = k;
-    const vw = Math.min(W, H * 9 / 16), vh = vw * 16 / 9, vx = Math.round((W - vw) / 2), vy = Math.round((H - vh) / 2);    box = { ax: vx + FR.x * vw, ay: vy + FR.y * vh, aw: FR.w * vw, ah: FR.h * vh, W, H, vy, vh };   // vy/vh: the clip's own box (the room's bottom panel sits under it)
+    const vw = Math.min(W, H * 9 / 16), vh = vw * 16 / 9, vx = Math.round((W - vw) / 2), vy = Math.round((H - vh) / 2);
+    /* the bands: top colour down to the picture, bottom colour from its end (the switch is hidden behind the picture); beside a
+       picture on a wide screen the two blend top to bottom */
+    root.style.background = `linear-gradient(${top} 0px,${top} ${vy}px,${bot} ${vy + vh}px,${bot} 100%)`;
+    box ={ ax: vx + FR.x * vw, ay: vy + FR.y * vh, aw: FR.w * vw, ah: FR.h * vh, W, H, vy, vh };   // vy/vh: the clip's own box (the room's bottom panel sits under it)
     root.dispatchEvent(new Event("lv-layout"));
     Object.assign(art.style, { left: box.ax + "px", top: box.ay + "px", width: box.aw + "px", height: box.ah + "px" });
     Object.assign(stage.style, { left: -FR.x / FR.w * 100 + "%", top: -FR.y / FR.h * 100 + "%", width: 100 / FR.w + "%", height: 100 / FR.h + "%" });
@@ -272,7 +294,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false
     get json() { return J; }, get box() { return box; }, get life() { return life; }, get flames() { return []; },
     get dollied() { return dol.p > .5; }, get video() { return player ? player.front : null; }, get ended() { return false; },
     get player() { return player; },
-    get bar() { return bar; },
+    get bar() { return `linear-gradient(${top},${bot})`; },   // the scene cut's cover (a CSS background): the two band colours
     onDraw(f) { draws.push(f); run(true); }, onTick(f) { ticks.push(f); run(true); },
     toArt(cx, cy) { const r = root.getBoundingClientRect(); return { x: (cx - r.left - box.ax) / box.aw, y: (cy - r.top - box.ay) / box.ah }; },
     toScreen(x, y) { const r = root.getBoundingClientRect(); return { x: r.left + box.ax + x * box.aw, y: r.top + box.ay + y * box.ah }; },

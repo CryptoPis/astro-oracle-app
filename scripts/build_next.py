@@ -28,6 +28,22 @@ OUT = ROOT / "static" / "next" / "index.html"
 NEXT_STATIC = ("room-player", "media")   # living.js imports these statically: preloaded under that very URL (no ?v=)
 
 
+EDGE_ROWS = 8   # band colours: the mean of the poster's top / bottom 8 rows (of 1280), full width
+
+
+def edge_colours(poster: str) -> tuple[str, str]:
+    """(top, bottom) band colours of a scene, read here once from its poster (never at run time): the plain sRGB mean of
+    its edge rows, so a band carries on what the picture's edge shows on average."""
+    from PIL import Image, ImageStat
+    path = ROOT / poster.lstrip("/") if poster.startswith("/") else ROOT / "static" / "canary" / "media" / poster
+    im = Image.open(path).convert("RGB")
+    w, h = im.size
+
+    def mean(box) -> str:
+        return "#" + "".join(f"{round(v):02x}" for v in ImageStat.Stat(im.crop(box)).mean)
+    return mean((0, 0, w, EDGE_ROWS)), mean((0, h - EDGE_ROWS, w, h))
+
+
 def media_module() -> str:
     page = (ROOT / "static" / "canary" / "index.html").read_text(encoding="utf-8")
     m = re.search(r'<script type="application/json" id="media">(.*?)</script>', page, re.S)
@@ -35,7 +51,7 @@ def media_module() -> str:
     # /next's own media (scripts/next_media.json, written by canary-tools/next_media.py): the slowed smoke and moon clips
     # and the full-ring horo clip live in static/next/media/ (absolute URLs); `speed` is every clip's speed (1.0 unless
     # listed), `baked` the clips whose speed is already in the file (re-encoded with motion interpolation: played at
-    # rate 1); `bar` each scene's bar colour (the clip's top edge), also Telegram's header/background colour there
+    # rate 1)
     ov = json.loads((ROOT / "scripts" / "next_media.json").read_text(encoding="utf-8"))
     rp = lambda f: ov["replace"].get(f, f)
     scenes = {"room": media["room"], **media["stations"]}
@@ -45,9 +61,17 @@ def media_module() -> str:
         for key in ("clip", "poster"):
             if key in sc: sc[key] = rp(sc[key])
         if k in ov["lq"]: sc["lq"] = ov["lq"][k]
-        sc["bar"] = ov["bar"][k]
     # the room's own loop list (fixed play order; a clip may come twice) and poster: the white-owl set (canary-tools/next_owl.py)
     if "room" in ov: scenes["room"].update(ov["room"])
+    # the bands above and below the picture: `barTop` / `barBottom` from the scene's own poster (edge_colours; next_media.json's
+    # older single `bar` is no longer read); `bar` stays, = the top colour. Optional painted continuations of the picture into
+    # the bands: next_media.json `ext` {"<scene>-ext-top": url, "<scene>-ext-bottom": url} -> `extTop` / `extBottom`
+    for k, sc in scenes.items():
+        sc["barTop"], sc["barBottom"] = edge_colours(sc["poster"])
+        sc["bar"] = sc["barTop"]
+        for side, key in (("top", "extTop"), ("bottom", "extBottom")):
+            url = ov.get("ext", {}).get(f"{k}-ext-{side}")
+            if url: sc[key] = url
     clips = [f for sc in scenes.values() for f in sc.get("loops", []) + sc.get("clips", []) + ([sc["clip"]] if "clip" in sc else [])]
     media["speed"] = {f: ov["speed"].get(f, 1.0) for f in clips}
     media["baked"] = ov["baked"]
