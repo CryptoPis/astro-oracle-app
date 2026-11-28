@@ -140,6 +140,9 @@ async def security_headers(request: Request, call_next):
     elif path.startswith("/static/canary/media/"):
         # owner-only canary: every media file name carries its content hash, so a changed file has a new name
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    elif path.startswith("/static/next/media/"):
+        # owner-only /next's own clips (slowed smoke/moon, full-ring horo): content-hashed names, as the canary's
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     elif path.startswith("/static/next/") and path.endswith((".js", ".css", ".json")):
         # owner-only /next: its room code and data, always revalidated (as /static/chamber/)
         response.headers["Cache-Control"] = "no-cache"
