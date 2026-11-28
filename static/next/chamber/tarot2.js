@@ -114,7 +114,7 @@ export function createTarot2({ root, B, T, V, L, St, life, conn, sound, onClose 
     t2.style.setProperty("--dv", DECK.v);
     const W = t2.clientWidth, H = t2.clientHeight, z = (lv.json && lv.json.say) || { x: .05, y: .06, w: .36 };   // her lines: never over her face
     const sayTop = Math.max(b.ay + b.ah * z.y, L.safeTop() + 64);   // under the insets and our top controls (the back arrow, the moons)
-    Object.assign(say.style, { left: Math.max(16, b.ax + b.aw * z.x) + "px", top: sayTop + "px", width: Math.min(W - 32, b.aw * z.w) + "px" });
+    L.placeSay(say, Math.max(16, b.ax + b.aw * z.x), sayTop, Math.min(W - 32, b.aw * z.w));   // /next: kept inside the live viewport
     Object.assign(qBtn.style, { left: Math.max(12, b.ax + b.aw * .06) + "px", top: Math.min(H - 64, b.ay + b.ah * PLANE.front - 50) + "px" });   // the table's near-left corner
     const top = sayTop + 44 + 30, bottom = H - 128;   // the position over the card, its name, keywords, dots and the cue under it
     BH = Math.max(200, Math.min(W * .8 * RATIO, bottom - top)); BW = BH / RATIO; CY = top + BH / 2;
