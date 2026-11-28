@@ -46,6 +46,8 @@ def media_module() -> str:
             if key in sc: sc[key] = rp(sc[key])
         if k in ov["lq"]: sc["lq"] = ov["lq"][k]
         sc["bar"] = ov["bar"][k]
+    # the room's own loop list (fixed play order; a clip may come twice) and poster: the white-owl set (canary-tools/next_owl.py)
+    if "room" in ov: scenes["room"].update(ov["room"])
     clips = [f for sc in scenes.values() for f in sc.get("loops", []) + sc.get("clips", []) + ([sc["clip"]] if "clip" in sc else [])]
     media["speed"] = {f: ov["speed"].get(f, 1.0) for f in clips}
     media["baked"] = ov["baked"]

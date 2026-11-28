@@ -113,7 +113,7 @@ export function tilt(B, onTilt) {
 
 
 /* ── /next: every scene's moving picture is one RoomPlayer (room-player.js, the /canary player, unchanged) ──
-   The room: the 7 canary room loops, started once and never recreated; its element stays mounted. A station: its canary
+   The room: its loops (media.js room.loops), started once and never recreated; its element stays mounted. A station: its canary
    clip(s), its player made on its first show() and kept. A scene that shows pauses every other scene's player (one
    decoder at a time); the room resumes on Back exactly where it stopped. No held frames, no rest pictures, no actors,
    patches or delta clips, no cross-fades between videos, no blur or blend on the video, no mirror band, no intro.
@@ -133,11 +133,10 @@ let barNow = null, barHooked = false;   // the colour of the scene on screen; Te
 const ROOM = "room3";
 const ORDER = ["horo", "moon", "aura", "num", "dream", "sphere", "tarot", "coffee", "advisor", "gift", "chart"];   // on-screen order, top to bottom (the room's prefetch)
 const clipsOf = (m) => (m && (m.clips || (m.clip ? [m.clip] : []))) || [];
-/* the room's loops play in this fixed order, repeating (room-player.js); the first 3 download before the station clips.
-   The smoke is `rare`: never twice within 5 clips. Only these loops play: raven-preen and raven-tilt are out (their raven
-   leaves the beam and pops back) */
-const LOOP_ORDER = ["cat-idle", "cat-lick", "smoke", "cat-look", "cat-yawn"];
-const loopRank = (u) => { const f = u.split("/").pop(), i = LOOP_ORDER.findIndex((k) => f.startsWith(k + ".") || f.startsWith(k + "-")); return i < 0 ? LOOP_ORDER.length : i; };
+/* the room's loops: media.js room.loops, already in play order (scripts/next_media.json `room`, the white-owl set:
+   owl, cat-idle, cat-lick, owl, smoke, cat-idle), played in that order, repeating, by room-player.js; the first 3 download
+   before the station clips. The smoke is `rare`: never twice within 5 clips (the order already keeps it 6 apart) */
+const isSmoke = (u) => u.split("/").pop().startsWith("smoke");
 const players = new Set();   // every scene's control: a scene that shows pauses the others
 
 export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false }) {
@@ -173,8 +172,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false
     if (player || !moving()) return player;
     const opts = { loops: loops.map(MEDIA_URL), intro: null, poster: MEDIA_URL(med.poster) };
     if (name === ROOM) {
-      opts.loops = opts.loops.filter((u) => loopRank(u) < LOOP_ORDER.length).sort((p, q) => loopRank(p) - loopRank(q));
-      opts.rare = opts.loops.filter((u) => loopRank(u) === LOOP_ORDER.indexOf("smoke")); opts.rareGap = 5; opts.early = 3;
+      opts.rare = opts.loops.filter(isSmoke); opts.rareGap = 5; opts.early = 3;
       opts.prefetch = ORDER.flatMap((id) => clipsOf(MEDIA.stations[id]).map(MEDIA_URL));
     }
     player = new RoomPlayer(box9, opts);
