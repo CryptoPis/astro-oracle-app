@@ -186,7 +186,7 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
     let w = tip.offsetWidth; if (tip.scrollWidth > w + 1 || w > R.width - 2 * M) { tip.style.whiteSpace = "normal"; w = tip.offsetWidth; }
     const h = tip.offsetHeight, cx = Math.max(M + w / 2, Math.min(R.width - M - w / 2, r.left + r.width / 2 - R.left));
     let top = r.bottom - R.top + 8; if (top + h > R.height - M) top = Math.max(M, r.top - R.top - 8 - h);
-    Object.assign(tip.style, { left: cx + "px", top: top + "px" }); tip.classList.add("on"); }
+    Object.assign(tip.style, { left: cx + "px", top: top + "px" }); tip.classList.add("on"); L.clampTip(tip); }
   function hideTip(ms = 0) { clearTimeout(tipT); tipT = setTimeout(() => tip.classList.remove("on"), ms); }
 
   /* ── places: the painting's units to the screen (the station lays its things on the painting) ── */

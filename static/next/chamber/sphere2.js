@@ -59,8 +59,8 @@ export function createSphere2({ root, B, T, V, L, St, life, conn, sound, onClose
   const tipX = (tip, box, r) => { tip.style.left = "0px"; const W = box.clientWidth, w = Math.min(tip.offsetWidth, W - 20); return Math.max(10 + w / 2, Math.min(W - 10 - w / 2, r.left + r.width / 2)); };
   const tip = el("p", "t2-tip"); tip.setAttribute("aria-hidden", "true"); s2.append(tip);
   let tipT = 0;
-  function showTip(node, text) { clearTimeout(tipT); tip.textContent = text; const r = node.getBoundingClientRect();
-    Object.assign(tip.style, { left: tipX(tip, s2, r) + "px", top: r.bottom + 8 + "px" }); tip.classList.add("on"); }
+  function showTip(node, text) { clearTimeout(tipT); Object.assign(tip.style, { whiteSpace: "", maxWidth: "" }); tip.textContent = text; const r = node.getBoundingClientRect();
+    Object.assign(tip.style, { left: tipX(tip, s2, r) + "px", top: r.bottom + 8 + "px" }); tip.classList.add("on"); L.clampTip(tip); }
   function hideTip(ms = 0) { clearTimeout(tipT); tipT = setTimeout(() => tip.classList.remove("on"), ms); }
 
   /* the question's parchment: a line, the quill, the text, and the button that keeps it in the heart (or, written, goes on) */

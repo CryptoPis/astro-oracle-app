@@ -58,9 +58,9 @@ export function createTarot2({ root, B, T, V, L, St, life, conn, sound, onClose 
   const tip = el("p", "t2-tip"); tip.setAttribute("aria-hidden", "true"); t2.append(tip);
   let tipT = 0;
   function showTip(node, text, below) {   // a name in HTML by a thing on the table, in the screen's plane
-    clearTimeout(tipT); tip.textContent = text; const r = node.getBoundingClientRect(), H = t2.clientHeight;
+    clearTimeout(tipT); Object.assign(tip.style, { whiteSpace: "", maxWidth: "" }); tip.textContent = text; const r = node.getBoundingClientRect(), H = t2.clientHeight;
     const y = below && r.bottom + 44 < H ? r.bottom + 8 : Math.max(8, r.top - 40);
-    Object.assign(tip.style, { left: tipX(tip, t2, r) + "px", top: y + "px" }); tip.classList.add("on");
+    Object.assign(tip.style, { left: tipX(tip, t2, r) + "px", top: y + "px" }); tip.classList.add("on"); L.clampTip(tip);
   }
   function hideTip(ms = 0) { clearTimeout(tipT); tipT = setTimeout(() => tip.classList.remove("on"), ms); }
   let press = null;
