@@ -1,6 +1,4 @@
-// room-player.js (canary copy of the repo-root room-player.js; logic unchanged)
-// Canary: no held last frames, no patches/actors/delta clips, no blends, no blur / mix-blend-mode, no mirror band,
-// no room intro (intro = null). Stations use this same class with one ping-pong clip each.
+// room-player.js
 // Room scene: one always-playing full-screen video.
 // No patches, no held frames, no blends, no blur filters, no reverse playback.
 // Two stacked <video> elements: the hidden one takes over with an INSTANT
@@ -12,21 +10,21 @@ const clipCache = new Map(); // url -> Promise<objectURL>
 
 // Download a clip ourselves. Never rely on preload: phones on mobile data
 // ignore it, which is why the station videos never started (audit, 2b018f1).
-async function fetchClip(url) {
+async function fetchClip(url, signal) {
   let cache = null;
   try { cache = await caches.open(CACHE_NAME); } catch (_) { /* no Cache API */ }
   let res = cache ? await cache.match(url).catch(() => null) : null;
   if (!res) {
-    res = await fetch(url);
+    res = await fetch(url, signal ? { signal } : undefined);
     if (!res.ok) throw new Error(`clip ${url}: HTTP ${res.status}`);
     if (cache) cache.put(url, res.clone()).catch(() => {});
   }
   return URL.createObjectURL(await res.blob());
 }
 
-function loadClip(url) {
+function loadClip(url, signal) {
   if (!clipCache.has(url)) {
-    const p = fetchClip(url);
+    const p = fetchClip(url, signal);
     p.catch(() => clipCache.delete(url)); // a failed download can be retried later
     clipCache.set(url, p);
   }
@@ -63,11 +61,18 @@ export class RoomPlayer {
    * @param {string[]} clips.loops   closed clips: first frame = last frame = same painting
    * @param {string|null} clips.intro optional clip that ENDS on that same painting
    * @param {string|null} clips.poster first frame of the first clip (shown only at startup)
+   * @param {string[]} clips.prefetch other clips (e.g. station clips) to download in the
+   *   background after the room loops, one at a time, only while the room is visible
    */
-  constructor(container, { loops, intro = null, poster = null }) {
+  constructor(container, { loops, intro = null, poster = null, prefetch = [] }) {
     if (!loops || !loops.length) throw new Error('RoomPlayer: no loop clips');
     this.loops = loops;
     this.intro = intro;
+    this.prefetch = prefetch;
+    this.ready = new Set();   // loop clips fully downloaded
+    this.queue = [];          // background downloads, one at a time
+    this.bgRunning = false;
+    this.bgAbort = null;
     this.lastLoop = null;
     this.wanted = false;      // should the room be playing right now?
     this.destroyed = false;
@@ -121,7 +126,14 @@ export class RoomPlayer {
       return;
     }
     if (this.destroyed) return;
-    this.loops.forEach((u) => loadClip(u).catch(() => {})); // the rest, in background
+    this.ready.add(firstLoop);
+    // The rest download in the background ONE AT A TIME, room loops first,
+    // and stop while a station is open, so the station's clip gets the bandwidth.
+    this.queue = [
+      ...this.loops.filter((u) => u !== firstLoop),
+      ...this.prefetch.filter((u) => !this.loops.includes(u)),
+    ];
+    this.runQueue();
 
     const v = this.front;
     v.addEventListener('playing', () => { v.style.opacity = '1'; }, { once: true });
@@ -135,6 +147,7 @@ export class RoomPlayer {
     this.wanted = false;
     this.cancelSwap();
     this.pauseVideos();
+    if (this.bgAbort) this.bgAbort.abort(); // free the network for the station
   }
 
   /** Call on Back to the room. Continues exactly where it stopped. */
@@ -142,6 +155,7 @@ export class RoomPlayer {
     if (this.destroyed) return;
     this.wanted = true;
     this.lastMove = Date.now();
+    this.runQueue();
     if (!this.front.src) return;          // first download still running
     if (this.front.ended) this.advance();
     else this.playFront();
@@ -149,6 +163,7 @@ export class RoomPlayer {
 
   destroy() {
     this.destroyed = true;
+    if (this.bgAbort) this.bgAbort.abort();
     clearInterval(this.watchdog);
     document.removeEventListener('visibilitychange', this.onVisibility);
     this.front.remove();
@@ -157,20 +172,54 @@ export class RoomPlayer {
 
   // ---- internals ----
 
-  pickLoop() {
-    const pool = this.loops.length > 1
-      ? this.loops.filter((u) => u !== this.lastLoop)
-      : this.loops;
+  // Random loop, never the same twice in a row. With `fromReady`, only clips
+  // already downloaded (returns null if no other one is ready yet).
+  pickLoop(fromReady = false) {
+    let pool = this.loops.filter((u) => u !== this.lastLoop);
+    if (!pool.length) pool = this.loops;   // only one loop
+    if (fromReady) {
+      pool = pool.filter((u) => this.ready.has(u));
+      if (!pool.length) return null;
+    }
     const url = pool[Math.floor(Math.random() * pool.length)];
     this.lastLoop = url;
     return url;
   }
 
+  // Background downloads, one at a time, only while the room is visible.
+  async runQueue() {
+    if (this.bgRunning || this.destroyed) return;
+    this.bgRunning = true;
+    while (this.queue.length && this.wanted && !this.destroyed) {
+      const url = this.queue[0];
+      const ctrl = new AbortController();
+      this.bgAbort = ctrl;
+      try {
+        await loadClip(url, ctrl.signal);
+        this.queue.shift();
+        if (this.loops.includes(url)) {
+          this.ready.add(url);
+          if (!this.backUrl && !this.preparing && !this.swapping) this.prepareBack();
+        }
+      } catch (e) {
+        if (ctrl.signal.aborted) break;           // station opened: resume() restarts
+        console.warn('[room] background download failed, retry later:', e);
+        this.queue.push(this.queue.shift());      // move to the end
+        await new Promise((r) => setTimeout(r, 3000));
+      }
+    }
+    this.bgAbort = null;
+    this.bgRunning = false;
+  }
+
   async prepareBack(url = null) {
     if (this.preparing) return;
-    this.preparing = true;
+    // Only use clips that are already downloaded; never start a competing
+    // download here. If none is ready yet, the current clip simply replays.
+    const want = url || this.pickLoop(true);
     this.backUrl = null;
-    const want = url || this.pickLoop();
+    if (!want) return;
+    this.preparing = true;
     try {
       const src = await loadClip(want);
       if (this.destroyed) return;

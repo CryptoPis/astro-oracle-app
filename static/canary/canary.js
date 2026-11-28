@@ -19,10 +19,14 @@ const roomBox = document.getElementById('room');
 const stationLayer = document.getElementById('station');
 const backBtn = document.getElementById('back');
 
+const clipsOf = (m) => (m && (m.clips || (m.clip ? [m.clip] : []))) || [];
 const room = new RoomPlayer(roomBox, {
   loops: MEDIA.room.loops.map(M),
   intro: null,
   poster: M(MEDIA.room.poster),
+  // station clips, in the order the stations sit on screen (HOTSPOTS, top to bottom); the room player downloads them
+  // one at a time after its own loops, only while the room is shown
+  prefetch: HOTSPOTS.flatMap(([id]) => clipsOf(MEDIA.stations[id]).map(M)),
 });
 roomBox.style.backgroundColor = 'transparent';   // #roomwrap's tiny inline first frame shows until the poster arrives
 document.getElementById('roomwrap').style.background = `#000 url("${MEDIA.room.lq}") center / cover no-repeat`;
@@ -55,8 +59,9 @@ function stationPlayer(id) {
   box.append(inner);
   stationLayer.append(box);
   let player = null;
-  if (m && m.clip) {
-    player = new RoomPlayer(inner, { loops: [M(m.clip)], intro: null, poster: M(m.poster) });
+  if (clipsOf(m).length) {
+    // forward loops are played as loops (moon: two, chained by the player); ping-pong files are one closed loop
+    player = new RoomPlayer(inner, { loops: clipsOf(m).map(M), intro: null, poster: M(m.poster) });
     inner.style.backgroundColor = 'transparent';   // the placeholder shows until the poster has arrived
   } else if (m && m.still) {
     inner.style.background = `url("${M(m.still)}") center top / cover no-repeat`;
@@ -78,10 +83,9 @@ function openStation(id) {
   if (s.player) {
     if (!s.started) {
       s.started = true;
-      // a background prefetch of this very clip: let it finish (it lands in the Cache API) instead of a 2nd download
-      const url = M(MEDIA.stations[id].clip);
-      const wait = inflight && inflight.url === url ? inflight.done : Promise.resolve();
-      wait.then(() => { s.player.start(); if (open !== id) s.player.pause(); });
+      // room.pause() just aborted the room's background download; start on the next task, after that abort has
+      // settled, so the station never picks up the aborted download of its own clip
+      setTimeout(() => { s.player.start(); if (open !== id) s.player.pause(); }, 0);
     } else s.player.resume();
   }
 }
@@ -95,7 +99,6 @@ function back() {
   if (tg && tg.BackButton) tg.BackButton.hide();
   open = null;
   room.resume();
-  prefetchSoon();
 }
 
 backBtn.addEventListener('click', back);
@@ -105,29 +108,6 @@ function initTg() {
   try { tg.ready(); tg.expand(); if (tg.BackButton) { tg.BackButton.onClick(back); if (open) tg.BackButton.show(); } } catch (_) { /* old client */ }
 }
 if (window.Telegram) initTg(); else window.addEventListener('tgready', initTg, { once: true });
-
-// Station posters, then clips: fetched on first open; while the room is idle, fetched one by one so later opens start
-// at once. The room's own loops go first (RoomPlayer starts them), so this waits a little and never runs while a station
-// is open. Posters go to the HTTP cache (immutable), clips to the Cache API that RoomPlayer reads.
-const ST = Object.values(MEDIA.stations).filter((m) => m && m.clip);
-const queue = [...ST.map((m) => M(m.poster)), ...ST.map((m) => M(m.clip))];
-let inflight = null;   // { url, done }
-function prefetchSoon() { setTimeout(prefetchNext, 8000); }
-async function fetchToCache(url) {
-  if (url.endsWith('.webp')) { const r = await fetch(url, { priority: 'low' }); await r.blob(); return; }
-  const cache = await caches.open('room-clips-v1').catch(() => null);
-  if (!cache || await cache.match(url).catch(() => null)) return;
-  const r = await fetch(url, { priority: 'low' });
-  if (r.ok) await cache.put(url, r);
-}
-function prefetchNext() {
-  if (inflight || open || !queue.length) return;
-  const url = queue.shift();
-  const done = fetchToCache(url).catch(() => {});
-  inflight = { url, done };
-  done.then(() => { inflight = null; if (!open) setTimeout(prefetchNext, 500); });
-}
-prefetchSoon();
 
 // For the checks (no effect on the page): the active scene and its visible player.
 window.__canary = { room, players, open: openStation, back, state: () => open };

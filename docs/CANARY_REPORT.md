@@ -3,6 +3,78 @@
 Branch `canary-player` (from origin/main e7de0be), code commit `a100174`. Not pushed. Recording:
 `check-videos/canary-a100174.webm` (+ `.json` raw log, `_an.json`, `_px.json`).
 
+## v2 (this commit): new room-player.js, forward station loops, files <= 1.5 MB
+
+- `static/canary/room-player.js` is now a byte copy of the repo-root file (downloads one at a time, background downloads
+  stop while a station is open, `prefetch` option). `build_page.py` still drops only its `export` keyword when inlining.
+- `canary.js`: the room gets `prefetch` = every station clip in on-screen order (horo, moon-cat, moon-breath, aura, num,
+  dream, sphere, tarot, coffee, advisor, gift, chart). The canary's own idle prefetch is removed. A station starts on the
+  next task after `room.pause()`, so it never picks up the room's aborted download of its own clip. Stations with two
+  loops (moon) get both, and the player chains them.
+- Seam rule: last frame vs first frame on the room-loop scale (blurred grey 180×320). The limit is the worst room value,
+  RMS 1.81 / local 7.3. Side-by-side seam images are in `check-videos/clip-check/<station>-seam*.png` (not committed).
+
+| station | clip | mode | seam src (RMS / local) | seam enc | MB | CRF | sharp vs v1 |
+|---|---|---|---|---|---|---|---|
+| tarot | tarot-breath | forward | 0.77 / 4.8 | 0.97 / 5.3 | 0.27 | 28 | 1.00 |
+| sphere | sphere-swirl | forward | 1.13 / 4.2 | 1.36 / 4.4 | 0.47 | 28 | 1.00 |
+| moon | moon-cat + moon-breath | forward, chained | all 4 joins ≤ 0.88 / 4.6 | ≤ 1.16 / 4.5 | 0.39 + 0.22 | 28 | 0.87 (moon-cat is now first) |
+| coffee | coffee-steam | **ping-pong (forward rejected)** | 1.66 / **18.6** | turn 0.69 / 9.3 | 1.08 | 28 | 1.00 |
+| gift | gift-glow | **ping-pong (forward rejected)** | 1.18 / **9.6** | turn 0.15 / 1.9 | 1.50 | **33** | 0.86 |
+| aura | aura-swirl | **ping-pong (forward rejected)** | 1.26 / **8.3** | turn 0.14 / 1.3 | 1.31 | 28 | 1.00 |
+| advisor | advisor-breath | ping-pong | — | turn 0.97 / 12.5 | 0.79 | 28 | 1.00 |
+| dream | dream-book | ping-pong | — | turn 0.47 / 6.0 | 1.34 | 28 | 1.00 |
+| horo | horo | ping-pong | — | turn 0.43 / 3.4 | 0.42 | 28 | 1.00 |
+| num | num | ping-pong | — | turn 0.49 / 4.3 | 0.99 | 28 | 1.00 |
+| chart | chart | ping-pong | — | turn 1.73 / 15.9 | 0.80 | 28 | 1.00 |
+
+- Rejected forward seams, checked by eye too (`*-seam-forward-REJECTED.png`): coffee's steam, gift's sparkle along the
+  lid and aura's mirror swirl are in different places in the last and first frames, so a forward loop would jump there.
+- Only gift needed a higher CRF (33) to fit 1.5 MB. All other files are CRF 28, as before.
+- Station media is now 10.8 MB, down from 12.7 MB (posters included).
+
+### v2 checks
+
+Same setup as below: Pixel 7, 4× CPU, Fast 3G, preload `none`, cold cache, candle-masked pixel check, 11 round trips
+(8 s on the station, 6 s in the room). Two runs: `canary-v2-cold` (first tap at 0.87 s) and `canary-v2-room20` (20 s
+in the room, then every station once). "Moves" is the visible video's `currentTime` advancing after the open.
+
+| station | moves after open, cold (s) | moves after open, after 20 s in the room (s) |
+|---|---|---|
+| tarot (opened first) | 5.1 | 2.7 |
+| sphere | 3.9 | 3.9 |
+| coffee | 7.4 | 7.2 |
+| moon | 3.3 | 0.37 |
+| dream | **not within 8 s** | **not within 8 s** |
+| advisor | 5.7 | 0.41 |
+| gift | 7.9 | 4.8 |
+| aura | 0.42 | 0.43 |
+| horo | 0.41 | 0.36 |
+| num | 0.38 | 0.34 |
+| chart | 0.43 | 0.41 |
+
+- Room: moves 0.34–0.46 s after every Back, longest still 0.0 s (masked pixel check too). No double videos, no
+  disappearance, no freeze over 0.14 s while shown (that small value is the poster-to-video hand-off).
+- Wire: 11.65 MB (cold run), 11.34 MB (room20 run), down from 15.47 MB.
+
+### v2 problems left
+
+1. **A background download that a station open aborts starts again from zero.** With 6 s room stays on Fast 3G
+   (about 1 MB), a clip over about 1 MB never finishes in the background. dream (1.34 MB) did not move within 8 s in either run;
+   coffee and gift took 5–8 s. Fixes for the owner to choose:
+   - let the room's in-flight download finish when it is the clip of the station being opened, so the station
+     reuses it;
+   - or resume with a Range request instead of restarting;
+   - or make dream smaller with a shorter ping-pong.
+2. The 20 s in the room cover only the room loops (about 14 s for 2.5 MB) plus horo and part of moon. tarot is 8th in
+   on-screen order, so it still waited 2.7 s.
+3. Coffee, gift and aura stay ping-pong. Their steam, glow and swirl reverse at the turn. Advisor and chart have the
+   largest turn motion (local 12.5 and 15.9).
+4. v1 problems 3–6 below still apply: num and chart are not sharper, the painting differs from room3, no real-phone
+   Telegram test yet, and the canary is visual only.
+
+## v1 (a100174)
+
 ## What was added
 
 - `static/canary/index.html`: the canary page. It inlines `room-player.js` (only `export` dropped) and `canary.js`
