@@ -57,6 +57,24 @@ const ICON = {
   room: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 21V10.5a7.5 7.5 0 0 1 15 0V21"/><path d="M9 21v-7a3 3 0 0 1 6 0v7"/><path d="M2.5 21h19"/><path d="M12 3.2v-1"/></svg>',
 };
 
+/* Telegram full screen (Bot API 8.0) on every client that has it, whatever its platform: asked here, after boot's ready()
+   and expand(). Telegram answers fullscreenChanged, or fullscreenFailed { error }: UNSUPPORTED (this client cannot) and
+   ALREADY_FULLSCREEN end it, any other refusal is asked once more. Without full screen the layout is the same, below
+   Telegram's header. What happened is kept in window.__tgfs and logged ("[tgfs]") for a phone's remote console. */
+function fullscreen(tg) {
+  const log = window.__tgfs = { version: tg.version, platform: tg.platform, sdk: typeof tg.requestFullscreen, at: Math.round(performance.now()),
+    was: tg.isFullscreen, asked: 0, failed: [], now: tg.isFullscreen };
+  const ask = () => { log.asked++; try { tg.requestFullscreen(); } catch (e) { log.failed.push(String((e && e.message) || e)); } };
+  const say = (what) => { try { console.info("[tgfs]", what, JSON.stringify(log)); } catch {} };
+  if (tg.isFullscreen || typeof tg.requestFullscreen !== "function" || !(tg.isVersionAtLeast && tg.isVersionAtLeast("8.0"))) return say("not asked");
+  try {
+    tg.onEvent("fullscreenChanged", () => { log.now = !!tg.isFullscreen; say("changed"); });
+    tg.onEvent("fullscreenFailed", (e) => { const err = (e && e.error) || "?"; log.failed.push(err); say("failed");
+      if (log.asked < 2 && err !== "UNSUPPORTED" && err !== "ALREADY_FULLSCREEN") setTimeout(ask, 500); });
+  } catch {}
+  ask(); say("asked");
+}
+
 export async function start(B) {
   performance.mark("chamber-start");
   const [st, BG] = await Promise.all([load("stations"), load("budget"), css()]);
@@ -69,8 +87,7 @@ export async function start(B) {
 
   /* ── Telegram: full screen where supported, our colours, no swipe-to-close ── */
   const tg = B.tg;
-  try { if (tg && tg.initData) { tg.setHeaderColor("#0d0a24"); tg.setBackgroundColor("#0d0a24"); tg.disableVerticalSwipes && tg.disableVerticalSwipes();
-    if (tg.requestFullscreen && tg.isVersionAtLeast && tg.isVersionAtLeast("8.0") && ["android", "ios"].includes(tg.platform)) tg.requestFullscreen(); } } catch {}
+  try { if (tg && tg.initData) { tg.setHeaderColor("#0d0a24"); tg.setBackgroundColor("#0d0a24"); tg.disableVerticalSwipes && tg.disableVerticalSwipes(); fullscreen(tg); } } catch {}
   /* inside Telegram its own Back (in its header) is the only back: our "<" arrow is hidden (html[data-tgback]); in a
      plain browser the arrow stays. Both run the same path (B.S.onBack: the station's own step back first, then out) */
   try { if (tg && tg.initData && tg.BackButton && tg.isVersionAtLeast && tg.isVersionAtLeast("6.1")) html.dataset.tgback = "1"; } catch {}
