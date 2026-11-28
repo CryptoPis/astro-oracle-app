@@ -199,7 +199,7 @@ export function createStation({ root, B, T, V, L, life, conn, sound, onClose, na
   function place() {
     const b = lv.box; if (!b.aw) return; const J = lv.json || {}, W = host.clientWidth, H = host.clientHeight;
     const z = J.say || { x: .03, y: .06, w: .3 };   // her lines: never over her face
-    Object.assign(say.style, { left: Math.max(16, b.ax + b.aw * z.x) + "px", top: Math.max(b.ay + b.ah * z.y, L.safeTop() + 64) + "px", width: Math.min(W - 32, b.aw * z.w) + "px" });
+    L.placeSay(say, Math.max(16, b.ax + b.aw * z.x), Math.max(b.ay + b.ah * z.y, L.safeTop() + 64), Math.min(W - 32, b.aw * z.w));   // /next: kept inside the live viewport
     for (const f of placers) f(b, J, W, H);
   }
   addEventListener("resize", () => { if (!host.hidden) requestAnimationFrame(place); });

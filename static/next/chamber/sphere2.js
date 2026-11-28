@@ -82,7 +82,7 @@ export function createSphere2({ root, B, T, V, L, St, life, conn, sound, onClose
     const a = J.answer || { y: .855, w: .74 }, aw = Math.min(W - 24, b.aw * a.w);
     Object.assign(adv.style, { left: (W - aw) / 2 + "px", width: aw + "px", top: Math.min(b.ay + a.y * b.ah, H - 150) + "px" });
     const z = J.say || { x: .03, y: .21, w: .33 };   // her lines: never over her hood
-    Object.assign(say.style, { left: Math.max(16, b.ax + b.aw * z.x) + "px", top: Math.max(b.ay + b.ah * z.y, L.safeTop() + 64) + "px", width: Math.min(W - 32, b.aw * z.w) + "px" });
+    L.placeSay(say, Math.max(16, b.ax + b.aw * z.x), Math.max(b.ay + b.ah * z.y, L.safeTop() + 64), Math.min(W - 32, b.aw * z.w));   // /next: kept inside the live viewport
   }
   addEventListener("resize", () => { if (!s2.hidden) requestAnimationFrame(place); });
 

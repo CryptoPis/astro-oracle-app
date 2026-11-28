@@ -46,8 +46,47 @@ export function clampTip(tip, M = 12) {
   requestAnimationFrame(() => tip.classList.contains("on") && clampTipOnce(tip, M));
 }
 function clampTipOnce(tip, M) { const r = tip.getBoundingClientRect(), W = vw(); if (r.left < M - 0.5 || r.right > W - M + 0.5) clampTip(tip, M); }
+
+/* /next: her speech lines (.t2-say: station2, tarot2, sphere2) stay inside the LIVE viewport, 12 px from each side.
+   placeSay() takes the station's own box (left, top, width) as the base; clampSay() then widens the block when a line's
+   longest word (a sign's name: მშვილდოსანი) is wider than it (normal wrapping, never a broken word), at most to the
+   screen less the margins, and shifts it back by what its lines (their dark pill and their glyphs, measured as drawn)
+   cross. Re-run when a line arrives or grows (Mutation/ResizeObserver), when a font loads, on resize and viewportChanged. */
+const says = new Set();
+export function placeSay(say, left, top, width, M = 12) {
+  Object.assign(say.style, { left: left + "px", top: top + "px", width: width + "px" });
+  say.dataset.bl = left; say.dataset.bw = width; clampSay(say, M);
+}
+function sayEdges(say) {   // the union of the block, its lines' boxes and their text, as drawn
+  let l = Infinity, r = -Infinity; const add = (q) => { if (q.width) { l = Math.min(l, q.left); r = Math.max(r, q.right); } };
+  add(say.getBoundingClientRect());
+  for (const n of say.children) { add(n.getBoundingClientRect()); const g = document.createRange(); g.selectNodeContents(n); add(g.getBoundingClientRect()); }
+  return [l, r];
+}
+export function clampSay(say, M = 12) {
+  if (typeof document === "undefined" || !say.isConnected || !say.offsetParent || say.dataset.bw == null) return;
+  const W = vw(), p = say.offsetParent, pr = p.getBoundingClientRect(), k = p.offsetWidth ? pr.width / p.offsetWidth : 1;
+  const left = +say.dataset.bl; let w = +say.dataset.bw;
+  say.style.width = "min-content"; const need = say.getBoundingClientRect().width / k;   // the longest word, with its pill
+  say.style.width = w + "px"; say.style.left = left + "px";
+  let [l, r] = sayEdges(say); const pad = Math.max(0, (r - l) / k - w);   // what the lines' pills reach past the block
+  const most = (W - 2 * M) / k - pad;
+  w = Math.min(Math.max(w, need), most);
+  say.style.width = w + "px"; say.style.overflowWrap = need > most ? "anywhere" : "";   // a word wider than the screen: never here
+  [l, r] = sayEdges(say);
+  let dx = 0; if (r > W - M) dx = W - M - r; if (l + dx < M) dx = M - l;
+  if (dx) say.style.left = left + dx / k + "px";
+  if (!says.has(say)) {
+    says.add(say);
+    const again = () => requestAnimationFrame(() => clampSay(say, M));
+    /* a new line: at once (a mutation's microtask runs before the frame is painted), so no frame shows it crossing */
+    if (typeof MutationObserver !== "undefined") new MutationObserver(() => clampSay(say, M)).observe(say, { childList: true, characterData: true, subtree: true });
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(again).observe(say);
+    if (document.fonts) { document.fonts.ready.then(again); try { document.fonts.addEventListener("loadingdone", again); } catch {} }
+  }
+}
 if (typeof window !== "undefined") {
-  const again = () => { for (const t of tips) if (t.isConnected && t.classList.contains("on")) clampTip(t); };
+  const again = () => { for (const t of tips) if (t.isConnected && t.classList.contains("on")) clampTip(t); for (const s of says) clampSay(s); };
   addEventListener("resize", again);
   try { const tg = window.Telegram && Telegram.WebApp; if (tg && tg.onEvent) tg.onEvent("viewportChanged", again); } catch {}
 }
@@ -74,7 +113,7 @@ export function tilt(B, onTilt) {
 
 
 /* ── /next: every scene's moving picture is one RoomPlayer (room-player.js, the /canary player, unchanged) ──
-   The room: the 7 canary room loops, started once and never recreated; its element stays mounted. A station: its canary
+   The room: its loops (media.js room.loops), started once and never recreated; its element stays mounted. A station: its canary
    clip(s), its player made on its first show() and kept. A scene that shows pauses every other scene's player (one
    decoder at a time); the room resumes on Back exactly where it stopped. No held frames, no rest pictures, no actors,
    patches or delta clips, no cross-fades between videos, no blur or blend on the video, no mirror band, no intro.
@@ -94,10 +133,10 @@ let barNow = null, barHooked = false;   // the colour of the scene on screen; Te
 const ROOM = "room3";
 const ORDER = ["horo", "moon", "aura", "num", "dream", "sphere", "tarot", "coffee", "advisor", "gift", "chart"];   // on-screen order, top to bottom (the room's prefetch)
 const clipsOf = (m) => (m && (m.clips || (m.clip ? [m.clip] : []))) || [];
-/* the room's loops play in this fixed order, repeating (room-player.js); the first 3 download before the station clips.
-   The smoke is `rare`: never twice within 5 clips */
-const LOOP_ORDER = ["cat-idle", "raven-preen", "cat-lick", "smoke", "raven-tilt", "cat-look", "cat-yawn"];
-const loopRank = (u) => { const f = u.split("/").pop(), i = LOOP_ORDER.findIndex((k) => f.startsWith(k + ".") || f.startsWith(k + "-")); return i < 0 ? LOOP_ORDER.length : i; };
+/* the room's loops: media.js room.loops, already in play order (scripts/next_media.json `room`, the white-owl set:
+   owl, cat-idle, cat-lick, owl, smoke, cat-idle), played in that order, repeating, by room-player.js; the first 3 download
+   before the station clips. The smoke is `rare`: never twice within 5 clips (the order already keeps it 6 apart) */
+const isSmoke = (u) => u.split("/").pop().startsWith("smoke");
 const players = new Set();   // every scene's control: a scene that shows pauses the others
 
 export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false }) {
@@ -114,7 +153,8 @@ export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false
   if (med && med.lq) stage.style.background = `${bar} url("${med.lq}") center / cover no-repeat`;   // the tiny inline first frame, until the poster
   const paint = () => { barNow = bar; paintTg(B, bar);
     if (!barHooked && B.tg && B.tg.onEvent) { barHooked = true; try { B.tg.onEvent("themeChanged", () => paintTg(B, barNow)); } catch {} } };
-  stage.append(box9); groups.plate.append(stage);
+  const fl = name === ROOM ? candles(B) : null;
+  stage.append(box9); if (fl) stage.append(fl.el); groups.plate.append(stage);
   art.append(groups.plate, groups.far, groups.mid, groups.near, cv, groups.fg);
   root.append(art, veil); host.append(root);
 
@@ -132,8 +172,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false
     if (player || !moving()) return player;
     const opts = { loops: loops.map(MEDIA_URL), intro: null, poster: MEDIA_URL(med.poster) };
     if (name === ROOM) {
-      opts.loops = opts.loops.slice().sort((p, q) => loopRank(p) - loopRank(q));
-      opts.rare = opts.loops.filter((u) => loopRank(u) === LOOP_ORDER.indexOf("smoke")); opts.rareGap = 5; opts.early = 3;
+      opts.rare = opts.loops.filter(isSmoke); opts.rareGap = 5; opts.early = 3;
       opts.prefetch = ORDER.flatMap((id) => clipsOf(MEDIA.stations[id]).map(MEDIA_URL));
     }
     player = new RoomPlayer(box9, opts);
@@ -146,8 +185,9 @@ export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false
     for (const o of players) if (o !== me) o.pause();
     if (!started) { started = true; setTimeout(() => { p.start(); if (!visible) p.pause(); }, 0); }   // the next task: after the room's pause() has let go of the line
     else p.resume();
+    if (fl) fl.play();
   }
-  const me = { pause() { if (player && started) player.pause(); } };
+  const me = { pause() { if (player && started) player.pause(); if (fl) fl.pause(); } };
   players.add(me);
 
   /* ── the scene's data ── */
@@ -241,9 +281,39 @@ export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false
       return J.hotspots.find((h) => x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) || null;
     },
     show() { visible = true; layout(); paint(); if (!lazy) play(); else makePlayer(); run(true); },   // the room: at once (Back)
-    hide() { visible = false; run(false); if (player && started) player.pause(); },
+    hide() { visible = false; run(false); if (player && started) player.pause(); if (fl) fl.pause(); },
     dispose() { run(false); visible = false; removeEventListener("resize", layout); document.removeEventListener("visibilitychange", onVis); players.delete(me); if (player) player.destroy(); root.remove(); },
   };
+}
+
+/* /next: the room's candles breathe. One small warm radial-gradient glow per visible candle flame of room3 (found on its
+   first frame, in the clip's 720x1280 px), each with its own slow random flicker of opacity and scale (Web Animations:
+   transform + opacity only, on the compositor). Plain alpha: no blend mode, no blur filter, no video patch. The layer
+   sits in the clip's stage right after the player, so it has the video's fit and dolly, above the video and under every
+   control; it pauses with the room. Reduced motion: the glows stay, still. */
+const FLAMES = [   // x, y (clip px), glow diameter (clip px)
+  [47, 486, 40], [64, 490, 30], [361, 446, 34], [654, 446, 36], [540, 499, 32], [114, 599, 28], [129, 599, 28],
+  [76, 660, 46], [104, 688, 34], [527, 663, 30], [514, 673, 24], [636, 739, 30], [366, 872, 40], [257, 632, 30],
+  [269, 642, 24], [281, 649, 20]];
+function candles(B) {
+  const el = document.createElement("div"); el.className = "lv-flames";
+  el.style.cssText = "position:absolute;inset:0;pointer-events:none;overflow:hidden";
+  const anims = [], rnd = (a, b) => a + Math.random() * (b - a);
+  for (const [x, y, d] of FLAMES) {
+    const g = document.createElement("i"), w = d / 720 * 100, h = d / 1280 * 100;
+    g.style.cssText = `position:absolute;left:${x / 7.2 - w / 2}%;top:${y / 12.8 - h * .62}%;width:${w}%;height:${h}%;border-radius:50%;opacity:.6;` +
+      "background:radial-gradient(closest-side,rgba(255,226,160,.62),rgba(255,180,90,.3) 42%,rgba(255,140,50,.1) 72%,rgba(255,120,40,0));will-change:transform,opacity";
+    el.append(g);
+    if (B.reduced || !g.animate) continue;
+    const n = 7 + Math.floor(Math.random() * 4), kf = [];
+    for (let i = 0; i <= n; i++) {
+      const o = i === 0 || i === n ? .62 : rnd(.38, .9), s = i === 0 || i === n ? 1 : rnd(.86, 1.14);
+      kf.push({ offset: i / n, opacity: o, transform: `scale(${s.toFixed(3)}, ${(s * rnd(.97, 1.06)).toFixed(3)})`, easing: "ease-in-out" });
+    }
+    const a = g.animate(kf, { duration: rnd(2600, 5200), iterations: Infinity, delay: -rnd(0, 4000) });
+    a.pause(); anims.push(a);
+  }
+  return { el, play() { anims.forEach((a) => a.play()); }, pause() { anims.forEach((a) => a.pause()); } };
 }
 
 /* the visible area changes without a window resize (the browser's toolbar, a zoom, the keyboard, a turn): one listener for the page turns

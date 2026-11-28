@@ -147,7 +147,7 @@ export class RoomPlayer {
     // Order (/next): the first `early` loops in play order (the first one is
     // already here), then the station clips (so stations open fast), then the
     // remaining room loops, still in play order.
-    const otherLoops = this.loops.filter((u) => u !== firstLoop);
+    const otherLoops = [...new Set(this.loops)].filter((u) => u !== firstLoop);   // a clip twice in the order: one download
     this.queue = [
       ...otherLoops.slice(0, this.early - 1),
       ...this.prefetch.filter((u) => !this.loops.includes(u)),
