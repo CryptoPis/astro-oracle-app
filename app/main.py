@@ -140,6 +140,9 @@ async def security_headers(request: Request, call_next):
     elif path.startswith("/static/canary/media/"):
         # owner-only canary: every media file name carries its content hash, so a changed file has a new name
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    elif path.startswith("/static/next/") and path.endswith((".js", ".css", ".json")):
+        # owner-only /next: its room code and data, always revalidated (as /static/chamber/)
+        response.headers["Cache-Control"] = "no-cache"
     return response
 
 
@@ -237,6 +240,15 @@ async def index():
 async def canary():
     """Owner-only canary of the room player (opened from the hidden admin /canary bot command; not linked anywhere)."""
     page = STATIC_DIR / "canary" / "index.html"
+    if not page.exists():
+        raise HTTPException(404)
+    return FileResponse(page, headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/next", include_in_schema=False)
+async def next_app():
+    """Owner-only copy of the app on the canary room player (opened from the hidden admin /next bot command)."""
+    page = STATIC_DIR / "next" / "index.html"
     if not page.exists():
         raise HTTPException(404)
     return FileResponse(page, headers={"Cache-Control": "no-cache"})

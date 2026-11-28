@@ -1,0 +1,206 @@
+/* /next: the living painting on the room player (static/canary/room-player.js, copied unchanged as room-player.js).
+   Same interface as static/chamber/living.js (ready, layout, dolly, groups, json, box, toArt, toScreen, hitAt, show,
+   hide, prime, warm, cool, onDraw, onTick, dispose), so room2.js and every station keep their UI as it is. */
+import { RoomPlayer } from "./room-player.js";
+import MEDIA from "./media.js";
+
+const clamp = (v, a = -1, b = 1) => Math.max(a, Math.min(b, v));
+const ease = (p) => p * p * (3 - 2 * p);
+
+function sprite(stops, size = 128) {   // a radial light, drawn once and scaled
+  const c = document.createElement("canvas"); c.width = c.height = size; const g = c.getContext("2d"), r = size / 2;
+  const gr = g.createRadialGradient(r, r, 0, r, r, r); stops.forEach(([o, col]) => gr.addColorStop(o, col)); g.fillStyle = gr; g.fillRect(0, 0, size, size); return c;
+}
+
+/* the phone's tilt: Telegram's DeviceOrientation (Bot API 8.0, radians) or the browser's event (degrees). The rest
+   position follows the hand slowly, so holding the phone at any angle is the centre. */
+/* the top inset in px: --ch-top (the status bar / cutout and Telegram's header in full screen: env safe-area, Telegram's
+   safeAreaInset + contentSafeAreaInset, kept live by main.js) read through a padding. Nothing of ours (text, a control)
+   starts above it; things laid at a fixed distance from the top add it to that distance */
+let tp = null;
+export function safeTop() {
+  if (typeof document === "undefined") return 0;
+  if (!tp || !tp.isConnected) { tp = document.createElement("i"); tp.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:var(--ch-top,0px)"; document.body.append(tp); }
+  return parseFloat(getComputedStyle(tp).paddingTop) || 0;
+}
+
+export function tilt(B, onTilt) {
+  const tg = B.tg; let base = null, stop = () => {};
+  const feed = (beta, gamma) => {
+    if (base == null) base = [beta, gamma];
+    base[0] += (beta - base[0]) * .01; base[1] += (gamma - base[1]) * .01;
+    onTilt(clamp((gamma - base[1]) / .3), clamp((beta - base[0]) / .3));
+  };
+  try {
+    if (tg && tg.DeviceOrientation && tg.isVersionAtLeast && tg.isVersionAtLeast("8.0") && tg.initData) {
+      const h = () => { const d = tg.DeviceOrientation; if (d.isStarted && d.beta != null) feed(d.beta, d.gamma); };
+      tg.onEvent("deviceOrientationChanged", h); tg.DeviceOrientation.start({ refresh_rate: 40 });
+      stop = () => { try { tg.DeviceOrientation.stop(); tg.offEvent("deviceOrientationChanged", h); } catch {} };
+    } else if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission !== "function") {
+      const h = (e) => { if (e.beta != null && e.gamma != null) feed(e.beta * Math.PI / 180, e.gamma * Math.PI / 180); };
+      addEventListener("deviceorientation", h); stop = () => removeEventListener("deviceorientation", h);
+    }
+  } catch {}
+  return () => stop();
+}
+
+
+/* ── /next: every scene's moving picture is one RoomPlayer (room-player.js, the /canary player, unchanged) ──
+   The room: the 7 canary room loops, started once and never recreated; its element stays mounted. A station: its canary
+   clip(s), its player made on its first show() and kept. A scene that shows pauses every other scene's player (one
+   decoder at a time); the room resumes on Back exactly where it stopped. No held frames, no rest pictures, no actors,
+   patches or delta clips, no cross-fades between videos, no blur or blend on the video, no mirror band, no intro.
+   Framing (as /canary): the clip's 9:16 box covers the screen, painted from the screen top. A scene's json (its tap
+   areas, its overlays) is in the old painting's units; its `canary` rect says where that painting lies in the clip
+   (fractions of the clip), so every overlay still lands on its object. */
+const MEDIA_URL = (f) => `/static/canary/media/${f}`;
+const ROOM = "room3";
+const ORDER = ["horo", "moon", "aura", "num", "dream", "sphere", "tarot", "coffee", "advisor", "gift", "chart"];   // on-screen order, top to bottom (the room's prefetch)
+const clipsOf = (m) => (m && (m.clips || (m.clip ? [m.clip] : []))) || [];
+const players = new Set();   // every scene's control: a scene that shows pauses the others
+
+export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false }) {
+  const el = B.el, url = (f) => new URL(`./room2/${f}?v=${V}`, import.meta.url).href;
+  const med = name === ROOM ? MEDIA.room : MEDIA.stations[name];
+  const loops = name === ROOM ? med.loops : clipsOf(med);
+  const root = el("div", "lv lv-video"); root.dataset.life = life; root.setAttribute("aria-hidden", "true");
+  const art = el("div", "lv-art"), stage = el("div", "lv-stage"), box9 = el("div", "lv-player");
+  const groups = { plate: el("div", "lv-g") };
+  for (const g of ["far", "mid", "near", "fg"]) groups[g] = el("div", "lv-g");
+  const cv = el("canvas", "lv-fx"), veil = el("div", "lv-veil");
+  if (med && med.lq) stage.style.background = `#07050c url("${med.lq}") center / cover no-repeat`;   // the tiny inline first frame, until the poster
+  stage.append(box9); groups.plate.append(stage);
+  art.append(groups.plate, groups.far, groups.mid, groups.near, cv, groups.fg);
+  root.append(art, veil); host.append(root);
+
+  let J = null, IW = 720, IH = 1280, FR = { x: 0, y: 0, w: 1, h: 1 }, box = { ax: 0, ay: 0, aw: 1, ah: 1, W: 0, H: 0 };
+  let player = null, visible = false, running = false, raf = 0, t0 = performance.now(), dpr = 1, g2 = null;
+  const draws = [], ticks = [], imgs = new Map();
+  const S = { light: sprite([[0, "rgba(255,176,92,.9)"], [.25, "rgba(255,140,60,.38)"], [1, "rgba(255,120,40,0)"]]),
+    violet: sprite([[0, "rgba(206,150,255,.85)"], [.4, "rgba(150,90,240,.3)"], [1, "rgba(120,60,220,0)"]]),
+    cold: sprite([[0, "rgba(220,230,255,.8)"], [.35, "rgba(170,190,255,.22)"], [1, "rgba(150,170,255,0)"]]),
+    dot: sprite([[0, "rgba(255,236,190,1)"], [.3, "rgba(255,214,150,.55)"], [1, "rgba(255,200,120,0)"]], 32),
+    star: sprite([[0, "rgba(255,255,255,1)"], [.18, "rgba(220,230,255,.75)"], [1, "rgba(200,210,255,0)"]], 32) };
+  const moving = () => conn !== "save" && !B.reduced && loops.length > 0;   // Data Saver / reduced motion: the poster only
+
+  function makePlayer() {
+    if (player || !moving()) return player;
+    const opts = { loops: loops.map(MEDIA_URL), intro: null, poster: MEDIA_URL(med.poster) };
+    if (name === ROOM) opts.prefetch = ORDER.flatMap((id) => clipsOf(MEDIA.stations[id]).map(MEDIA_URL));
+    player = new RoomPlayer(box9, opts);
+    box9.style.backgroundColor = "transparent";   // the inline first frame shows until the poster has arrived
+    return player;
+  }
+  let started = false;
+  function play() {
+    const p = makePlayer(); if (!p) return;
+    for (const o of players) if (o !== me) o.pause();
+    if (!started) { started = true; setTimeout(() => { p.start(); if (!visible) p.pause(); }, 0); }   // the next task: after the room's pause() has let go of the line
+    else p.resume();
+  }
+  const me = { pause() { if (player && started) player.pause(); } };
+  players.add(me);
+
+  /* ── the scene's data ── */
+  const ready = fetch(url(`${name}.json`)).then((r) => r.json()).then(async (j) => {
+    J = j; [IW, IH] = j.size; if (j.canary) FR = j.canary;
+    if (!moving()) box9.style.background = `url("${MEDIA_URL(med.poster)}") center / cover no-repeat`;
+    layout(true);
+    /* ready once the poster has arrived (as the old plate's decode): the boot veil waits for the painted room */
+    await new Promise((res) => { const i = new Image(); i.onload = i.onerror = res; i.src = MEDIA_URL(med.poster); });
+    if (name === ROOM && !started) { makePlayer(); if (player) { started = true; player.start(); if (!visible) player.pause(); } }   // the room: at once, stays mounted
+    return true;
+  }).catch((e) => { console.warn("living painting", name, e); return false; });
+
+  /* ── layout: the clip's 9:16 box covers the screen from its top; the json's painting box inside it ── */
+  let lkey = "";
+  function layout(force) {
+    const W = root.clientWidth, H = root.clientHeight; if (!W || !H) return;
+    const k = [W, H, J ? 1 : 0].join(); if (k === lkey && force !== true) return; lkey = k;
+    const vw = Math.max(W, H * 9 / 16), vh = vw * 16 / 9, vx = (W - vw) / 2, vy = 0;
+    box = { ax: vx + FR.x * vw, ay: vy + FR.y * vh, aw: FR.w * vw, ah: FR.h * vh, W, H };
+    Object.assign(art.style, { left: box.ax + "px", top: box.ay + "px", width: box.aw + "px", height: box.ah + "px" });
+    Object.assign(stage.style, { left: -FR.x / FR.w * 100 + "%", top: -FR.y / FR.h * 100 + "%", width: 100 / FR.w + "%", height: 100 / FR.h + "%" });
+    dpr = Math.min(devicePixelRatio || 1, 1.5);
+    if (draws.length) { cv.width = Math.round(box.aw * dpr); cv.height = Math.round(box.ah * dpr); g2 = cv.getContext("2d"); }
+  }
+  addEventListener("resize", layout);
+
+  /* ── the dolly: the whole picture scales about a point (compositor transforms only), a black veil at its end ── */
+  let dol = { p: 0, x: .5, y: .5, v: 1 }, walk = [];
+  const dollyAt = (p, ox, oy) => {
+    const k = 1 + .6 * p * p * 1.6 + p * .6, cx = (box.W / 2 - box.ax - ox) * p * .9, cy = (box.H / 2 - box.ay - oy) * p * .9;
+    return `translate3d(${cx.toFixed(2)}px, ${cy.toFixed(2)}px, 0) scale(${k.toFixed(4)})`;
+  };
+  function place() {
+    const ox = dol.x * box.aw, oy = dol.y * box.ah;
+    for (const n of [groups.plate, cv]) { n.style.transformOrigin = `${ox}px ${oy}px`; n.style.transform = dollyAt(dol.p, ox, oy); }
+    veil.style.opacity = String(dol.v * Math.max(0, (dol.p - .55) / .45));
+  }
+  function dolly(x, y, dir, ms = 1050, v = 1) {
+    dol.x = x; dol.y = y; dol.v = v; if (B.reduced) ms = Math.min(ms, 260);
+    const from = dol.p, to = dir > 0 ? 1 : 0, at = (k) => from + (to - from) * (dir > 0 ? k * k * k * (k * (6 * k - 15) + 10) : ease(k));
+    walk.forEach((a) => a.cancel()); walk = [];
+    const ox = dol.x * box.aw, oy = dol.y * box.ah, N = 24, ps = Array.from({ length: N + 1 }, (_, i) => at(i / N));
+    const anim = (n, fr) => { try { walk.push(n.animate(fr, { duration: ms, fill: "forwards", easing: "linear" })); } catch {} };
+    if (root.animate && box.W) {
+      for (const n of [groups.plate, cv]) { n.style.transformOrigin = `${ox}px ${oy}px`; anim(n, ps.map((p) => ({ transform: dollyAt(p, ox, oy) }))); }
+      anim(veil, ps.map((p) => ({ opacity: dol.v * Math.max(0, (p - .55) / .45) })));
+    }
+    return new Promise((res) => setTimeout(() => { dol.p = to; place(); walk.forEach((a) => a.cancel()); walk = []; res(); }, ms));
+  }
+
+  /* ── the scenes' own drawing (onDraw) and DOM life (onTick): only while something asks for it ── */
+  function frame(now) {
+    const t = (now - t0) / 1000;
+    for (const f of ticks) f(t, now);
+    if (!draws.length || !J) return;
+    if (!g2) layout(true);
+    const { aw, ah } = box, c = g2; if (!c) return;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, aw, ah); c.globalCompositeOperation = "lighter";
+    const off = () => [0, 0], still = life === "static" || !!B.reduced;
+    for (const f of draws) f(c, t, { aw, ah, off, S, still, flames: [] });
+    c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+  }
+  function loop(now) { if (!running) return; frame(now); raf = requestAnimationFrame(loop); }
+  function run(on) {
+    on = on && visible && !document.hidden && (draws.length > 0 || ticks.length > 0);
+    if (on === running) return; running = on;
+    if (on) raf = requestAnimationFrame(loop); else cancelAnimationFrame(raf);
+  }
+  const onVis = () => run(true);
+  document.addEventListener("visibilitychange", onVis);
+
+  return {
+    el: root, ready, layout: () => layout(true), dolly, imgs, groups, safeTop,
+    /* a station: its scene has faded in over the room (station2/tarot2/sphere2 call go() then): only now the room pauses and
+       its own player starts, so the room never stands still while it is still seen */
+    go() { if (lazy && visible) play(); },
+    setLife(level) { root.dataset.life = level; life = level; },
+    prime() { if (lazy && med && med.poster) { const i = new Image(); i.src = MEDIA_URL(med.poster); } layout(); },
+    warm() {}, cool() {},
+    get json() { return J; }, get box() { return box; }, get life() { return life; }, get flames() { return []; },
+    get dollied() { return dol.p > .5; }, get video() { return player ? player.front : null; }, get ended() { return false; },
+    get player() { return player; },
+    onDraw(f) { draws.push(f); run(true); }, onTick(f) { ticks.push(f); run(true); },
+    toArt(cx, cy) { const r = root.getBoundingClientRect(); return { x: (cx - r.left - box.ax) / box.aw, y: (cy - r.top - box.ay) / box.ah }; },
+    toScreen(x, y) { const r = root.getBoundingClientRect(); return { x: r.left + box.ax + x * box.aw, y: r.top + box.ay + y * box.ah }; },
+    hitAt(x, y) {
+      if (!J || x < 0 || y < 0 || x >= 1 || y >= 1) return null;
+      return J.hotspots.find((h) => x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) || null;
+    },
+    show() { visible = true; layout(); if (!lazy) play(); else makePlayer(); run(true); },   // the room: at once (Back)
+    hide() { visible = false; run(false); if (player && started) player.pause(); },
+    dispose() { run(false); visible = false; removeEventListener("resize", layout); document.removeEventListener("visibilitychange", onVis); players.delete(me); if (player) player.destroy(); root.remove(); },
+  };
+}
+
+/* the visible area changes without a window resize (the browser's toolbar, a zoom, the keyboard, a turn): one listener for the page turns
+   a change of the visual viewport into the "resize" every scene and station already follows (layout, medallions, the reading's top) */
+if (typeof window !== "undefined" && window.visualViewport && !window.__vvResize) {
+  window.__vvResize = true; const v = window.visualViewport; let key = "", raf = 0;
+  const now = () => [innerWidth, innerHeight, v.width, v.height, v.offsetTop, v.scale].map((x) => Math.round(x * 10)).join();
+  addEventListener("resize", () => { key = now(); });
+  const go = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { const k = now(); if (k !== key) { key = k; dispatchEvent(new Event("resize")); } }); };
+  v.addEventListener("resize", go); v.addEventListener("scroll", go); addEventListener("orientationchange", () => setTimeout(go, 120));
+}
