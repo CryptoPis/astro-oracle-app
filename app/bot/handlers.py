@@ -278,6 +278,13 @@ async def cmd_canary(message: Message):
         InlineKeyboardButton(text="Open canary", web_app=WebAppInfo(url=f"{settings.public_base_url}/canary"))]]))
 
 
+@router.message(Command("next"), F.func(is_admin))
+async def cmd_next(message: Message):
+    """Hidden (not in the command menu): a button that opens the app on the canary room player at /next."""
+    await message.answer("Next app (room player)", reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="Open next", web_app=WebAppInfo(url=f"{settings.public_base_url}/next"))]]))
+
+
 def build_bot() -> tuple[Bot, Dispatcher]:
     bot = Bot(token=settings.bot_token, default=DefaultBotProperties(parse_mode="HTML"))
     dp = Dispatcher()
