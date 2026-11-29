@@ -387,6 +387,7 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 #toast.show { transform: translate(-50%, 0); }
 #toast.err { border-color: rgba(239,154,138,.55); }
 .sound-sub.off { opacity: .45; }
+html[data-sound-mode="owl-only"] .sound-sub { display: none; }   /* sound.js: no music, no effects; the sound switch mutes the owl */
 #toast b { color: var(--gold); }
 .sheet { position: fixed; inset: 0; z-index: 30; display: grid; align-content: center; justify-items: center; gap: 18px; text-align: center;
   padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px));
@@ -1358,13 +1359,14 @@ const PERF = (() => {
    picker's tap included, or the first touch anywhere for a returning person), so the room's ambience can start at once;
    chamber/main.js adopts it (window.__astroAudio.ctx) and tells the gate's listeners when it is running. A muted
    profile (astro.sound = off) never makes one. pointerdown alone does not count as a user activation for audio in
-   Chrome on Android: the activation events (pointerup, touchend, click, keydown) are listened to as well. */
+   Chrome on Android: the activation events (pointerup, touchend, click, keydown) are listened to as well.
+   Inert until chamber/main.js sets eager (sound.js SOUND_MODE "full"): in "owl-only" only an owl tap makes the context. */
 window.__astroAudio = (() => {
-  const A = { ctx: null, at: 0 };
+  const A = { ctx: null, at: 0, eager: false };
   const muted = () => { try { return localStorage.getItem("astro.sound") === "off"; } catch { return false; } };
   const EVENTS = ["pointerdown", "pointerup", "touchend", "click", "keydown"];
   function gesture() {
-    if (muted()) return;
+    if (muted() || !A.eager) return;
     try {
       if (!A.ctx) {
         try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch {}

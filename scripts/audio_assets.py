@@ -5,6 +5,7 @@ the wind's gusts and the recorded effects; sources and licences in docs/ASSETS.m
 not listed are synthesised by static/chamber/sound.js. Exit code 1 when a listed file is missing or the budget is broken.
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -12,6 +13,14 @@ ROOT = Path(__file__).resolve().parent.parent
 AUDIO = ROOT / "static" / "chamber" / "audio"
 TOTAL_MAX = 3 * 1024 * 1024        # what one page fetches ("/" or /next)
 MUSIC_SECONDS = (90, 150)
+NEXT_SOUND = ROOT / "static" / "next" / "chamber" / "sound.js"
+
+
+def next_mode() -> str:
+    """/next's SOUND_MODE (static/next/chamber/sound.js): "owl-only" fetches the owl alone, "full" everything below"""
+    t = NEXT_SOUND.read_text(encoding="utf-8") if NEXT_SOUND.exists() else ""
+    m = re.search(r'export const SOUND_MODE = "([\w-]+)"', t)
+    return m.group(1) if m else "full"
 
 
 def entries(m: dict) -> list[tuple[str, dict]]:
@@ -20,14 +29,16 @@ def entries(m: dict) -> list[tuple[str, dict]]:
         ([("music-next", m["music_next"])] if "music_next" in m else [])   # /next's own: the recorded owl (CC BY 3.0) and music bed
 
 
-def page(name: str, nxt: bool) -> bool:
+def page(name: str, nxt: bool, mode: str = "full") -> bool:
     """what one page fetches: "/" the music, fire, rain, wind and effects; /next its own music bed, the wind, the effects
-    and the owl (no fire, no rain, never music.m4a)"""
+    and the owl (no fire, no rain, never music.m4a); /next in "owl-only" the two owl files alone"""
     own = name.startswith("owl-") or name == "music-next"
+    if nxt and mode == "owl-only":
+        return name.startswith("owl-")
     return own or name.startswith(("sfx-", "amb-wind")) if nxt else not own
 
 
-def problems(m: dict) -> list[str]:
+def problems(m: dict, mode: str = "full") -> list[str]:
     out, total = [], {False: 0, True: 0}
     for name, e in entries(m):
         f = AUDIO / e["file"]
@@ -35,7 +46,7 @@ def problems(m: dict) -> list[str]:
             out.append(f"{name}: {e['file']} is missing")
             continue
         for nxt in total:
-            total[nxt] += f.stat().st_size if page(name, nxt) else 0
+            total[nxt] += f.stat().st_size if page(name, nxt, mode) else 0
     for nxt, t in total.items():
         if t > TOTAL_MAX:
             out.append(f"{'/next' if nxt else '/'}'s sound is {t // 1024} KB, over {TOTAL_MAX // 1024} KB")
@@ -51,7 +62,9 @@ def main() -> None:
     for name, e in entries(m):
         f = AUDIO / e["file"]
         print(f"{name}: {e['file']} {e['dur']} s{' loop' if e.get('loop') else ''} {f.stat().st_size // 1024 if f.exists() else '-'} KB")
-    bad = problems(m)
+    mode = next_mode()
+    print(f"/next sound mode {mode}: fetches {sum((AUDIO / e['file']).stat().st_size for n, e in entries(m) if page(n, True, mode) and (AUDIO / e['file']).exists()) // 1024} KB")
+    bad = problems(m, mode)
     for p in bad:
         print("PROBLEM:", p)
     sys.exit(1 if bad else 0)

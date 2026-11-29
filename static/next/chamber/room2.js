@@ -7,7 +7,7 @@
    - a long press shows its name (HTML in the person's language, fading in like smoke);
    - a tap: the object glows, the camera walks into it (the dolly), then its station opens (onPick; the tarot table
      opens the tarot ritual, the crystal ball Medea's ball). The way back walks out again (show() after a pick);
-   - the cat: a tap, its eyes catch the light and it purrs. The white owl, rarely, hoots; a tap: it hoots (sound.js owl(): a recorded tawny owl, owl-1/owl-2.m4a).
+   - the cat: a tap, its eyes catch the light and it purrs. The white owl, rarely, hoots; a tap: it hoots (sound.js owl(): a recorded tawny owl, owl-1/owl-2.m4a). sound.js "owl-only": the owl tap alone sounds.
    Screen readers get one hidden button per object. The same interface as the room before it (main.js): ready, show,
    hide, layout, setTexts, setNew, setLife, dispose.
    The tour (tour.js, TR) lives here: the finger guide that points at each object in turn with a whispered line; never in a station. */
@@ -40,10 +40,10 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
   let creatureT = 0, cawT = 0;
   function creatures(on) {
     clearTimeout(creatureT); clearTimeout(cawT); if (!on || lv.life === "static") return;
-    const call = () => { cawT = setTimeout(() => { if (Math.random() < .5) owlHoot(.5); call(); }, 45000 + Math.random() * 70000); };   // rare, 6 dB under a tap's hoot
+    const call = () => { cawT = setTimeout(() => { if (Math.random() < .5) owlHoot(.5, true); call(); }, 45000 + Math.random() * 70000); };   // rare, 6 dB under a tap's hoot
     call();
   }
-  function owlHoot(gain = 1) { if (sound) sound.play("owl", { gain }); }   // recorded (audio.json "owl"); sfx-raven.m4a is the stations' raven only
+  function owlHoot(gain = 1, call = false) { if (sound) sound.play("owl", { gain, call }); }   // recorded (audio.json "owl"); call: unprompted (sound.js "owl-only" plays taps only); sfx-raven.m4a is the stations' raven only
 
   /* ── touch: a rim of light, a long press for the name, a tap ── */
   /* each station's glow colour (data driven: the object's role, from stations.js); k: the look */
@@ -136,7 +136,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     menu.setAttribute("aria-label", T("compass")); syncMute(); panel.setTexts(); if (tour) tour.setTexts();
   }
   /* a faint pulse on the sound button until the audio runs (a muted profile has none) */
-  const waiting = () => B.store.get("astro.sound") !== "off" && document.documentElement.dataset.audio !== "running";
+  const waiting = () => document.documentElement.dataset.soundMode === "full" && B.store.get("astro.sound") !== "off" && document.documentElement.dataset.audio !== "running";   // "owl-only": nothing to wait for
   document.addEventListener("astro:audio", () => mute.classList.toggle("wait", waiting()));
   function syncMute() { const on = B.store.get("astro.sound") !== "off"; mute.classList.toggle("muted", !on); mute.classList.toggle("wait", waiting()); mute.setAttribute("aria-label", T(on ? "soundOff" : "soundOn")); mute.setAttribute("aria-pressed", String(!on)); }
   mute.addEventListener("click", () => { const on = B.store.get("astro.sound") === "off"; B.store.set("astro.sound", on ? "on" : "off"); B.haptic.tap(); syncMute();

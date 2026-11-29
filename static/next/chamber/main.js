@@ -140,9 +140,12 @@ export async function start(B) {
   /* sound (sound.js): on by default, quiet; Profile switches it off, or the music or the effects alone. The audio context
      is made and resumed INSIDE the first touch (iOS and Android WebViews keep a context made later, after an await,
      suspended), with a silent buffer played to unlock it, and never closed; the module itself loads after. The Room and
-     the tarot ritual hold this proxy from the start */
-  let soundMod = null, actx = null, soundLoading = null, sceneNow = "room";
-  const sound = { play(n, o) { if (soundMod) soundMod.play(n, o); }, hold(n) { return soundMod ? soundMod.hold(n) : { stop() {} }; },
+     the tarot ritual hold this proxy from the start.
+     sound.js SOUND_MODE "owl-only" (MODE.eager false): no touch makes the context except an owl tap, which is itself the
+     gesture: the proxy makes and unlocks it there, then the hoot plays once the two owl files are decoded */
+  let soundMod = null, actx = null, soundLoading = null, sceneNow = "room", eager = false;
+  const sound = { play(n, o) { if (soundMod) soundMod.play(n, o); else if (!eager && n === "owl" && !(o && o.call)) { const p = unlock(); if (p) p.then(() => soundMod && soundMod.play(n, o)); } },
+    hold(n) { return soundMod ? soundMod.hold(n) : { stop() {} }; },
     hum() { return soundMod ? soundMod.hum() : { set() {}, stop() {} }; },
     setScene(s) { sceneNow = s; if (soundMod) soundMod.setScene(s); } };
 
@@ -402,27 +405,37 @@ export async function start(B) {
       }
       if (actx.state !== "running") actx.resume();
     } catch { return; }
-    audioState(); soundOn();
+    audioState(); return soundOn();
   }
   /* what the sound button shows (a faint pulse until the audio runs): html[data-audio] and astro:audio */
   function audioState() { const s = actx ? actx.state : "none"; if (html.dataset.audio !== s) { html.dataset.audio = s; document.dispatchEvent(new CustomEvent("astro:audio", { detail: s })); } }
-  /* /next has no fire bed (and no rain): nothing is fetched before the first gesture; the music, the gusts and the
-     effects' files come with it */
+  /* /next has no fire bed (and no rain): in "full" nothing is fetched before the first gesture (the music, the gusts and
+     the effects' files come with it); "owl-only" fetches the list and the two owl files (22 KB, cached a week) once the
+     room is up, so the first owl tap only makes the context and decodes 2.4 s of audio */
+  const audioUrl = (f) => new URL(`../../chamber/audio/${f}?v=${V}`, import.meta.url).href;   // the same URLs sound.js fetches
+  let filesP = null;
+  const soundFiles = () => filesP || (filesP = fetch(audioUrl("audio.json")).then((r) => r.json()).catch(() => { filesP = null; return {}; }));
   async function soundOn() {
     if (!actx) return unlock();
     if (!soundLoading) soundLoading = (async () => {
-      const [mod, BG, files] = await Promise.all([load("sound"), load("budget"),
-        fetch(new URL(`../../chamber/audio/audio.json?v=${V}`, import.meta.url).href).then((r) => r.json()).catch(() => ({}))]);
+      const [mod, BG, files] = await Promise.all([load("sound"), load("budget"), soundFiles()]);
       soundMod = mod.createSound({ ctx: actx, B, conn: BG.connection(navigator.connection), files });
       if (sceneNow !== "room") soundMod.setScene(sceneNow);
     })();
     await soundLoading; await soundMod.enable(mix());
   }
   const firstTouch = () => { unlock(); if (actx && actx.state === "running") { removeEventListener("pointerdown", firstTouch, true); removeEventListener("touchend", firstTouch, true); } };
-  addEventListener("pointerdown", firstTouch, true); addEventListener("touchend", firstTouch, true);
-  document.addEventListener("astro:gesture", () => unlock());
-  if (window.__astroAudio && window.__astroAudio.ctx) unlock();   // a gesture before the room was ready (the language picker's tap): start now
-  document.addEventListener("astro:sound", (e) => { if (e.detail) unlock(); else if (soundMod) soundMod.disable(); });
+  /* the mode, from sound.js (its code only, 13 KB, once the room is up): "full" arms the first-touch unlock and the gate;
+     "owl-only" leaves both off. html[data-sound-mode] hides the profile's music/effects switches and the button's pulse */
+  roomP.then(() => load("sound")).then((m) => {
+    eager = !!m.MODE.eager; html.dataset.soundMode = m.SOUND_MODE; if (window.__astroAudio) window.__astroAudio.eager = eager;
+    document.dispatchEvent(new CustomEvent("astro:audio", { detail: html.dataset.audio || "none" }));
+    if (!eager) { if (conn !== "save") soundFiles().then((f) => (f.owl || []).forEach((e) => fetch(audioUrl(e.file)).catch(() => {}))); return; }
+    addEventListener("pointerdown", firstTouch, true); addEventListener("touchend", firstTouch, true);
+    document.addEventListener("astro:gesture", () => unlock());
+    if (window.__astroAudio && window.__astroAudio.ctx) unlock();   // a gesture before the room was ready (the language picker's tap): start now
+  }).catch(() => {});
+  document.addEventListener("astro:sound", (e) => { if (e.detail) { if (eager || soundMod) unlock(); } else if (soundMod) soundMod.disable(); });
   document.addEventListener("astro:mix", () => { if (soundMod) { const m = mix(); soundMod.setMusic(m.music); soundMod.setSfx(m.sfx); } });
   document.addEventListener("astro:reward", () => sound.play("coin"));
   /* ?debug=sound: a small panel with the context, the buses, the loops and every file's state (a phone test) */

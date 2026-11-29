@@ -64,6 +64,10 @@ and `static/chamber/audio/`. Only processed copies enter the repository; the ori
 | The effects without a recorded file (tap, station whoosh, pick, page, candle, crystal shimmer, chest + chime, coin, wipe, reveal, breath; on /next the crystal ball's hold is filtered noise, no tone) | `static/chamber/sound.js` | synthesised at run time with the Web Audio API by the project's own code (no generated music any more) | own |
 | Recorded music, ambience and effects | `static/chamber/audio/` listed in `audio.json` by `scripts/room2_assets.py` (checked by `scripts/audio_assets.py`) | see "Room v2" above | Pixabay |
 
+### Sound mode (/next)
+
+Current mode: **owl-only** (`SOUND_MODE` in `static/next/chamber/sound.js`, set 2026-11-29 after the owner's phone recording showed 40-80 ms dropouts and clicks as stations opened). /next plays only the white owl's recorded hoot (`owl-1.m4a`, `owl-2.m4a`) when it is tapped: no music bed, no gusts, no synthesised or recorded effects, no unprompted hoot. Only the two owl files (21 KB) are fetched; no AudioContext exists before the first owl tap. Every other file above (`music-next.m4a`, `amb-wind.m4a`, `sfx-*.m4a`) and all the synthesis code are kept on purpose, unchanged, for a later, lighter sound set: `SOUND_MODE = "full"` brings back the previous behaviour. "/" is not affected. Checks: `D:\AST\canary-tools\next_sound_check.py` (owl-only), `next_sound_check_full.py` (full).
+
 ## Credits
 
 Owl hoot: Tawny Owl - Male by Sean Townsend, Freesound, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/ (edited: cut, filtered, levelled, normalised)

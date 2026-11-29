@@ -22,7 +22,27 @@
    - Ducking: the music and the gusts step down under a reading's reveal and the chest's chime; the music alone steps
      down 4 dB while the owl hoots (hush).
    - debug(): what every file and bus is doing (main.js shows it with ?debug=sound). The files carry the chamber's
-     content hash (?v=), so a phone never keeps an old recording. */
+     content hash (?v=), so a phone never keeps an old recording.
+   SOUND_MODE (below) picks what of all this /next actually plays; nothing above is deleted, "full" brings it back. */
+
+/* SOUND_MODE, the one switch (2026-11-29: the owner's phone dropped the sound for 40-80 ms, then clicked, mostly as a
+   station opened or the screen changed; /next is silent until a lighter sound set is made):
+   - "owl-only": the white owl's recorded hoot (owl-1/owl-2.m4a) on a TAP, nothing else. No music bed, no gusts, no
+     effects (tap, whoosh, pages, chimes, reveal, coin, chest...), no crystal-ball breath, no shuffle or flip, no raven,
+     no purr, no rare unprompted hoot. Their files are never fetched or decoded, the synthesiser (its noise buffer and
+     2.2 s reverb) is never built, and no AudioContext exists before the first owl tap: that tap, a user gesture, makes
+     and unlocks it (main.js). The profile's music/effects switches are hidden; its sound switch and the room's sound
+     button still mute the owl.
+   - "full": everything above (the music bed, the gusts, every effect), the context made at the first touch anywhere. */
+export const SOUND_MODE = "owl-only";
+const MODES = {
+  "owl-only": { only: new Set(["owl"]), bed: false, calls: false, eager: false },
+  full: { only: null, bed: true, calls: true, eager: true },
+};
+/* only: the sounds play() lets through (null = all); bed: the music and the gusts; calls: the owl's rare unprompted hoot;
+   eager: the first touch anywhere makes the context (main.js and the gate in app-next.html read it) */
+export const MODE = MODES[SOUND_MODE] || MODES.full;
+const allowed = (name) => !MODE.only || MODE.only.has(name);
 
 const BUS = { music: .34, amb: .55, sfx: .62 }, DUCK = .4, HUSH = .63;   // HUSH: the music under the owl's hoot (-4 dB)
 const LOOPS = { music: { xf: 2 } };   // seamLoop per loop: crossfade (s), the bed's own 2 s fades
@@ -132,27 +152,31 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
     }, (22 + Math.random() * 30) * 1000);
   }
   function background(go) {
-    if (go) { startLoop("music", music, 6); gusts(); }
+    if (go && MODE.bed) { startLoop("music", music, 6); gusts(); }
     else { stopLoop("music"); clearTimeout(gustT); }
   }
 
-  /* ── synthesised effects (no file, or Data Saver): a tone with an envelope, a filtered noise, a bell ── */
-  const verb = ctx.createConvolver(), verbIn = ctx.createGain(); verbIn.gain.value = .8;
-  { const len = Math.round(ctx.sampleRate * 2.2), ir = ctx.createBuffer(2, len, ctx.sampleRate);
+  /* ── synthesised effects (no file, or Data Saver): a tone with an envelope, a filtered noise, a bell. The reverb (a
+     2.2 s stereo impulse) and the noise buffer are built on the first synthesised sound only (never in "owl-only") ── */
+  let verb = null, verbIn = null, noise = null;
+  function synth() {
+    if (noise) return;
+    verb = ctx.createConvolver(); verbIn = ctx.createGain(); verbIn.gain.value = .8;
+    const len = Math.round(ctx.sampleRate * 2.2), ir = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0;
       for (let i = 0; i < len; i++) { const t = i / len; lp += ((Math.random() * 2 - 1) - lp) * (.55 - .45 * t); d[i] = lp * Math.pow(1 - t, 2.2); } }
-    verb.buffer = ir; }
-  verbIn.connect(verb); verb.connect(sfx);
-  const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); { const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    verb.buffer = ir; verbIn.connect(verb); verb.connect(sfx);
+    noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
   function tone(freq, { dur = 2, gain = .1, type = "sine", at = 0, attack = .01, wet = .4, glide = 0 } = {}) {
-    const o = ctx.createOscillator(), g = ctx.createGain(), t = now() + at; o.type = type; o.frequency.setValueAtTime(freq, t); attack = Math.max(attack, Math.min(EDGE, dur / 3));
+    synth(); const o = ctx.createOscillator(), g = ctx.createGain(), t = now() + at; o.type = type; o.frequency.setValueAtTime(freq, t); attack = Math.max(attack, Math.min(EDGE, dur / 3));
     if (glide) o.frequency.exponentialRampToValueAtTime(freq * glide, t + dur);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
     o.connect(g); g.connect(sfx); if (wet) { const w = ctx.createGain(); w.gain.value = wet; g.connect(w); w.connect(verbIn); }
     o.start(t); o.stop(t + dur + .05);
   }
   function hiss({ dur = .12, freq = 2000, q = 1, gain = .2, type = "bandpass", sweep = null, at = 0, attack = .004, wet = 0 } = {}) {
-    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = now() + at; attack = Math.max(attack, Math.min(EDGE, dur / 3));
+    synth(); const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = now() + at; attack = Math.max(attack, Math.min(EDGE, dur / 3));
     s.buffer = noise; f.type = type; f.frequency.setValueAtTime(freq, t); if (sweep) for (const [k, v] of sweep) f.frequency.exponentialRampToValueAtTime(v, t + dur * k); f.Q.value = q;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
     s.connect(f); f.connect(g); g.connect(sfx); if (wet) { const w = ctx.createGain(); w.gain.value = wet; g.connect(w); w.connect(verbIn); }
@@ -208,24 +232,29 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
   addEventListener("pointerdown", wake, true);   // a WebView may hold the context after a call or a lock: the next touch frees it
   ctx.onstatechange = () => { if (on && !hidden && ctx.state !== "running") setTimeout(wake, 300); };
 
-  /* the small effects come first, the music last (the biggest file) */
-  function preload() { if (conn === "save") return; [...Object.keys(files.sfx || {}), ...OWLS.map(([k]) => k), "wind"].forEach(decode); }
+  /* the small effects come first, the music last (the biggest file); only what the mode can play */
+  function preload() { if (conn === "save") return; [...(MODE.only ? [] : Object.keys(files.sfx || {})), ...OWLS.map(([k]) => k), ...(MODE.bed ? ["wind"] : [])].forEach(decode); }
+  /* the profile's music/effects switches: "owl-only" hides them, the owl follows the sound switch alone */
+  const mixOf = (m, s) => (MODE.only ? [false, true] : [!!m, !!s]);
 
   return {
     get on() { return on; },
     get scene() { return scene; },
+    mode: SOUND_MODE,
     async enable({ music: m = true, sfx: s = true } = {}) {   // after the first touch (the context is already unlocked)
-      musicOn = m; sfxOn = s; if (on) { levels(); background(musicOn); return; } on = true;
+      [musicOn, sfxOn] = mixOf(m, s); if (on) { levels(); background(musicOn); return; } on = true;
       try { await ctx.resume(); } catch {}
       levels(1.5); preload(); background(musicOn);
     },
     disable() { if (!on) return; on = false; levels(.6); setTimeout(() => { if (!on) { background(false); ctx.suspend().catch(() => {}); } }, 700); },
-    setMusic(v) { musicOn = !!v; levels(); if (on) background(musicOn); },
-    setSfx(v) { sfxOn = !!v; levels(); },
+    setMusic(v) { [musicOn] = mixOf(v, sfxOn); levels(); if (on) background(musicOn); },
+    setSfx(v) { [, sfxOn] = mixOf(musicOn, v); levels(); },
     setScene,
     duck,
+    /* o.call: the room's rare unprompted hoot (not a tap) */
     async play(name, opts) {
-      if (!on || !sfxOn) return; const t = performance.now(); if (GAP[name] && t - (lastAt[name] || 0) < GAP[name]) return; lastAt[name] = t;
+      if (!allowed(name) || (opts && opts.call && !MODE.calls)) return;
+      if (!on || !sfxOn) return; const t = performance.now(); if (GAP[name] && t - (lastAt[name] ?? -1e9) < GAP[name]) return; lastAt[name] = t;   // a fresh page's first tap is never swallowed
       if (name === "reveal" || name === "chest") duck();
       played.unshift(name); played.length = Math.min(played.length, 5);
       if (name === "owl") return owl(opts || {});
@@ -234,7 +263,7 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
     /* a held sound (the deck shuffled while held): loops until stop() */
     hold(name) {
       let src = null, g = null, dead = false;
-      if (on && sfxOn) decode(name).then((b) => { if (!b || dead) { if (!b && !dead && SYN[name]) SYN[name](); return; }
+      if (on && sfxOn && allowed(name)) decode(name).then((b) => { if (!b || dead) { if (!b && !dead && SYN[name]) SYN[name](); return; }
         src = ctx.createBufferSource(); g = ctx.createGain(); src.buffer = b; src.loop = true; g.gain.value = 0; src.connect(g); g.connect(sfx); src.start(); ramp(g.gain, 1, .08); });
       return { stop() { dead = true; if (src) { ramp(g.gain, 0, .15); const s = src; setTimeout(() => { try { s.stop(); } catch {} }, 200); } } };
     },
@@ -242,8 +271,8 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
        triangle and 220/441/659 Hz sines, steady for seconds); set(p) swells it, brighter, as the ring fills; stop()
        fades it */
     hum() {
-      if (!on || !sfxOn) return { set() {}, stop() {} };
-      const out = ctx.createGain(), bp = ctx.createBiquadFilter(), n = ctx.createBufferSource(), t = now();
+      if (!on || !sfxOn || !allowed("hum")) return { set() {}, stop() {} };
+      synth(); const out = ctx.createGain(), bp = ctx.createBiquadFilter(), n = ctx.createBufferSource(), t = now();
       out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(.05, t + .5);
       bp.type = "bandpass"; bp.frequency.value = 900; bp.Q.value = .7;
       n.buffer = noise; n.loop = true; n.connect(bp); bp.connect(out); out.connect(sfx);
@@ -258,7 +287,7 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
     names: [...Object.keys(SYN), "raven", "purr", "owl"],
     debug() {
       const g = (n) => n.gain.value.toFixed(2);
-      return { ctx: ctx.state, on, musicOn, sfxOn, hidden, scene, conn, buses: { master: g(master), music: g(music), gusts: g(amb), sfx: g(sfx) },
+      return { mode: SOUND_MODE, ctx: ctx.state, on, musicOn, sfxOn, hidden, scene, conn, buses: { master: g(master), music: g(music), gusts: g(amb), sfx: g(sfx) },
         loops: Object.fromEntries([...loops].map(([k, v]) => [k, v ? "playing " + g(v.g) : "starting"])), files: { ...status }, played: [...played],
         owl: lastOwl < 0 ? null : OWLS[lastOwl][0] };
     },

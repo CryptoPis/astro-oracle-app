@@ -8,13 +8,13 @@
 <title>Astro Room</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#0d0a24">
-<link rel="modulepreload" href="./static/next/chamber/main.js?v=f9bbd80f58">
-<link rel="modulepreload" href="./static/next/chamber/budget.js?v=f9bbd80f58">
-<link rel="modulepreload" href="./static/next/chamber/stations.js?v=f9bbd80f58">
-<link rel="modulepreload" href="./static/next/chamber/room2.js?v=f9bbd80f58">
-<link rel="modulepreload" href="./static/next/chamber/living.js?v=f9bbd80f58">
-<link rel="modulepreload" href="./static/next/chamber/tour.js?v=f9bbd80f58">
-<link rel="modulepreload" href="./static/next/chamber/magic.js?v=f9bbd80f58">
+<link rel="modulepreload" href="./static/next/chamber/main.js?v=f9229fed72">
+<link rel="modulepreload" href="./static/next/chamber/budget.js?v=f9229fed72">
+<link rel="modulepreload" href="./static/next/chamber/stations.js?v=f9229fed72">
+<link rel="modulepreload" href="./static/next/chamber/room2.js?v=f9229fed72">
+<link rel="modulepreload" href="./static/next/chamber/living.js?v=f9229fed72">
+<link rel="modulepreload" href="./static/next/chamber/tour.js?v=f9229fed72">
+<link rel="modulepreload" href="./static/next/chamber/magic.js?v=f9229fed72">
 <link rel="modulepreload" href="./static/next/chamber/room-player.js">
 <link rel="modulepreload" href="./static/next/chamber/media.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -402,6 +402,7 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 #toast.show { transform: translate(-50%, 0); }
 #toast.err { border-color: rgba(239,154,138,.55); }
 .sound-sub.off { opacity: .45; }
+html[data-sound-mode="owl-only"] .sound-sub { display: none; }   /* sound.js: no music, no effects; the sound switch mutes the owl */
 #toast b { color: var(--gold); }
 .sheet { position: fixed; inset: 0; z-index: 30; display: grid; align-content: center; justify-items: center; gap: 18px; text-align: center;
   padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px));
@@ -1374,13 +1375,14 @@ const PERF = (() => {
    picker's tap included, or the first touch anywhere for a returning person), so the room's ambience can start at once;
    chamber/main.js adopts it (window.__astroAudio.ctx) and tells the gate's listeners when it is running. A muted
    profile (astro.sound = off) never makes one. pointerdown alone does not count as a user activation for audio in
-   Chrome on Android: the activation events (pointerup, touchend, click, keydown) are listened to as well. */
+   Chrome on Android: the activation events (pointerup, touchend, click, keydown) are listened to as well.
+   Inert until chamber/main.js sets eager (sound.js SOUND_MODE "full"): in "owl-only" only an owl tap makes the context. */
 window.__astroAudio = (() => {
-  const A = { ctx: null, at: 0 };
+  const A = { ctx: null, at: 0, eager: false };
   const muted = () => { try { return localStorage.getItem("astro.sound") === "off"; } catch { return false; } };
   const EVENTS = ["pointerdown", "pointerup", "touchend", "click", "keydown"];
   function gesture() {
-    if (muted()) return;
+    if (muted() || !A.eager) return;
     try {
       if (!A.ctx) {
         try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch {}
@@ -1396,7 +1398,7 @@ window.__astroAudio = (() => {
   return A;
 })();
 /* the room (static/chamber/) is the interface: its module is loaded at boot; the build stamps a content hash */
-const CHAMBER_URL = "./static/next/chamber/main.js?v=f9bbd80f58";
+const CHAMBER_URL = "./static/next/chamber/main.js?v=f9229fed72";
 
 /* PICK_LANG: the interface language at boot. The server's user.lang (written by every explicit switch, on any device)
    wins over this device's stored choice, which can be stale (another device switched since): otherwise the app's own
