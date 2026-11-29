@@ -10,27 +10,38 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 AUDIO = ROOT / "static" / "chamber" / "audio"
-TOTAL_MAX = 3 * 1024 * 1024        # the whole slice's sound
+TOTAL_MAX = 3 * 1024 * 1024        # what one page fetches ("/" or /next)
 MUSIC_SECONDS = (90, 150)
 
 
 def entries(m: dict) -> list[tuple[str, dict]]:
     return [("music", m["music"])] + [(f"amb-{k}", v) for k, v in m.get("amb", {}).items()] + [(f"sfx-{k}", v) for k, v in m.get("sfx", {}).items()] + \
-        [(e["file"].rsplit(".", 1)[0], e) for e in m.get("owl", [])]   # /next's recorded owl (CC BY 3.0, docs/ASSETS.md)
+        [(e["file"].rsplit(".", 1)[0], e) for e in m.get("owl", [])] + \
+        ([("music-next", m["music_next"])] if "music_next" in m else [])   # /next's own: the recorded owl (CC BY 3.0) and music bed
+
+
+def page(name: str, nxt: bool) -> bool:
+    """what one page fetches: "/" the music, fire, rain, wind and effects; /next its own music bed, the wind, the effects
+    and the owl (no fire, no rain, never music.m4a)"""
+    own = name.startswith("owl-") or name == "music-next"
+    return own or name.startswith(("sfx-", "amb-wind")) if nxt else not own
 
 
 def problems(m: dict) -> list[str]:
-    out, total = [], 0
+    out, total = [], {False: 0, True: 0}
     for name, e in entries(m):
         f = AUDIO / e["file"]
         if not f.exists():
             out.append(f"{name}: {e['file']} is missing")
             continue
-        total += f.stat().st_size
-    if total > TOTAL_MAX:
-        out.append(f"the sound is {total // 1024} KB, over {TOTAL_MAX // 1024} KB")
-    if not MUSIC_SECONDS[0] <= m["music"]["dur"] <= MUSIC_SECONDS[1]:
-        out.append(f"the music loop is {m['music']['dur']} s")
+        for nxt in total:
+            total[nxt] += f.stat().st_size if page(name, nxt) else 0
+    for nxt, t in total.items():
+        if t > TOTAL_MAX:
+            out.append(f"{'/next' if nxt else '/'}'s sound is {t // 1024} KB, over {TOTAL_MAX // 1024} KB")
+    for k in ("music", "music_next"):
+        if k in m and not MUSIC_SECONDS[0] <= m[k]["dur"] <= MUSIC_SECONDS[1]:
+            out.append(f"the {k} loop is {m[k]['dur']} s")
     return out
 
 

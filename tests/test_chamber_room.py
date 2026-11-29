@@ -129,7 +129,11 @@ def test_the_slice_downloads_under_5_mb_and_the_originals_stay_outside():
     hds = [f.stat().st_size for f in R2.rglob("hd.webp")]
     assert len(hds) == 12 and max(hds) <= 200_000 and sum(hds) < 2_300_000   # one sharp plate per scene (Sprint 1), each under the picture budget
     room = max((R2 / LIVE / f"{LIVE}.{ext}").stat().st_size for ext in ("webm", "mp4")) + (R2 / LIVE / "hd.webp").stat().st_size   # the room's own comes on the first visit
-    audio = sum(f.stat().st_size for f in (CH / "audio").glob("*.m4a"))
+    m4a = list((CH / "audio").glob("*.m4a"))
+    only_next = lambda f: f.stem.startswith("owl-") or f.stem == "music-next"   # /next's own owl and music bed: "/" never fetches them
+    audio = sum(f.stat().st_size for f in m4a if not only_next(f))
+    audio_next = sum(f.stat().st_size for f in m4a if only_next(f) or f.stem.startswith(("sfx-", "amb-wind")))   # /next: no fire, no rain, no music.m4a
+    assert audio_next < 3 * 1024 * 1024
     assert images < 1_500_000 and audio < 3 * 1024 * 1024   # all eleven stations' posters come while the room idles (lazy videos)
     assert images + room + audio < 6 * 1024 * 1024   # the first visit: the room (room3: a 12 s ping-pong, under 2 MB) and the posters (a station's loop comes when it opens)
     assert not (R2 / "video").exists() and not (R2 / "room").exists()   # the veils and the first room are gone

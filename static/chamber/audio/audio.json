@@ -53,5 +53,10 @@
    "file": "owl-2.m4a",
    "dur": 2.345
   }
- ]
+ ],
+ "music_next": {
+  "file": "music-next.m4a",
+  "dur": 115.148,
+  "loop": true
+ }
 }

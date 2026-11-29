@@ -46,7 +46,8 @@ and `static/chamber/audio/`. Only processed copies enter the repository; the ori
 
 | runtime file | role | source file (Pixabay, uploader in the name) | licence |
 |---|---|---|---|
-| `audio/music.m4a` | the music loop (102 s, seamless) | `gregoryallenbrown-creeping-dark-ambience-189391.mp3` | Pixabay Content License |
+| `audio/music.m4a` | the music loop of "/" (102 s, seamless; /next does not play it: a 50-75 Hz drone holds most of its energy) | `gregoryallenbrown-creeping-dark-ambience-189391.mp3` | Pixabay Content License |
+| `audio/music-next.m4a` (listed under `music_next` in `audio.json`; only /next plays it) | /next's music bed (115 s, seamed at run time) | `freesound_community-mystic-forest-ambient-23812.mp3` ("freesound_community" = Pixabay content imported from Freesound; Pixabay Content License, no attribution required): the whole file, highpass 90 Hz (4 poles), levelled to music.m4a's loudness on a phone speaker (-16.2 LUFS), peak -3 dBFS, 2 s fades at both ends, AAC stereo 128 kbit/s, by `D:\AST\canary-tools\next_music_audio.py` | Pixabay Content License |
 | `audio/amb-fire.m4a` | fire crackle loop (always low) | `capaholiczsfx-crackle-fireplace-campfire-402289.mp3` | Pixabay Content License |
 | `audio/amb-rain.m4a` | rain on the window loop | `freesound_community-rain-on-window-29606.mp3` | Pixabay Content License |
 | `audio/amb-wind.m4a` | an occasional gust of wind | `liecio-howling-wind-109590.mp3` | Pixabay Content License |
@@ -54,13 +55,13 @@ and `static/chamber/audio/`. Only processed copies enter the repository; the ori
 | `audio/sfx-purr.m4a` | the cat's purr | `universfield-purring-cat-156459.mp3` | Pixabay Content License |
 | `audio/sfx-shuffle.m4a` | the deck riffled while held | `freesound_community-riffle-card-shuffle-104313.mp3` | Pixabay Content License |
 | `audio/sfx-flip.m4a` | a card turned over | `freesound_community-flipcard-91468.mp3` | Pixabay Content License |
-| (not used) | other music candidates | `freesound_community-dark-city-alone-24800.mp3`, `freesound_community-mystic-forest-ambient-23812.mp3` | Pixabay Content License |
+| (not used) | another music candidate (a 50-75 Hz drone in 21 of its 72 two-second windows) | `freesound_community-dark-city-alone-24800.mp3` | Pixabay Content License |
 
 ## Sound
 
 | what | where | source | licence |
 |---|---|---|---|
-| The effects without a recorded file (tap, station whoosh, pick, page, candle, crystal shimmer, chest + chime, coin, wipe, reveal, breath) | `static/chamber/sound.js` | synthesised at run time with the Web Audio API by the project's own code (no generated music any more) | own |
+| The effects without a recorded file (tap, station whoosh, pick, page, candle, crystal shimmer, chest + chime, coin, wipe, reveal, breath; on /next the crystal ball's hold is filtered noise, no tone) | `static/chamber/sound.js` | synthesised at run time with the Web Audio API by the project's own code (no generated music any more) | own |
 | Recorded music, ambience and effects | `static/chamber/audio/` listed in `audio.json` by `scripts/room2_assets.py` (checked by `scripts/audio_assets.py`) | see "Room v2" above | Pixabay |
 
 ## Credits

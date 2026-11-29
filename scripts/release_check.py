@@ -32,7 +32,9 @@ BUDGET = {
     "all videos (.webm)": 15_000_000,
     "largest picture (.webp)": 200_000,
     "all sounds (.m4a)": 3_000_000,
+    "/next's sounds (.m4a)": 3_000_000,
 }
+NEXT_ONLY = lambda p: p.stem.startswith("owl-") or p.stem == "music-next"   # /next's own owl and music bed: "/" never fetches them
 BOOT = ["main", "stations", "budget", "room2", "living", "tour", "magic"]   # what main.js loads before the Room shows
 
 
@@ -51,7 +53,8 @@ def sizes() -> dict[str, int]:
         "index.html (raw)": (ROOT / "static" / "index.html").stat().st_size,
         "largest video (.webm)": max(vids), "all videos (.webm)": sum(vids),
         "largest picture (.webp)": max(pics),
-        "all sounds (.m4a)": sum(p.stat().st_size for p in CH.rglob("*.m4a")),
+        "all sounds (.m4a)": sum(p.stat().st_size for p in CH.rglob("*.m4a") if not NEXT_ONLY(p)),
+        "/next's sounds (.m4a)": sum(p.stat().st_size for p in CH.rglob("*.m4a") if NEXT_ONLY(p) or p.stem.startswith(("sfx-", "amb-wind"))),
     }
 
 

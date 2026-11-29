@@ -1,10 +1,16 @@
 /* Astro Room: sound. One AudioContext, made and resumed inside the first touch by main.js and never closed. A small mixer:
-   master -> music (the recorded dark-ambient loop), ambience (a gust of wind now and then) and effects. /next has no
+   master -> music (the recorded forest-ambient bed), ambience (a gust of wind now and then) and effects. /next has no
    fire and no rain: amb-fire.m4a and amb-rain.m4a stay in static/chamber/audio for "/", never fetched here (the fire
    recording's own crackle read as a rattle on phones).
    Everything recorded is decoded once into buffers (static/chamber/audio/audio.json, scripts/room2_assets.py): the
    music plays from an AudioBufferSourceNode with loop on, made seamless once per buffer (seamLoop: a quiet zero-crossing
    cut, the tail crossfaded into the head), so it never clicks, gaps or cuts out. A gust fades in and out (gustVoice).
+   - /next's music is its own bed (audio.json "music_next": music-next.m4a, Pixabay "Mystic Forest Ambient", by
+     canary-tools/next_music_audio.py); music.m4a (the dark drone: 50-75 Hz held most of its energy, a low "uuu" on a
+     phone, and its 344-386 Hz notes) stays for "/". The music and the gusts pass a 90 Hz high-pass (LOWCUT, 4 poles)
+     before the master, so a steady sub-100 Hz tone can never come back.
+   - No click: every gain and every source starts and stops on a ramp of at least 20 ms (EDGE): ramp() holds the value
+     where a cancelled ramp was (cancelAndHoldAtTime), a buffer fades in, a synthesised attack is never shorter.
    No generated music. Effects without a recorded file are synthesised (a tap, a chime, the coin's bells...).
    - The white owl's hoot is a real tawny owl (audio.json "owl": owl-1.m4a, owl-2.m4a, cut from Sean Townsend's recording,
      CC BY 3.0, docs/ASSETS.md; a key "/" never reads): a variant at random, never the same one twice in a row. It is
@@ -19,7 +25,8 @@
      content hash (?v=), so a phone never keeps an old recording. */
 
 const BUS = { music: .34, amb: .55, sfx: .62 }, DUCK = .4, HUSH = .63;   // HUSH: the music under the owl's hoot (-4 dB)
-const LOOPS = { music: { xf: 1 } };   // seamLoop per loop: crossfade (s)
+const LOOPS = { music: { xf: 2 } };   // seamLoop per loop: crossfade (s), the bed's own 2 s fades
+const LOWCUT = 90, EDGE = .02;   // the music and gusts' high-pass (Hz); the shortest gain ramp (s)
 
 /* a seamless loop, made once per decoded buffer, in place (no copy): the region [its first sound, + dur] (one AAC decoder
    keeps its priming silence at the head, another trims it; the padding at the tail is cut too), then its last xf seconds
@@ -61,11 +68,17 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
   const now = () => ctx.currentTime, url = (f) => new URL(`../../chamber/audio/${f}${new URL(import.meta.url).search}`, import.meta.url).href;
   const master = ctx.createGain(), music = ctx.createGain(), amb = ctx.createGain(), sfx = ctx.createGain();
   for (const g of [master, music, amb, sfx]) g.gain.value = 0;
-  music.connect(master); amb.connect(master); sfx.connect(master); master.connect(ctx.destination);
+  const lowcut = [0, 1].map(() => { const f = ctx.createBiquadFilter(); f.type = "highpass"; f.frequency.value = LOWCUT; f.Q.value = .707; return f; });
+  music.connect(lowcut[0]); amb.connect(lowcut[0]); lowcut[0].connect(lowcut[1]); lowcut[1].connect(master); sfx.connect(master); master.connect(ctx.destination);
   let on = false, musicOn = true, sfxOn = true, ducked = false, unduck = 0, hushed = false, unhush = 0, hidden = document.hidden, scene = "room", gustT = 0;
   const lastAt = {}, buffers = new Map(), status = {}, played = [], loops = new Map();
 
-  function ramp(param, to, s) { const t = now(); param.cancelScheduledValues(t); param.setValueAtTime(param.value, t); param.linearRampToValueAtTime(to, t + Math.max(.01, s)); }
+  /* a gain moves on a ramp: a ramp cut short is held where it was (cancelScheduledValues alone drops it back to its start) */
+  function ramp(param, to, s) {
+    const t = now();
+    if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(t); else { param.cancelScheduledValues(t); param.setValueAtTime(param.value, t); }
+    param.linearRampToValueAtTime(to, t + Math.max(EDGE, s));
+  }
   const bg = () => (on && musicOn ? (ducked ? DUCK : 1) : 0);
   const mus = () => BUS.music * bg() * (hushed && !ducked ? HUSH : 1);   // a reveal's duck is already deeper than the owl's hush
   function levels(s = .8) {
@@ -80,7 +93,7 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
 
   /* ── recorded sound: fetched and decoded once (never on Data Saver / 2G) ── */
   const OWLS = (files.owl || []).map((e, i) => ["owl-" + (i + 1), e]);   // the recorded hoots, decoded as "owl-1", "owl-2"...
-  const meta = (name) => (name === "music" ? files.music : (files.amb || {})[name] || (files.sfx || {})[name] || (OWLS.find(([k]) => k === name) || [])[1]);
+  const meta = (name) => (name === "music" ? files.music_next || files.music : (files.amb || {})[name] || (files.sfx || {})[name] || (OWLS.find(([k]) => k === name) || [])[1]);
   function decode(name) {
     if (buffers.has(name)) return buffers.get(name);
     const m = meta(name);
@@ -132,14 +145,14 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
   verbIn.connect(verb); verb.connect(sfx);
   const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); { const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
   function tone(freq, { dur = 2, gain = .1, type = "sine", at = 0, attack = .01, wet = .4, glide = 0 } = {}) {
-    const o = ctx.createOscillator(), g = ctx.createGain(), t = now() + at; o.type = type; o.frequency.setValueAtTime(freq, t);
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = now() + at; o.type = type; o.frequency.setValueAtTime(freq, t); attack = Math.max(attack, Math.min(EDGE, dur / 3));
     if (glide) o.frequency.exponentialRampToValueAtTime(freq * glide, t + dur);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
     o.connect(g); g.connect(sfx); if (wet) { const w = ctx.createGain(); w.gain.value = wet; g.connect(w); w.connect(verbIn); }
     o.start(t); o.stop(t + dur + .05);
   }
   function hiss({ dur = .12, freq = 2000, q = 1, gain = .2, type = "bandpass", sweep = null, at = 0, attack = .004, wet = 0 } = {}) {
-    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = now() + at;
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = now() + at; attack = Math.max(attack, Math.min(EDGE, dur / 3));
     s.buffer = noise; f.type = type; f.frequency.setValueAtTime(freq, t); if (sweep) for (const [k, v] of sweep) f.frequency.exponentialRampToValueAtTime(v, t + dur * k); f.Q.value = q;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
     s.connect(f); f.connect(g); g.connect(sfx); if (wet) { const w = ctx.createGain(); w.gain.value = wet; g.connect(w); w.connect(verbIn); }
@@ -177,9 +190,10 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
   const GAP = { wipe: 90, whoosh: 280, tap: 60, coin: 200, raven: 4000, owl: 2500, purr: 3000 };   // owl: one hoot per 2.5 s
   function duck(ms = 2600) { ducked = true; levels(.25); clearTimeout(unduck); unduck = setTimeout(() => { ducked = false; levels(1.6); }, ms); }
   function playBuffer(buf, { gain = 1, rate = 1, pan = 0 } = {}) {
-    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = rate; g.gain.value = gain; s.connect(g);
+    const s = ctx.createBufferSource(), g = ctx.createGain(), t = now(); s.buffer = buf; s.playbackRate.value = rate; s.connect(g);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + EDGE);   // a file's first sample is never a step
     let last = g; if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); last = p; }
-    last.connect(sfx); s.start(); return s;
+    last.connect(sfx); s.start(t); return s;
   }
 
   /* ── hidden and back ── */
@@ -224,21 +238,21 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
         src = ctx.createBufferSource(); g = ctx.createGain(); src.buffer = b; src.loop = true; g.gain.value = 0; src.connect(g); g.connect(sfx); src.start(); ramp(g.gain, 1, .08); });
       return { stop() { dead = true; if (src) { ramp(g.gain, 0, .15); const s = src; setTimeout(() => { try { s.stop(); } catch {} }, 200); } } };
     },
-    /* the crystal ball's hum while the hands are on it: a low chord (its body above 250 Hz: a phone's speaker plays it) and
-       a breath of noise, through the effects bus; set(p) swells it, brighter, as the ring fills; stop() fades it */
+    /* the crystal ball while the hands are on it: a breath of filtered noise, no tone (its old chord held a 330-340 Hz
+       triangle and 220/441/659 Hz sines, steady for seconds); set(p) swells it, brighter, as the ring fills; stop()
+       fades it */
     hum() {
       if (!on || !sfxOn) return { set() {}, stop() {} };
-      const out = ctx.createGain(), lp = ctx.createBiquadFilter(), t = now(); out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(.05, t + .5);
-      lp.type = "lowpass"; lp.frequency.value = 520; lp.Q.value = .8; lp.connect(out); out.connect(sfx);
-      const w = ctx.createGain(); w.gain.value = .35; out.connect(w); w.connect(verbIn);
-      const oscs = [[220, "sine", .5], [330.6, "triangle", .32], [441.2, "sine", .26], [659, "sine", .1]].map(([f, type, a]) => {
-        const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = f; g.gain.value = a; o.connect(g); g.connect(lp); o.start(t); return o; });
-      const n = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), ng = ctx.createGain(); n.buffer = noise; n.loop = true; bp.type = "bandpass"; bp.frequency.value = 700; bp.Q.value = 1.4;
-      ng.gain.value = .25; n.connect(bp); bp.connect(ng); ng.connect(lp); n.start(t);
+      const out = ctx.createGain(), bp = ctx.createBiquadFilter(), n = ctx.createBufferSource(), t = now();
+      out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(.05, t + .5);
+      bp.type = "bandpass"; bp.frequency.value = 900; bp.Q.value = .7;
+      n.buffer = noise; n.loop = true; n.connect(bp); bp.connect(out); out.connect(sfx);
+      const w = ctx.createGain(); w.gain.value = .45; out.connect(w); w.connect(verbIn);
+      n.start(t, Math.random() * .5);
       let dead = false;
       return {
-        set(p) { if (dead) return; ramp(out.gain, .05 + .11 * p, .15); ramp(lp.frequency, 520 + 1500 * p, .15); oscs.forEach((o, i) => ramp(o.frequency, [220, 330.6, 441.2, 659][i] * (1 + .03 * p), .2)); },
-        stop() { if (dead) return; dead = true; ramp(out.gain, 0, .5); setTimeout(() => { oscs.forEach((o) => { try { o.stop(); } catch {} }); try { n.stop(); } catch {} out.disconnect(); }, 650); },
+        set(p) { if (dead) return; ramp(out.gain, .05 + .09 * p, .15); ramp(bp.frequency, 900 + 1600 * p, .2); },
+        stop() { if (dead) return; dead = true; ramp(out.gain, 0, .5); setTimeout(() => { try { n.stop(); } catch {} out.disconnect(); }, 650); },
       };
     },
     names: [...Object.keys(SYN), "raven", "purr", "owl"],
