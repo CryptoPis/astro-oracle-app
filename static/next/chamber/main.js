@@ -154,7 +154,7 @@ export async function start(B) {
   /* the tour (tour.js) lives in the room only, and shows itself only when nothing else is over the room */
   const canTour = () => state.room && !state.tarot && !state.sphere && !state.scene && !state.panel && !state.stage && !state.compass && !state.intro && !B.S.sheetOpen && !B.S.onboarding;
   const roomP = Promise.all([load("room2"), load("living"), load("tour")])
-    .then(([RV, L, TR]) => RV.createRoom2({ root, B, T, V, L, TR, life: lifeLevel(), conn, onPick: pickFromRoom, onWarm: (id) => { warmCtl.abort(); warmScene(id, true); }, onPrep: prepScene, onCool: (id) => { if (!busyPick(id)) warmScene(id, false); }, onDown: (id) => sound.play(OPEN_FX[id] || "pick"), onMenu: () => openCompass(), sound, canTour }))
+    .then(([RV, L, TR]) => RV.createRoom2({ root, B, T, V, L, TR, life: lifeLevel(), conn, onPick: pickFromRoom, onWarm: (id) => warmScene(id, true), onPrep: prepScene, onCool: (id) => { if (!busyPick(id)) warmScene(id, false); }, onDown: (id) => sound.play(OPEN_FX[id] || "pick"), onMenu: () => openCompass(), sound, canTour }))
     .catch((e) => { console.warn("room view", e); return null; });
   let rview = null;
 
@@ -270,6 +270,7 @@ export async function start(B) {
      made when the finger touches its object (onWarm) or on the tap (onPrep), the ~700 ms before her scene is due */
   function likely() { const m = newMap(), last = B.store.get("astro.lastStation");
     return [...new Set([...(SCENE2[last] ? [last] : []), ...Object.keys(m).filter((k) => m[k] && SCENE2[k])])].slice(0, 2); }
+  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
   if (rview) rview.ready.then((ok) => { if (ok) likely().forEach((id, i) => setTimeout(() => idle(() => stationScene(id).catch(() => { delete sceneP[id]; }), { timeout: 3000 }), 4400 + i * 900)); });
   function stationScene(id) {
     if (!sceneP[id]) sceneP[id] = Promise.all([load(SCENE2[id]), load("living"), load("station2")])
@@ -405,41 +406,15 @@ export async function start(B) {
   }
   /* what the sound button shows (a faint pulse until the audio runs): html[data-audio] and astro:audio */
   function audioState() { const s = actx ? actx.state : "none"; if (html.dataset.audio !== s) { html.dataset.audio = s; document.dispatchEvent(new CustomEvent("astro:audio", { detail: s })); } }
-  /* the room's bed (the fire; the music, the big file, comes with the gesture; /next has no rain) fetched and decoded while the room
-     idles, in a context of its own (a decoded buffer plays in any context), so that the first gesture starts it at once.
-     FULL only: LITE and Data Saver fetch on the gesture, as before. It never competes with what the person is waiting for:
-     it starts once the room's own video has arrived, runs at low priority and is dropped the moment a finger is on a station
-     (its video starts downloading); a dropped file is simply fetched on the gesture, as before. */
-  const preSound = new Map(), warmCtl = new AbortController();
-  async function warmSound() {
-    if (B.store.get("astro.sound") === "off" || html.dataset.ctier !== "full" || BG.connection(navigator.connection) === "save" || preSound.size) return;
-    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!OAC) return;
-    try {
-      const S = load("sound"); const files = await fetch(new URL(`../../chamber/audio/audio.json?v=${V}`, import.meta.url).href).then((r) => r.json());
-      const get = (n) => (n === "music" ? files.music : (files.amb || {})[n]);
-      for (const n of ["fire"]) {
-        const m = get(n); if (!m || warmCtl.signal.aborted) continue;
-        preSound.set(n, fetch(new URL(`../../chamber/audio/${m.file}?v=${V}`, import.meta.url).href, { signal: warmCtl.signal, priority: "low" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-          .then((a) => new Promise((res, rej) => new OAC(1, 1, 44100).decodeAudioData(a, res, rej)))
-          .then(async (b) => { try { (await S).prepLoop(n, b, m); } catch {} return b; })   // its seam made now, while idle, not on the first touch
-          .catch(() => null));
-        await preSound.get(n);   // one at a time
-      }
-    } catch {}
-  }
-  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
-  if (rview) rview.ready.then(async () => {   // after the room's own video has arrived (or 12 s), then when the browser is idle
-    const lv = rview.living, t0 = performance.now();
-    while (performance.now() - t0 < 12000 && !(lv.ended || (lv.video && lv.video.readyState >= 3))) await new Promise((r) => setTimeout(r, 400));
-    idle(() => warmSound(), { timeout: 4000 });
-  });
+  /* /next has no fire bed (and no rain): nothing is fetched before the first gesture; the music, the gusts and the
+     effects' files come with it */
   async function soundOn() {
     if (!actx) return unlock();
     if (!soundLoading) soundLoading = (async () => {
       const [mod, BG, files] = await Promise.all([load("sound"), load("budget"),
         fetch(new URL(`../../chamber/audio/audio.json?v=${V}`, import.meta.url).href).then((r) => r.json()).catch(() => ({}))]);
-      soundMod = mod.createSound({ ctx: actx, B, conn: BG.connection(navigator.connection), files, pre: preSound });
-      if (sceneNow !== "room") soundMod.setScene(sceneNow, .1);
+      soundMod = mod.createSound({ ctx: actx, B, conn: BG.connection(navigator.connection), files });
+      if (sceneNow !== "room") soundMod.setScene(sceneNow);
     })();
     await soundLoading; await soundMod.enable(mix());
   }
@@ -555,7 +530,7 @@ export async function start(B) {
 
   // scripts (demo only) can drive the chamber
   if (B.S.demo) window.__chamber = { open, close: () => B.go("home"),
-    compass: () => openCompass(), room: () => goRoom(), get roomView() { return rview; }, get snd() { return { ctx: actx && actx.state, mod: soundMod, pre: preSound }; }, get tarot2() { return tarot2; }, tarotScene, get sphere2() { return sphere2; }, sphereScene, scenes, stationScene, openScene, closeScene, SCENE2, state, tier: () => html.dataset.ctier, why: () => liteWhy, STATIONS, get sound() { return soundMod; }, get audio() { return actx; } };
+    compass: () => openCompass(), room: () => goRoom(), get roomView() { return rview; }, get snd() { return { ctx: actx && actx.state, mod: soundMod }; }, get tarot2() { return tarot2; }, tarotScene, get sphere2() { return sphere2; }, sphereScene, scenes, stationScene, openScene, closeScene, SCENE2, state, tier: () => html.dataset.ctier, why: () => liteWhy, STATIONS, get sound() { return soundMod; }, get audio() { return actx; } };
   performance.mark("chamber-ready");
   return { tier: html.dataset.ctier };
 }
