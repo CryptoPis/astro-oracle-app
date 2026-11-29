@@ -43,5 +43,15 @@
    "dur": 0.9,
    "loop": false
   }
- }
+ },
+ "owl": [
+  {
+   "file": "owl-1.m4a",
+   "dur": 2.322
+  },
+  {
+   "file": "owl-2.m4a",
+   "dur": 2.345
+  }
+ ]
 }

@@ -299,6 +299,8 @@ textarea.field { min-height: 132px; resize: vertical; line-height: 1.5; }
 
 .legal-links a { color: inherit; text-decoration: underline; text-underline-offset: 3px; margin: 0 10px; }
 .about-line { font-size: .82rem; line-height: 1.45; text-align: center; margin: 22px 8px 6px; }
+.about-line.credits { font-size: .7rem; opacity: .8; margin-top: 14px; }
+.about-line.credits a { margin: 0; }
 /* the live camera: full screen, a gold guide frame, the outside dimmed */
 .cam { position: fixed; inset: 0; z-index: 60; background: #05030f; opacity: 0; transition: opacity var(--t1) var(--ease); overflow: hidden; }
 .cam.on { opacity: 1; }
@@ -973,6 +975,8 @@ input, textarea, select, [contenteditable]:not([contenteditable="false"]) { -web
       <p class="muted about-line" data-i18n="aboutLine"></p>
       <p class="muted about-line legal-links" id="legalLinks" hidden><a id="linkPrivacy" data-i18n="privacyLink" target="_blank" rel="noopener" hidden></a><a id="linkTerms" data-i18n="termsLink" target="_blank" rel="noopener" hidden></a></p>
       <p class="muted about-line" data-i18n="deleteHint"></p>
+      <!-- the licence's attribution (CC BY 3.0), kept in English in every language: docs/ASSETS.md -->
+      <p class="muted about-line credits legal-links" id="credits" lang="en">Credits · Owl hoot: “Tawny Owl - Male” by Sean Townsend, <a href="https://freesound.org/people/sean.townsend/sounds/202917/" target="_blank" rel="noopener">Freesound</a>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a> (edited: cut, filtered, normalised)</p>
     </section>
     <!-- the panel's own content for the room's objects (a stage's reading, the gift chest) -->
     <section class="view" id="v-chamber" hidden><div id="chPanel">
@@ -2807,7 +2811,7 @@ async function setLang(l) {
   S.lang = l; store.set("astro.lang", S.lang); store.set("astro.langPending", S.lang); applyI18n(); paintBacks(); syncDrawBtn(); renderGift();
   await api("PATCH", "/api/user/profile", { lang: S.lang }); store.set("astro.langPending", "");
 }
-$("#legalLinks").addEventListener("click", (e) => { const a = e.target.closest("a"); if (a && a.href && tg && tg.openLink && !S.demo) { e.preventDefault(); tg.openLink(a.href); } });   // inside Telegram: its own browser sheet
+for (const id of ["#legalLinks", "#credits"]) $(id).addEventListener("click", (e) => { const a = e.target.closest("a"); if (a && a.href && tg && tg.openLink && !S.demo) { e.preventDefault(); tg.openLink(a.href); } });   // inside Telegram: its own browser sheet
 $("#langSeg").addEventListener("click", async (e) => { const b = e.target.closest("button"); if (!b || b.dataset.lang === S.lang) return;
   try { await setLang(b.dataset.lang); } catch (err) { showError(err); }
   finally { afterProfileChange(); loadProfile(); } });   // after the PATCH, so Home's texts come in the new language

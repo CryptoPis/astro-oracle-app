@@ -5,7 +5,10 @@
    Everything recorded is decoded once into buffers (static/chamber/audio/audio.json, scripts/room2_assets.py): the
    music plays from an AudioBufferSourceNode with loop on, made seamless once per buffer (seamLoop: a quiet zero-crossing
    cut, the tail crossfaded into the head), so it never clicks, gaps or cuts out. A gust fades in and out (gustVoice).
-   No generated music. Effects without a recorded file are synthesised (a tap, a chime, the coin's bells, the owl's hoot...).
+   No generated music. Effects without a recorded file are synthesised (a tap, a chime, the coin's bells...).
+   - The white owl's hoot is a real tawny owl (audio.json "owl": owl-1.m4a, owl-2.m4a, cut from Sean Townsend's recording,
+     CC BY 3.0, docs/ASSETS.md; a key "/" never reads): a variant at random, never the same one twice in a row. It is
+     never synthesised: with no file (Data Saver, a failed fetch) the owl is silent.
    - The profile's switches: music (the music and the gusts) and effects.
    - Data Saver / 2G: nothing is downloaded; only the synthesised effects play.
    - The page hidden (visibilitychange, Telegram's deactivated): everything fades out and the context sleeps; back
@@ -16,9 +19,6 @@
      content hash (?v=), so a phone never keeps an old recording. */
 
 const BUS = { music: .34, amb: .55, sfx: .62 }, DUCK = .4, HUSH = .63;   // HUSH: the music under the owl's hoot (-4 dB)
-/* HOO: one hoot's peak into the effects bus. With the bus at .62 and the room's reverb the owl peaks about -12 dBFS at the
-   master (measured: OfflineAudioContext, canary-tools/next_sound_check.py), clearly over the music on a phone speaker */
-const HOO = .21;
 const LOOPS = { music: { xf: 1 } };   // seamLoop per loop: crossfade (s)
 
 /* a seamless loop, made once per decoded buffer, in place (no copy): the region [its first sound, + dur] (one AAC decoder
@@ -79,7 +79,8 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
   }
 
   /* ── recorded sound: fetched and decoded once (never on Data Saver / 2G) ── */
-  const meta = (name) => (name === "music" ? files.music : (files.amb || {})[name] || (files.sfx || {})[name]);
+  const OWLS = (files.owl || []).map((e, i) => ["owl-" + (i + 1), e]);   // the recorded hoots, decoded as "owl-1", "owl-2"...
+  const meta = (name) => (name === "music" ? files.music : (files.amb || {})[name] || (files.sfx || {})[name] || (OWLS.find(([k]) => k === name) || [])[1]);
   function decode(name) {
     if (buffers.has(name)) return buffers.get(name);
     const m = meta(name);
@@ -162,26 +163,18 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
     reveal() { [79, 83, 86, 91].forEach((n, i) => bell(NOTE(n), { gain: .04, at: i * .13, dur: 3.2 })); },
     chime() { bell(NOTE(86), { gain: .05, dur: 4.2, wet: .85 }); bell(NOTE(93), { gain: .028, at: .14, dur: 3.6, wet: .9 }); },   // the answer, in the glass
     breath() { hiss({ dur: 1.2, freq: 500, type: "lowpass", q: .5, gain: .08, sweep: [[.5, 1400], [1, 400]], attack: .5, wet: .5 }); },
-    /* the white owl in the room: two low hoots (390, then 346 Hz), 1.25 s; the music steps 4 dB down meanwhile.
-       o.gain: the room's rare call is quieter than a tap */
-    owl(o = {}) { const k = o.gain || 1; hush(1300); hoo(390, 0, .5, HOO * k); hoo(346, .62, .6, HOO * k); },
   };
-  /* one "hoo": a sine (the note) and a sawtooth through a soft "oo" formant (a band at 800 Hz: the note's 2nd and 3rd
-     harmonics, which a phone's small speaker does play when it barely plays the note itself), lowpassed at 1.5 kHz so it
-     stays round; a quick swell, a small rise and fall of the pitch, a little of the room's reverb */
-  function hoo(f, at, len, gain = HOO) {
-    const t = now() + at, g = ctx.createGain(), lp = ctx.createBiquadFilter(), fm = ctx.createBiquadFilter(), w = ctx.createGain();
-    lp.type = "lowpass"; lp.frequency.value = 1500; lp.Q.value = .5; w.gain.value = .22;
-    fm.type = "bandpass"; fm.frequency.value = 820; fm.Q.value = 1.4;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + .09); g.gain.linearRampToValueAtTime(gain * .82, t + len - .16); g.gain.linearRampToValueAtTime(0, t + len);
-    for (const [type, a, out] of [["sine", 1, lp], ["sawtooth", 1.5, fm]]) {
-      const o = ctx.createOscillator(), og = ctx.createGain(); o.type = type; og.gain.value = a;
-      o.frequency.setValueAtTime(f * .97, t); o.frequency.linearRampToValueAtTime(f, t + .1); o.frequency.linearRampToValueAtTime(f * .98, t + len);
-      o.connect(og); og.connect(out); o.start(t); o.stop(t + len + .05);
-    }
-    fm.connect(lp); lp.connect(g); g.connect(sfx); g.connect(w); w.connect(verbIn);
+  /* the white owl: a recorded hoot (-16 LUFS, peak <= -3 dBFS in the file), a variant at random but never the last one
+     again; the music steps 4 dB down for the hoot's length. o.gain: the room's rare call is quieter than a tap */
+  let lastOwl = -1;
+  async function owl(o = {}) {
+    if (!OWLS.length) return;
+    const n = OWLS.length, i = lastOwl < 0 || n < 2 ? Math.floor(Math.random() * n) : (lastOwl + 1 + Math.floor(Math.random() * (n - 1))) % n;
+    lastOwl = i;
+    const b = await decode(OWLS[i][0]); if (!b || !on || !sfxOn) return;
+    hush(Math.round(b.duration * 1000)); playBuffer(b, { gain: o.gain || 1 });
   }
-  const GAP = { wipe: 90, whoosh: 280, tap: 60, coin: 200, raven: 4000, owl: 1300, purr: 3000 };   // owl: one hoot pair at a time, the next tap plays
+  const GAP = { wipe: 90, whoosh: 280, tap: 60, coin: 200, raven: 4000, owl: 2500, purr: 3000 };   // owl: one hoot per 2.5 s
   function duck(ms = 2600) { ducked = true; levels(.25); clearTimeout(unduck); unduck = setTimeout(() => { ducked = false; levels(1.6); }, ms); }
   function playBuffer(buf, { gain = 1, rate = 1, pan = 0 } = {}) {
     const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = rate; g.gain.value = gain; s.connect(g);
@@ -202,7 +195,7 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
   ctx.onstatechange = () => { if (on && !hidden && ctx.state !== "running") setTimeout(wake, 300); };
 
   /* the small effects come first, the music last (the biggest file) */
-  function preload() { if (conn === "save") return; [...Object.keys(files.sfx || {}), "wind"].forEach(decode); }
+  function preload() { if (conn === "save") return; [...Object.keys(files.sfx || {}), ...OWLS.map(([k]) => k), "wind"].forEach(decode); }
 
   return {
     get on() { return on; },
@@ -221,6 +214,7 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
       if (!on || !sfxOn) return; const t = performance.now(); if (GAP[name] && t - (lastAt[name] || 0) < GAP[name]) return; lastAt[name] = t;
       if (name === "reveal" || name === "chest") duck();
       played.unshift(name); played.length = Math.min(played.length, 5);
+      if (name === "owl") return owl(opts || {});
       try { const b = meta(name) ? await decode(name) : null; if (b) { playBuffer(b, opts); return; } if (SYN[name]) SYN[name](opts || {}); } catch {}
     },
     /* a held sound (the deck shuffled while held): loops until stop() */
@@ -247,11 +241,12 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
         stop() { if (dead) return; dead = true; ramp(out.gain, 0, .5); setTimeout(() => { oscs.forEach((o) => { try { o.stop(); } catch {} }); try { n.stop(); } catch {} out.disconnect(); }, 650); },
       };
     },
-    names: [...Object.keys(SYN), "raven", "purr"],
+    names: [...Object.keys(SYN), "raven", "purr", "owl"],
     debug() {
       const g = (n) => n.gain.value.toFixed(2);
       return { ctx: ctx.state, on, musicOn, sfxOn, hidden, scene, conn, buses: { master: g(master), music: g(music), gusts: g(amb), sfx: g(sfx) },
-        loops: Object.fromEntries([...loops].map(([k, v]) => [k, v ? "playing " + g(v.g) : "starting"])), files: { ...status }, played: [...played] };
+        loops: Object.fromEntries([...loops].map(([k, v]) => [k, v ? "playing " + g(v.g) : "starting"])), files: { ...status }, played: [...played],
+        owl: lastOwl < 0 ? null : OWLS[lastOwl][0] };
     },
   };
 }

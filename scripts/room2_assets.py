@@ -225,13 +225,17 @@ def audio():
         total += encode(x, f, kbps)
         meta[name] = dict(file=f.name, dur=round(len(x) / SR, 3), loop=kind == "loop")
         print(f"{name}: {src} @{start:.1f}s {len(x) / SR:.1f}s {f.stat().st_size // 1024} KB, {rms_db(x):.1f} dB, speaker {speaker_db(x):.1f} dB, peak {np.abs(x).max():.2f}")
+    # /next's recorded owl (owl-*.m4a and the manifest's "owl" list) is made by canary-tools/next_owl_audio.py: kept as is
+    prev = json.loads((AUDIO / "audio.json").read_text(encoding="utf-8")) if (AUDIO / "audio.json").exists() else {}
     for old in AUDIO.glob("*"):
-        if old.suffix in (".mp3", ".ogg") or (old.suffix == ".m4a" and old.stem not in meta):
+        if old.suffix in (".mp3", ".ogg") or (old.suffix == ".m4a" and old.stem not in meta and not old.stem.startswith("owl-")):
             old.unlink()
     manifest = {"note": "written by scripts/room2_assets.py: decoded and looped by static/chamber/sound.js (effects not "
                         "listed here are synthesised); sources and licences in docs/ASSETS.md",
                 "music": meta.pop("music"), "amb": {k[4:]: v for k, v in meta.items() if k.startswith("amb-")},
                 "sfx": {k[4:]: v for k, v in meta.items() if k.startswith("sfx-")}}
+    if "owl" in prev:
+        manifest["owl"] = prev["owl"]
     (AUDIO / "audio.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
     print(f"audio total {total // 1024} KB")
 

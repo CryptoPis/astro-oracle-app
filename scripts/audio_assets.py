@@ -15,7 +15,8 @@ MUSIC_SECONDS = (90, 150)
 
 
 def entries(m: dict) -> list[tuple[str, dict]]:
-    return [("music", m["music"])] + [(f"amb-{k}", v) for k, v in m.get("amb", {}).items()] + [(f"sfx-{k}", v) for k, v in m.get("sfx", {}).items()]
+    return [("music", m["music"])] + [(f"amb-{k}", v) for k, v in m.get("amb", {}).items()] + [(f"sfx-{k}", v) for k, v in m.get("sfx", {}).items()] + \
+        [(e["file"].rsplit(".", 1)[0], e) for e in m.get("owl", [])]   # /next's recorded owl (CC BY 3.0, docs/ASSETS.md)
 
 
 def problems(m: dict) -> list[str]:

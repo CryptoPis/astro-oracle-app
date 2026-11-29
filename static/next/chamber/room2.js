@@ -7,7 +7,7 @@
    - a long press shows its name (HTML in the person's language, fading in like smoke);
    - a tap: the object glows, the camera walks into it (the dolly), then its station opens (onPick; the tarot table
      opens the tarot ritual, the crystal ball Medea's ball). The way back walks out again (show() after a pick);
-   - the cat: a tap, its eyes catch the light and it purrs. The white owl, rarely, hoots; a tap: it hoots (sound.js SYN.owl).
+   - the cat: a tap, its eyes catch the light and it purrs. The white owl, rarely, hoots; a tap: it hoots (sound.js owl(): a recorded tawny owl, owl-1/owl-2.m4a).
    Screen readers get one hidden button per object. The same interface as the room before it (main.js): ready, show,
    hide, layout, setTexts, setNew, setLife, dispose.
    The tour (tour.js, TR) lives here: the finger guide that points at each object in turn with a whispered line; never in a station. */
@@ -43,7 +43,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     const call = () => { cawT = setTimeout(() => { if (Math.random() < .5) owlHoot(.5); call(); }, 45000 + Math.random() * 70000); };   // rare, 6 dB under a tap's hoot
     call();
   }
-  function owlHoot(gain = 1) { if (sound) sound.play("owl", { gain }); }   // synthesised; sfx-raven.m4a is the stations' raven only
+  function owlHoot(gain = 1) { if (sound) sound.play("owl", { gain }); }   // recorded (audio.json "owl"); sfx-raven.m4a is the stations' raven only
 
   /* ── touch: a rim of light, a long press for the name, a tap ── */
   /* each station's glow colour (data driven: the object's role, from stations.js); k: the look */
