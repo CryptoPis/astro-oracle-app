@@ -405,7 +405,7 @@ export async function start(B) {
   }
   /* what the sound button shows (a faint pulse until the audio runs): html[data-audio] and astro:audio */
   function audioState() { const s = actx ? actx.state : "none"; if (html.dataset.audio !== s) { html.dataset.audio = s; document.dispatchEvent(new CustomEvent("astro:audio", { detail: s })); } }
-  /* the room's bed (the fire and the rain; the music, the big file, comes with the gesture) fetched and decoded while the room
+  /* the room's bed (the fire; the music, the big file, comes with the gesture; /next has no rain) fetched and decoded while the room
      idles, in a context of its own (a decoded buffer plays in any context), so that the first gesture starts it at once.
      FULL only: LITE and Data Saver fetch on the gesture, as before. It never competes with what the person is waiting for:
      it starts once the room's own video has arrived, runs at low priority and is dropped the moment a finger is on a station
@@ -415,12 +415,14 @@ export async function start(B) {
     if (B.store.get("astro.sound") === "off" || html.dataset.ctier !== "full" || BG.connection(navigator.connection) === "save" || preSound.size) return;
     const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!OAC) return;
     try {
-      load("sound"); const files = await fetch(new URL(`../../chamber/audio/audio.json?v=${V}`, import.meta.url).href).then((r) => r.json());
+      const S = load("sound"); const files = await fetch(new URL(`../../chamber/audio/audio.json?v=${V}`, import.meta.url).href).then((r) => r.json());
       const get = (n) => (n === "music" ? files.music : (files.amb || {})[n]);
-      for (const n of ["fire", "rain"]) {
+      for (const n of ["fire"]) {
         const m = get(n); if (!m || warmCtl.signal.aborted) continue;
         preSound.set(n, fetch(new URL(`../../chamber/audio/${m.file}?v=${V}`, import.meta.url).href, { signal: warmCtl.signal, priority: "low" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-          .then((a) => new Promise((res, rej) => new OAC(1, 1, 44100).decodeAudioData(a, res, rej))).catch(() => null));
+          .then((a) => new Promise((res, rej) => new OAC(1, 1, 44100).decodeAudioData(a, res, rej)))
+          .then(async (b) => { try { (await S).prepLoop(n, b, m); } catch {} return b; })   // its seam made now, while idle, not on the first touch
+          .catch(() => null));
         await preSound.get(n);   // one at a time
       }
     } catch {}
