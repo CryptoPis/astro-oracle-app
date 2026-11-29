@@ -40,10 +40,10 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
   let creatureT = 0, cawT = 0;
   function creatures(on) {
     clearTimeout(creatureT); clearTimeout(cawT); if (!on || lv.life === "static") return;
-    const call = () => { cawT = setTimeout(() => { if (Math.random() < .5) owlHoot(); call(); }, 45000 + Math.random() * 70000); };   // rare
+    const call = () => { cawT = setTimeout(() => { if (Math.random() < .5) owlHoot(.5); call(); }, 45000 + Math.random() * 70000); };   // rare, 6 dB under a tap's hoot
     call();
   }
-  function owlHoot() { if (sound) sound.play("owl"); }   // synthesised; sfx-raven.m4a is the stations' raven only
+  function owlHoot(gain = 1) { if (sound) sound.play("owl", { gain }); }   // synthesised; sfx-raven.m4a is the stations' raven only
 
   /* ── touch: a rim of light, a long press for the name, a tap ── */
   /* each station's glow colour (data driven: the object's role, from stations.js); k: the look */

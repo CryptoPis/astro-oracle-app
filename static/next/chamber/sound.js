@@ -1,32 +1,33 @@
 /* Astro Room: sound. One AudioContext, made and resumed inside the first touch by main.js and never closed. A small mixer:
-   master -> music (the recorded dark-ambient loop), ambience (the fire's crackle always low, a gust of wind now and
-   then) and effects. /next has no rain (amb-rain.m4a stays in static/chamber/audio for "/", never fetched here).
+   master -> music (the recorded dark-ambient loop), ambience (a gust of wind now and then) and effects. /next has no
+   fire and no rain: amb-fire.m4a and amb-rain.m4a stay in static/chamber/audio for "/", never fetched here (the fire
+   recording's own crackle read as a rattle on phones).
    Everything recorded is decoded once into buffers (static/chamber/audio/audio.json, scripts/room2_assets.py): the
-   loops play from AudioBufferSourceNodes with loop on, made seamless once per buffer (seamLoop: a quiet zero-crossing
-   cut, the tail crossfaded into the head, the fire's sharpest pops softened), so they never click, gap or cut out.
-   A gust fades in and out (gustVoice). No generated music. Effects without a recorded file are synthesised (a tap, a
-   chime, the coin's bells, the owl's hoot...).
-   - The profile's switches: music (the music and the ambience) and effects.
+   music plays from an AudioBufferSourceNode with loop on, made seamless once per buffer (seamLoop: a quiet zero-crossing
+   cut, the tail crossfaded into the head), so it never clicks, gaps or cuts out. A gust fades in and out (gustVoice).
+   No generated music. Effects without a recorded file are synthesised (a tap, a chime, the coin's bells, the owl's hoot...).
+   - The profile's switches: music (the music and the gusts) and effects.
    - Data Saver / 2G: nothing is downloaded; only the synthesised effects play.
    - The page hidden (visibilitychange, Telegram's deactivated): everything fades out and the context sleeps; back
      (visible, Telegram's activated, or the next touch if the WebView still holds it): resumed, faded in.
-   - Ducking: the music and the ambience step down under a reading's reveal and the chest's chime.
+   - Ducking: the music and the gusts step down under a reading's reveal and the chest's chime; the music alone steps
+     down 4 dB while the owl hoots (hush).
    - debug(): what every file and bus is doing (main.js shows it with ?debug=sound). The files carry the chamber's
      content hash (?v=), so a phone never keeps an old recording. */
 
-const BUS = { music: .34, amb: .55, sfx: .62 }, DUCK = .4, HOO = .065;   // HOO: one hoot's peak (the owl stays under the music)
-const SCENES = { room: { fire: .55 }, tarot: { fire: .4 }, sphere: { fire: .32 }, gift: { fire: .48 }, coffee: { fire: .5 },
-  advisor: { fire: .36 }, dream: { fire: .3 }, moon: { fire: .18 }, aura: { fire: .34 }, horo: { fire: .22 } };   // her other stations (station2.js)
-const LOOPS = { fire: { xf: 1, soften: 4 }, music: { xf: 1 } };   // seamLoop per loop: crossfade (s), pop softening (x RMS)
+const BUS = { music: .34, amb: .55, sfx: .62 }, DUCK = .4, HUSH = .63;   // HUSH: the music under the owl's hoot (-4 dB)
+/* HOO: one hoot's peak into the effects bus. With the bus at .62 and the room's reverb the owl peaks about -12 dBFS at the
+   master (measured: OfflineAudioContext, canary-tools/next_sound_check.py), clearly over the music on a phone speaker */
+const HOO = .21;
+const LOOPS = { music: { xf: 1 } };   // seamLoop per loop: crossfade (s)
 
 /* a seamless loop, made once per decoded buffer, in place (no copy): the region [its first sound, + dur] (one AAC decoder
-   keeps its priming silence at the head, another trims it; the padding at the tail is cut too), its sharpest pops drawn
-   down when soften > 0 (a peak above soften x its 300 ms RMS, 2 ms look-ahead, 40 ms release: the fire's loudest
-   crackles, the same ones every 22 s, read as clicks), then its last xf seconds crossfaded with equal power into its
-   head. The loop runs [start, end): the cut (end) is a quiet zero crossing, and the sample after the cut is the head's
-   first, so the seam is as smooth as the recording itself. Returns [loopStart, loopEnd] in seconds. */
+   keeps its priming silence at the head, another trims it; the padding at the tail is cut too), then its last xf seconds
+   crossfaded with equal power into its head. The loop runs [start, end): the cut (end) is a quiet zero crossing, and the
+   sample after the cut is the head's first, so the seam is as smooth as the recording itself. Returns [loopStart, loopEnd]
+   in seconds. */
 const SEAMED = new WeakMap();
-export function seamLoop(buf, m, { xf = 1, soften = 0 } = {}) {
+export function seamLoop(buf, m, { xf = 1 } = {}) {
   if (SEAMED.has(buf)) return SEAMED.get(buf);
   const sr = buf.sampleRate, ch = Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c)), L = ch[0].length, B = 256;
   const blockRms = (i) => { let e = 0, n = 0; for (const d of ch) for (let j = i; j < Math.min(L, i + B); j++, n++) e += d[j] * d[j]; return Math.sqrt(e / Math.max(1, n)); };
@@ -35,37 +36,18 @@ export function seamLoop(buf, m, { xf = 1, soften = 0 } = {}) {
   let a = 0; while (a < edge && a + B < L && blockRms(a) < quiet) a += B;
   let e = Math.min(L, a + Math.round((m && m.dur ? m.dur : buf.duration) * sr)); while (e - B > a && L - e < edge && blockRms(e - B) < quiet) e -= B;
   const C = Math.min(Math.round(xf * sr), Math.floor((e - a) / 4));
-  if (soften > 0) {   // a soft peak limiter against the local RMS, on 64-sample blocks (cheap: ~1 % of the blocks are touched)
-    const N = e - a, K = 64, nb = Math.ceil(N / K), bp = new Float64Array(nb), bk = new Float32Array(nb), gb = new Float32Array(nb).fill(1);
-    for (const d of ch) for (let b = 0; b < nb; b++) { let p = 0, m = bk[b]; for (let j = a + b * K, z = Math.min(e, j + K); j < z; j++) { const v = d[j]; p += v * v; if (v > m) m = v; else if (-v > m) m = -v; } bp[b] += p; bk[b] = m; }
-    const w = Math.max(1, Math.round(sr * .15 / K)); let sum = 0; for (let b = 0; b < Math.min(nb, w); b++) sum += bp[b];
-    for (let b = 0; b < nb; b++) {   // the RMS over +- 150 ms (a running sum): a block's gain holds its peak to soften x it
-      if (b + w < nb) sum += bp[b + w]; if (b - w - 1 >= 0) sum -= bp[b - w - 1];
-      const lim = soften * Math.sqrt(Math.max(0, sum) / ((Math.min(nb - 1, b + w) - Math.max(0, b - w) + 1) * K * ch.length));
-      if (bk[b] > lim) gb[b] = lim / bk[b];
-    }
-    // one block of look-ahead (a block's gain holds its neighbours'), then a 40 ms release; eased linearly inside each block,
-    // both ends of a block's ramp at or under its own gain, so no peak escapes and the gain has no edge of its own
-    const g = new Float32Array(nb), rel = 1 - Math.exp(-K / (.04 * sr));
-    for (let b = 0; b < nb; b++) g[b] = Math.min(gb[b], b ? gb[b - 1] : 1, b + 1 < nb ? gb[b + 1] : 1);
-    for (let b = 1; b < nb; b++) g[b] = Math.min(g[b], g[b - 1] + (1 - g[b - 1]) * rel);
-    for (let b = 0; b < nb; b++) {
-      const g0 = g[b], g1 = b + 1 < nb ? g[b + 1] : 1; if (g0 === 1 && g1 === 1) continue;
-      for (const d of ch) for (let i = 0, j = a + b * K; i < K && j < e; i++, j++) d[j] *= g0 + (g1 - g0) * i / K;
-    }
-  }
   let k = e - C, best = Infinity;   // the cut: the quietest zero crossing in the last 30 ms before e - C
   for (let j = e - C, lo = Math.max(a + 2 * C, e - C - Math.round(sr * .03)); j > lo; j--) {
     let cost = 0; for (const d of ch) cost += Math.abs(d[j]) + Math.abs(d[j] - d[j - 1]) + (d[j] * d[j - 1] > 0 ? .01 : 0);
     if (cost < best) { best = cost; k = j; }
   }
-  for (let i = 0; i < C; i++) {   // equal power (the fire and the music are not one waveform: their powers add)
+  for (let i = 0; i < C; i++) {   // equal power (the music's tail and head are not one waveform: their powers add)
     const t = (i + .5) / C, fi = Math.sin(t * Math.PI / 2), fo = Math.cos(t * Math.PI / 2);
     for (const d of ch) d[a + i] = d[a + i] * fi + d[k + i] * fo;
   }
   const span = [a / sr, k / sr]; SEAMED.set(buf, span); return span;
 }
-export const prepLoop = (name, buf, m) => seamLoop(buf, m, LOOPS[name]);   // main.js warmSound: the seam made while the room idles
+export const prepLoop = (name, buf, m) => seamLoop(buf, m, LOOPS[name]);
 /* a gust of wind: it fades in and out (at least 300 ms each way), never starts or stops at full level */
 export function gustVoice(ctx, buf, out, { gain = .5, rate = 1, pan = 0, fade = .6, at = 0 } = {}) {
   const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime + .02 + at, len = buf.duration / rate, f = Math.max(.3, Math.min(fade, len / 3));
@@ -75,31 +57,32 @@ export function gustVoice(ctx, buf, out, { gain = .5, rate = 1, pan = 0, fade = 
   s.connect(g); last.connect(out); s.start(t); s.stop(t + len + .02); return { src: s, g, t, len, fade: f };
 }
 
-export function createSound({ ctx, B, conn = "ok", files = {}, pre = null }) {
+export function createSound({ ctx, B, conn = "ok", files = {} }) {
   const now = () => ctx.currentTime, url = (f) => new URL(`../../chamber/audio/${f}${new URL(import.meta.url).search}`, import.meta.url).href;
   const master = ctx.createGain(), music = ctx.createGain(), amb = ctx.createGain(), sfx = ctx.createGain();
   for (const g of [master, music, amb, sfx]) g.gain.value = 0;
   music.connect(master); amb.connect(master); sfx.connect(master); master.connect(ctx.destination);
-  let on = false, musicOn = true, sfxOn = true, ducked = false, unduck = 0, hidden = document.hidden, scene = "room", gustT = 0;
-  const lastAt = {}, buffers = new Map(), status = {}, played = [], loops = new Map(), lanes = { fire: ctx.createGain() };
-  for (const g of Object.values(lanes)) { g.gain.value = 0; g.connect(amb); }
+  let on = false, musicOn = true, sfxOn = true, ducked = false, unduck = 0, hushed = false, unhush = 0, hidden = document.hidden, scene = "room", gustT = 0;
+  const lastAt = {}, buffers = new Map(), status = {}, played = [], loops = new Map();
 
   function ramp(param, to, s) { const t = now(); param.cancelScheduledValues(t); param.setValueAtTime(param.value, t); param.linearRampToValueAtTime(to, t + Math.max(.01, s)); }
   const bg = () => (on && musicOn ? (ducked ? DUCK : 1) : 0);
+  const mus = () => BUS.music * bg() * (hushed && !ducked ? HUSH : 1);   // a reveal's duck is already deeper than the owl's hush
   function levels(s = .8) {
-    ramp(master.gain, on && !hidden ? 1 : 0, s); ramp(music.gain, BUS.music * bg(), s * 1.5); ramp(amb.gain, BUS.amb * bg(), s * 1.5);
+    ramp(master.gain, on && !hidden ? 1 : 0, s); ramp(music.gain, mus(), s * 1.5); ramp(amb.gain, BUS.amb * bg(), s * 1.5);
     ramp(sfx.gain, on && sfxOn ? BUS.sfx : 0, .2);
+  }
+  /* the music alone steps 4 dB down for ms (the owl's hoot), quickly, and comes back slowly */
+  function hush(ms) {
+    hushed = true; ramp(music.gain, mus(), .08); clearTimeout(unhush);
+    unhush = setTimeout(() => { hushed = false; ramp(music.gain, mus(), .7); }, ms);
   }
 
   /* ── recorded sound: fetched and decoded once (never on Data Saver / 2G) ── */
   const meta = (name) => (name === "music" ? files.music : (files.amb || {})[name] || (files.sfx || {})[name]);
-  function decode(name, noPre) {
+  function decode(name) {
     if (buffers.has(name)) return buffers.get(name);
     const m = meta(name);
-    if (pre && !noPre && pre.has(name) && conn !== "save") {   // decoded while the room idled (main.js warmSound): ready at once; if that failed, the normal way
-      const p = pre.get(name).then((b) => { if (b) { status[name] = `ok ${b.duration.toFixed(1)}s (idle)`; return b; } buffers.delete(name); return decode(name, true); });
-      buffers.set(name, p); return p;
-    }
     status[name] = !m ? "no file" : conn === "save" ? "skipped (Data Saver)" : "loading";
     const p = !m || conn === "save" ? Promise.resolve(null)
       : fetch(url(m.file)).then((r) => { if (!r.ok) throw new Error("http " + r.status); return r.arrayBuffer(); })
@@ -115,14 +98,14 @@ export function createSound({ ctx, B, conn = "ok", files = {}, pre = null }) {
     if (!buf || !on || loops.get(name) !== null) { if (loops.get(name) === null) loops.delete(name); return; }
     const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = buf; src.loop = true;
     [src.loopStart, src.loopEnd] = prepLoop(name, buf, meta(name));
-    g.gain.value = 0; src.connect(g); g.connect(out); src.start(0, src.loopStart + (name === "music" ? 0 : Math.random() * (src.loopEnd - src.loopStart)));
+    g.gain.value = 0; src.connect(g); g.connect(out); src.start(0, src.loopStart);
     ramp(g.gain, 1, fade); loops.set(name, { src, g });
   }
   function stopLoop(name, fade = 1.2) {
     const v = loops.get(name); loops.delete(name); if (!v) return;
     ramp(v.g.gain, 0, fade); setTimeout(() => { try { v.src.stop(); } catch {} v.g.disconnect(); }, fade * 1000 + 80);
   }
-  function setScene(s, fade = 2.5) { scene = SCENES[s] ? s : "room"; for (const [k, g] of Object.entries(lanes)) ramp(g.gain, SCENES[scene][k] || 0, fade); }
+  function setScene(s) { scene = s || "room"; }   // which scene is on screen (the stations tell it; debug shows it): the mix is the same everywhere
   /* a gust of wind now and then, from one side or the other */
   function gusts() {
     clearTimeout(gustT);
@@ -135,8 +118,8 @@ export function createSound({ ctx, B, conn = "ok", files = {}, pre = null }) {
     }, (22 + Math.random() * 30) * 1000);
   }
   function background(go) {
-    if (go) { startLoop("fire", lanes.fire, 4); startLoop("music", music, 6); setScene(scene); gusts(); }
-    else { ["fire", "music"].forEach((n) => stopLoop(n)); clearTimeout(gustT); }
+    if (go) { startLoop("music", music, 6); gusts(); }
+    else { stopLoop("music"); clearTimeout(gustT); }
   }
 
   /* ── synthesised effects (no file, or Data Saver): a tone with an envelope, a filtered noise, a bell ── */
@@ -179,22 +162,26 @@ export function createSound({ ctx, B, conn = "ok", files = {}, pre = null }) {
     reveal() { [79, 83, 86, 91].forEach((n, i) => bell(NOTE(n), { gain: .04, at: i * .13, dur: 3.2 })); },
     chime() { bell(NOTE(86), { gain: .05, dur: 4.2, wet: .85 }); bell(NOTE(93), { gain: .028, at: .14, dur: 3.6, wet: .9 }); },   // the answer, in the glass
     breath() { hiss({ dur: 1.2, freq: 500, type: "lowpass", q: .5, gain: .08, sweep: [[.5, 1400], [1, 400]], attack: .5, wet: .5 }); },
-    owl() { hoo(392, 0, .48); hoo(349, .62, .58); },   // the white owl in the room: two low, soft hoots, 1.2 s, under the music
+    /* the white owl in the room: two low hoots (390, then 346 Hz), 1.25 s; the music steps 4 dB down meanwhile.
+       o.gain: the room's rare call is quieter than a tap */
+    owl(o = {}) { const k = o.gain || 1; hush(1300); hoo(390, 0, .5, HOO * k); hoo(346, .62, .6, HOO * k); },
   };
-  /* one "hoo": a sine and a quiet triangle (its body above 300 Hz: a phone's speaker plays it), a slow swell, a small
-     rise and fall of the pitch, lowpassed, a little of the room's reverb */
+  /* one "hoo": a sine (the note) and a sawtooth through a soft "oo" formant (a band at 800 Hz: the note's 2nd and 3rd
+     harmonics, which a phone's small speaker does play when it barely plays the note itself), lowpassed at 1.5 kHz so it
+     stays round; a quick swell, a small rise and fall of the pitch, a little of the room's reverb */
   function hoo(f, at, len, gain = HOO) {
-    const t = now() + at, g = ctx.createGain(), lp = ctx.createBiquadFilter(), w = ctx.createGain();
-    lp.type = "lowpass"; lp.frequency.value = 1000; lp.Q.value = .5; w.gain.value = .3;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + .18); g.gain.linearRampToValueAtTime(gain * .8, t + len - .2); g.gain.linearRampToValueAtTime(0, t + len);
-    for (const [type, a] of [["sine", 1], ["triangle", .22]]) {
+    const t = now() + at, g = ctx.createGain(), lp = ctx.createBiquadFilter(), fm = ctx.createBiquadFilter(), w = ctx.createGain();
+    lp.type = "lowpass"; lp.frequency.value = 1500; lp.Q.value = .5; w.gain.value = .22;
+    fm.type = "bandpass"; fm.frequency.value = 820; fm.Q.value = 1.4;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + .09); g.gain.linearRampToValueAtTime(gain * .82, t + len - .16); g.gain.linearRampToValueAtTime(0, t + len);
+    for (const [type, a, out] of [["sine", 1, lp], ["sawtooth", 1.5, fm]]) {
       const o = ctx.createOscillator(), og = ctx.createGain(); o.type = type; og.gain.value = a;
-      o.frequency.setValueAtTime(f * .97, t); o.frequency.linearRampToValueAtTime(f, t + .16); o.frequency.linearRampToValueAtTime(f * .95, t + len);
-      o.connect(og); og.connect(lp); o.start(t); o.stop(t + len + .05);
+      o.frequency.setValueAtTime(f * .97, t); o.frequency.linearRampToValueAtTime(f, t + .1); o.frequency.linearRampToValueAtTime(f * .98, t + len);
+      o.connect(og); og.connect(out); o.start(t); o.stop(t + len + .05);
     }
-    lp.connect(g); g.connect(sfx); g.connect(w); w.connect(verbIn);
+    fm.connect(lp); lp.connect(g); g.connect(sfx); g.connect(w); w.connect(verbIn);
   }
-  const GAP = { wipe: 90, whoosh: 280, tap: 60, coin: 200, raven: 4000, owl: 4000, purr: 3000 };
+  const GAP = { wipe: 90, whoosh: 280, tap: 60, coin: 200, raven: 4000, owl: 1300, purr: 3000 };   // owl: one hoot pair at a time, the next tap plays
   function duck(ms = 2600) { ducked = true; levels(.25); clearTimeout(unduck); unduck = setTimeout(() => { ducked = false; levels(1.6); }, ms); }
   function playBuffer(buf, { gain = 1, rate = 1, pan = 0 } = {}) {
     const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = rate; g.gain.value = gain; s.connect(g);
@@ -215,7 +202,7 @@ export function createSound({ ctx, B, conn = "ok", files = {}, pre = null }) {
   ctx.onstatechange = () => { if (on && !hidden && ctx.state !== "running") setTimeout(wake, 300); };
 
   /* the small effects come first, the music last (the biggest file) */
-  function preload() { if (conn === "save") return; ["fire", ...Object.keys(files.sfx || {}), "wind"].forEach(decode); }
+  function preload() { if (conn === "save") return; [...Object.keys(files.sfx || {}), "wind"].forEach(decode); }
 
   return {
     get on() { return on; },
@@ -234,7 +221,7 @@ export function createSound({ ctx, B, conn = "ok", files = {}, pre = null }) {
       if (!on || !sfxOn) return; const t = performance.now(); if (GAP[name] && t - (lastAt[name] || 0) < GAP[name]) return; lastAt[name] = t;
       if (name === "reveal" || name === "chest") duck();
       played.unshift(name); played.length = Math.min(played.length, 5);
-      try { const b = meta(name) ? await decode(name) : null; if (b) { playBuffer(b, opts); return; } if (SYN[name]) SYN[name](); } catch {}
+      try { const b = meta(name) ? await decode(name) : null; if (b) { playBuffer(b, opts); return; } if (SYN[name]) SYN[name](opts || {}); } catch {}
     },
     /* a held sound (the deck shuffled while held): loops until stop() */
     hold(name) {
@@ -263,7 +250,7 @@ export function createSound({ ctx, B, conn = "ok", files = {}, pre = null }) {
     names: [...Object.keys(SYN), "raven", "purr"],
     debug() {
       const g = (n) => n.gain.value.toFixed(2);
-      return { ctx: ctx.state, on, musicOn, sfxOn, hidden, scene, conn, buses: { master: g(master), music: g(music), amb: g(amb), sfx: g(sfx), fire: g(lanes.fire) },
+      return { ctx: ctx.state, on, musicOn, sfxOn, hidden, scene, conn, buses: { master: g(master), music: g(music), gusts: g(amb), sfx: g(sfx) },
         loops: Object.fromEntries([...loops].map(([k, v]) => [k, v ? "playing " + g(v.g) : "starting"])), files: { ...status }, played: [...played] };
     },
   };

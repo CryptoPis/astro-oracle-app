@@ -335,7 +335,31 @@ function candles(B) {
     const a = g.animate(kf, { duration: rnd(2600, 5200), iterations: Infinity, delay: -rnd(0, 4000) });
     a.pause(); anims.push(a);
   }
+  const b = ballLight(B); el.append(b.el); if (b.anim) anims.push(b.anim);
   return { el, play() { anims.forEach((a) => a.play()); }, pause() { anims.forEach((a) => a.pause()); } };
+}
+
+/* /next: the crystal ball's own light in the warm room, so it no longer looks cut out: a soft violet halo around the ball
+   (clear in the middle, so the ball keeps its own colours; it starts just inside the ball's edge and softens it), a very
+   faint violet sheen on the pedestal's top rim and a faint pool on the rug below it. Radial gradients and plain alpha only
+   (no blur, filter or blend), in the candles' layer (the clip's fit and dolly, under every label and tap area; the room
+   only, paused with it). One slow breath for all three: opacity 1 -> .88 -> 1 over 6 s. Reduced motion: still.
+   Measured on room3's poster (clip px 720x1280): the ball's centre 377,628, radius 54; the rim 376,689; the foot 376,836 */
+const BALL = [   // centre x, y, width, height (clip px), gradient
+  [377, 628, 250, 250, "rgba(176,120,255,0) 0%,rgba(176,120,255,0) 40%,rgba(170,110,255,.32) 46%,rgba(150,90,240,.16) 61%,rgba(130,70,230,.05) 80%,rgba(120,60,220,0) 100%"],
+  [376, 689, 140, 22, "rgba(196,150,255,.22),rgba(170,120,250,.1) 55%,rgba(150,100,240,0)"],
+  [376, 836, 210, 46, "rgba(170,120,255,.13),rgba(150,100,240,.06) 55%,rgba(130,80,230,0)"]];
+function ballLight(B) {
+  const el = document.createElement("div"); el.className = "lv-ball";
+  el.style.cssText = "position:absolute;inset:0;pointer-events:none";
+  for (const [x, y, w, h, grad] of BALL) {
+    const g = document.createElement("i");
+    g.style.cssText = `position:absolute;left:${(x - w / 2) / 7.2}%;top:${(y - h / 2) / 12.8}%;width:${w / 7.2}%;height:${h / 12.8}%;border-radius:50%;background:radial-gradient(closest-side,${grad})`;
+    el.append(g);
+  }
+  if (B.reduced || !el.animate) return { el, anim: null };
+  const anim = el.animate([{ opacity: 1 }, { opacity: .88 }, { opacity: 1 }], { duration: 6000, iterations: Infinity, easing: "ease-in-out" });
+  anim.pause(); return { el, anim };
 }
 
 /* the visible area changes without a window resize (the browser's toolbar, a zoom, the keyboard, a turn): one listener for the page turns
