@@ -66,8 +66,8 @@ and `static/chamber/audio/`. Only processed copies enter the repository; the ori
 
 ## Credits
 
-Owl hoot: Tawny Owl - Male by Sean Townsend, Freesound, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/ (edited: cut, filtered, normalised)
+Owl hoot: Tawny Owl - Male by Sean Townsend, Freesound, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/ (edited: cut, filtered, levelled, normalised)
 
 | runtime file | role | source | licence |
 |---|---|---|---|
-| `static/chamber/audio/owl-1.m4a`, `owl-2.m4a` (listed under `owl` in `audio.json`; only /next plays them) | the white owl's hoot when tapped, a variant at random | Freesound sound 202917, https://freesound.org/people/sean.townsend/sounds/202917/ (`seantownsend__tawny-owl-male.wav`, 36 s); owl-1 = 19.33-21.65 s, owl-2 = 6.62-8.95 s ("hu ... hu-huhuhooo"), mono, highpass 150 Hz, 40 ms / 250 ms fades, -16 LUFS, AAC 64 kbit/s, by `D:\AST\canary-tools\next_owl_audio.py` | CC BY 3.0 (attribution also in /next's profile screen, "Credits") |
+| `static/chamber/audio/owl-1.m4a`, `owl-2.m4a` (listed under `owl` in `audio.json`; only /next plays them) | the white owl's hoot when tapped, a variant at random | Freesound sound 202917, https://freesound.org/people/sean.townsend/sounds/202917/ (`seantownsend__tawny-owl-male.wav`, 36 s); owl-1 = 1.92-3.22 s (1.30 s), owl-2 = 7.46-8.54 s (1.09 s): one long smooth "hooo" each (the two steadiest of the six songs by the 20 ms RMS envelope; the quavering "hu-huhuhooo" phrase is no longer used), mono, highpass 150 Hz, gentle leveler (3:1 above -24 dBFS, 5/80 ms), 60 ms / 350 ms fades, -16 LUFS, peak about -9 dBFS, AAC 64 kbit/s, by `D:\AST\canary-tools\next_owl_audio.py` | CC BY 3.0 (attribution also in /next's profile screen, "Credits") |
