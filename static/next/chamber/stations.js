@@ -47,6 +47,7 @@ const TX = {
     /* Room v2: the creatures, the sound icon, Medea's voice (the tarot reader, the hostess) and the ritual's things */
     obj_cat: "შავი კატა",
     obj_raven: "ყორანი",
+    obj_owl: "ბუ",
     soundOn: "ხმის ჩართვა",
     soundOff: "ხმის გამორთვა",
     t2_name: "მედეა",
@@ -138,6 +139,7 @@ const TX = {
     /* Room v2: the creatures, the sound icon, Medea's voice (the tarot reader, the hostess) and the ritual's things */
     obj_cat: "The black cat",
     obj_raven: "The raven",
+    obj_owl: "The owl",
     soundOn: "Turn the sound on",
     soundOff: "Turn the sound off",
     t2_name: "Medea",
@@ -229,6 +231,7 @@ const TX = {
     /* Room v2: the creatures, the sound icon, Medea's voice (the tarot reader, the hostess) and the ritual's things */
     obj_cat: "Чёрная кошка",
     obj_raven: "Ворон",
+    obj_owl: "Сова",
     soundOn: "Включить звук",
     soundOff: "Выключить звук",
     t2_name: "Медея",
@@ -296,6 +299,9 @@ const TX = {
     tour_tarot: "Здесь тебя ждёт Медея со своими картами.",
     tour_sphere: "Спроси шар. Он никогда не врёт… почти.",
     tour_gift: "Приходи каждый день — внутри что-то ждёт.",
+  },
+  es: {   // the room's own Spanish (the rest falls back to en, then the app's i18n)
+    obj_owl: "El búho",
   },
 };
 
