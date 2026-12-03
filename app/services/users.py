@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
@@ -23,6 +24,8 @@ def parse_ref(start_param: str | None) -> int | None:
 async def apply_referral(session: AsyncSession, invitee: User, inviter_id: int | None) -> bool:
     if not inviter_id or inviter_id == invitee.telegram_id or invitee.referred_by:
         return False
+    if await erasure.was_deleted(session, invitee.telegram_id):   # deleted their data and came back: not a new friend,
+        return False                                              # else /delete_me + the same link pays the inviter again
     inviter = await session.get(User, inviter_id)
     if inviter is None:
         return False
@@ -55,7 +58,11 @@ async def get_or_create(session: AsyncSession, tg_user: dict) -> tuple[User, boo
 
 
 async def upsert_user(session: AsyncSession, init: InitData, with_referral: bool = True):
-    user, is_new = await get_or_create(session, init.user)
+    try:
+        user, is_new = await get_or_create(session, init.user)
+    except IntegrityError:   # the same new person's first requests at once: another one created the row (and the gift)
+        await session.rollback()
+        user, is_new = await get_or_create(session, init.user)
     referred = False
     if is_new and with_referral:
         referred = await apply_referral(session, user, parse_ref(init.start_param))

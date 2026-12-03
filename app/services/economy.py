@@ -2,9 +2,9 @@
 
 Rules (docs/ECONOMY_PROPOSAL.md, approved):
 - Prices live only here (PRICES); the Mini App shows what the server sends and never sends a price.
-- A reading is paid only after its answer is good: `bill()` checks the balance first (402 if short), the station calls
-  `b.ok()` once the AI answer is accepted, and the coins move when the block ends. An AI error, a refused photo or a
-  cancelled request costs nothing and gives the free slot back.
+- A reading is paid only after its answer is good: `bill()` holds the price first (one conditional UPDATE, 402 if short),
+  the station calls `b.ok()` once the AI answer is accepted, and the ledger records the spend when the block ends. An AI
+  error, a refused photo or a cancelled request gives the held coins and the free slot back.
 - Daily free uses (sphere, astrologer) are action_counters rows ("free:<item>"), like every other daily limit.
 - Stations no longer pay coins. Coins come from: the welcome bonus, the chest (+ streak bonuses), invites, one-time
   quests and sharing to a story once a day.
@@ -221,16 +221,33 @@ async def _give_back(session: AsyncSession, user_id: int, item: str) -> None:
         log.exception("could not give the free slot back")
 
 
+async def _hold(session: AsyncSession, user_id: int, item: str, price: int) -> None:
+    """Takes the price off the balance before any work, in ONE conditional UPDATE (never below zero), and commits it: two
+    readings at once (any items, any number of processes) can never both be paid by the same coins. The ledger row is
+    written only when the reading succeeds (_settle); a failed reading gets the hold back (_release_hold)."""
+    res = await session.execute(update(User).where(User.telegram_id == user_id, User.astro_coins >= price)
+                                .values(astro_coins=User.astro_coins - price))
+    if res.rowcount != 1:
+        raise NotEnoughCoins(item, price, await balance_of(session, user_id))
+    await session.commit()
+
+
+async def _release_hold(session: AsyncSession, user_id: int, price: int) -> None:
+    for _ in range(2):   # the request is failing anyway; the coins must come back even if its transaction broke
+        try:
+            await session.execute(update(User).where(User.telegram_id == user_id).values(astro_coins=User.astro_coins + price))
+            await session.commit()
+            return
+        except Exception:
+            log.exception("could not give a held price back")
+            await session.rollback()
+
+
 async def _settle(session: AsyncSession, b: Bill) -> None:
     charged = 0
-    if b.price:
-        res = await session.execute(update(User).where(User.telegram_id == b.user_id, User.astro_coins >= b.price)
-                                    .values(astro_coins=User.astro_coins - b.price))
-        if res.rowcount == 1:
-            session.add(CoinTransaction(user_id=b.user_id, amount=-b.price, reason=f"spend_{b.item}"))
-            charged = b.price
-        else:   # another reading spent the coins meanwhile; the answer is already made, so it is not taken back
-            log.warning("charge skipped for %s: the balance changed during the reading", b.item)
+    if b.price:   # the coins were taken by _hold before the reading; this records it
+        session.add(CoinTransaction(user_id=b.user_id, amount=-b.price, reason=f"spend_{b.item}"))
+        charged = b.price
     await bump_counter(session, b.user_id, f"done:{b.item}", 10_000)   # practices this week
     await pay_referral(session, b.user_id)
     b.receipt = {"item": b.item, "price": PRICES.get(b.item, 0), "charged": charged, "free": b.free, "owned": b.owned,
@@ -248,24 +265,29 @@ async def bill(session: AsyncSession, user_id: int, item: str, *, owned: bool = 
     if key in _inflight:
         raise InProgress()
     _inflight.add(key)   # before any await: a second tap must see it at once
-    free = False
+    free, held = False, 0
     try:
         priced = item in PRICES and not owned and charging_on()
         free = priced and item in FREE_DAILY and await bump_counter(session, user_id, f"free:{item}", FREE_DAILY[item])
         price = PRICES[item] if priced and not free else 0
         if price:
-            balance = await balance_of(session, user_id)
-            if balance < price:
-                raise NotEnoughCoins(item, price, balance)
+            await _hold(session, user_id, item, price)   # 402 here, before any work, if the coins are not there
+            held = price
         b = Bill(user_id, item, price, free, owned)
         yield b
         if b.done:
             await _settle(session, b)   # still marked in progress: a tap now waits for the coins to move
+            held = 0
         elif free:
             await _give_back(session, user_id, item)
+        elif held:
+            await _release_hold(session, user_id, held)
+            held = 0
     except BaseException:
         if free:
             await _give_back(session, user_id, item)
+        if held:
+            await _release_hold(session, user_id, held)
         raise
     finally:
         _inflight.discard(key)

@@ -29,6 +29,7 @@ from app.db import get_session
 from app.models import User
 
 _FUTURE_SKEW = 60  # seconds of clock skew tolerated for auth_date in the future
+DEFAULT_MAX_AGE = 86400   # used when INIT_DATA_MAX_AGE is 0 or negative: a missing setting never turns expiry off
 
 
 @dataclass
@@ -79,7 +80,7 @@ def validate_init_data(init_data: str, bot_token: str, max_age: int) -> InitData
     now = int(time.time())
     if auth_date > now + _FUTURE_SKEW:
         raise InitDataError("auth_date in the future")
-    if max_age and now - auth_date > max_age:
+    if now - auth_date > (max_age if max_age > 0 else DEFAULT_MAX_AGE):
         raise InitDataError("initData expired")
 
     try:
