@@ -68,7 +68,8 @@ export class RoomPlayer {
    * @param {string|null} clips.poster first frame of the first clip (shown only at startup)
    * @param {string[]} clips.prefetch other clips (e.g. station clips) to download in the
    *   background after the room loops, one at a time, only while the room is visible
-   * @param {string[]} clips.rare   loops that may play at most once in any `rareGap` clips in a row (/next: the smoke)
+   * @param {string[]} clips.rare   loops that may play at most once in any `rareGap` clips in a row, and never right
+   *   after another rare loop (/next: the smoke and the ball swirl)
    * @param {number} clips.rareGap
    * @param {number} clips.early    how many loops (counting the first) download before the prefetch
    */
@@ -202,8 +203,9 @@ export class RoomPlayer {
 
   // /next: the loops in their fixed order, repeating. The next one in that order
   // that is downloaded (with `fromReady`), never the clip just chosen, and a
-  // `rare` clip never twice within `rareGap` clips. Returns null when nothing
-  // else may play yet: the current clip then replays (seamless).
+  // `rare` clip never twice within `rareGap` clips nor right after another rare
+  // clip. Returns null when nothing else may play yet: the current clip then
+  // replays (seamless).
   pickLoop(fromReady = false) {
     const n = this.loops.length;
     const recent = this.played.slice(-(this.rareGap - 1));
@@ -211,7 +213,7 @@ export class RoomPlayer {
       const i = (this.pos + k) % n, url = this.loops[i];
       if (n > 1 && url === this.lastLoop) continue;
       if (fromReady && !this.ready.has(url)) continue;
-      if (this.rare.has(url) && recent.includes(url)) continue;
+      if (this.rare.has(url) && (recent.includes(url) || this.rare.has(this.lastLoop))) continue;
       this.pos = i;
       this.note(url);
       return url;

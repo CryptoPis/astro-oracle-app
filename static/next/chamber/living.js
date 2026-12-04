@@ -142,9 +142,11 @@ const ROOM = "room3";
 const ORDER = ["horo", "moon", "aura", "num", "dream", "sphere", "tarot", "coffee", "advisor", "gift", "chart"];   // on-screen order, top to bottom (the room's prefetch)
 const clipsOf = (m) => (m && (m.clips || (m.clip ? [m.clip] : []))) || [];
 /* the room's loops: media.js room.loops, already in play order (scripts/next_media.json `room`, the white-owl set:
-   owl, cat-idle, cat-lick, owl, smoke, cat-idle), played in that order, repeating, by room-player.js; the first 3 download
-   before the station clips. The smoke is `rare`: never twice within 5 clips (the order already keeps it 6 apart) */
-const isSmoke = (u) => u.split("/").pop().startsWith("smoke");
+   owl, cat-idle, owl, cat-lick, smoke, cat-idle, ball-swirl: never two cat clips in a row, the ball never next to the
+   smoke), played in that order, repeating, by room-player.js; the first 3 download before the station clips. The smoke and
+   the ball (strong violet glow) are `rare`: each never twice within 6 clips, and never one right after the other (the
+   order already keeps each 7 apart; this holds when a clip not yet downloaded is skipped) */
+const isRare = (u) => /^(smoke|ball-swirl)/.test(u.split("/").pop());
 const players = new Set();   // every scene's control: a scene that shows pauses the others
 
 export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false }) {
@@ -190,7 +192,7 @@ export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false
     if (player || !moving()) return player;
     const opts = { loops: loops.map(MEDIA_URL), intro: null, poster: MEDIA_URL(med.poster) };
     if (name === ROOM) {
-      opts.rare = opts.loops.filter(isSmoke); opts.rareGap = 5; opts.early = 3;
+      opts.rare = opts.loops.filter(isRare); opts.rareGap = 6; opts.early = 3;
       opts.prefetch = ORDER.flatMap((id) => clipsOf(MEDIA.stations[id]).map(MEDIA_URL));
     }
     player = new RoomPlayer(box9, opts);
