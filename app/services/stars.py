@@ -12,10 +12,11 @@ The path of one purchase:
   4. Admin refund: refund() calls refundStarPayment, marks the row refunded and takes the coins back, never below zero.
 Money that cannot be matched (wrong amount, unknown pack, wrong person) is stored as `review` and never credited.
 """
+import contextlib
 import logging
 import re
 import secrets
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
@@ -117,18 +118,27 @@ async def receive_payment(session: AsyncSession, user_id: int, payload: str, cha
     row = await session.scalar(select(Payment).where(Payment.payload == payload)) if parsed else None
     matches = bool(pack and parsed[0] == user_id and currency == "XTR" and total_amount == pack["stars"]
                    and row is not None and row.user_id == user_id and row.pack == parsed[1] and row.stars == pack["stars"])
+    note = f"unmatched: pack={'ok' if pack else 'unknown'} amount={total_amount} {currency}"
     try:
         if matches:
             res = await session.execute(update(Payment).where(Payment.id == row.id, Payment.status == "created").values(
                 status="received", telegram_payment_charge_id=charge_id, provider_payment_charge_id=provider_charge_id))
-            return "received" if res.rowcount == 1 else "duplicate"   # 0: another update of the same payment won
+            if res.rowcount == 1:
+                return "received"
+            winner = await session.scalar(select(Payment.telegram_payment_charge_id).where(Payment.id == row.id)
+                                          .execution_options(populate_existing=True))
+            if winner == charge_id:
+                return "duplicate"   # another update of this same charge won
+            # A second, different charge for an invoice already paid (two pre-checkouts passed at once): the Stars were
+            # taken twice. Never credited; kept as `review` so the owner sees it and can refund it.
+            log.warning("Stars: second charge %s for invoice %s, already paid by another charge", charge_id, row.id)
+            note = f"second charge for invoice #{row.id}, already paid"
         if await session.get(User, user_id) is None:
             log.error("Stars payment from an unknown user could not be recorded: charge %s", charge_id)
             return "review"
         session.add(Payment(user_id=user_id, pack=(parsed[1] if parsed else "?")[:16], stars=int(total_amount), coins=0,
                             payload=f"review:{charge_id}"[:128], status="review", telegram_payment_charge_id=charge_id,
-                            provider_payment_charge_id=provider_charge_id,
-                            note=f"unmatched: pack={'ok' if pack else 'unknown'} amount={total_amount} {currency}"[:160]))
+                            provider_payment_charge_id=provider_charge_id, note=note[:160]))
         await session.flush()
         log.error("Stars payment not credited, needs review: charge %s", charge_id)
         return "review"
@@ -148,9 +158,10 @@ async def apply_received(session: AsyncSession, payment_id: int) -> bool:
     return True
 
 
-async def reconcile(session_factory) -> int:
-    """Finishes every payment left in `received` (a crash between the two steps). Safe to run any time, any number of times."""
-    done = 0
+async def reconcile(session_factory, bot=None) -> int:
+    """Finishes every payment left in `received` (a crash between the two steps) and, given the bot, every refund left in
+    `refunding` (reconcile_refunds). Safe to run any time, any number of times."""
+    done = await reconcile_refunds(session_factory, bot) if bot is not None else 0
     async with session_factory() as s:
         ids = (await s.scalars(select(Payment.id).where(Payment.status == "received"))).all()
     for pid in ids:
@@ -188,39 +199,101 @@ async def refund(session_factory, bot, charge_id: str) -> str:
             return "unknown"
         if row.status == "refunded":
             return "already"
-        res = await s.execute(update(Payment).where(Payment.id == row.id, Payment.status == "paid").values(status="refunding"))
+        # the start time lives in `note` (a paid row has none), so reconcile_refunds() can tell a crash from a refund in flight
+        res = await s.execute(update(Payment).where(Payment.id == row.id, Payment.status == "paid").values(
+            status="refunding", note=f"{REFUNDING_MARK}{economy.utcnow().isoformat()}"))
         await s.commit()
         if res.rowcount != 1:
             return "not_paid"
-        pid, uid, coins, pack = row.id, row.user_id, row.coins, row.pack
-
-    async def settle(status: str, take_back: bool) -> None:
-        async with session_factory() as s2:
-            values = {"status": status} | ({"refunded_at": economy.utcnow()} if take_back else {})
-            await s2.execute(update(Payment).where(Payment.id == pid).values(**values))
-            if take_back:
-                for _ in range(3):   # never below zero; the balance may move meanwhile
-                    bal = await economy.balance_of(s2, uid)
-                    take = min(bal, coins)
-                    if take == 0:
-                        break
-                    res2 = await s2.execute(update(User).where(User.telegram_id == uid, User.astro_coins >= take)
-                                            .values(astro_coins=User.astro_coins - take))
-                    if res2.rowcount == 1:
-                        from app.models import CoinTransaction
-                        s2.add(CoinTransaction(user_id=uid, amount=-take, reason=f"refund_{pack}"))
-                        break
-            await s2.commit()
+        pid = row.id
     try:
-        ok = await bot.refund_star_payment(user_id=uid, telegram_payment_charge_id=charge_id)
+        ok = await bot.refund_star_payment(user_id=row.user_id, telegram_payment_charge_id=charge_id)
     except Exception as e:   # noqa: BLE001
         log.warning("refundStarPayment failed: %s", type(e).__name__)
         ok = False
     if not ok:
-        await settle("paid", False)
+        await _settle_refund(session_factory, pid, "paid")
         return "failed"
-    await settle("refunded", True)
+    await _settle_refund(session_factory, pid, "refunded")
     return "refunded"
+
+
+REFUNDING_MARK = "refunding since "
+REFUND_STALE = timedelta(minutes=10)
+TX_PAGE, TX_MAX_PAGES = 100, 50
+
+
+async def _settle_refund(session_factory, pid: int, status: str, note: str | None = None) -> bool:
+    """refunding -> paid | refunded | review, once (a conditional UPDATE). Only `refunded` takes the coins back, never below 0,
+    in the same transaction as the status: either both happened or neither."""
+    async with session_factory() as s:
+        values = {"status": status, "note": note} | ({"refunded_at": economy.utcnow()} if status == "refunded" else {})
+        res = await s.execute(update(Payment).where(Payment.id == pid, Payment.status == "refunding").values(**values))
+        if res.rowcount != 1:
+            return False
+        if status == "refunded":
+            p = await s.get(Payment, pid)
+            uid, coins, pack = p.user_id, p.coins, p.pack
+            for _ in range(3):   # never below zero; the balance may move meanwhile
+                take = min(await economy.balance_of(s, uid), coins)
+                if take == 0:
+                    break
+                res2 = await s.execute(update(User).where(User.telegram_id == uid, User.astro_coins >= take)
+                                       .values(astro_coins=User.astro_coins - take))
+                if res2.rowcount == 1:
+                    from app.models import CoinTransaction
+                    s.add(CoinTransaction(user_id=uid, amount=-take, reason=f"refund_{pack}"))
+                    break
+        await s.commit()
+        return True
+
+
+async def _refund_seen(bot, charge_id: str) -> bool | None:
+    """Telegram's own word on one charge: True = refunded (a refund transaction carries the charge's id and a `receiver`),
+    False = the charge is there and no refund after it, None = cannot tell (an error, or the history is longer than we read)."""
+    seen_charge = False
+    try:
+        for page in range(TX_MAX_PAGES):
+            txs = list(getattr(await bot.get_star_transactions(offset=page * TX_PAGE, limit=TX_PAGE), "transactions", None) or [])
+            for t in txs:
+                if getattr(t, "id", None) == charge_id:
+                    if getattr(t, "receiver", None) is not None:
+                        return True
+                    seen_charge = True
+            if len(txs) < TX_PAGE:
+                return False if seen_charge else None
+    except Exception as e:   # noqa: BLE001
+        log.warning("getStarTransactions failed: %s", type(e).__name__)
+    return None
+
+
+async def reconcile_refunds(session_factory, bot) -> int:
+    """Rows left in `refunding` for over REFUND_STALE (a process died between refundStarPayment and settling). Never calls
+    refundStarPayment: Telegram's transaction list says whether the refund happened -> refunded (coins taken back) or paid
+    (the admin may /refund again); when that cannot be told -> review."""
+    cutoff = economy.utcnow() - REFUND_STALE
+    async with session_factory() as s:
+        rows = (await s.execute(select(Payment.id, Payment.telegram_payment_charge_id, Payment.note)
+                                .where(Payment.status == "refunding"))).all()
+    done = 0
+    for pid, charge_id, note in rows:
+        started = None
+        if note and note.startswith(REFUNDING_MARK):
+            with contextlib.suppress(ValueError):
+                started = datetime.fromisoformat(note[len(REFUNDING_MARK):])
+        if started is not None and started > cutoff:
+            continue   # a refund may still be in flight
+        seen = await _refund_seen(bot, charge_id) if charge_id else None
+        if seen is True:
+            moved = await _settle_refund(session_factory, pid, "refunded")
+        elif seen is False:
+            moved = await _settle_refund(session_factory, pid, "paid")
+        else:
+            moved = await _settle_refund(session_factory, pid, "review", "stuck in refunding: check the refund by hand")
+            if moved:
+                log.warning("Stars: payment %s stuck in refunding, moved to review", pid)
+        done += moved
+    return done
 
 
 # ───────── the admin's view ─────────

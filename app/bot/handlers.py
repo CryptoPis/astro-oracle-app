@@ -3,12 +3,15 @@ entry point (/start plus menu button), handles legacy referral links, sends
 notifications, and keeps the admin commands."""
 import asyncio
 import html
+import logging
+import secrets
+import time
 
 from aiogram import Bot, Dispatcher, F, Router
 from aiogram.client.default import DefaultBotProperties
 from aiogram.filters import Command, CommandObject, CommandStart
-from aiogram.types import (CallbackQuery, ChatMemberUpdated, InlineKeyboardButton, InlineKeyboardMarkup, Message, PreCheckoutQuery,
-                           WebAppInfo)
+from aiogram.types import (CallbackQuery, ChatMemberUpdated, ErrorEvent, InlineKeyboardButton, InlineKeyboardMarkup, Message,
+                           PreCheckoutQuery, WebAppInfo)
 from sqlalchemy import func, select
 
 from app.bot.delivery import send_safely, set_push_blocked
@@ -20,6 +23,7 @@ from app.services.users import apply_referral, get_or_create, parse_ref
 
 settings = get_settings()
 router = Router()
+log = logging.getLogger(__name__)
 
 WELCOME = {
     "ka": "✨ <b>კეთილი იყოს შენი მობრძანება Astro Room-ში!</b>\n\nმისნის ოთახი, სადაც ყოველი საგანი ერთი პრაქტიკაა: ჰოროსკოპი, ტარო, სიზმრების წიგნი, აურის სარკე და 🪐 $AST მონეტები.",
@@ -61,6 +65,8 @@ DELETE_NONE = {"en": "There is nothing to delete.", "ka": "წასაშლე
 
 
 async def _lang_of(tg_user) -> str:
+    if tg_user is None:   # a channel post or an anonymous sender: no person to look up
+        return "en"
     async with SessionLocal() as session:
         user = await session.get(User, tg_user.id)
     return user.lang if user else normalize(getattr(tg_user, "language_code", None))
@@ -88,7 +94,7 @@ async def cmd_terms(message: Message):
 @router.message(Command("delete_me"))
 async def cmd_delete_me(message: Message):
     """Asks first; the data goes only when the person taps the confirmation button in their own chat."""
-    if message.chat.type != "private":
+    if message.chat.type != "private" or message.from_user is None:
         return
     lang = await _lang_of(message.from_user)
     kb = InlineKeyboardMarkup(inline_keyboard=[[
@@ -108,8 +114,15 @@ async def on_delete_choice(query: CallbackQuery):
             result = await erasure.delete_personal_data(session, query.from_user.id)
             await session.commit()
         text = pick(DELETE_DONE if result is not None else DELETE_NONE, lang)
-    if query.message:
+    try:
+        if query.message is None:
+            raise LookupError("the message is gone")
         await query.message.edit_text(text)
+    except Exception:   # noqa: BLE001 - too old to edit, deleted, inaccessible: the data is already gone, so say so anew
+        try:
+            await query.bot.send_message(query.from_user.id, text)
+        except Exception:   # noqa: BLE001
+            log.warning("delete_me: could not tell the person the result")
     await query.answer()
 
 
@@ -124,6 +137,8 @@ def is_admin(m: Message) -> bool:
 
 @router.message(CommandStart())
 async def cmd_start(message: Message, command: CommandObject):
+    if message.from_user is None:
+        return
     async with SessionLocal() as session:
         user, is_new = await get_or_create(session, message.from_user.model_dump())
         user.push_blocked = False   # writing to the bot means it can message them again
@@ -142,25 +157,66 @@ async def cmd_stats(message: Message):
     await message.answer(report.format_text(data))
 
 
+BROADCAST_TTL = 600        # seconds a /send preview stays valid
+BROADCAST_PAUSE = 0.05     # stay under Telegram's ~30 msg/s limit
+_pending_broadcasts: dict[str, tuple[int, str, float]] = {}   # token -> (admin id, text, created); one process, lost on restart
+
+
+async def _broadcast_ids() -> list[int]:
+    async with SessionLocal() as s:
+        return list((await s.scalars(select(User.telegram_id).where(User.is_blocked.is_(False), User.push_blocked.is_(False)))).all())
+
+
 @router.message(Command("send"), F.func(is_admin))
-async def cmd_broadcast(message: Message, command: CommandObject, bot: Bot):
+async def cmd_broadcast(message: Message, command: CommandObject):
+    """/send <text> sends nothing: it shows the text, the number of recipients and two buttons. Only "Send" from the same
+    admin, within BROADCAST_TTL, sends it, once."""
     text = (command.args or "").strip()
     if not text:
         return await message.answer("Usage: /send your text")
-    async with SessionLocal() as s:
-        ids = (await s.scalars(select(User.telegram_id).where(User.is_blocked.is_(False), User.push_blocked.is_(False)))).all()
+    now = time.monotonic()
+    for k in [k for k, (_, _, t) in _pending_broadcasts.items() if now - t > BROADCAST_TTL]:
+        del _pending_broadcasts[k]
+    n = len(await _broadcast_ids())
+    token = secrets.token_urlsafe(9)
+    _pending_broadcasts[token] = (message.from_user.id, text, now)
+    kb = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text=f"Send to {n} users", callback_data=f"bc:go:{token}"),
+        InlineKeyboardButton(text="Cancel", callback_data=f"bc:no:{token}")]])
+    await message.answer(f"📣 <b>Preview</b> ({n} recipients, valid {BROADCAST_TTL // 60} min):\n\n{html.escape(text)}", reply_markup=kb)
+
+
+@router.callback_query(F.data.startswith("bc:"))
+async def on_broadcast_choice(query: CallbackQuery, bot: Bot):
+    _, action, token = (query.data.split(":", 2) + ["", ""])[:3]
+    pending = _pending_broadcasts.get(token)
+    if pending is None or pending[0] != query.from_user.id or query.from_user.id not in settings.admin_ids:
+        return await query.answer("Expired or not yours. Nothing was sent.", show_alert=True)
+    del _pending_broadcasts[token]   # one-shot, whatever happens next
+    _, text, created = pending
+    if action != "go" or time.monotonic() - created > BROADCAST_TTL:
+        await query.answer("Nothing was sent.")
+        if query.message:
+            await query.message.edit_text("❌ Cancelled or expired. Nothing was sent.")
+        return
+    await query.answer()
+    ids = await _broadcast_ids()
     ok = fail = 0
     gone: list[int] = []
-    status = await message.answer(f"⏳ Sending to {len(ids)}…")
+    status = await query.message.edit_text(f"⏳ Sending to {len(ids)}…") if query.message else None
     for uid in ids:
         outcome = await send_safely(bot, uid, html.escape(text))
         ok += outcome == "sent"
         fail += outcome != "sent"
         if outcome == "blocked":
             gone.append(uid)
-        await asyncio.sleep(0.05)  # stay under Telegram's ~30 msg/s limit
+        await asyncio.sleep(BROADCAST_PAUSE)
     await set_push_blocked(gone, True)
-    await status.edit_text(f"✅ Sent: <b>{ok}</b>\n❌ Failed/blocked: <b>{fail}</b> (blocked the bot: {len(gone)}, skipped from now on)")
+    report = f"✅ Sent: <b>{ok}</b>\n❌ Failed/blocked: <b>{fail}</b> (blocked the bot: {len(gone)}, skipped from now on)"
+    if isinstance(status, Message):
+        await status.edit_text(report)
+    else:
+        await bot.send_message(query.from_user.id, report)
 
 
 @router.my_chat_member()
@@ -199,9 +255,12 @@ async def cmd_diag(message: Message, bot: Bot):
 PAY_REFUSED = {"en": "This purchase is not available right now. Nothing was charged.",
                "ka": "ეს შეძენა ახლა მიუწვდომელია. თანხა არ ჩამოგეჭრა.", "ru": "Покупка сейчас недоступна. Ничего не списано."}
 PAY_DONE = {"en": "✨ +{coins} coins are yours. Thank you.", "ka": "✨ +{coins} ქოინი შენია. გმადლობ.", "ru": "✨ +{coins} монет твои. Спасибо."}
-PAY_REVIEW = {"en": "Your payment arrived but could not be matched to a pack. It is being looked at; you will not lose it.",
-              "ka": "გადახდა მივიღეთ, მაგრამ პაკეტთან ვერ დავაკავშირეთ. ვამოწმებთ, არაფერი დაგეკარგება.",
-              "ru": "Платёж получен, но не удалось связать его с пакетом. Мы разбираемся, ты ничего не потеряешь."}
+PAY_REVIEW = {"en": "Your payment arrived but could not be matched to a pack. Support will look at it; you will not lose it. "
+                    "Questions: /paysupport",
+              "ka": "გადახდა მივიღეთ, მაგრამ პაკეტთან ვერ დავაკავშირეთ. მხარდაჭერა გადახედავს, არაფერი დაგეკარგება. "
+                    "შეკითხვები: /paysupport",
+              "ru": "Платёж получен, но не удалось связать его с пакетом. Поддержка разберётся, ты ничего не потеряешь. "
+                    "Вопросы: /paysupport"}
 
 
 @router.pre_checkout_query()
@@ -218,6 +277,9 @@ async def on_pre_checkout(query: PreCheckoutQuery):
 async def on_successful_payment(message: Message):
     """Credits the coins exactly once (a unique charge id; a crash in between is finished by the next start)."""
     from app.services import stars
+    if message.from_user is None:
+        log.error("successful_payment without a sender: charge %s", message.successful_payment.telegram_payment_charge_id)
+        return
     sp = message.successful_payment
     outcome, row = await stars.handle_successful_payment(SessionLocal, message.from_user.id, sp.invoice_payload, sp.telegram_payment_charge_id,
                                                          getattr(sp, "provider_payment_charge_id", None), sp.currency, sp.total_amount)
@@ -266,7 +328,7 @@ async def cmd_stars_audit(message: Message, bot: Bot):
         res = await stars.audit(SessionLocal, bot)
     except Exception:
         return await message.answer("❌ Could not read Telegram's Star transactions.")
-    done = await stars.reconcile(SessionLocal)
+    done = await stars.reconcile(SessionLocal, bot)
     await message.answer(f"Checked {res['checked']} transactions (latest ids: {', '.join(res['latest'][:5]) or '-'}). Not in the database: {len(res['missing'])}"
                          + (": " + ", ".join(res["missing"][:10]) if res["missing"] else "") + f". Finished {done} half-done payment(s).")
 
@@ -285,8 +347,29 @@ async def cmd_next(message: Message):
         InlineKeyboardButton(text="Open next", web_app=WebAppInfo(url=f"{settings.public_base_url}/next"))]]))
 
 
+OOPS = {"en": "Something went wrong. Please try again.", "ka": "რაღაც შეცდომა მოხდა. სცადე თავიდან.",
+        "ru": "Что-то пошло не так. Попробуй ещё раз."}
+
+
+async def on_error(event: ErrorEvent, bot: Bot | None = None) -> bool:
+    """Any handler that raises: logged, and the person (when there is a chat) gets a short generic line instead of silence."""
+    log.error("bot handler failed: %s", type(event.exception).__name__, exc_info=event.exception)
+    upd = event.update
+    msg = upd.message or (upd.callback_query.message if upd.callback_query else None)
+    user = (upd.message.from_user if upd.message else None) or (upd.callback_query.from_user if upd.callback_query else None)
+    chat_id = msg.chat.id if msg is not None else (user.id if user is not None else None)
+    bot = bot or upd.bot
+    if chat_id is not None and bot is not None:
+        try:
+            await bot.send_message(chat_id, pick(OOPS, normalize(getattr(user, "language_code", None))))
+        except Exception:   # noqa: BLE001
+            pass
+    return True
+
+
 def build_bot() -> tuple[Bot, Dispatcher]:
     bot = Bot(token=settings.bot_token, default=DefaultBotProperties(parse_mode="HTML"))
     dp = Dispatcher()
     dp.include_router(router)
+    dp.errors.register(on_error)
     return bot, dp

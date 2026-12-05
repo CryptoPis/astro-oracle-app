@@ -136,8 +136,12 @@ class Settings(BaseSettings):
 
     def check_production(self) -> None:
         """Called at startup: production refuses to run without the secrets it needs."""
-        if self.env.lower() == "production" and not self.erasure_salt.strip():
+        if self.env.lower() != "production":
+            return
+        if not self.erasure_salt.strip():
             raise RuntimeError("ERASURE_SALT must be set when ENV=production")
+        if self.bot_enabled and not self.webhook_enabled:   # never a silent fall back to long polling in production
+            raise RuntimeError("ENV=production with the bot on needs WEBHOOK_SECRET and an https:// PUBLIC_BASE_URL")
 
     @property
     def is_dev(self) -> bool:
