@@ -84,7 +84,8 @@ class Settings(BaseSettings):
     ip_rate_per_minute: int = 600
     ip_fail_per_minute: int = 60
     # How many X-Forwarded-For entries, counted from the right, our own proxies add (app/guard.py:client_ip).
-    trusted_proxy_hops: int = 1
+    # Render: client -> Cloudflare edge -> Render internal proxy, so the client is the 3rd from the right.
+    trusted_proxy_hops: int = 3
     # Key of the hashes in deleted_accounts (services/erasure.py). Required when ENV=production; never rotate it.
     erasure_salt: str = ""
     ai_rate_per_minute: int = 8

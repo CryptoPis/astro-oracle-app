@@ -22,6 +22,9 @@ def test_client_ip_takes_the_entry_our_proxy_appended():
     assert client_ip(_scope(None, peer="7.7.7.7"), hops=1) == "7.7.7.7"  # no proxy at all: the socket peer
     two = {"headers": [(b"x-forwarded-for", b"1.2.3.4"), (b"x-forwarded-for", b"5.6.7.8")], "client": ("1.2.3.4", 0)}
     assert client_ip(two, hops=1) == "5.6.7.8"                          # repeated headers count as one list
+    # Render: client -> Cloudflare edge -> Render internal proxy; a forged entry stays left of the real client
+    assert client_ip(_scope("1.2.3.4, 9.9.9.9, 162.158.229.156, 10.27.218.133"), hops=3) == "9.9.9.9"
+    assert client_ip(_scope("9.9.9.9, 162.158.229.156, 10.27.218.133")) == "9.9.9.9"   # the default is 3
 
 
 def test_forged_forwarded_for_is_limited_under_the_real_ip(client, monkeypatch):
@@ -30,7 +33,7 @@ def test_forged_forwarded_for_is_limited_under_the_real_ip(client, monkeypatch):
     lim = IpLimiter(100, 3)
     monkeypatch.setattr(M, "ip_limiter", lim)
     real = "203.0.113.7"
-    codes = [client.get("/api/user/profile", headers={"X-Forwarded-For": f"1.2.3.{i}, {real}"}).status_code
+    codes = [client.get("/api/user/profile", headers={"X-Forwarded-For": f"1.2.3.{i}, {real}, 162.158.229.156, 10.27.218.133"}).status_code
              for i in range(5)]   # a new forged address on every try
     assert codes[:3] == [401, 401, 401] and codes[3] == 429
     assert real in lim._fails and not any(ip.startswith("1.2.3.") for ip in lim._fails)
@@ -127,20 +130,3 @@ def test_start_param_with_a_superscript_digit_is_not_a_500(client):
     r = client.post("/api/auth/verify", headers=auth(4242, start_param="ref_²"))
     assert r.status_code == 200
 
-
-# ───────── TEMP xff_debug: remove after TRUSTED_PROXY_HOPS is set ─────────
-def test_xff_debug_logs_only_for_admins(client, monkeypatch, caplog):
-    import logging
-    from app.api import user as U
-    from app.config import get_settings
-    monkeypatch.setattr(get_settings(), "admin_ids", [5150])
-    monkeypatch.setattr(U, "_xff_debug_last", 0.0)
-    hdr = {"X-Forwarded-For": "1.2.3.4, 5.6.7.8", "X-Real-IP": "5.6.7.8"}
-    with caplog.at_level(logging.WARNING, logger="app.api.user"):
-        assert client.post("/api/auth/verify", headers={**auth(5151), **hdr}).status_code == 200
-        assert not [r for r in caplog.records if "xff_debug" in r.getMessage()]
-        assert client.post("/api/auth/verify", headers={**auth(5150), **hdr}).status_code == 200
-        assert client.post("/api/auth/verify", headers={**auth(5150), **hdr}).status_code == 200   # within the minute
-    lines = [r.getMessage() for r in caplog.records if "xff_debug" in r.getMessage()]
-    assert len(lines) == 1
-    assert lines[0].startswith("xff_debug hops=2 xff=1.2.3.4, 5.6.7.8 cf_connecting_ip=- true_client_ip=- x_real_ip=5.6.7.8 peer=")

@@ -73,6 +73,8 @@ def client_ip(scope, hops: int | None = None) -> str:
     """The client's address for rate limits. Uvicorn runs with --proxy-headers --forwarded-allow-ips '*', which puts the
     LEFTMOST X-Forwarded-For entry in scope["client"]: the client writes that one itself. Our own proxies append to the
     right, so we count `hops` entries from the right (TRUSTED_PROXY_HOPS) and never read what the client sent before them.
+    On Render the chain is client -> Cloudflare edge -> Render internal proxy ("<client>, <cf-edge>, <10.x>"), so hops=3
+    (measured live 2026-12-05).
     No X-Forwarded-For at all (local runs, tests) = the socket peer."""
     if hops is None:
         from app.config import get_settings
