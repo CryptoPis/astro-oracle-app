@@ -1,3 +1,6 @@
+import logging
+import time
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,6 +16,30 @@ from app.services.users import profile_payload, upsert_user
 
 auth_router = APIRouter(prefix="/api/auth", tags=["auth"])
 user_router = APIRouter(prefix="/api/user", tags=["user"])
+log = logging.getLogger(__name__)
+
+# TEMP xff_debug: remove after TRUSTED_PROXY_HOPS is set
+_xff_debug_last = 0.0
+
+
+def _xff_debug(request: Request, user_id: int) -> None:
+    """TEMP xff_debug: remove after TRUSTED_PROXY_HOPS is set. One line per minute per process, admins only."""
+    global _xff_debug_last
+    if user_id not in get_settings().admin_ids:
+        return
+    now = time.monotonic()
+    if _xff_debug_last and now - _xff_debug_last < 60:
+        return
+    _xff_debug_last = now
+
+    def one_line(v: str | None) -> str:   # header values come from the client: one line, bounded
+        return "-" if not v else " ".join(v.split())[:300]
+    xff = ",".join(request.headers.getlist("x-forwarded-for"))
+    hops = len([e for e in xff.split(",") if e.strip()])
+    peer = request.client.host if request.client else "-"
+    log.warning("xff_debug hops=%d xff=%s cf_connecting_ip=%s true_client_ip=%s x_real_ip=%s peer=%s",
+                hops, one_line(xff), one_line(request.headers.get("cf-connecting-ip")),
+                one_line(request.headers.get("true-client-ip")), one_line(request.headers.get("x-real-ip")), peer)
 
 
 @auth_router.post("/verify")
@@ -25,6 +52,7 @@ async def verify(request: Request, init: InitData = Depends(require_init_data),
     await session.commit()
     if user.is_blocked:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "account blocked")
+    _xff_debug(request, init.user_id)   # TEMP xff_debug: remove after TRUSTED_PROXY_HOPS is set
     cfg = get_settings()
     links = {k: u for k, u in (("privacy", cfg.privacy_url), ("terms", cfg.terms_url)) if u.startswith("https://")}
     return {"ok": True, **flags, "links": links, "user": await profile_payload(session, user),

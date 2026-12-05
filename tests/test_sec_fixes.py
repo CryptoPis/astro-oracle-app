@@ -126,3 +126,21 @@ def test_parse_ref_is_strict(param, expected):
 def test_start_param_with_a_superscript_digit_is_not_a_500(client):
     r = client.post("/api/auth/verify", headers=auth(4242, start_param="ref_²"))
     assert r.status_code == 200
+
+
+# ───────── TEMP xff_debug: remove after TRUSTED_PROXY_HOPS is set ─────────
+def test_xff_debug_logs_only_for_admins(client, monkeypatch, caplog):
+    import logging
+    from app.api import user as U
+    from app.config import get_settings
+    monkeypatch.setattr(get_settings(), "admin_ids", [5150])
+    monkeypatch.setattr(U, "_xff_debug_last", 0.0)
+    hdr = {"X-Forwarded-For": "1.2.3.4, 5.6.7.8", "X-Real-IP": "5.6.7.8"}
+    with caplog.at_level(logging.WARNING, logger="app.api.user"):
+        assert client.post("/api/auth/verify", headers={**auth(5151), **hdr}).status_code == 200
+        assert not [r for r in caplog.records if "xff_debug" in r.getMessage()]
+        assert client.post("/api/auth/verify", headers={**auth(5150), **hdr}).status_code == 200
+        assert client.post("/api/auth/verify", headers={**auth(5150), **hdr}).status_code == 200   # within the minute
+    lines = [r.getMessage() for r in caplog.records if "xff_debug" in r.getMessage()]
+    assert len(lines) == 1
+    assert lines[0].startswith("xff_debug hops=2 xff=1.2.3.4, 5.6.7.8 cf_connecting_ip=- true_client_ip=- x_real_ip=5.6.7.8 peer=")
