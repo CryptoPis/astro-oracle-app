@@ -28,7 +28,7 @@ Free plan, Frankfurt, `healthCheckPath: /healthz`, one worker, `--proxy-headers`
 
 ## 4. cron-job.org (two jobs)
 1. **Keep-alive:** `GET https://<your-render-url>/healthz` **every 10 minutes, 24/7**, **without** `?deep` (a deep check wakes the database and burns Neon compute).
-2. **Morning push:** `GET https://<your-render-url>/cron/morning` daily at 09:00 (Asia/Tbilisi). Put the secret in a **request header** `X-Cron-Key: <CRON_SECRET>` (cron-job.org -> job -> Advanced -> Headers). `?key=<CRON_SECRET>` still works but ends up in access logs (they are redacted in the app, not in cron-job.org's history).
+2. **Morning push:** `POST https://<your-render-url>/cron/morning` (no `?key=`) daily at 09:00 (Asia/Tbilisi), with the secret in a **request header** `X-Cron-Key: <CRON_SECRET>` (cron-job.org -> job -> Advanced -> Request method POST, Headers). The old GET works only while `CRON_ALLOW_GET=true` (it logs a warning); set `CRON_ALLOW_GET=false` once the job uses POST.
 
 ## 5. The merge sequence (only after you say "approved")
 1. Backup tag: `git tag backup-before-release-2026-xx-xx main` (the commit production runs now).
@@ -166,8 +166,10 @@ Render-ის უფასო სერვერს 15 წუთის უმო
    - Schedule: **Every 10 minutes**
 3. **Job 2: დილის ჰოროსკოპი**
    - Title: `astro morning`
-   - URL: `<YOUR-RENDER-URL>/cron/morning?key=CRON_SECRET`
+   - URL: `<YOUR-RENDER-URL>/cron/morning` (`?key=`-ის გარეშე)
+   - **Advanced** → Request method: **POST**; Headers: `X-Cron-Key` = **CRON_SECRET**
      **CRON_SECRET** აიღე Render → სერვისი → **Environment** → `CRON_SECRET` → 👁 (Render-მა ის თავად შექმნა).
+   - როცა Job POST-ით მუშაობს, Render-ში დააყენე `CRON_ALLOW_GET=false` (ძველი GET მაშინ 405-ს დააბრუნებს).
    - Schedule: **Every day at 09:00**, Time zone: **Asia/Tbilisi**
    - ეს Job ყველა მომხმარებელს დილის ჰოროსკოპს უგზავნის და დღის ყველა ნიშნის ჰოროსკოპს წინასწარ ამზადებს, რომ აპლიკაციაში მყისიერად გაიხსნას.
 

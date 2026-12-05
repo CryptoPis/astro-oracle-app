@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     public_base_url: str = ""
     webhook_secret: str = ""
     cron_secret: str = ""
+    # true = /cron/morning still accepts the old GET (?key= or header), with a warning. Set false once the cron job uses POST.
+    cron_allow_get: bool = True
     init_data_max_age: int = 86400
 
     database_url: str = "sqlite+aiosqlite:///./data/astro.db"
