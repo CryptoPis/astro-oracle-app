@@ -29,6 +29,8 @@ services:
         generateValue: true
       - key: CRON_SECRET
         generateValue: true
+      - key: ERASURE_SALT        # key of the deleted-accounts hashes: never change it once set
+        generateValue: true
       - key: BOT_TOKEN
         sync: false
       - key: GROQ_API_KEY

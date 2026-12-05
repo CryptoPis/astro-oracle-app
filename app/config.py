@@ -83,6 +83,10 @@ class Settings(BaseSettings):
     # Per client IP (0 = off): API requests a minute, and failed logins a minute (401/403)
     ip_rate_per_minute: int = 600
     ip_fail_per_minute: int = 60
+    # How many X-Forwarded-For entries, counted from the right, our own proxies add (app/guard.py:client_ip).
+    trusted_proxy_hops: int = 1
+    # Key of the hashes in deleted_accounts (services/erasure.py). Required when ENV=production; never rotate it.
+    erasure_salt: str = ""
     ai_rate_per_minute: int = 8
     ai_daily_total: int = 80
     # Coin packs for Telegram Stars (services/stars.py). false = no invoice can be created and the packs show "coming soon".
@@ -128,6 +132,11 @@ class Settings(BaseSettings):
         self.privacy_url = self.privacy_url.strip() or f"{self.public_base_url}/privacy"
         self.terms_url = self.terms_url.strip() or f"{self.public_base_url}/terms"
         return self
+
+    def check_production(self) -> None:
+        """Called at startup: production refuses to run without the secrets it needs."""
+        if self.env.lower() == "production" and not self.erasure_salt.strip():
+            raise RuntimeError("ERASURE_SALT must be set when ENV=production")
 
     @property
     def is_dev(self) -> bool:
