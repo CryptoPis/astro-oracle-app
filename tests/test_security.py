@@ -13,12 +13,34 @@ def test_non_ascii_hash_is_a_401_not_a_crash(client):
 
 
 def test_cron_secret_header_and_query(client):
+    # the old GET, while CRON_ALLOW_GET is true (the default)
     assert client.get("/cron/morning").status_code == 403
     assert client.get("/cron/morning?key=wrong").status_code == 403
     assert client.get("/cron/morning", headers={"X-Cron-Key": "wrong-key"}).status_code == 403
     # right secret but the bot is disabled in tests: 503 proves the secret was accepted
     assert client.get("/cron/morning", headers={"X-Cron-Key": "cron-test-secret"}).status_code == 503
     assert client.get("/cron/morning?key=cron-test-secret").status_code == 503
+
+
+def test_cron_post_with_header_and_get_behind_the_flag(client, monkeypatch, caplog):
+    import logging
+    from app.config import get_settings
+    secret = "cron-test-secret"
+    caplog.set_level(logging.INFO)
+    assert client.post("/cron/morning", headers={"X-Cron-Key": secret}).status_code == 503       # accepted (bot off in tests)
+    assert client.post("/cron/morning").status_code == 403
+    assert client.post("/cron/morning", headers={"X-Cron-Key": "wrong"}).status_code == 403
+    assert client.post(f"/cron/morning?key={secret}").status_code == 403                         # POST never reads ?key=
+    assert not [r for r in caplog.records if "deprecated" in r.getMessage()]
+    assert client.get(f"/cron/morning?key={secret}").status_code == 503                          # allowed by default...
+    assert [r for r in caplog.records if "cron via GET is deprecated" in r.getMessage()]         # ...with a warning
+    monkeypatch.setattr(get_settings(), "cron_allow_get", False)
+    for kw in ({"params": {"key": secret}}, {"headers": {"X-Cron-Key": secret}}, {}):
+        r = client.get("/cron/morning", **kw)
+        assert r.status_code == 405 and r.headers["allow"] == "POST"
+    assert client.post("/cron/morning", headers={"X-Cron-Key": secret}).status_code == 503
+    app_records = [r for r in caplog.records if r.name != "httpx"]                               # httpx = the test client itself
+    assert app_records and all(secret not in r.getMessage() for r in app_records)                # the app never logs the key
 
 
 def test_webhook_needs_the_secret(client):

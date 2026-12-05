@@ -225,8 +225,16 @@ def _check_cron(key: str) -> None:
 @app.api_route("/cron/morning", methods=["GET", "POST"], include_in_schema=False)
 async def cron_morning(request: Request, key: str = ""):
     """Called once a day by an outside cron (cron-job.org): sends the morning horoscope and warms the AI cache.
-    Returns immediately; the work continues in the background."""
-    _check_cron(request.headers.get("X-Cron-Key") or key)   # the header keeps the secret out of URLs and logs
+    Returns immediately; the work continues in the background.
+    POST with the secret in the X-Cron-Key header. The old GET (header or ?key=) works only while CRON_ALLOW_GET is true,
+    and logs a warning: a ?key= in the URL ends up in the cron service's history. POST never reads ?key=."""
+    if request.method == "GET":
+        if not settings.cron_allow_get:
+            raise HTTPException(405, headers={"Allow": "POST"})
+        _check_cron(request.headers.get("X-Cron-Key") or key)
+        log.warning("cron via GET is deprecated: set the job to POST with the X-Cron-Key header, then CRON_ALLOW_GET=false")
+    else:
+        _check_cron(request.headers.get("X-Cron-Key", ""))
     from app.bot.scheduler import send_morning_horoscopes
     bot = getattr(app.state, "bot", None)
     if bot is None:

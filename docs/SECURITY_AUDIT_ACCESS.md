@@ -28,12 +28,18 @@ No schema change, no migration.
 - Methods: every route declares its methods; POST/PATCH/DELETE routes answer 405 to GET; no method-override middleware; no
   catch-all route.
 
+## Fixed later
+
+- `GET` on `/cron/morning` with `?key=` (fixed 2026-12-05): the route takes POST with the secret in the `X-Cron-Key` header
+  and never reads `?key=` on POST. GET still works only while `CRON_ALLOW_GET=true` (the default, so the running
+  cron-job.org job keeps working) and logs a warning; with `CRON_ALLOW_GET=false` GET is 405. Owner: switch the job to
+  POST + header, then set `CRON_ALLOW_GET=false` in Render.
+
 ## Not fixed
 
 | Finding | Sev. | Why not fixed here |
 |---|---|---|
 | State-changing GETs: `GET /api/horoscope` (week/month charge coins), `/api/numerology`, `/api/kundli` (charge coins), `/api/moon/ritual`, `/api/daily/energy` (quotas, referral payout). | Low | Auth is a header, not a cookie, so a link, prefetch or CSRF cannot trigger them. Moving them to POST needs the frontend changed in `static/index.html`, `static/chamber/*2.js` and `static/next/` plus a rebuild. Suggested order: add POST next to GET, switch the frontend, then drop GET. |
-| `GET` on `/cron/morning` (sends pushes). | Low | cron-job.org is set up with GET (`docs/DEPLOY.md`). Switch the job to POST with the `X-Cron-Key` header, then remove GET and `?key=` from `main.py`. |
 | Story-share reward depends on the client flag `purpose=story`. | Low | Telegram gives no callback for a posted story. Capped at 10 coins once a day. |
 | `economy._inflight` (double-tap guard) is per process. | Info | No longer protects money (fix 1); with more workers a double tap makes two readings, both paid. |
 
