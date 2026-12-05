@@ -69,6 +69,22 @@ class BodyLimitMiddleware:
         await send({"type": "http.response.body", "body": body})
 
 
+def client_ip(scope, hops: int | None = None) -> str:
+    """The client's address for rate limits. Uvicorn runs with --proxy-headers --forwarded-allow-ips '*', which puts the
+    LEFTMOST X-Forwarded-For entry in scope["client"]: the client writes that one itself. Our own proxies append to the
+    right, so we count `hops` entries from the right (TRUSTED_PROXY_HOPS) and never read what the client sent before them.
+    No X-Forwarded-For at all (local runs, tests) = the socket peer."""
+    if hops is None:
+        from app.config import get_settings
+        hops = get_settings().trusted_proxy_hops
+    raw = b",".join(v for k, v in scope.get("headers") or () if k == b"x-forwarded-for")
+    entries = [e.strip() for e in raw.decode("latin-1").split(",") if e.strip()]
+    if entries:
+        return entries[-max(1, hops)] if len(entries) >= hops else entries[0]
+    client = scope.get("client")
+    return client[0] if client else "?"
+
+
 class IpLimiter:
     """Sliding one-minute windows per client IP: all API traffic, and failures (401/403) on their own."""
 

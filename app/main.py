@@ -20,7 +20,7 @@ from app.ai.provider import AIBusy, AIError
 from app.api import client_error, dreams, horoscope, kundli, legal, practices, practices2, share, sky, stars, tarot, user, wallet
 from app.config import get_settings
 from app.db import init_models, ping
-from app.guard import BodyLimitMiddleware, IpLimiter, RedactFilter
+from app.guard import BodyLimitMiddleware, IpLimiter, RedactFilter, client_ip
 from app.services import economy
 
 settings = get_settings()
@@ -43,6 +43,7 @@ def run_in_background(coro) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    settings.check_production()   # refuses to start without the secrets production needs
     await init_models()
     bot = dp = sched = polling = None
     if settings.bot_enabled:
@@ -109,7 +110,7 @@ _LIMITED = ("/api/", "/share/", "/cron/")
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     path = request.url.path
-    ip = request.client.host if request.client else "?"
+    ip = client_ip(request.scope)
     guarded = path.startswith(_LIMITED)
     if guarded and not ip_limiter.allow(ip):
         return JSONResponse(status_code=429, headers={"Retry-After": "30"},

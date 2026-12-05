@@ -12,7 +12,7 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 
 from app.ai import stats
-from app.guard import IpLimiter
+from app.guard import IpLimiter, client_ip
 
 router = APIRouter(tags=["telemetry"])
 limiter = IpLimiter(10, 10)                      # reports a minute per IP
@@ -40,7 +40,7 @@ def place_of(body: ClientError) -> str:
 
 @router.post("/api/client-error", include_in_schema=False)
 async def client_error(body: ClientError, request: Request) -> Response:
-    ip = request.client.host if request.client else "?"
+    ip = client_ip(request.scope)
     if not limiter.allow(ip):
         return Response(status_code=429)
     where = place_of(body)

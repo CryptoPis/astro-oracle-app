@@ -18,7 +18,11 @@ def parse_ref(start_param: str | None) -> int | None:
     if not start_param:
         return None
     raw = start_param[4:] if start_param.startswith("ref_") else start_param
-    return int(raw) if raw.isdigit() else None
+    # ASCII digits only: str.isdigit() also accepts '²' and other digits int() refuses (a 500 on /start)
+    if not (0 < len(raw) <= 19 and raw.isascii() and raw.isdigit()):
+        return None
+    value = int(raw)
+    return value if 1 <= value <= 2**63 - 1 else None
 
 
 async def apply_referral(session: AsyncSession, invitee: User, inviter_id: int | None) -> bool:
