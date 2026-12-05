@@ -56,8 +56,8 @@ async def lifespan(app: FastAPI):
         try:   # a Stars payment recorded but not yet credited when the last process stopped: finish it (idempotent)
             from app.db import SessionLocal
             from app.services import stars as stars_service
-            if (n := await stars_service.reconcile(SessionLocal)):
-                log.warning("credited %s payment(s) left unfinished by a restart", n)
+            if (n := await stars_service.reconcile(SessionLocal, bot)):
+                log.warning("finished %s payment(s) or refund(s) left unfinished by a restart", n)
         except Exception:
             log.exception("payment reconcile failed")
         if settings.webhook_enabled:
@@ -191,8 +191,14 @@ async def telegram_webhook(request: Request):
     if not settings.webhook_secret or not hmac.compare_digest(token.encode(), settings.webhook_secret.encode()):
         raise HTTPException(403)
     from aiogram.types import Update
-    bot, dp = request.app.state.bot, request.app.state.dp
-    update = Update.model_validate(await request.json(), context={"bot": bot})
+    bot, dp = getattr(request.app.state, "bot", None), getattr(request.app.state, "dp", None)
+    try:
+        update = Update.model_validate(await request.json(), context={"bot": bot})
+    except ValueError as e:   # bad JSON or not an Update (pydantic's ValidationError is a ValueError): a 500 is resent forever
+        log.warning("webhook: dropped an update that does not parse: %s", type(e).__name__)
+        return {"ok": True}
+    if dp is None:
+        return {"ok": True}   # the bot is off in this process
     # Answer Telegram at once; slow handlers (e.g. /send to all users) must not make Telegram resend the update.
     run_in_background(dp.feed_update(bot, update))
     return {"ok": True}
