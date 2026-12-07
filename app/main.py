@@ -246,12 +246,25 @@ async def cron_morning(request: Request, key: str = ""):
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
+CLASSIC_PAGE, NEXT_PAGE = STATIC_DIR / "index.html", STATIC_DIR / "next" / "index.html"
+
+
 @app.get("/", include_in_schema=False)
 async def index():
-    page = STATIC_DIR / "index.html"
+    """The app everyone opens. ROOT_APP=next (default): the new room (the /next build); ROOT_APP=classic: the old page.
+    Flipping the env var in Render is the rollback; no code change. Both pages use ./static/... paths, so they work here."""
+    page = NEXT_PAGE if settings.root_app == "next" and NEXT_PAGE.exists() else CLASSIC_PAGE
     if not page.exists():
         return JSONResponse({"detail": "Put your index.html in /static"}, status_code=404)
     return FileResponse(page, headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/classic", include_in_schema=False)
+async def classic_app():
+    """The old page, always: kept reachable for comparison and as the rollback target (ROOT_APP=classic serves it at /)."""
+    if not CLASSIC_PAGE.exists():
+        raise HTTPException(404)
+    return FileResponse(CLASSIC_PAGE, headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/canary", include_in_schema=False)

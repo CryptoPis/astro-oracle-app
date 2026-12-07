@@ -153,3 +153,19 @@ def test_prompts_wrap_and_harden_user_text():
 def test_secrets_scan_is_clean():
     from scripts.secrets_scan import scan
     assert scan() == []
+
+
+def test_root_serves_the_flagged_app_and_both_stay_reachable(client, monkeypatch):
+    from pathlib import Path
+    from app.config import get_settings
+    static = Path(__file__).resolve().parent.parent / "static"
+    classic, nxt = (static / "index.html").read_bytes(), (static / "next" / "index.html").read_bytes()
+    assert classic != nxt
+    r = client.get("/")
+    assert get_settings().root_app == "next" and r.content == nxt              # the default: the new room
+    assert r.headers["cache-control"] == "no-cache" and b"./static/next/chamber/main.js" in r.content
+    assert client.get("/next").content == nxt and client.get("/classic").content == classic
+    monkeypatch.setattr(get_settings(), "root_app", "classic")                # the rollback, one env var
+    r = client.get("/")
+    assert r.content == classic and r.headers["cache-control"] == "no-cache"
+    assert client.get("/next").content == nxt and client.get("/classic").content == classic

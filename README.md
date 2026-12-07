@@ -70,7 +70,7 @@ Coin packs for Telegram Stars exist but are **off** (`STARS_ENABLED=false`, `doc
 | Sky | GET `/api/horoscope?period=&sign=`, `/api/horoscope/chart`, `/api/daily/energy`, `/api/zodiac`, `/api/sky` |
 | Readings | POST `/api/tarot/draw`; GET `/api/tarot/collection`, `/api/tarot/history`; POST `/api/dreams/analyze`; GET/DELETE `/api/dreams`; GET `/api/numerology`, `/api/moon/ritual`, `/api/kundli`; POST `/api/compatibility`, `/api/advisor`, `/api/sphere`, `/api/vision/{aura\|coffee}` (photo, never stored) |
 | Share, pay | POST `/api/share/image`; POST `/api/stars/invoice` (404 unless `STARS_ENABLED`) |
-| No login | POST `/api/client-error` (PII-free error counts); GET `/healthz`; POST `/cron/morning` (`X-Cron-Key`; GET only while `CRON_ALLOW_GET`); POST `/telegram/webhook` (secret) |
+| No login | POST `/api/client-error` (PII-free error counts); GET `/healthz`; pages `/` (ROOT_APP: next | classic), `/next`, `/classic`; POST `/cron/morning` (`X-Cron-Key`; GET only while `CRON_ALLOW_GET`); POST `/telegram/webhook` (secret) |
 
 Errors: `{"detail": {"code": "...", "message": "..."}}`. Codes: `not_enough_coins` (402), `daily_quota` / `slow_down` (429), `ai_busy` /
 `ai_timeout` / `ai_unavailable` (503, never charged), `needs_birth_date`, `bad_sign`, `unknown_pack` (400), `already_claimed` (409).
