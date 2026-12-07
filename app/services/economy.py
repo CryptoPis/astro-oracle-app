@@ -37,7 +37,8 @@ REFERRAL_REWARD_NEW = 50
 
 # ── prices: coins per reading ──
 PRICES = {"horoscope_week": 10, "horoscope_month": 20, "tarot_single": 5, "tarot_three": 15, "sphere": 5,
-          "advisor": 10, "dream": 20, "numerology": 20, "compat": 25, "aura": 30, "coffee": 30, "kundli": 60}
+          "advisor": 10, "dream": 20, "numerology": 20, "compat": 25, "aura": 30, "coffee": 30, "kundli": 60,
+          "compat_pair": 40}   # Two candles: the deep reading, paid by one of the two, seen by both
 FREE_DAILY = {"sphere": 1, "advisor": 1}        # free uses a day before the price applies
 # Always free (they still go through bill(), so a first reading counts for an invite): the own sign's day horoscope,
 # the card of the day (one a day, tarot_daily), the moon ritual. Other signs' horoscopes are shared texts, also free.
@@ -62,7 +63,7 @@ COMING_SOON = {"packs": [{"stars": p["stars"], "coins": p["coins"]} for p in PAC
                           "discount": CIRCLE_DISCOUNT_PCT}}
 
 # Hard caps on paid AI calls per user per day (cost control, separate from prices)
-AI_DAILY_CAPS = {"tarot": 10, "dream": 10, "advisor": 15, "horoscope": 40, "vision": 8, "compat": 10, "kundli": 5,
+AI_DAILY_CAPS = {"tarot": 10, "dream": 10, "advisor": 15, "horoscope": 40, "vision": 8, "compat": 10, "compat_pair": 10, "kundli": 5,
                  "energy": 3}
 
 ONCE_DAY = date(2000, 1, 1)   # the "day" of one-time action_counters rows (quests): the unique key blocks a second claim

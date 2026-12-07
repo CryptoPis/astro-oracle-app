@@ -15,7 +15,7 @@ from sqlalchemy import String, cast, delete, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
-from app.models import ActionCounter, CoinTransaction, DeletedAccount, DreamEntry, Reading, Referral, User
+from app.models import ActionCounter, CandlePair, CoinTransaction, DeletedAccount, DreamEntry, Reading, Referral, User
 
 
 def _keyed(secret: str, user_id: int) -> str:
@@ -75,5 +75,8 @@ async def delete_personal_data(session: AsyncSession, user_id: int) -> dict | No
     for table in (Reading, DreamEntry, ActionCounter):
         res = await session.execute(delete(table).where(table.user_id == user_id))
         removed[table.__tablename__] = res.rowcount
+    # Two candles: the pairs go with either person (the other side loses that pair; nothing of theirs is kept here)
+    res = await session.execute(delete(CandlePair).where((CandlePair.inviter_id == user_id) | (CandlePair.invitee_id == user_id)))
+    removed[CandlePair.__tablename__] = res.rowcount
     await session.execute(delete(User).where(User.telegram_id == user_id))
     return {"removed": removed, "kept_anonymised": kept}

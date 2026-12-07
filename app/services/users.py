@@ -25,6 +25,18 @@ def parse_ref(start_param: str | None) -> int | None:
     return value if 1 <= value <= 2**63 - 1 else None
 
 
+async def candle_inviter(session: AsyncSession, start_param: str | None) -> int | None:
+    """A new person who came by a Two candles link (startapp=c_<token>) is that candle's inviter's friend: the same
+    referral as ref_<id> (paid after their first reading, once, never after a deletion)."""
+    from app.api.candles import parse_candle   # the route module owns the link format
+    from app.models import CandlePair
+    token = parse_candle(start_param)
+    if token is None:
+        return None
+    from sqlalchemy import select
+    return await session.scalar(select(CandlePair.inviter_id).where(CandlePair.token == token))
+
+
 async def apply_referral(session: AsyncSession, invitee: User, inviter_id: int | None) -> bool:
     if not inviter_id or inviter_id == invitee.telegram_id or invitee.referred_by:
         return False
@@ -69,7 +81,7 @@ async def upsert_user(session: AsyncSession, init: InitData, with_referral: bool
         user, is_new = await get_or_create(session, init.user)
     referred = False
     if is_new and with_referral:
-        referred = await apply_referral(session, user, parse_ref(init.start_param))
+        referred = await apply_referral(session, user, parse_ref(init.start_param) or await candle_inviter(session, init.start_param))
     await session.flush()
     await session.refresh(user)
     return user, {"is_new": is_new, "referral_applied": referred}

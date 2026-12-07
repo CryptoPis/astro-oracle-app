@@ -397,6 +397,46 @@ def compat_prompt(lang: str, sign_a: str, sign_b: str, percent: int) -> tuple[st
     return _system(lang, task, COMPAT_SCHEMA), f"Sign A: {sign_a}\nSign B: {sign_b}\nOverall: {percent}%"
 
 
+# ───────────────────────── Two candles: the deep pair reading ─────────────────────────
+class PairArea(BaseModel):
+    area: Literal["love", "talk", "conflict", "growth"]
+    score: int = 3
+    text: str
+
+    @field_validator("score", mode="before")
+    @classmethod
+    def _clamp(cls, v):
+        return _clamp_score(v)
+
+
+class PairAI(BaseModel):
+    title: str
+    essence: str
+    areas: list[PairArea] = Field(min_length=1)
+    for_a: str
+    for_b: str
+    ritual: str
+
+
+PAIR_SCHEMA = """{
+  "title": "short poetic name for these two together",
+  "essence": "3-4 sentences: how these two people meet, from both signs and both life path numbers",
+  "areas": [{"area": "love", "score": 1-5, "text": "2 sentences"},
+            {"area": "talk", ...}, {"area": "conflict", ...}, {"area": "growth", ...}],
+  "for_a": "2 sentences to person A (the Sign A one): what they bring and what to watch",
+  "for_b": "2 sentences to person B (the Sign B one): what they bring and what to watch",
+  "ritual": "one small thing the two can do together this week to keep both candles burning"
+}"""
+
+
+def pair_prompt(lang: str, sign_a: str, sign_b: str, lp_a: int, lp_b: int, percent: int) -> tuple[str, str]:
+    task = (f"A deep compatibility reading for two people: A is {sign_a} with life path {lp_a}, B is {sign_b} with life "
+            f"path {lp_b}. Exactly 4 areas in this order: love, talk, conflict, growth. Never print the life path numbers "
+            f"or any date; speak of them only as qualities. Stay consistent with an overall compatibility of {percent}%.")
+    return _system(lang, task, PAIR_SCHEMA), (f"Sign A: {sign_a}\nLife path A: {lp_a}\nSign B: {sign_b}\n"
+                                              f"Life path B: {lp_b}\nOverall: {percent}%")
+
+
 # ───────────────────────── AI astrologer ─────────────────────────
 class AdvisorAI(BaseModel):
     answer: str

@@ -158,3 +158,31 @@ class Payment(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     paid_at: Mapped[datetime | None] = mapped_column(DateTime)
     refunded_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class CandlePair(Base):
+    """Two candles (docs/TWO_CANDLES_PLAN.md): compatibility with a friend through a link. The inviter creates the pair
+    (a random token, link startapp=c_<token>, 72 h); one friend lights the second candle (joins) once. Both see the free
+    percent; one of the two may pay for the deep reading and then both see it. Only signs and the percent are copied
+    here, never a birth date. Deleted with either person's data (services/erasure.py)."""
+    __tablename__ = "candle_pairs"
+    __table_args__ = (Index("ix_candle_pairs_inviter_status", "inviter_id", "status"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token: Mapped[str] = mapped_column(String(24), unique=True)
+    inviter_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.telegram_id"))
+    invitee_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.telegram_id"), index=True)
+    status: Mapped[str] = mapped_column(String(12), default="open")      # open | joined | cancelled (expired = open + past)
+    lang: Mapped[str] = mapped_column(String(8), default="en")
+    inviter_sign: Mapped[str | None] = mapped_column(String(12))         # filled when the friend joins
+    invitee_sign: Mapped[str | None] = mapped_column(String(12))
+    percent: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    joined_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # the deep reading: NULL -> paying (one person holds the claim while paying) -> done. Paid once, by deep_by, for both.
+    deep_state: Mapped[str | None] = mapped_column(String(10))
+    deep_by: Mapped[int | None] = mapped_column(BigInteger)
+    deep_started_at: Mapped[datetime | None] = mapped_column(DateTime)
+    deep_lang: Mapped[str | None] = mapped_column(String(8))
+    deep: Mapped[dict | None] = mapped_column(JSON)

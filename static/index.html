@@ -1723,7 +1723,7 @@ const Demo = (() => {
   /* the server's economy, imitated (app/services/economy.py): prices, one free sphere and question a day, paid readings
      owned; ?coins=0 opens the "not enough coins" parchment at the first paid ritual */
   const PRICES = { horoscope_week: 10, horoscope_month: 20, tarot_single: 5, tarot_three: 15, sphere: 5, advisor: 10, dream: 20, numerology: 20,
-    compat: 25, aura: 30, coffee: 30, kundli: 60 }, FREE_DAILY = { sphere: 1, advisor: 1 }, STREAK = { 3: 10, 7: 25, 30: 75 };
+    compat: 25, aura: 30, coffee: 30, kundli: 60, compat_pair: 40 }, FREE_DAILY = { sphere: 1, advisor: 1 }, STREAK = { 3: 10, 7: 25, 30: 75 };
   const wal = { used: {}, owned: {}, shared: false, quests: {} };
   /* coin packs for Stars: off in the demo like on the server by default; open the demo with ?stars to see the buttons (a tap "pays" at once) */
   const PACKS = [{ id: "s50", stars: 50, coins: 100 }, { id: "s150", stars: 150, coins: 330 }, { id: "s400", stars: 400, coins: 950 }, { id: "s1000", stars: 1000, coins: 2600 }];
