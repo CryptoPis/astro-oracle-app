@@ -1,6 +1,6 @@
 import os
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from pydantic import field_validator, model_validator
@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     cron_secret: str = ""
     # true = /cron/morning still accepts the old GET (?key= or header), with a warning. Set false once the cron job uses POST.
     cron_allow_get: bool = True
+    # which app "/" serves: next = the new room (static/next/index.html, also at /next); classic = the old page
+    # (static/index.html, also at /classic). Set ROOT_APP=classic in Render to roll back without a code change.
+    root_app: Literal["next", "classic"] = "next"
     init_data_max_age: int = 86400
 
     database_url: str = "sqlite+aiosqlite:///./data/astro.db"

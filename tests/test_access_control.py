@@ -218,7 +218,7 @@ def test_init_data_without_auth_date_or_hash_is_refused():
 # ───────────────────────── routes and methods ─────────────────────────
 
 PUBLIC = {"/api/client-error"}                 # PII-free error counts, rate-limited per IP (api/client_error.py)
-NOT_API = {"/telegram/webhook", "/cron/morning", "/healthz", "/", "/canary", "/next", "/privacy", "/terms", "/share/{name}"}
+NOT_API = {"/telegram/webhook", "/cron/morning", "/healthz", "/", "/canary", "/next", "/classic", "/privacy", "/terms", "/share/{name}"}
 READ_ONLY_ALLOWED_GET_AND_POST = {"/cron/morning"}   # GET only while CRON_ALLOW_GET (cron-job.org's old job); see the audit report
 
 
