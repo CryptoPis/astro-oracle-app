@@ -18,7 +18,7 @@ const ICON = {
 };
 const NAME = (h) => (h.station ? "st_" + h.station : "obj_" + h.id);
 const HOLD_MS = 520;
-const SCENES = new Set(["tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura", "horo", "num", "chart"]);   // Medea's own scenes: the walk crossfades straight into them
+const SCENES = new Set(["tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura", "horo", "num", "chart", "candles"]);   // Medea's own scenes: the walk crossfades straight into them
 
 export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, sound, canTour = () => true, onWarm = () => {}, onCool = () => {}, onDown = () => {}, onPrep = () => {} }) {
   const el = B.el;

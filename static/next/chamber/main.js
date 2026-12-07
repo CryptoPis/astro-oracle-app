@@ -164,7 +164,12 @@ export async function start(B) {
   /* ── what is open ── */
   const state = { station: null, panel: false, compass: false, intro: false, busy: 0, opening: false, room: false, tarot: false, sphere: false, scene: null };
   /* Medea's other stations (station2.js): id -> its module; made scenes, and their promises */
-  const SCENE2 = { gift: "gift2", coffee: "coffee2", advisor: "advisor2", dream: "dream2", moon: "moon2", aura: "aura2", horo: "horo2", num: "num2", chart: "chart2" }, scenes = {}, sceneP = {};
+  const SCENE2 = { gift: "gift2", coffee: "coffee2", advisor: "advisor2", dream: "dream2", moon: "moon2", aura: "aura2", horo: "horo2", num: "num2", chart: "chart2", candles: "candles2" }, scenes = {}, sceneP = {};
+  /* Two candles: the token of a friend's link (startapp=c_<token>; app-next.html sends it once the person has a birth date)
+     opens the pair; with the station already open, it switches to that pair */
+  document.addEventListener("astro:candle", (e) => { const tok = e.detail && e.detail.token; if (!tok) return;
+    if (state.scene === "candles" && scenes.candles) return scenes.candles.openPair(tok);
+    B.S.candleToken = tok; openScene("candles"); });
   /* the veil (the splash with its seal) stays until the first station's painting is decoded and on the GPU, 2.5 s at most:
      the first thing seen is the painted room, not the plate's stand-in */
   /* with the Room, the veil waits for its painting instead (2.5 s at most: then its small first paint shows while the rest

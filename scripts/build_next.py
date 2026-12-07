@@ -54,6 +54,10 @@ def media_module() -> str:
     # rate 1)
     ov = json.loads((ROOT / "scripts" / "next_media.json").read_text(encoding="utf-8"))
     rp = lambda f: ov["replace"].get(f, f)
+    # /next-only stations the canary does not have (next_media.json `stations_add`, e.g. Two candles: a still poster and its
+    # clips once they exist; `todo` is the list of clips still to make and never reaches the page)
+    for k, sc in ov.get("stations_add", {}).items():
+        media["stations"][k] = {key: v for key, v in sc.items() if key != "todo"}
     scenes = {"room": media["room"], **media["stations"]}
     for k, sc in scenes.items():
         for key in ("loops", "clips"):

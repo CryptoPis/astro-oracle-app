@@ -1955,6 +1955,38 @@ const Demo = (() => {
           steps: ["Light one white candle and breathe calmly for a few minutes.", "Place a glass of water on a windowsill where moonlight falls.",
             "Write one wish in the present tense, as if it has already come true.", "Put the paper under the glass and drink the water in the morning."],
           affirmation: "I grow with the moon, and my wishes gather strength.", avoid: "Arguments and large spending." } }; }
+    /* Two candles (the server: app/api/candles.py). ?startapp=c_<22 chars> plays the friend's side: "Nino" lit it; a token
+       starting with "Gone" is a burned-out link */
+    if (p.startsWith("/api/candles")) { await wait(350); const [, , , tok, act] = p.split("/"), C = (db.candles = db.candles || []);
+      const sinfo = (id) => ({ id, name: sname(id), emoji: GLYPH[id], element: ELEMENT[id] }), nino = ka() ? "ნინო" : "Nino";
+      const later = new Date(Date.now() + 72 * 36e5).toISOString().replace(/\.\d+Z$/, "Z");
+      if (!tok && method === "GET") return { pairs: C.slice().reverse(), max_open: 3, deep_price: PRICES.compat_pair };
+      if (!tok && method === "POST") { if (!profile().sign) throw new ApiError(409, "needs_birth_date");
+        if (C.filter((x) => x.role === "inviter" && x.status === "open").length >= 3) throw new ApiError(429, "candles_open_limit");
+        const token = Array.from({ length: 22 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"[Math.floor(Math.random() * 56)]).join("");
+        const link = "https://t.me/astrogm2026bot/app?startapp=c_" + token;
+        C.push({ token, role: "inviter", status: "open", link, expires_at: later, other: null, deep_price: PRICES.compat_pair, deep_owned: false });
+        return { token, link, expires_at: later }; }
+      const mine = C.find((x) => x.token === tok);
+      if (/^Gone/.test(tok)) throw new ApiError(404, "candle_gone");
+      if (method === "DELETE") { if (mine) mine.status = "cancelled"; db.candles = C.filter((x) => x !== mine); return { ok: true }; }
+      if (!act && method === "GET") return mine ? { ...mine, mine: true } : { status: "open", mine: false, inviter: { first_name: nino }, expires_at: later };
+      if (act === "join") { if (mine && mine.role === "inviter") throw new ApiError(409, "candle_own"); if (mine) return { ...mine, joined_now: false };
+        const me = profile().sign; if (!me) throw new ApiError(409, "needs_birth_date");
+        const other = "Pisces", pct = 35 + hash(me.id + other) % 60;
+        const r = { token: tok, role: "invitee", status: "joined", other: { first_name: nino }, percent: pct, you: sinfo(me.id), partner: sinfo(other),
+          reading: ka() ? { title: "წყალი და ალი", summary: "ერთი ანთებს, მეორე არბილებს. ერთად თბილი და მშვიდი შუქი გამოგდით." }
+            : { title: "Water and flame", summary: "One kindles, the other softens. Together you make a warm and quiet light." },
+          deep_price: PRICES.compat_pair, deep_owned: false, link: null, expires_at: later };
+        C.push(r); return { ...r, joined_now: true, charge: { item: "candle_free", price: 0, charged: 0, free: false, owned: false, balance: db.user.coins } }; }
+      if (act === "deep") { if (!mine || mine.status !== "joined") throw new ApiError(404, "candle_gone"); await wait(900);
+        const charge = mine.deep_owned ? null : pay("compat_pair", ""); const by = mine.deep_owned ? mine.deep_by_me : true; mine.deep_owned = true; mine.deep_by_me = by;
+        const L = ka(); return { token: tok, percent: mine.percent, paid_by_me: by, charge, reading: {
+          title: L ? "ორი ალი, ერთი სახლი" : "Two flames, one home", essence: L ? "თქვენ ერთმანეთს ავსებთ: ერთი სითბოს მოაქვს, მეორე სიმშვიდეს." : "You complete each other: one brings warmth, the other calm.",
+          areas: ["love", "talk", "conflict", "growth"].map((area) => ({ area, score: 4, text: L ? "ერთმანეთის მოსმენა აქ ყველაფერს წყვეტს." : "Listening to each other decides everything here." })),
+          for_you: L ? "შენ მოგაქვს ალი. ნუ ჩქარობ." : "You bring the flame. Don't rush.", for_partner: L ? "ის მოიტანს სიმშვიდეს." : "They bring the calm.",
+          ritual: L ? "ამ კვირაში ერთად აანთეთ სანთელი და თითო სურვილი თქვით." : "This week, light a candle together and each say one wish." } }; }
+      throw new ApiError(404, "candle_gone"); }
     if (p === "/api/compatibility") { await wait(1300); const me = profile().sign; if (!me) throw new ApiError(400, "needs_birth_date");
       const other = signOf(body.partner_birth_date), L = ka() ? "ka" : "en", E = { fire: 0, earth: 1, air: 2, water: 3 }, e1 = ELEMENT[me.id], e2 = ELEMENT[other];
       const base = e1 === e2 ? 84 : (E[e1] + E[e2] === 2 && e1 !== e2 && [e1, e2].includes("fire")) || [e1, e2].sort().join() === "earth,water" ? 80 : [e1, e2].sort().join() === "fire,water" ? 54 : 58;
@@ -2343,6 +2375,7 @@ const MOTIF = {
   compat: () => `<circle cx="50" cy="60" r="19"/><circle cx="70" cy="60" r="19"/>${star4(60, 60, 5)}<path d="M40 88 Q60 96 80 88" stroke-opacity=".5"/>`,
   advisor: () => `<path d="M30 60 Q60 34 90 60 Q60 86 30 60Z"/><circle cx="60" cy="60" r="10"/><circle cx="60" cy="60" r="3.4" fill="${G}" stroke="none"/>
     ${[-150, -120, -90, -60, -30].map((d) => { const a = d * Math.PI / 180; return `<line x1="${(60 + Math.cos(a) * 30).toFixed(1)}" y1="${(60 + Math.sin(a) * 30).toFixed(1)}" x2="${(60 + Math.cos(a) * 37).toFixed(1)}" y2="${(60 + Math.sin(a) * 37).toFixed(1)}"/>`; }).join("")}`,
+  candles: () => `<rect x="40" y="52" width="13" height="34" rx="1.5"/><rect x="67" y="46" width="13" height="40" rx="1.5"/><path d="M46.5 52 V47 M73.5 46 V41"/><path d="M46.5 46 C43.5 42 45 37 46.5 33 C48 37 49.5 42 46.5 46Z" fill="${G}" stroke="none"/><path d="M73.5 40 C70.5 36 72 31 73.5 27 C75 31 76.5 36 73.5 40Z" fill="${G}" stroke="none"/><path d="M32 88 H88"/>${star4(60, 34, 3.4)}`,
   day: () => `<circle cx="60" cy="60" r="13"/><circle cx="60" cy="60" r="8" stroke-width=".6" stroke-opacity=".6"/>${sunRays(60, 60, 17, 30, 16)}`,
   week: () => `<path d="M34 76 H86"/><path d="M45 76 A15 15 0 0 1 75 76"/>${sunRays(60, 76, 19, 25, 9).replace(/<line/g, '<line stroke-opacity=".7"')}
     ${Array.from({ length: 7 }, (_, i) => { const a = Math.PI + (i + .5) * Math.PI / 7; return `<circle cx="${(60 + Math.cos(a) * 36).toFixed(1)}" cy="${(76 + Math.sin(a) * 36).toFixed(1)}" r="2.2" fill="${G}" stroke="none"/>`; }).join("")}`,
@@ -2926,7 +2959,7 @@ $("#obLater").addEventListener("click", () => { $("#onboard").hidden = true; S.o
 $("#obForm").addEventListener("submit", async (e) => { e.preventDefault(); const r = dobSync(), v = r.iso, btn = obGo;
   if (!v) { $("#obErr").textContent = t(r.err || "badDate"); haptic.err(); return; }
   if (S.saving) return; S.saving = true; btn.classList.add("busy"); btn.disabled = true; $("#obErr").textContent = "";
-  try { await api("PATCH", "/api/user/profile", { birth_date: v }); $("#onboard").hidden = true; S.onboarding = false; coverRoom(); haptic.ok(); afterProfileChange(); }
+  try { await api("PATCH", "/api/user/profile", { birth_date: v }); $("#onboard").hidden = true; S.onboarding = false; coverRoom(); haptic.ok(); afterProfileChange(); sendCandle(); }
   catch (err) { haptic.err(); $("#obErr").textContent = errText(err); }
   finally { S.saving = false; btn.classList.remove("busy"); btn.disabled = !dobRead().iso; } });
 
@@ -3007,10 +3040,20 @@ async function boot() {
   catch (e) { console.warn("room", e); LangPick.close(); return splashFail({ code: "room" }); }
   setCoins((S.user && S.user.coins) || 0);
   loadDaily(); go("home");
-  if (S.user && S.user.needs_onboarding) showOnboarding();
+  S.candle = candleFromLink();   // Two candles: a friend's link opens the pair (after onboarding for a new person)
+  if (S.user && S.user.needs_onboarding) showOnboarding(); else sendCandle();
   requestAnimationFrame(() => { const sp = $("#splash"); sp.classList.add("gone"); setTimeout(() => { sp.hidden = true; }, 650); LangPick.close(); });   // display:none stops its SVG animations
 }
 /* Everything the room's module may use: it renders the room and reuses these views, readings and API calls */
+/* Two candles: startapp=c_<token> (Telegram puts it in initDataUnsafe.start_param; the demo reads ?startapp=). The room's
+   main.js opens the pair on "astro:candle"; a person without a birth date sees the onboarding first (sendCandle after it) */
+function candleFromLink() {
+  let sp = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
+  if (!sp && S.demo) { try { sp = new URLSearchParams(location.search).get("startapp"); } catch {} }
+  const m = /^c_([A-Za-z0-9_-]{22})$/.exec(sp || ""); return m ? m[1] : null;
+}
+function sendCandle() { const tok = S.candle; if (!tok || !(S.user && S.user.birth_date)) return; S.candle = null;
+  setTimeout(() => document.dispatchEvent(new CustomEvent("astro:candle", { detail: { token: tok } })), 300); }
 function bridge() {
   return { S, t, api, go, el, $, store, haptic, toast, rewardToast, setCoins, showError, errText, reduced, tg, PERF, applyI18n, GIFT, Wallet,
     ARCANA, ARC, cardName, cardTitle, TAROT_IMG, BACK_IMG, DECK2, preload, practiceArt, planetArt, planetSvg, zodiacArt, moonNow,

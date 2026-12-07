@@ -18,6 +18,7 @@ export const STATIONS = [
 /* not on the ring: the star dome above (swipe up) and the profile panel */
 export const EXTRA = [
   { id: "horo", view: "horo", art: "week" },
+  { id: "candles", view: "candles", art: "candles" },   // Two candles: compatibility with a friend by link (candles2.js)
   { id: "profile", view: "profile", art: "month" },
 ];
 export const byId = (id) => STATIONS.find((s) => s.id === id) || EXTRA.find((s) => s.id === id);
@@ -909,3 +910,80 @@ const TX2 = {
   },
 };
 for (const l of Object.keys(TX2)) Object.assign(TX[l], TX2[l]);
+
+/* Two candles (candles2.js): c2_, the station's own names in the list and the tour. ka/en/ru keep the same keys */
+const TX3 = {
+  ka: {
+    st_candles: "ორი სანთელი", sub_candles: "თავსებადობა მეგობართან, ბმულით", motto_candles: "ორი ალი ერთ შუქს ქმნის",
+    tour_candles: "ორი სანთელი: ერთს შენ აანთებ, მეორეს მეგობარს გაუგზავნი.",
+    c2_hello: "ორი სანთელი, ორი ბედი.|ერთს შენ აანთებ.", c2_intro: "აანთე შენი სანთელი და მეორე იმას გაუგზავნე, ვისთან თავსებადობაც გაინტერესებს.",
+    c2_light: "ჩემი სანთლის ანთება", c2_mine: "შენი სანთლები", c2_friend: "მეგობარი", c2_you: "შენ",
+    c2_send: "გაგზავნა", c2_cancel: "ჩაქრობა", c2_copy: "ბმულის კოპირება", c2_copied: "ბმული დაკოპირდა",
+    c2_left: "დარჩა {h} სთ", c2_burned: "ჩაქრა", c2_waitFriend: "ელოდება", c2_toList: "ჩემი სანთლები",
+    c2_lit: "შენი ალი ანთია.|ახლა მეორე გაუგზავნე.",
+    c2_shareLine: "გაუგზავნე ბმული მეგობარს. როცა მეორე სანთელს აანთებს, ორივე დაინახავთ, რამდენად ერგებით ერთმანეთს.",
+    c2_shareText: "შენთვის სანთელი ავანთე ✦ აანთე მეორე და ვნახოთ, რამდენად ვერგებით ერთმანეთს",
+    c2_forYou: "ეს სანთელი შენთვისაა.|{name} გელოდება.", c2_forYouLine: "სანთელი, რომელსაც {name} გიგზავნის, უკვე ანთია. აანთე მეორე და ნახეთ, რამდენად ერგებით ერთმანეთს.",
+    c2_lightSecond: "მეორე სანთლის ანთება",
+    c2_both: "ორივე ალი ანთია.|ნახე, როგორ იხრებიან ერთმანეთისკენ.", c2_again2: "ორი ალი ისევ ერთად ანთია.",
+    c2_deep: "ღრმა კითხვა", c2_deepOpen: "ღრმა კითხვის გახსნა", c2_deepNote: "{n} მონეტა. ერთი იხდის და ორივე ხედავთ.",
+    c2_again: "აანთე ახალი და სხვას გაუგზავნე",
+    c2_area_love: "სიყვარული", c2_area_talk: "საუბარი", c2_area_conflict: "კამათი", c2_area_growth: "ზრდა",
+    c2_forYouH: "შენთვის", c2_forThemH: "{name}-სთვის",
+    c2_paidMe: "ეს კითხვა ორივესთვის შენ გახსენი.", c2_paidOther: "ეს კითხვა ორივესთვის გაიხსნა: {name}-ის საჩუქარია.",
+    c2_gone: "ეს სანთელი უკვე ჩაქრა.", c2_goneLine: "ბმულს ვადა გაუვიდა, ან მეორე სანთელი სხვამ უკვე აანთო. სთხოვე ახალი, ან შენი აანთე.",
+    c2_own: "ეს შენივე სანთელია.", c2_ownLine: "საკუთარ სანთელს მეორეს ვერ აუნთებ: ბმული მეგობარს გაუგზავნე.",
+    c2_lightOwn: "ჩემი სანთლის ანთება", c2_limit: "სამი სანთელი უკვე ანთია.|დაელოდე, ან ერთი ჩააქრე.",
+    c2_needDate: "ალს შენი დაბადების დღე სჭირდება.", c2_addDate: "დაბადების თარიღი",
+    c2_h_light: "აანთე შენი", c2_h_second: "აანთე მეორე", c2_s_light: "შენი ალი", c2_s_send: "ბმული", c2_s_both: "ორი ალი",
+  },
+  en: {
+    st_candles: "Two candles", sub_candles: "Compatibility with a friend, by link", motto_candles: "Two flames make one light",
+    tour_candles: "Two candles: light one, send the other to a friend.",
+    c2_hello: "Two candles, two fates.|One is yours to light.", c2_intro: "Light your candle and send the second one to the person you want to match with.",
+    c2_light: "Light mine", c2_mine: "Your candles", c2_friend: "Your friend", c2_you: "You",
+    c2_send: "Send", c2_cancel: "Put out", c2_copy: "Copy link", c2_copied: "Link copied",
+    c2_left: "{h} h left", c2_burned: "Burned out", c2_waitFriend: "Waiting", c2_toList: "My candles",
+    c2_lit: "Your flame is burning.|Now send the second one.",
+    c2_shareLine: "Send the link to a friend. When they light the second candle, you will both see how well you match.",
+    c2_shareText: "I lit a candle for you ✦ Light the second and let's see how well we match",
+    c2_forYou: "This candle is for you.|{name} is waiting.", c2_forYouLine: "The candle {name} sends you is already burning. Light the second and see how well you match.",
+    c2_lightSecond: "Light the second candle",
+    c2_both: "Both flames are burning.|See how they lean to each other.", c2_again2: "The two flames burn together again.",
+    c2_deep: "Deeper reading", c2_deepOpen: "Open the deeper reading", c2_deepNote: "{n} coins. One pays, you both see it.",
+    c2_again: "Light a new one and send it on",
+    c2_area_love: "Love", c2_area_talk: "Talk", c2_area_conflict: "Conflict", c2_area_growth: "Growth",
+    c2_forYouH: "For you", c2_forThemH: "For {name}",
+    c2_paidMe: "You opened this reading for you both.", c2_paidOther: "This reading was opened for you both: a gift from {name}.",
+    c2_gone: "This candle has burned out.", c2_goneLine: "The link expired, or someone has already lit the second candle. Ask for a new one, or light your own.",
+    c2_own: "This is your own candle.", c2_ownLine: "You can't light the second one yourself: send the link to a friend.",
+    c2_lightOwn: "Light my own", c2_limit: "Three candles are already burning.|Wait, or put one out.",
+    c2_needDate: "The flame needs your birthday.", c2_addDate: "Birth date",
+    c2_h_light: "Light yours", c2_h_second: "Light the second", c2_s_light: "Your flame", c2_s_send: "The link", c2_s_both: "Two flames",
+  },
+  ru: {
+    st_candles: "Две свечи", sub_candles: "Совместимость с другом по ссылке", motto_candles: "Два огня дают один свет",
+    tour_candles: "Две свечи: одну зажги сам, другую отправь другу.",
+    c2_hello: "Две свечи, две судьбы.|Одну зажигаешь ты.", c2_intro: "Зажги свою свечу, а вторую отправь тому, с кем хочешь узнать совместимость.",
+    c2_light: "Зажечь мою", c2_mine: "Твои свечи", c2_friend: "Друг", c2_you: "Ты",
+    c2_send: "Отправить", c2_cancel: "Погасить", c2_copy: "Скопировать ссылку", c2_copied: "Ссылка скопирована",
+    c2_left: "Осталось {h} ч", c2_burned: "Догорела", c2_waitFriend: "Ждёт", c2_toList: "Мои свечи",
+    c2_lit: "Твой огонь горит.|Теперь отправь вторую.",
+    c2_shareLine: "Отправь ссылку другу. Когда вторая свеча загорится, вы оба увидите, насколько подходите друг другу.",
+    c2_shareText: "Для тебя горит свеча ✦ Зажги вторую, и посмотрим, насколько мы совместимы",
+    c2_forYou: "Эта свеча для тебя.|{name} ждёт.", c2_forYouLine: "Свеча, которую тебе посылает {name}, уже горит. Зажги вторую и узнайте, насколько вы подходите друг другу.",
+    c2_lightSecond: "Зажечь вторую свечу",
+    c2_both: "Оба огня горят.|Смотри, как они тянутся друг к другу.", c2_again2: "Два огня снова горят вместе.",
+    c2_deep: "Глубокое чтение", c2_deepOpen: "Открыть глубокое чтение", c2_deepNote: "{n} монет. Платит один, видите оба.",
+    c2_again: "Зажечь новую и передать дальше",
+    c2_area_love: "Любовь", c2_area_talk: "Разговор", c2_area_conflict: "Споры", c2_area_growth: "Рост",
+    c2_forYouH: "Тебе", c2_forThemH: "Для: {name}",
+    c2_paidMe: "Ты открыл(а) это чтение для вас обоих.", c2_paidOther: "Это чтение открыто для вас обоих: подарок от {name}.",
+    c2_gone: "Эта свеча уже догорела.", c2_goneLine: "Срок ссылки истёк, или вторую свечу уже зажгли. Попроси новую или зажги свою.",
+    c2_own: "Это твоя собственная свеча.", c2_ownLine: "Вторую свечу ты не можешь зажечь сам: отправь ссылку другу.",
+    c2_lightOwn: "Зажечь свою", c2_limit: "Уже горят три свечи.|Подожди или погаси одну.",
+    c2_needDate: "Огню нужен твой день рождения.", c2_addDate: "Дата рождения",
+    c2_h_light: "Зажги свою", c2_h_second: "Зажги вторую", c2_s_light: "Твой огонь", c2_s_send: "Ссылка", c2_s_both: "Два огня",
+  },
+};
+for (const l of Object.keys(TX3)) Object.assign(TX[l], TX3[l]);

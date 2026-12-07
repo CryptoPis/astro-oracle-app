@@ -331,3 +331,43 @@ def test_deleting_either_person_deletes_their_pairs(client):
     assert sql("SELECT token FROM candle_pairs WHERE inviter_id=:a", a=a) == [(open_tok,)]
     asyncio.run(delete(a))
     assert sql("SELECT count(*) FROM candle_pairs WHERE token IN (:t1, :t2)", t1=tok, t2=open_tok) == [(0,)]
+
+
+# ───────────────────────── the /next station is wired ─────────────────────────
+
+def test_next_station_is_wired():
+    """/next: the shelf's hotspot (no overlap), the scene module, the texts every c2_ key the module uses in ka/en/ru, the
+    still poster in media.js (no clip yet; next_media.json keeps the four clips as TODO), the demo's price."""
+    import re
+    import subprocess
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    ch = root / "static" / "next" / "chamber"
+    room = json.loads((ch / "room2" / "room3.json").read_text(encoding="utf-8"))
+    hot = {h["id"]: h for h in room["hotspots"]}
+    c = hot["candles"]
+    assert c["station"] == "candles" and c["w"] * 390 >= 40   # a finger's width on a 390 px phone
+    for h in hot.values():
+        if h["id"] != "candles":
+            apart = c["x"] + c["w"] <= h["x"] or h["x"] + h["w"] <= c["x"] or c["y"] + c["h"] <= h["y"] or h["y"] + h["h"] <= c["y"]
+            assert apart, h["id"]
+    main = (ch / "main.js").read_text(encoding="utf-8")
+    assert 'candles: "candles2"' in main and 'document.addEventListener("astro:candle"' in main
+    assert '"chart", "candles"]' in (ch / "room2.js").read_text(encoding="utf-8")
+    mod = (ch / "candles2.js").read_text(encoding="utf-8")
+    keys = set(re.findall(r'"(c2_[A-Za-z]+)"', mod)) | {k + "Line" for k in ("c2_gone", "c2_own")} \
+        | {f"c2_area_{a}" for a in ("love", "talk", "conflict", "growth")} | {f"c2_s_{s}" for s in ("light", "send", "both")}
+    out = subprocess.run(["node", "-e", "import('file:///' + process.argv[1]).then(m => console.log(JSON.stringify(m.TEXTS)))",
+                          str(ch / "stations.js").replace("\\", "/")], capture_output=True, encoding="utf-8", check=True).stdout
+    tx = json.loads(out)
+    for lang in ("ka", "en", "ru"):
+        missing = {k for k in keys | {"st_candles", "sub_candles", "tour_candles"} if k not in tx[lang]}
+        assert not missing, (lang, missing)
+    media = (ch / "media.js").read_text(encoding="utf-8")
+    m = json.loads(media[media.index("{"):media.rindex("}") + 1])["stations"]["candles"]
+    assert m["clips"] == [] and (root / m["poster"].lstrip("/")).is_file()
+    todo = json.loads((root / "scripts" / "next_media.json").read_text(encoding="utf-8"))["stations_add"]["candles"]["todo"]
+    assert {"plate", "light1", "lit1", "light2", "both"} <= set(todo)
+    page = (root / "frontend" / "app-next.html").read_text(encoding="utf-8")
+    assert "compat_pair: 40" in page and "function candleFromLink()" in page and "afterProfileChange(); sendCandle(); }" in page
+    assert (root / "static" / "next" / "index.html").read_text(encoding="utf-8").count("function candleFromLink()") == 1   # built

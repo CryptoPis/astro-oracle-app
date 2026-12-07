@@ -55,5 +55,19 @@
    "/static/next/media/cat-idle-owl.f70823a78b.mp4"
   ],
   "poster": "/static/next/media/room-owl-poster.cde3e406c7.webp"
+ },
+ "stations_add": {
+  "candles": {
+   "poster": "/static/next/media/candles-still.1df5af8937.webp",
+   "clips": [],
+   "todo": {
+    "_note": "Two candles (docs/TWO_CANDLES_PLAN.md section 5): a still poster cropped from the room until the Flow clips exist. When they come: put them in static/next/media/ (name.<hash>.ext), list the loop(s) in clips, replace poster with the new plate, then python -m scripts.build_next",
+    "plate": "TODO 720x1280 webp: two tall candles on a brass tray by the hourglass, wicks unlit, a thin smoke thread",
+    "light1": "TODO mp4 2.0-2.5 s, play once: the left candle catches; its last frame = lit1's first",
+    "lit1": "TODO mp4 3-4 s, seamless loop: the left flame alive, the right wick dark (the waiting screen)",
+    "light2": "TODO mp4 2.5-3 s, play once: the right candle catches from a spark of the left",
+    "both": "TODO mp4 3-4 s, seamless loop: both flames breathing, leaning together (the result screen)"
+   }
+  }
  }
 }
