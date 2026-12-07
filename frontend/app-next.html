@@ -395,6 +395,9 @@ html[data-sound-mode="owl-only"] .sound-sub { display: none; }   /* sound.js: no
   background: radial-gradient(80% 60% at 50% 40%, #2b2360, #0d0a24); }
 .sheet img { width: 132px; height: 132px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 60px rgba(226,189,106,.3); }
 .sheet form { display: grid; gap: 12px; width: min(100%, 340px); }
+.dob { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 8px; }
+.dob .field { text-align: center; font-size: 18px; letter-spacing: .06em; padding: 13px 6px; font-variant-numeric: tabular-nums; }
+.dob .field::placeholder { letter-spacing: 0; font-size: 15px; }
 .sheet p { max-width: 32ch; }
 .err-text { color: var(--danger); font-size: .88rem; min-height: 1.2em; }
 
@@ -1023,7 +1026,11 @@ input, textarea, select, [contenteditable]:not([contenteditable="false"]) { -web
   <h1 data-i18n="obTitle"></h1>
   <p class="muted" data-i18n="obSub"></p>
   <form id="obForm" novalidate>
-    <input class="field" type="date" id="obDate" required>
+    <div class="dob" id="obDate">
+      <input class="field" id="obD" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="bday-day" data-i18n-ph="dobDD" data-i18n-aria="dobDay">
+      <input class="field" id="obM" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="bday-month" data-i18n-ph="dobMM" data-i18n-aria="dobMonth">
+      <input class="field" id="obY" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="bday-year" data-i18n-ph="dobYYYY" data-i18n-aria="dobYear">
+    </div>
     <p class="err-text" id="obErr"></p>
     <button class="btn wide" data-i18n="continue"></button>
     <button class="btn ghost wide" type="button" id="obLater" data-i18n="close" hidden></button>
@@ -1071,7 +1078,8 @@ const I18N = {
     language:"ენა", pickLang:"რომელ ენაზე გესაუბრო?", inviteTitle:"მოიწვიე მეგობარი", inviteSub:"შენც მიიღებ 50 $AST-ს და მეგობარიც 50-ს, მისი პირველი მკითხაობის შემდეგ.",
     share:"გაზიარება", copy:"კოპირება", copied:"ბმული დაკოპირდა", earnTitle:"როგორ დავაგროვო $AST", perDay:"დღეში {n}-ჯერ",
     obTitle:"როდის დაიბადე?", obSub:"თარიღით გავიგებთ შენს ზოდიაქოს ნიშანს და ბედისწერის რიცხვს.", continue:"გაგრძელება",
-    badDate:"მიუთითე სწორი თარიღი.", element:"სტიქია",
+    badDate:"მიუთითე სწორი თარიღი.", dobDD:"დღე", dobMM:"თვე", dobYYYY:"წელი", dobDay:"დაბადების დღე", dobMonth:"დაბადების თვე", dobYear:"დაბადების წელი",
+    badYear:"წელი უნდა იყოს 1920-დან დღემდე.", element:"სტიქია",
     fire:"ცეცხლი", earth:"მიწა", air:"ჰაერი", water:"წყალი",
     e_slow:"ნუ ჩქარობ. სანთლებს ცოტა დრო მიეცი და ისევ სცადე.", e_busy:"მედეა სხვა სტუმრებთანაა. სცადე ერთ წუთში.", e_ai:"ვარსკვლავები ახლა ბინდშია. სცადე ცოტა ხანში.", e_quota:"დღის ლიმიტი ამოიწურა. ხვალ ისევ სცადე.",
     e_auth:"სესია ამოიწურა. დახურე და თავიდან გახსენი აპლიკაცია.", e_net:"კავშირი ვერ დამყარდა. შეამოწმე ინტერნეტი.", e_generic:"რაღაც ვერ გამოვიდა. სცადე თავიდან.",
@@ -1165,7 +1173,8 @@ const I18N = {
     language:"Language", pickLang:"In which tongue shall I speak to you?", inviteTitle:"Invite a friend", inviteSub:"You each get 50 $AST once your friend has had a first reading.",
     share:"Share", copy:"Copy", copied:"Link copied", earnTitle:"How to earn $AST", perDay:"{n}× a day",
     obTitle:"When were you born?", obSub:"Your birth date tells us your zodiac sign and life path number.", continue:"Continue",
-    badDate:"Enter a valid date.", element:"Element", fire:"Fire", earth:"Earth", air:"Air", water:"Water",
+    badDate:"Enter a valid date.", dobDD:"DD", dobMM:"MM", dobYYYY:"YYYY", dobDay:"Day of birth", dobMonth:"Month of birth", dobYear:"Year of birth",
+    badYear:"The year must be from 1920 to today.", element:"Element", fire:"Fire", earth:"Earth", air:"Air", water:"Water",
     e_slow:"Not so fast. Let the candles settle, then try again.", e_busy:"Medea is with other guests. Try again in a minute.", e_ai:"The stars are clouded right now. Try again in a moment.", e_quota:"That's enough for today. Come back tomorrow.",
     e_auth:"Your session has ended. Close Astro Room and open it again.", e_net:"No connection. Check your internet.", e_generic:"Something went wrong. Try again.",
     a_horoscope_day:"Daily horoscope", a_horoscope_week:"Weekly horoscope", a_horoscope_month:"Monthly horoscope", a_tarot:"Tarot", a_dream:"Dream reading",
@@ -1258,7 +1267,8 @@ const I18N = {
     language:"Язык", pickLang:"На каком языке мне говорить с тобой?", inviteTitle:"Пригласи друга", inviteSub:"Вы оба получите по 50 $AST после первого гадания друга.",
     share:"Поделиться", copy:"Копировать", copied:"Ссылка скопирована", earnTitle:"Как заработать $AST", perDay:"{n} раз в день",
     obTitle:"Когда ты родился?", obSub:"По дате рождения мы узнаем твой знак зодиака и число судьбы.", continue:"Продолжить",
-    badDate:"Укажи правильную дату.", element:"Стихия", fire:"Огонь", earth:"Земля", air:"Воздух", water:"Вода",
+    badDate:"Укажи правильную дату.", dobDD:"ДД", dobMM:"ММ", dobYYYY:"ГГГГ", dobDay:"День рождения", dobMonth:"Месяц рождения", dobYear:"Год рождения",
+    badYear:"Год должен быть от 1920 до сегодняшнего.", element:"Стихия", fire:"Огонь", earth:"Земля", air:"Воздух", water:"Вода",
     e_slow:"Не так быстро. Дай свечам успокоиться и попробуй снова.", e_busy:"Медея сейчас с другими гостями. Попробуй через минуту.", e_ai:"Звёзды сейчас скрыты облаками. Попробуй чуть позже.", e_quota:"Дневной лимит исчерпан. Попробуй завтра.",
     e_auth:"Сессия истекла. Закрой и снова открой приложение.", e_net:"Нет соединения. Проверь интернет.", e_generic:"Что-то пошло не так. Попробуй снова.",
     a_horoscope_day:"Гороскоп на день", a_horoscope_week:"Гороскоп на неделю", a_horoscope_month:"Гороскоп на месяц", a_tarot:"Таро", a_dream:"Толкование сна",
@@ -2879,14 +2889,46 @@ const LangPick = (() => {
 
 /* ═════════════ onboarding ═════════════ */
 /* canClose: asked from a station of the room (Medea needs the date): it may be put off ("close") */
-function showOnboarding({ canClose = false } = {}) { const s = $("#onboard"); s.hidden = false; S.onboarding = true; coverRoom(); $("#obDate").max = new Date().toISOString().slice(0, 10); $("#obLater").hidden = !canClose; }
+/* The birth date is typed (DD / MM / YYYY, the numeric keyboard), not picked: each field jumps on when full, Backspace in an
+   empty field goes back, a pasted "15.08.1990" fills all three. Continue stays off until the date is real, the year is
+   1920..this year and the day is not in the future. The API still gets "YYYY-MM-DD". */
+const DOB = [$("#obD"), $("#obM"), $("#obY")], obGo = $("#obForm button");
+function dobRead() {   // { iso } when valid, { err } when complete but wrong, {} while still typing
+  const [d, m, y] = DOB.map((i) => i.value);
+  if (!d || !m || y.length < 4) return {};
+  const dd = +d, mm = +m, yy = +y, now = new Date();
+  if (yy < 1920 || yy > now.getFullYear()) return { err: "badYear" };
+  const dt = new Date(Date.UTC(yy, mm - 1, dd));
+  if (dt.getUTCFullYear() !== yy || dt.getUTCMonth() !== mm - 1 || dt.getUTCDate() !== dd) return { err: "badDate" };
+  const iso = `${yy}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
+  return validDate(iso) ? { iso } : { err: "badDate" };
+}
+function dobSync() { const r = dobRead(); obGo.disabled = !r.iso; $("#obErr").textContent = r.err ? t(r.err) : ""; return r; }
+DOB.forEach((inp, i) => {
+  inp.addEventListener("paste", (e) => {   // a whole date pasted ("15.08.1990"): maxlength would keep only "15"
+    const parts = ((e.clipboardData && e.clipboardData.getData("text")) || "").split(/\D+/).filter(Boolean);
+    if (parts.length !== 3) return;
+    e.preventDefault();
+    [DOB[0].value, DOB[1].value, DOB[2].value] = [parts[0].slice(0, 2), parts[1].slice(0, 2), parts[2].slice(0, 4)];
+    DOB[2].focus(); dobSync();
+  });
+  inp.addEventListener("input", () => {
+    let v = inp.value.replace(/\D/g, "");
+    if (i < 2 && v.length === 1 && +v > (i === 0 ? 3 : 1)) v = "0" + v;   // "5" can only be the 5th: no second digit to wait for
+    inp.value = v.slice(0, inp.maxLength);
+    if (inp.value.length === inp.maxLength && i < 2) DOB[i + 1].focus();
+    dobSync();
+  });
+  inp.addEventListener("keydown", (e) => { if (e.key === "Backspace" && !inp.value && i > 0) { e.preventDefault(); DOB[i - 1].focus(); } });
+});
+function showOnboarding({ canClose = false } = {}) { const s = $("#onboard"); s.hidden = false; S.onboarding = true; coverRoom(); dobSync(); $("#obLater").hidden = !canClose; }
 $("#obLater").addEventListener("click", () => { $("#onboard").hidden = true; S.onboarding = false; coverRoom(); });
-$("#obForm").addEventListener("submit", async (e) => { e.preventDefault(); const v = $("#obDate").value, btn = $("#obForm button");
-  if (!validDate(v)) { $("#obErr").textContent = t("badDate"); haptic.err(); return; }
+$("#obForm").addEventListener("submit", async (e) => { e.preventDefault(); const r = dobSync(), v = r.iso, btn = obGo;
+  if (!v) { $("#obErr").textContent = t(r.err || "badDate"); haptic.err(); return; }
   if (S.saving) return; S.saving = true; btn.classList.add("busy"); btn.disabled = true; $("#obErr").textContent = "";
   try { await api("PATCH", "/api/user/profile", { birth_date: v }); $("#onboard").hidden = true; S.onboarding = false; coverRoom(); haptic.ok(); afterProfileChange(); }
   catch (err) { haptic.err(); $("#obErr").textContent = errText(err); }
-  finally { S.saving = false; btn.classList.remove("busy"); btn.disabled = false; } });
+  finally { S.saving = false; btn.classList.remove("busy"); btn.disabled = !dobRead().iso; } });
 
 /* Back from the background after more than a minute: re-read the profile (it may have changed on another
    device or in the bot) and reload the day's texts if the sign, birth date or language changed, or a new day began. */
