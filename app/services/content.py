@@ -24,7 +24,7 @@ _locks: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 # key gets the new prefix, so new requests generate fresh texts; `/purge_cache old apply` deletes the old rows.
 # v2 = texts written from the source-based knowledge base (app/astro_kb). Rows that are not AI texts keep their keys.
 CACHE_VERSION = "v2"
-UNVERSIONED = {"geo", "ai_stats"}   # geocoding results and the daily AI call counters
+UNVERSIONED = {"geo", "ai_stats", "cron"}   # geocoding results, the daily AI call counters, the once-a-day cron marks
 
 
 def vkey(kind: str, key: str) -> str:

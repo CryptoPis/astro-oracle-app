@@ -239,8 +239,27 @@ async def cron_morning(request: Request, key: str = ""):
     bot = getattr(app.state, "bot", None)
     if bot is None:
         raise HTTPException(503, "bot disabled")
+    if not await _claim_morning(economy.today_utc()):
+        # a retry by the cron service, or a second job: never send everyone the morning message twice
+        log.warning("cron/morning called again today: skipped")
+        return JSONResponse(status_code=200, content={"ok": True, "started": False, "reason": "already_sent_today"})
     run_in_background(send_morning_horoscopes(bot))
     return JSONResponse(status_code=202, content={"ok": True, "started": True})
+
+
+async def _claim_morning(day) -> bool:
+    """True once per day: a unique row in ai_cache (kind "cron", key "morning:<day>") marks the morning push as started."""
+    from sqlalchemy.exc import IntegrityError
+    from app.db import SessionLocal
+    from app.models import AICache
+    async with SessionLocal() as session:
+        session.add(AICache(kind="cron", cache_key=f"morning:{day.isoformat()}", payload={"started": True}))
+        try:
+            await session.commit()
+            return True
+        except IntegrityError:
+            await session.rollback()
+            return False
 
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
