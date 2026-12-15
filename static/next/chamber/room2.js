@@ -136,7 +136,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     menu.setAttribute("aria-label", T("compass")); syncMute(); panel.setTexts(); if (tour) tour.setTexts();
   }
   /* a faint pulse on the sound button until the audio runs (a muted profile has none) */
-  const waiting = () => document.documentElement.dataset.soundMode === "full" && B.store.get("astro.sound") !== "off" && document.documentElement.dataset.audio !== "running";   // "owl-only": nothing to wait for
+  const waiting = () => document.documentElement.dataset.soundMode !== "owl-only" && B.store.get("astro.sound") !== "off" && document.documentElement.dataset.audio !== "running";   // "owl-only": nothing to wait for
   document.addEventListener("astro:audio", () => mute.classList.toggle("wait", waiting()));
   function syncMute() { const on = B.store.get("astro.sound") !== "off"; mute.classList.toggle("muted", !on); mute.classList.toggle("wait", waiting()); mute.setAttribute("aria-label", T(on ? "soundOff" : "soundOn")); mute.setAttribute("aria-pressed", String(!on)); }
   mute.addEventListener("click", () => { const on = B.store.get("astro.sound") === "off"; B.store.set("astro.sound", on ? "on" : "off"); B.haptic.tap(); syncMute();

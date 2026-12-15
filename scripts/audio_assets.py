@@ -31,10 +31,12 @@ def entries(m: dict) -> list[tuple[str, dict]]:
 
 def page(name: str, nxt: bool, mode: str = "full") -> bool:
     """what one page fetches: "/" the music, fire, rain, wind and effects; /next its own music bed, the wind, the effects
-    and the owl (no fire, no rain, never music.m4a); /next in "owl-only" the two owl files alone"""
+    and the owl (no fire, no rain, never music.m4a); /next in "owl-only" the two owl files alone, in "calm" the owl, its bed and the wind"""
     own = name.startswith("owl-") or name == "music-next"
     if nxt and mode == "owl-only":
         return name.startswith("owl-")
+    if nxt and mode == "calm":   # the bed, the gusts and the owl; every effect is synthesised
+        return name.startswith("owl-") or name in ("music-next", "amb-wind")
     return own or name.startswith(("sfx-", "amb-wind")) if nxt else not own
 
 
