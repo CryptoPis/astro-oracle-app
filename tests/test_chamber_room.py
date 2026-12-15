@@ -405,18 +405,28 @@ def test_the_sphere_ritual_states_limit_and_sound():
     assert "if (!on || !sfxOn) return { set() {}, stop() {} };" in snd   # the effects switch silences the hum
 
 
-def test_the_tour_visits_every_station():
-    """The first-visit tour's STEPS name every station of the room (room3.json hotspots), once each, and each has its own
-    whisper (tour_<id>) in ka, en and ru; the finger's points come from those same hotspots (lv.json, lv.toScreen)."""
+def test_the_tour_is_short_and_the_rest_is_found():
+    """The first-visit tour stops at three stations only (tarot, ball, chest), each with its own whisper (tour_<id>) in ka, en
+    and ru; the finger's points come from the room's hotspots (lv.json, lv.toScreen). Every station of the room (room3.json)
+    has a one-line "what it does" (hint_<id>) in ka, en and ru for the "?" legend, and unfound stations breathe (room2.js)."""
     g = (CH / "tour.js").read_text(encoding="utf-8")
     steps = json.loads(re.search(r"const STEPS = (\[[^\]]*\]);", g).group(1))
     room = json.loads((CH / "room2" / "room3.json").read_text(encoding="utf-8"))
     ids = [h["station"] for h in room["hotspots"] if h.get("station")]
-    assert len(ids) == 11 and sorted(steps) == sorted(set(ids)) and len(steps) == len(set(steps)), (steps, ids)
+    assert len(ids) == 11 and steps == ["tarot", "sphere", "gift"] and set(steps) <= set(ids), (steps, ids)
     assert "lv.json.hotspots" in g and "lv.toScreen(h.x, h.y)" in g and "const spot = (s) => lv.json && lv.json.hotspots.find(" in g
     st = (CH / "stations.js").read_text(encoding="utf-8")
     for s in steps:
         assert st.count(f"tour_{s}:") == 3, s
+    for s in ids:
+        assert st.count(f"hint_{s}:") == 3, s
+    for k in ("hint_help", "hint_close", "hint_found", "hint_allFound"):
+        assert st.count(f"{k}:") == 3, k
+    room2 = (CH / "room2.js").read_text(encoding="utf-8")
+    css = (CH / "chamber.css").read_text(encoding="utf-8")
+    assert 'g.classList.toggle("fresh", !seen.includes(h.station))' in room2 and 'T("hint_" + h.station)' in room2
+    assert "found(h.station);" in room2 and 'B.store.get("astro.fgOpened")' in room2
+    assert ".r2-glow.fresh { animation: r2-fresh" in css and ".r2-legend" in css and "@media (prefers-reduced-motion: reduce) { .r2-glow.fresh" in css
 
 def test_the_tour_is_a_finger_guide():
     """The tour (tour.js): a small pointing hand (inline SVG, CSS transitions) that stops beside each station with a whispered line, in

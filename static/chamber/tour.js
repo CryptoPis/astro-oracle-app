@@ -1,9 +1,10 @@
 /* The tour (Room v2): a small pointing hand (the finger guide) that walks from station to station in the room only (part of
    room2.js's view, never inside a station). Inline SVG and CSS, no image, no video, no canvas, no rAF loop; its hand and its
    whisper bubble sit beside an object, never over its middle (the key area), inside the safe area of the phone.
-   - the first visit (until the tour is done or ended): the finger walks round the room, clockwise from the star dome, and stops
-     at EVERY station (STEPS, then any station of the room's hotspots not listed there), taps gently and the bubble whispers
-     that object's line (tour_<id>); every point comes from the room's own hotspots (lv.json), so it holds at any viewport;
+   - the first visit (until the tour is done or ended): the finger stops at THREE stations only (STEPS: the tarot table, the
+     crystal ball, the gift chest), taps gently and the bubble whispers that object's line (tour_<id>). Short on purpose: long
+     tours are mostly cut off; the rest of the room is found by the person (room2.js: unfound objects breathe a faint glow,
+     the "?" button names them all). Every point comes from the room's own hotspots (lv.json), so it holds at any viewport;
      the tour's end is kept in localStorage
      (B.store, key astro.ghTour: the key keeps its old name, so nobody sees the tour twice). The menu can replay it.
    - any tap on the screen ends it at once; a tap on a station opens that station (openAt).
@@ -12,8 +13,8 @@
    Reduced motion and LITE: the finger does not travel or pulse, it only fades out and in at the next object. Every timer is
    cleared on stop() and while the app is hidden. */
 
-/* clockwise round the room from the dome at the top, then spiralling in to the ball in the middle */
-const STEPS = ["horo", "num", "dream", "coffee", "gift", "advisor", "chart", "tarot", "moon", "aura", "sphere"];
+/* the three to start with: Medea's cards, her ball, the daily chest (the reason to come back tomorrow) */
+const STEPS = ["tarot", "sphere", "gift"];
 const ORDER = ["tarot", "sphere", "gift", "coffee", "moon", "dream", "aura", "horo", "num", "chart", "advisor"];   // the friendly order of the nudges too
 const HAND_W = 40, HAND_H = 56, GAP = 6, SAFE_TOP = 72, SAFE_BOT = 24, SIDE = 16;
 const AUTO_MS = 3800, TRAVEL_MS = 1100, IDLE_MS = 25000, NUDGE_MS = 4600, MAX_NUDGES = 3;
@@ -89,10 +90,10 @@ export function createTour({ host, B, T, lv, sound, glow, openAt = () => {}, can
     if (soft() && layer.classList.contains("lit")) { layer.classList.remove("lit"); later(arrive, 380); } else arrive();
   }
 
-  /* the tour's stops: STEPS in their order, then any station the room has that STEPS forgot, so none is ever skipped */
+  /* the tour's stops: STEPS in their order, those the room has */
   let plan = [];
   const stops = () => { const all = lv.json ? lv.json.hotspots.filter((h) => h.station).map((h) => h.station) : [];
-    return [...STEPS.filter((s) => all.includes(s)), ...all.filter((s, i) => !STEPS.includes(s) && all.indexOf(s) === i)]; };
+    return STEPS.filter((s) => all.includes(s)); };
   function begin() {
     ++g; clearAll(); mode = "tour"; step = 0; layer.classList.add("on", "touring"); hand.style.transition = "none";
     plan = stops(); const s0 = plan[0]; if (!s0) return finish(true);
