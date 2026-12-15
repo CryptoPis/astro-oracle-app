@@ -85,26 +85,26 @@ export function createSound({ ctx, B, conn = "ok", files = {}, pre = null }) {
       gusts();
     }, (22 + Math.random() * 30) * 1000);
   }
-  /* the tower's omens, in the room only, now and then (35-75 s apart, never under a reading): a whisper from a corner, the
+  /* the tower's omens, in the room only, rarely and softly, at the edge of hearing (60-120 s apart, never under a reading): a whisper from a corner, the
      old floor creaking, a far bell. Synthesised, through the ambience bus (the music switch silences them too) */
   let omenT = 0;
   const OMENS = {
     whisper() { const pan = (Math.random() < .5 ? -1 : 1) * (.4 + Math.random() * .45), n = 4 + Math.floor(Math.random() * 4); let at = 0;
       for (let i = 0; i < n; i++) { const d = .09 + Math.random() * .14;
-        hiss({ dur: d + .1, freq: 2300 + Math.random() * 2200, q: 3.5, gain: .05 + Math.random() * .05, at, attack: .035, wet: .6, out: amb, pan }); at += d + Math.random() * .08; } },
+        hiss({ dur: d + .14, freq: 1700 + Math.random() * 1300, q: 2.2, gain: .012 + Math.random() * .012, at, attack: .05, wet: .8, out: amb, pan }); at += d + Math.random() * .08; } },
     creak() { const t = now() + .02, o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(), len = .6 + Math.random() * .7;
-      o.type = "sawtooth"; o.frequency.setValueAtTime(60 + Math.random() * 25, t); for (let i = 1; i <= 8; i++) o.frequency.linearRampToValueAtTime(50 + Math.random() * 50, t + len * i / 8);
-      f.type = "bandpass"; f.frequency.value = 700 + Math.random() * 500; f.Q.value = 7;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.07, t + .08); g.gain.setValueAtTime(.07, t + len - .15); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+      o.type = "triangle"; o.frequency.setValueAtTime(60 + Math.random() * 25, t); for (let i = 1; i <= 8; i++) o.frequency.linearRampToValueAtTime(50 + Math.random() * 50, t + len * i / 8);
+      f.type = "bandpass"; f.frequency.value = 450 + Math.random() * 300; f.Q.value = 3.5;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.018, t + .15); g.gain.setValueAtTime(.018, t + len - .15); g.gain.exponentialRampToValueAtTime(.0001, t + len);
       o.connect(f); f.connect(g); g.connect(panned((Math.random() - .5) * 1.4, amb)); o.start(t); o.stop(t + len + .05); },
-    bell() { bowl(NOTE([57, 62][Math.floor(Math.random() * 2)]), { gain: .045, dur: 7, wet: .95, out: amb }); },
+    bell() { bowl(NOTE([57, 62][Math.floor(Math.random() * 2)]), { gain: .02, dur: 7, wet: .95, out: amb }); },
   };
   function omens() {
     clearTimeout(omenT);
     omenT = setTimeout(() => {
-      if (on && musicOn && !hidden && !ducked && scene === "room") { const r = Math.random(); OMENS[r < .4 ? "whisper" : r < .75 ? "creak" : "bell"](); played.unshift("omen"); played.length = Math.min(played.length, 5); }
+      if (on && musicOn && !hidden && !ducked && scene === "room") { const r = Math.random(); OMENS[r < .25 ? "whisper" : r < .5 ? "creak" : "bell"](); played.unshift("omen"); played.length = Math.min(played.length, 5); }
       omens();
-    }, (35 + Math.random() * 40) * 1000);
+    }, (60 + Math.random() * 60) * 1000);
   }
   function background(go) {
     if (go) { startLoop("fire", lanes.fire, 4); startLoop("rain", lanes.rain, 5); startLoop("music", music, 6); setScene(scene); gusts(); omens(); }
@@ -140,10 +140,10 @@ export function createSound({ ctx, B, conn = "ok", files = {}, pre = null }) {
     [[1, 1, 1], [2.76, .45, .55], [5.4, .25, .3], [8.93, .12, .18]].forEach(([k, a, d]) => tone(f * k, { gain: gain * a, at, dur: dur * d, wet, attack: .004 }));
   /* a Tibetan singing bowl: each partial twice, a few cents apart, so it beats and sings for seconds (its body above 250 Hz:
      a phone's speaker plays it); a soft mallet's knock at the start */
-  const bowl = (f, { gain = .07, at = 0, dur = 6, wet = .75, out = sfx } = {}) => {
+  const bowl = (f, { gain = .05, at = 0, dur = 6, wet = .75, out = sfx } = {}) => {
     [[1, 1, 1], [2.71, .5, .7], [5.13, .22, .45], [8.4, .08, .3]].forEach(([k, a, d]) => [-3.5, 3.5].forEach((c) =>
       tone(f * k, { gain: gain * a * .5, at, dur: dur * d, wet, attack: .006, det: c, out })));
-    hiss({ dur: .05, freq: f * 3, q: 2, gain: gain * .6, at, out });
+    hiss({ dur: .05, freq: f * 2, q: 1.5, gain: gain * .25, at, out });
   };
   /* crystal glass: nearly harmonic partials, long and bright */
   const glass = (f, { gain = .04, at = 0, dur = 4, wet = .85 } = {}) =>
@@ -157,11 +157,11 @@ export function createSound({ ctx, B, conn = "ok", files = {}, pre = null }) {
     page() { hiss({ dur: .22, freq: 2400, q: .7, gain: .12, sweep: [[1, 4200]], attack: .03 }); hiss({ dur: .16, freq: 3600, q: .8, gain: .07, at: .16, sweep: [[1, 1800]] }); },
     candle() { hiss({ dur: .7, freq: 300, type: "lowpass", q: .7, gain: .2, sweep: [[.35, 1700], [1, 520]], attack: .12, wet: .3 }); },
     shimmer() { for (let i = 0; i < 9; i++) tone(1800 + Math.random() * 3600, { dur: 1.4 + Math.random(), gain: .018, at: i * .045, wet: .9, attack: .02 }); },
-    chest() { tone(82.4, { dur: .45, gain: .25, type: "triangle", wet: .1 }); bowl(NOTE(62), { gain: .06, at: .3 }); [84, 88, 91, 96].forEach((n, i) => glass(NOTE(n), { gain: .03, at: .45 + i * .1, dur: 3 })); },
+    chest() { tone(82.4, { dur: .45, gain: .25, type: "triangle", wet: .1 }); bowl(NOTE(62), { gain: .04, at: .3 }); [84, 88, 91, 96].forEach((n, i) => glass(NOTE(n), { gain: .02, at: .45 + i * .1, dur: 3 })); },
     coin() { [[96, 0], [100, .07], [103, .16]].forEach(([n, at]) => bell(NOTE(n), { gain: .035, at, dur: 1.4, wet: .4 })); },
     wipe() { hiss({ dur: .14, freq: 1400, q: .6, gain: .05, type: "lowpass" }); },
-    reveal() { bowl(NOTE(62), { gain: .08, dur: 7 }); [86, 90, 93].forEach((n, i) => glass(NOTE(n), { gain: .022, at: .5 + i * .16, dur: 3.4 })); },   // a reading: the bowl, then crystal
-    chime() { glass(NOTE(86), { gain: .05, dur: 4.4 }); glass(NOTE(93), { gain: .028, at: .14, dur: 3.8 }); },   // the answer, in the glass
+    reveal() { bowl(NOTE(62), { gain: .05, dur: 7 }); [86, 90, 93].forEach((n, i) => glass(NOTE(n), { gain: .015, at: .5 + i * .16, dur: 3.4 })); },   // a reading: the bowl, then crystal
+    chime() { glass(NOTE(86), { gain: .035, dur: 4.4 }); glass(NOTE(93), { gain: .02, at: .14, dur: 3.8 }); },   // the answer, in the glass
     bowl() { bowl(NOTE([62, 64, 67][Math.floor(Math.random() * 3)])); },
     breath() { hiss({ dur: 1.2, freq: 500, type: "lowpass", q: .5, gain: .08, sweep: [[.5, 1400], [1, 400]], attack: .5, wet: .5 }); },
   };
