@@ -186,3 +186,19 @@ class CandlePair(Base):
     deep_started_at: Mapped[datetime | None] = mapped_column(DateTime)
     deep_lang: Mapped[str | None] = mapped_column(String(8))
     deep: Mapped[dict | None] = mapped_column(JSON)
+
+
+class WishCandle(Base):
+    """The wish candle (knowledge/claude/ROOM_OBJECTS.md): a wish (optional, private, never sent anywhere) under a black
+    candle that burns WISH_HOURS; once it has burned down Medea asks "did it come true?" and the answer is kept here.
+    One unanswered candle at a time. Deleted with the person's data (services/erasure.py)."""
+    __tablename__ = "wish_candles"
+    __table_args__ = (Index("ix_wish_candles_user_lit", "user_id", "lit_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.telegram_id"))
+    wish: Mapped[str | None] = mapped_column(String(200))
+    lit_at: Mapped[datetime] = mapped_column(DateTime)
+    burns_until: Mapped[datetime] = mapped_column(DateTime)
+    outcome: Mapped[str | None] = mapped_column(String(10))        # yes | not_yet | no ; NULL until answered
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime)

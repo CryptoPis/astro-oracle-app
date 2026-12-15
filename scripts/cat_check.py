@@ -66,6 +66,10 @@ def boot(pg, url):
     pg.wait_for_selector("#splash", state="hidden", timeout=60000)
 
 
+def launch(p):
+    return p.chromium.launch(executable_path=os.environ.get("CHROMIUM") or None)   # CHROMIUM: a browser other than Playwright's own
+
+
 def phone(p, browser, extra=None):
     ctx = browser.new_context(**p.devices["Pixel 7"])
     ctx.add_init_script(LS)
@@ -120,7 +124,7 @@ def flow(pg, errs, tag):
 
 def main():
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM") or None)   # CHROMIUM: a browser other than Playwright's own
+        browser = launch(p)
         print("demo")
         ctx, pg, errs = phone(p, browser)
         boot(pg, BASE + "/next?chosen")

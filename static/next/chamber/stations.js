@@ -20,6 +20,7 @@ export const EXTRA = [
   { id: "horo", view: "horo", art: "week" },
   { id: "candles", view: "candles", art: "candles" },   // Two candles: compatibility with a friend by link (candles2.js)
   { id: "cat", view: "cat", art: "cat" },   // the cat on the sill: a yes/no oracle, free, 3 a day (cat2.js)
+  { id: "wish", view: "wish", art: "candles" },   // the wish candle: burns 24 h, then "did it come true?" (wish2.js)
   { id: "profile", view: "profile", art: "month" },
 ];
 export const byId = (id) => STATIONS.find((s) => s.id === id) || EXTRA.find((s) => s.id === id);
@@ -1081,3 +1082,62 @@ const TX4 = {
   },
 };
 for (const l of Object.keys(TX4)) Object.assign(TX[l], TX4[l]);
+
+/* The wish candle (wish2.js): wc_. ka/en/ru keep the same keys */
+const TX5 = {
+  ka: {
+    st_wish: "სურვილის სანთელი", sub_wish: "ჩაიფიქრე სურვილი და აანთე: სანთელი 24 საათი იწვის", motto_wish: "ალი სურვილს ზეცამდე მიიტანს",
+    tour_wish: "სურვილის სანთელი: ჩაიფიქრე, აანთე და ხვალ მოდი.",
+    wc_hello: "სურვილი გაქვს?|დაწერე, ან გულში შეინახე.",
+    wc_intro: "დაწერე სურვილი, ან გულში ჩაიფიქრე, და აანთე სანთელი. ის 24 საათი იწვის. როცა ჩაიწვება, გკითხავ, ახდა თუ არა.",
+    wc_ph: "შენი სურვილი (ან გულში შეინახე)", wc_light: "სანთლის ანთება", wc_note: "სურვილს მხოლოდ შენ ხედავ. გასართობად და საკუთარ თავზე დასაფიქრებლად.",
+    wc_unspoken: "უთქმელი სურვილი", wc_past: "შენი სურვილები", wc_counts: "ახდა: {y} {n}-დან",
+    wc_lit: "ალი აინთო.|ხვალ მოდი, ვნახოთ.",
+    wc_burnLine: "შენი სანთელი იწვის. მის ქვეშ დაკეცილ ფურცელზე შენი სურვილია.",
+    wc_left: "ჩაწვამდე დარჩა {h} სთ {m} წთ", wc_back: "ხვალ დაბრუნდი: მედეა გკითხავს, ახდა თუ არა.",
+    wc_out: "ჩაქრობა", wc_outSay: "ალი ჩაქრა.|სურვილი შენთან დარჩა.",
+    wc_ask: "სანთელი ჩაიწვა.|ახდა შენი სურვილი?", wc_askLine: "სანთელი ბოლომდე ჩაიწვა. ახდა ის, რაც ჩაიფიქრე?",
+    wc_a_yes: "კი, ახდა", wc_a_not_yet: "ჯერ არა", wc_a_no: "არა",
+    wc_t_yes: "ვიცოდი.|ალმა მიიტანა.", wc_t_not_yet: "მოთმინება.|ზოგ სურვილს მეტი დრო სჭირდება.", wc_t_no: "ასეც ხდება.|ზოგჯერ ბედი სხვა გზას გვიჩვენებს.",
+    wc_tl_yes: "გილოცავ! ეს სურვილი შენს ისტორიაში ჩაიწერა.", wc_tl_not_yet: "ჩავწერე: ჯერ არა. ახალი სანთელი ისევ შეგიძლია აანთო.", wc_tl_no: "ჩავწერე. ახალი სურვილი ახალ ალს ელოდება.",
+    wc_new: "ახალი სანთლის ანთება",
+    wc_s_wish: "სურვილი", wc_s_burn: "ალი", wc_s_answer: "პასუხი",
+  },
+  en: {
+    st_wish: "The wish candle", sub_wish: "Make a wish and light it: the candle burns for 24 hours", motto_wish: "The flame carries a wish to the sky",
+    tour_wish: "The wish candle: make a wish, light it and come back tomorrow.",
+    wc_hello: "Do you have a wish?|Write it, or keep it in your heart.",
+    wc_intro: "Write a wish, or keep it in your heart, and light the candle. It burns for 24 hours. When it has burned down, I will ask whether it came true.",
+    wc_ph: "Your wish (or keep it unspoken)", wc_light: "Light the candle", wc_note: "Only you can see your wish. For fun and self-reflection.",
+    wc_unspoken: "An unspoken wish", wc_past: "Your wishes", wc_counts: "Came true: {y} of {n}",
+    wc_lit: "The flame is lit.|Come back tomorrow and we will see.",
+    wc_burnLine: "Your candle is burning. Your wish lies folded under it.",
+    wc_left: "{h} h {m} min until it burns down", wc_back: "Come back tomorrow: Medea will ask whether it came true.",
+    wc_out: "Put it out", wc_outSay: "The flame is out.|The wish stays with you.",
+    wc_ask: "The candle has burned down.|Did your wish come true?", wc_askLine: "The candle has burned all the way down. Did what you wished for come true?",
+    wc_a_yes: "Yes, it did", wc_a_not_yet: "Not yet", wc_a_no: "No",
+    wc_t_yes: "I knew it.|The flame carried it.", wc_t_not_yet: "Patience.|Some wishes take longer.", wc_t_no: "That happens.|Sometimes fate shows another way.",
+    wc_tl_yes: "Wonderful! This wish is now part of your story.", wc_tl_not_yet: "Noted: not yet. You can light a new candle any time.", wc_tl_no: "Noted. A new wish is waiting for a new flame.",
+    wc_new: "Light a new candle",
+    wc_s_wish: "The wish", wc_s_burn: "The flame", wc_s_answer: "The answer",
+  },
+  ru: {
+    st_wish: "Свеча желаний", sub_wish: "Загадай желание и зажги свечу: она горит 24 часа", motto_wish: "Огонь несёт желание к небу",
+    tour_wish: "Свеча желаний: загадай, зажги и возвращайся завтра.",
+    wc_hello: "Есть желание?|Напиши его или сохрани в сердце.",
+    wc_intro: "Напиши желание или просто загадай его и зажги свечу. Она горит 24 часа. Когда она догорит, я спрошу, сбылось ли оно.",
+    wc_ph: "Твоё желание (или загадай молча)", wc_light: "Зажечь свечу", wc_note: "Твоё желание видишь только ты. Для развлечения и размышлений о себе.",
+    wc_unspoken: "Невысказанное желание", wc_past: "Твои желания", wc_counts: "Сбылось: {y} из {n}",
+    wc_lit: "Огонь зажжён.|Возвращайся завтра, посмотрим.",
+    wc_burnLine: "Твоя свеча горит. Под ней сложено твоё желание.",
+    wc_left: "До конца {h} ч {m} мин", wc_back: "Возвращайся завтра: Медея спросит, сбылось ли.",
+    wc_out: "Погасить", wc_outSay: "Огонь погас.|Желание остаётся с тобой.",
+    wc_ask: "Свеча догорела.|Сбылось твоё желание?", wc_askLine: "Свеча догорела до конца. Сбылось ли то, что ты загадал(а)?",
+    wc_a_yes: "Да, сбылось", wc_a_not_yet: "Пока нет", wc_a_no: "Нет",
+    wc_t_yes: "Я знала.|Огонь донёс его.", wc_t_not_yet: "Терпение.|Некоторым желаниям нужно больше времени.", wc_t_no: "Так бывает.|Иногда судьба показывает другой путь.",
+    wc_tl_yes: "Чудесно! Это желание теперь часть твоей истории.", wc_tl_not_yet: "Записала: пока нет. Новую свечу можно зажечь в любой момент.", wc_tl_no: "Записала. Новое желание ждёт нового огня.",
+    wc_new: "Зажечь новую свечу",
+    wc_s_wish: "Желание", wc_s_burn: "Огонь", wc_s_answer: "Ответ",
+  },
+};
+for (const l of Object.keys(TX5)) Object.assign(TX[l], TX5[l]);

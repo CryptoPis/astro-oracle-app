@@ -60,7 +60,7 @@ def test_next_station_is_wired():
     room = json.loads((ch / "room2" / "room3.json").read_text(encoding="utf-8"))
     assert {h["id"]: h for h in room["hotspots"]}["cat"]["station"] == "cat"
     assert 'cat: "cat2"' in (ch / "main.js").read_text(encoding="utf-8")
-    assert '"candles", "cat"]' in (ch / "room2.js").read_text(encoding="utf-8")
+    assert '"candles", "cat"' in (ch / "room2.js").read_text(encoding="utf-8")
     assert '{ id: "cat", view: "cat", art: "cat" }' in (ch / "stations.js").read_text(encoding="utf-8")
     j = json.loads((ch / "room2" / "cat.json").read_text(encoding="utf-8"))
     assert j["size"] == [720, 1280] and set(j["stones"]) >= {"yes", "no", "eyes"}
