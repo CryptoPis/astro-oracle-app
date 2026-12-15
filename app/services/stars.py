@@ -32,8 +32,8 @@ INVOICE_TTL = timedelta(hours=48)
 INVOICE_DAILY_CAP = 20          # invoices a person can start in a day
 PAID_STATES = ("paid", "refunding", "refunded")
 
-TITLE = {"en": "Astro Room coins", "ka": "Astro Room-ის ქოინები", "ru": "Монеты Astro Room"}
-DESCRIPTION = {"en": "{coins} coins for readings in Astro Room", "ka": "{coins} ქოინი მკითხაობებისთვის Astro Room-ში",
+TITLE = {"en": "Astro Room coins", "ka": "Astro Room-ის მონეტები", "ru": "Монеты Astro Room"}
+DESCRIPTION = {"en": "{coins} coins for readings in Astro Room", "ka": "{coins} მონეტა Astro Room-ში მკითხაობებისთვის",
                "ru": "{coins} монет для гаданий в Astro Room"}
 
 
