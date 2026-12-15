@@ -991,3 +991,17 @@ button.x2-buy:focus-visible { outline: 2px solid var(--gold); outline-offset: 2p
 .ct-left { margin: 4px 0 0; font: italic .88rem var(--oracle); opacity: .8; }
 .ct-note { margin: 4px 0 0; font: italic .8rem var(--oracle); opacity: .65; }
 @media (prefers-reduced-motion: reduce) { .ct-word { transition-duration: 1ms; } }
+
+/* ── The wish candle (wish2.js): the parchment with the wish, the time left, the three answers ── */
+.x2-parch.wc-parch { max-height: min(60vh, 440px); overflow: auto; overscroll-behavior: contain; text-align: center; }
+.wc-line { margin: 2px 0 10px; font: italic 500 1.02rem/1.4 var(--oracle); }
+.wc-in { box-sizing: border-box; width: 100%; margin: 0 0 6px; padding: 9px 12px; resize: none; border: 1px solid rgba(90,54,20,.45); border-radius: 3px;
+  background: rgba(255,244,215,.55); color: #3a2614; font: italic 500 1rem/1.35 var(--oracle); }
+.wc-in::placeholder { color: rgba(74,42,12,.6); }
+.wc-wish { margin: 0 0 8px; font: italic 600 1.08rem/1.4 var(--oracle); color: #5a2e0c; overflow-wrap: anywhere; }
+.wc-time { margin: 0 0 4px; font: 600 1rem var(--oracle); font-variant-numeric: tabular-nums; color: #7a4a12; }
+.wc-note { margin: 4px 0 2px; font: italic .82rem var(--oracle); opacity: .68; }
+.wc-count { margin: 0 0 4px; font: italic .9rem var(--oracle); opacity: .85; }
+.wc-row { margin: 0; padding: 2px 0; font: italic .92rem/1.3 var(--oracle); opacity: .85; overflow-wrap: anywhere; }
+.wc-ans { display: flex; gap: 6px; } .wc-ans .c2-go { flex: 1; padding: 10px 6px; font-size: .98rem; }
+.wc-out { margin-top: 6px; }
