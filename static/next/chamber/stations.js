@@ -23,6 +23,7 @@ export const EXTRA = [
   { id: "wish", view: "wish", art: "candles" },   // the wish candle: burns 24 h, then "did it come true?" (wish2.js)
   { id: "fate", view: "fate", art: "moon" },   // the skull: the book of fate, past readings and "did it come true?" (fate2.js)
   { id: "academy", view: "academy", art: "month" },   // the shelf books: Medea's Academy, lessons + a question, levels (academy2.js)
+  { id: "meditation", view: "meditation", art: "moon" },   // the rug: a one-minute breathing practice, free (meditation2.js)
   { id: "profile", view: "profile", art: "month" },
 ];
 export const byId = (id) => STATIONS.find((s) => s.id === id) || EXTRA.find((s) => s.id === id);
@@ -1251,3 +1252,44 @@ const TX7 = {
   },
 };
 for (const l of Object.keys(TX7)) Object.assign(TX[l], TX7[l]);
+
+/* The rug: a one-minute breathing practice (meditation2.js): md_. ka/en/ru keep the same keys */
+const TX8 = {
+  ka: {
+    st_meditation: "მედიტაცია", sub_meditation: "ერთი წუთი სუნთქვა და სიმშვიდე", motto_meditation: "ერთი წუთი შენთვის",
+    tour_meditation: "ხალიჩა: ერთწუთიანი სუნთქვა მედეასთან ერთად.",
+    md_hello: "დაჯექი ჩემ გვერდით.|ერთი წუთი მხოლოდ შენია.", md_back: "ისევ აქ ხარ.|სანთლები გელოდნენ.",
+    md_intro: "ერთად ვისუნთქოთ: ჩაისუნთქე, როცა სინათლე იზრდება, ამოისუნთქე, როცა ქრება. ხუთი ნელი სუნთქვა წუთში.",
+    md_one: "1 წუთი", md_three: "3 წუთი", md_days: "სიმშვიდის დღეები: {n} (ამ კვირაში {w})",
+    md_note: "დასამშვიდებლად და საკუთარ თავზე დასაფიქრებლად. ეს სამედიცინო რჩევა არ არის.",
+    md_settle: "თვალები დახუჭე, თუ გინდა.|მხრები მოადუნე.", md_ready: "მოემზადე…",
+    md_in: "ჩაისუნთქე", md_hold: "შეიკავე", md_out: "ამოისუნთქე", md_stop: "შეწყვეტა",
+    md_thanks: "კარგია.|ეს სიმშვიდე შენთან დარჩება.", md_done: "სიმშვიდის წუთები შენთვის. მადლობა, რომ ჩემთან ისუნთქე.", md_again: "კიდევ ერთხელ",
+    md_s_choose: "არჩევა", md_s_breathe: "სუნთქვა", md_s_done: "სიმშვიდე",
+  },
+  en: {
+    st_meditation: "Meditation", sub_meditation: "One minute of breath and calm", motto_meditation: "One minute for you",
+    tour_meditation: "The rug: a one-minute breathing practice with Medea.",
+    md_hello: "Sit beside me.|This minute is only yours.", md_back: "You're here again.|The candles waited for you.",
+    md_intro: "Let's breathe together: breathe in as the light grows, breathe out as it fades. Five slow breaths a minute.",
+    md_one: "1 minute", md_three: "3 minutes", md_days: "Days of calm: {n} ({w} this week)",
+    md_note: "For relaxation and self-reflection. Not medical advice.",
+    md_settle: "Close your eyes if you like.|Let your shoulders drop.", md_ready: "Get ready…",
+    md_in: "Breathe in", md_hold: "Hold", md_out: "Breathe out", md_stop: "Stop",
+    md_thanks: "Good.|This calm stays with you.", md_done: "Minutes of calm, just for you. Thank you for breathing with me.", md_again: "Once more",
+    md_s_choose: "Choose", md_s_breathe: "Breathe", md_s_done: "Calm",
+  },
+  ru: {
+    st_meditation: "Медитация", sub_meditation: "Минута дыхания и покоя", motto_meditation: "Одна минута для себя",
+    tour_meditation: "Ковёр: минута дыхания вместе с Медеей.",
+    md_hello: "Сядь рядом со мной.|Эта минута только твоя.", md_back: "Ты снова здесь.|Свечи ждали тебя.",
+    md_intro: "Подышим вместе: вдох, когда свет растёт, выдох, когда он гаснет. Пять медленных вдохов в минуту.",
+    md_one: "1 минута", md_three: "3 минуты", md_days: "Дней покоя: {n} (на этой неделе {w})",
+    md_note: "Для расслабления и размышлений о себе. Это не медицинский совет.",
+    md_settle: "Закрой глаза, если хочешь.|Опусти плечи.", md_ready: "Приготовься…",
+    md_in: "Вдох", md_hold: "Задержи", md_out: "Выдох", md_stop: "Остановить",
+    md_thanks: "Хорошо.|Этот покой останется с тобой.", md_done: "Минуты покоя, только для тебя. Спасибо, что дышишь со мной.", md_again: "Ещё раз",
+    md_s_choose: "Выбор", md_s_breathe: "Дыхание", md_s_done: "Покой",
+  },
+};
+for (const l of Object.keys(TX8)) Object.assign(TX[l], TX8[l]);
