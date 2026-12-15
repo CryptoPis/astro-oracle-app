@@ -1955,6 +1955,16 @@ const Demo = (() => {
           steps: ["Light one white candle and breathe calmly for a few minutes.", "Place a glass of water on a windowsill where moonlight falls.",
             "Write one wish in the present tense, as if it has already come true.", "Put the paper under the glass and drink the water in the morning."],
           affirmation: "I grow with the moon, and my wishes gather strength.", avoid: "Arguments and large spending." } }; }
+    /* The book of fate (the server: app/api/fate.py): three sample pages, Medea asks about the oldest; ?fateempty: an empty book */
+    if (p.startsWith("/api/fate")) { await wait(300); const [, , , rid] = p.split("/"), day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+      const F = (db.fate = db.fate || (new URLSearchParams(location.search).has("fateempty") ? [] : [
+        { id: 3, kind: "coffee", variant: null, day: day(0), question: null, cards: [], title: ka() ? "ჩიტი ფინჯნის კიდეზე" : "A bird on the rim", line: ka() ? "კარგი ამბავი შორიდან მოვა." : "Good news comes from afar.", fate: null, can_mark: false },
+        { id: 2, kind: "horoscope", variant: "week", day: day(6), question: null, cards: [], title: ka() ? "დატვირთული კვირა" : "A busy week", line: ka() ? "ჯერ საქმე, მერე დასვენება." : "Work first, rest later.", fate: "partly", can_mark: false },
+        { id: 1, kind: "tarot", variant: "three", day: day(12), question: ka() ? "გადავალ ახალ ბინაში?" : "Will I move to a new flat?", cards: ka() ? ["ვარსკვლავი", "ეტლი", "მზე"] : ["The Star", "The Chariot", "The Sun"], title: "", line: ka() ? "გზა ნათელია: ნაბიჯი შენზეა." : "The road is bright: the step is yours.", fate: null, can_mark: true }]));
+      if (method === "POST") { const it = F.find((x) => x.id === +rid); if (!it || it.fate) throw new ApiError(409, "fate_marked"); it.fate = body.verdict; it.can_mark = false; return { id: it.id, fate: it.fate }; }
+      const counts = { yes: 0, partly: 0, no: 0 }; F.forEach((x) => { if (x.fate) counts[x.fate]++; });
+      const ask = F.filter((x) => !x.fate && x.can_mark).pop() || null;
+      return { items: F, more: false, total: F.length, ask, counts }; }
     /* The wish candle (the server: app/api/wish.py): ?wishdone lights it already burned down (to see the question) */
     if (p.startsWith("/api/wish")) { await wait(300); const W = (db.wish = db.wish || { cur: null, hist: [], n: 0 }), [, , , cid, act] = p.split("/");
       const iso = (t) => new Date(t).toISOString().replace(/\.\d+Z$/, "Z"), now = Date.now();
