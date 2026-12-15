@@ -159,6 +159,7 @@ export class RoomPlayer {
     const v = this.front;
     v.addEventListener('playing', () => { v.style.opacity = '1'; }, { once: true });
     v.src = firstSrc;
+    v.dataset.clip = first;           // /next: which clip this element holds (living.js: the owl's feathers)
     if (this.wanted) this.playFront();
     this.prepareBack(this.intro ? firstLoop : null);
   }
@@ -267,6 +268,7 @@ export class RoomPlayer {
       const src = await loadClip(want);
       if (this.destroyed) return;
       this.back.src = src;
+      this.back.dataset.clip = want;
       this.back.load();
       this.backUrl = want;
     } catch (e) {
