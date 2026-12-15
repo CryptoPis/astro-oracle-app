@@ -152,7 +152,7 @@ async def security_headers(request: Request, call_next):
 
 BUSY_TEXT = {   # Medea, when the free AI is rate-limited: short, in her voice, never an error code
     "en": "Medea is with other guests right now. Ask again in a minute.",
-    "ka": "მედეა ახლა სხვა სტუმრებთანაა. სცადე ერთ წუთში.",
+    "ka": "მედეა ახლა სხვა სტუმრებთანაა. ერთ წუთში ისევ სცადე.",
     "ru": "Медея сейчас с другими гостями. Спроси снова через минуту.",
 }
 
