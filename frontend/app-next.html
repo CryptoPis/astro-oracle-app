@@ -1955,6 +1955,28 @@ const Demo = (() => {
           steps: ["Light one white candle and breathe calmly for a few minutes.", "Place a glass of water on a windowsill where moonlight falls.",
             "Write one wish in the present tense, as if it has already come true.", "Put the paper under the glass and drink the water in the morning."],
           affirmation: "I grow with the moon, and my wishes gather strength.", avoid: "Arguments and large spending." } }; }
+    /* Medea's Academy (the server: app/api/academy.py builds the lessons from app/astro_kb): the tarot and zodiac courses
+       with their real names, a sample text, a fixed question (the right answer: the first option of the server's order) */
+    if (p.startsWith("/api/academy")) { await wait(250);
+      const A = (db.academy = db.academy || { done: new Set(), paid: 0 }), CS = { tarot: ARCANA.map((a) => a[0]), zodiac: SIGNS, planets: 10, moon: 8, aura: 15, stones: 7 };
+      const keys = (c) => (Array.isArray(CS[c]) ? CS[c] : Array.from({ length: CS[c] }, (_, i) => String(i + 1)));
+      const ttl = (c, k) => (c === "tarot" ? cardName(k) : c === "zodiac" ? sname(k) : (ka() ? "გაკვეთილი " : "Lesson ") + k);
+      const total = Object.keys(CS).reduce((n, c) => n + keys(c).length, 0), LV = [0, 5, 15, 30, 50, 74];
+      const level = () => { const d = A.done.size, n = LV.filter((x) => d >= x).length - 1; return { n, done: d, next_at: LV[n + 1] || null, max: 5 }; };
+      const nxt = () => { for (const c of Object.keys(CS)) for (const k of keys(c)) if (!A.done.has(`${c}.${k}`)) return `${c}.${k}`; return null; };
+      const courses = () => Object.keys(CS).map((c) => ({ id: c, total: keys(c).length, done: keys(c).filter((k) => A.done.has(`${c}.${k}`)).length }));
+      const today = () => ({ paid: A.paid, cap: 3 }), [, , , what, lid] = p.split("/");
+      if (!what) return { courses: courses(), total, level: level(), next: nxt(), today: today(), reward: 2, bonus: 10 };
+      if (what === "course") { const c = lid; return { id: c, source: "Demo", lessons: keys(c).map((k) => ({ id: `${c}.${k}`, key: k, title: ttl(c, k), done: A.done.has(`${c}.${k}`), ...(c === "tarot" ? { drawn: k === "star" ? 2 : 0 } : c === "aura" || c === "stones" ? { hex: "#8b6cff" } : {}) })) }; }
+      const [c, k] = lid.split("."), n = keys(c).indexOf(k) + 1, t = ttl(c, k);
+      const opts = [ka() ? `${t}: ეს გაკვეთილის სტრიქონია.` : `${t}: the lesson's own line.`, ka() ? "სხვა გაკვეთილის სტრიქონი." : "Another lesson's line.", ka() ? "მესამე სტრიქონი." : "A third line."];
+      if (method === "POST") { if (body.choice !== 0) return { correct: false }; const first = !A.done.has(lid); A.done.add(lid);
+        const coins = first && A.paid < 3 ? (A.paid++, 2) : 0, c1 = courses().find((x) => x.id === c), bonus = first && c1.done === c1.total ? 10 : 0;
+        return { correct: true, first, coins, bonus, level: level(), leveled: first && LV.includes(A.done.size), next: nxt(), today: today(), course: c1,
+          ...(coins + bonus ? { reward: { coins_earned: coins + bonus, balance: (S.user && S.user.astro_coins || 0) + coins + bonus } } : {}) }; }
+      return { id: lid, course: c, key: k, n, of: keys(c).length, title: t, source: "Demo", done: A.done.has(lid),
+        parts: [{ k: c === "tarot" ? "meaning" : "themes", t: opts[0] }, { k: "advice", t: ka() ? "ნაბიჯი გადადგი, ოღონდ ფრთხილად." : "Take the step, but carefully." }],
+        facts: c === "zodiac" ? [{ k: "element", v: ka() ? "ცეცხლი" : "Fire" }] : [], art: { kind: c, ref: k, hex: "#8b6cff", phase: .25 }, quiz: { options: opts } }; }
     /* The book of fate (the server: app/api/fate.py): three sample pages, Medea asks about the oldest; ?fateempty: an empty book */
     if (p.startsWith("/api/fate")) { await wait(300); const [, , , rid] = p.split("/"), day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
       const F = (db.fate = db.fate || (new URLSearchParams(location.search).has("fateempty") ? [] : [

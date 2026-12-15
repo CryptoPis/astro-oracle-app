@@ -10,7 +10,7 @@ Changes vs. the legacy bot schema (astro_bot.db):
 """
 from datetime import date, datetime, time
 
-from sqlalchemy import (JSON, BigInteger, Date, DateTime, ForeignKey, Index, Integer, String, Text,
+from sqlalchemy import (JSON, BigInteger, Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text,
                         Time, UniqueConstraint, false, func)
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -205,3 +205,17 @@ class WishCandle(Base):
     burns_until: Mapped[datetime] = mapped_column(DateTime)
     outcome: Mapped[str | None] = mapped_column(String(10))        # yes | not_yet | no ; NULL until answered
     answered_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class AcademyLesson(Base):
+    """Medea's Academy (knowledge/claude/ROOM_OBJECTS.md, the shelf books): one row per lesson the person has passed (its
+    quiz answered right). `paid` records whether this pass earned coins (only the first ACADEMY_DAILY_PAID passes of a
+    day do). Deleted with the person's data (services/erasure.py)."""
+    __tablename__ = "academy_lessons"
+    __table_args__ = (UniqueConstraint("user_id", "lesson"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.telegram_id"), index=True)
+    lesson: Mapped[str] = mapped_column(String(40))            # "<course>.<key>", e.g. "tarot.fool", "zodiac.Aries"
+    passed_at: Mapped[datetime] = mapped_column(DateTime)
+    paid: Mapped[bool] = mapped_column(Boolean, default=False)
