@@ -26,7 +26,7 @@ router = Router()
 log = logging.getLogger(__name__)
 
 WELCOME = {
-    "ka": "✨ <b>კეთილი იყოს შენი მობრძანება Astro Room-ში!</b>\n\nმისნის ოთახი, სადაც ყოველი საგანი ერთი პრაქტიკაა: ჰოროსკოპი, ტარო, სიზმრების წიგნი, აურის სარკე და 🪐 $AST მონეტები.",
+    "ka": "✨ <b>კეთილი იყოს შენი მოსვლა Astro Room-ში!</b>\n\nეს მედეას ოთახია. აქ ყოველი ნივთი თავის საიდუმლოს ინახავს: ჰოროსკოპი, ტარო, სიზმრების წიგნი, აურის სარკე და სხვა. მკითხაობებისთვის 🪐 $AST მონეტებს იყენებ.",
     "ru": "✨ <b>Добро пожаловать в Astro Room!</b>\n\nКомната оракула, где каждый предмет это практика: гороскоп, таро, книга снов, зеркало ауры и монеты 🪐 $AST.",
     "en": "✨ <b>Welcome to Astro Room!</b>\n\nAn oracle's room where every object is a practice: horoscope, tarot, the book of dreams, the aura mirror and 🪐 $AST coins.",
 }
@@ -50,15 +50,15 @@ LEGAL_TITLE = {
 DELETE_ASK = {
     "en": "This permanently deletes your profile, birth details, readings and dream journal from Astro Room. Your coins are lost "
           "and cannot be restored. Only anonymous coin and payment records are kept for accounting.\n\nDelete everything?",
-    "ka": "ეს სამუდამოდ წაშლის შენს პროფილს, დაბადების მონაცემებს, მკითხაობებს და სიზმრების დღიურს Astro Room-იდან. შენი "
-          "ქოინები დაიკარგება და აღდგენა შეუძლებელია. ბუღალტრული აღრიცხვისთვის რჩება მხოლოდ ანონიმური ქოინებისა და გადახდების ჩანაწერები.\n\nწავშალო ყველაფერი?",
+    "ka": "Astro Room-იდან სამუდამოდ წაიშლება შენი პროფილი, დაბადების მონაცემები, მკითხაობები და სიზმრების დღიური. შენი "
+          "მონეტებიც დაიკარგება და მათი აღდგენა შეუძლებელი იქნება. ბუღალტრული აღრიცხვისთვის მხოლოდ მონეტებისა და გადახდების ანონიმური ჩანაწერები დარჩება.\n\nწავშალო ყველაფერი?",
     "ru": "Это навсегда удалит твой профиль, данные рождения, гадания и дневник снов из Astro Room. Монеты пропадут и их нельзя "
           "вернуть. Для учёта остаются только анонимные записи о монетах и платежах.\n\nУдалить всё?",
 }
 DELETE_YES = {"en": "Yes, delete everything", "ka": "დიახ, წაშალე ყველაფერი", "ru": "Да, удалить всё"}
 DELETE_NO = {"en": "Cancel", "ka": "გაუქმება", "ru": "Отмена"}
 DELETE_DONE = {"en": "Done. Your data has been deleted. You are welcome to return as a new guest.",
-               "ka": "მზადაა. შენი მონაცემები წაიშალა. შეგიძლია ახალ სტუმრად დაბრუნდე.",
+               "ka": "შესრულდა. შენი მონაცემები წაიშალა. როცა მოგინდება, ახალ სტუმრად დაბრუნდი.",
                "ru": "Готово. Твои данные удалены. Ты можешь вернуться как новый гость."}
 DELETE_CANCELLED = {"en": "Cancelled. Nothing was deleted.", "ka": "გაუქმდა. არაფერი წაშლილა.", "ru": "Отменено. Ничего не удалено."}
 DELETE_NONE = {"en": "There is nothing to delete.", "ka": "წასაშლელი არაფერია.", "ru": "Удалять нечего."}
@@ -253,11 +253,11 @@ async def cmd_diag(message: Message, bot: Bot):
 
 # ───────── Telegram Stars: coin packs (services/stars.py) ─────────
 PAY_REFUSED = {"en": "This purchase is not available right now. Nothing was charged.",
-               "ka": "ეს შეძენა ახლა მიუწვდომელია. თანხა არ ჩამოგეჭრა.", "ru": "Покупка сейчас недоступна. Ничего не списано."}
-PAY_DONE = {"en": "✨ +{coins} coins are yours. Thank you.", "ka": "✨ +{coins} ქოინი შენია. გმადლობ.", "ru": "✨ +{coins} монет твои. Спасибо."}
+               "ka": "ამ ნივთის ყიდვა ახლა შეუძლებელია. თანხა არ ჩამოგეჭრა.", "ru": "Покупка сейчас недоступна. Ничего не списано."}
+PAY_DONE = {"en": "✨ +{coins} coins are yours. Thank you.", "ka": "✨ +{coins} მონეტა დაგერიცხა. გმადლობთ!", "ru": "✨ +{coins} монет твои. Спасибо."}
 PAY_REVIEW = {"en": "Your payment arrived but could not be matched to a pack. Support will look at it; you will not lose it. "
                     "Questions: /paysupport",
-              "ka": "გადახდა მივიღეთ, მაგრამ პაკეტთან ვერ დავაკავშირეთ. მხარდაჭერა გადახედავს, არაფერი დაგეკარგება. "
+              "ka": "გადახდა მივიღეთ, მაგრამ ვერ გავიგეთ, რომელ პაკეტს ეკუთვნის. მხარდაჭერის გუნდი გადაამოწმებს და არაფერი დაგეკარგება. "
                     "შეკითხვები: /paysupport",
               "ru": "Платёж получен, но не удалось связать его с пакетом. Поддержка разберётся, ты ничего не потеряешь. "
                     "Вопросы: /paysupport"}
@@ -292,11 +292,11 @@ async def on_successful_payment(message: Message):
 
 PAY_SUPPORT = {
     "en": "Questions about a purchase or a refund: write to {contact}. Include the date and the pack. Refunds follow Telegram's rules for Stars.",
-    "ka": "შეკითხვები შეძენის ან თანხის დაბრუნების შესახებ: მოგვწერე {contact}. მიუთითე თარიღი და პაკეტი. თანხის დაბრუნება Telegram-ის წესებს ექვემდებარება.",
+    "ka": "ყიდვასთან ან თანხის დაბრუნებასთან დაკავშირებით მოგვწერე: {contact}. მიუთითე თარიღი და პაკეტი. თანხა Telegram-ის წესების მიხედვით ბრუნდება.",
     "ru": "Вопросы по покупке или возврату: пиши на {contact}. Укажи дату и пакет. Возвраты подчиняются правилам Telegram для Stars.",
 }
 PAY_SUPPORT_SOON = {"en": "Purchase support is being set up. For now there is nothing to buy.",
-                    "ka": "შეძენის მხარდაჭერა მზადდება. ახლა საყიდელი არაფერია.", "ru": "Поддержка покупок готовится. Пока покупать нечего."}
+                    "ka": "ყიდვის მხარდაჭერა ჯერ მზადდება. ამჟამად საყიდელი არაფერია.", "ru": "Поддержка покупок готовится. Пока покупать нечего."}
 
 
 @router.message(Command("paysupport"))
@@ -347,7 +347,7 @@ async def cmd_next(message: Message):
         InlineKeyboardButton(text="Open next", web_app=WebAppInfo(url=f"{settings.public_base_url}/next"))]]))
 
 
-OOPS = {"en": "Something went wrong. Please try again.", "ka": "რაღაც შეცდომა მოხდა. სცადე თავიდან.",
+OOPS = {"en": "Something went wrong. Please try again.", "ka": "რაღაც შეცდომა მოხდა. სცადე ხელახლა.",
         "ru": "Что-то пошло не так. Попробуй ещё раз."}
 
 

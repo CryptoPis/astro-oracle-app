@@ -890,3 +890,26 @@ def test_added_column_migrates_an_old_table(tmp_path):
         assert "lang_chosen" in {c["name"] for c in inspect(conn).get_columns("users")}
         assert conn.execute(text("SELECT lang_chosen FROM users")).scalar() in (0, False)
     eng.dispose()
+
+
+def test_cron_morning_runs_once_a_day(client, monkeypatch):
+    """A retry by cron-job.org (or a second job) must not send everyone the morning message twice."""
+    import app.bot.scheduler as scheduler
+    from app.main import app as fastapi_app
+    calls = []
+
+    async def fake_send(bot):
+        calls.append(bot)
+
+    monkeypatch.setattr(scheduler, "send_morning_horoscopes", fake_send)
+    before = getattr(fastapi_app.state, "bot", None)
+    fastapi_app.state.bot = object()
+    try:
+        key = {"X-Cron-Key": "cron-test-secret"}
+        first = client.post("/cron/morning", headers=key)
+        assert first.status_code == 202 and first.json()["started"] is True
+        again = client.post("/cron/morning", headers=key)
+        assert again.status_code == 200 and again.json() == {"ok": True, "started": False, "reason": "already_sent_today"}
+        assert client.post("/cron/morning", headers={"X-Cron-Key": "wrong"}).status_code == 403
+    finally:
+        fastapi_app.state.bot = before
