@@ -973,3 +973,21 @@ button.x2-buy:focus-visible { outline: 2px solid var(--gold); outline-offset: 2p
 .c2-sum { margin: 0 0 10px; font: italic 1rem/1.45 var(--oracle); }
 .c2-ask { bottom: auto; top: 58%; }
 .c2-parch .c2-title, .c2-parch .c2-sum, .c2-parch .c2-duo { color: #3a2614; text-shadow: none; }
+
+/* ── The cat (cat2.js): a tap area over the cat, the answer word in gold (silver-blue for yes, violet for no), the parchment ── */
+.ct-cat { position: absolute; z-index: 2; margin: 0; padding: 0; border: 0; border-radius: 45%; background: none; -webkit-tap-highlight-color: transparent; }
+.ct-cat:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.ct-word { position: absolute; z-index: 3; margin: 0; transform: translate(-50%, -50%) scale(.9); pointer-events: none; white-space: nowrap; opacity: 0;
+  font: 600 clamp(44px, 15vw, 64px)/1 var(--oracle); letter-spacing: .04em; transition: opacity 900ms var(--ease), transform 900ms var(--ease); }
+.ct-word.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.ct-word.yes { color: #e4ecff; filter: drop-shadow(0 0 2px rgba(0,0,0,.8)) drop-shadow(0 0 12px rgba(170,195,255,.9)) drop-shadow(0 0 26px rgba(140,170,255,.5)); }
+.ct-word.no { color: #e6d2ff; filter: drop-shadow(0 0 2px rgba(0,0,0,.8)) drop-shadow(0 0 12px rgba(170,110,250,.9)) drop-shadow(0 0 26px rgba(120,60,220,.5)); }
+.x2-parch.ct-parch { text-align: center; }
+.ct-line { margin: 2px 0 10px; font: italic 500 1.02rem/1.4 var(--oracle); }
+.ct-ans { margin: 2px 0 10px; font: italic 600 1.1rem/1.4 var(--oracle); }
+.ct-q { box-sizing: border-box; width: 100%; margin: 0 0 6px; padding: 10px 12px; border: 1px solid rgba(90,54,20,.45); border-radius: 3px;
+  background: rgba(255,244,215,.55); color: #3a2614; font: italic 500 1rem var(--oracle); }
+.ct-q::placeholder { color: rgba(74,42,12,.6); }
+.ct-left { margin: 4px 0 0; font: italic .88rem var(--oracle); opacity: .8; }
+.ct-note { margin: 4px 0 0; font: italic .8rem var(--oracle); opacity: .65; }
+@media (prefers-reduced-motion: reduce) { .ct-word { transition-duration: 1ms; } }

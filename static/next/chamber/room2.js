@@ -7,7 +7,7 @@
    - a long press shows its name (HTML in the person's language, fading in like smoke);
    - a tap: the object glows, the camera walks into it (the dolly), then its station opens (onPick; the tarot table
      opens the tarot ritual, the crystal ball Medea's ball). The way back walks out again (show() after a pick);
-   - the cat: a tap, its eyes catch the light and it purrs. The white owl, rarely, hoots; a tap: it hoots (sound.js owl(): a recorded tawny owl, owl-1/owl-2.m4a). sound.js "owl-only": the owl tap alone sounds.
+   - the cat: a station (cat2.js, the yes/no oracle); pressing it purrs. The white owl, rarely, hoots; a tap: it hoots (sound.js owl(): a recorded tawny owl, owl-1/owl-2.m4a). sound.js "owl-only": the owl tap alone sounds.
    Screen readers get one hidden button per object. The same interface as the room before it (main.js): ready, show,
    hide, layout, setTexts, setNew, setLife, dispose.
    The tour (tour.js, TR) lives here: the finger guide that points at each object in turn with a whispered line; never in a station. */
@@ -18,7 +18,7 @@ const ICON = {
 };
 const NAME = (h) => (h.station ? "st_" + h.station : "obj_" + h.id);
 const HOLD_MS = 520;
-const SCENES = new Set(["tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura", "horo", "num", "chart", "candles"]);   // Medea's own scenes: the walk crossfades straight into them
+const SCENES = new Set(["tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura", "horo", "num", "chart", "candles", "cat"]);   // Medea's own scenes: the walk crossfades straight into them
 
 export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, sound, canTour = () => true, onWarm = () => {}, onCool = () => {}, onDown = () => {}, onPrep = () => {} }) {
   const el = B.el;
@@ -59,6 +59,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     horo: { k: "stars", p: ["star", 4] },      // the dome: star twinkles, a slow thin constellation line
     num: { k: "brass", p: ["glint", 3] },      // the armillary: thin brass ring glints, turning
     chart: { k: "ink", p: ["ink", 3] },        // the scroll: sepia-gold ink shimmer along its edge
+    cat: { k: "glass", p: ["dust", 3] },       // the cat on the moonlit sill: a cool moonlight shimmer (its yes/no oracle: cat2.js)
   };
   const glows = new Map();   // a soft glow in the object's box, invisible at rest
   function makeHint(h) {
@@ -98,7 +99,6 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
 
   function tap(h) {
     if (busy || !rv.classList.contains("on")) return;
-    if (h.id === "cat") { B.haptic.soft && B.haptic.soft(); glintAt = performance.now(); if (sound) sound.play("purr", { gain: .8, pan: -.5 }); return; }
     if (h.id === "owl") { B.haptic.tap(); owlHoot(); return; }
     pick(h);
   }

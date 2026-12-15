@@ -19,6 +19,7 @@ export const STATIONS = [
 export const EXTRA = [
   { id: "horo", view: "horo", art: "week" },
   { id: "candles", view: "candles", art: "candles" },   // Two candles: compatibility with a friend by link (candles2.js)
+  { id: "cat", view: "cat", art: "cat" },   // the cat on the sill: a yes/no oracle, free, 3 a day (cat2.js)
   { id: "profile", view: "profile", art: "month" },
 ];
 export const byId = (id) => STATIONS.find((s) => s.id === id) || EXTRA.find((s) => s.id === id);
@@ -987,3 +988,65 @@ const TX3 = {
   },
 };
 for (const l of Object.keys(TX3)) Object.assign(TX[l], TX3[l]);
+
+/* The cat (cat2.js): ct_, a yes/no oracle on the moonlit sill. The lines are playful, never advice. ka/en/ru keep the same keys */
+const TX4 = {
+  ka: {
+    st_cat: "შავი კატა", sub_cat: "დიახ თუ არა: ჰკითხე კატას, დღეში სამჯერ უფასოდ", motto_cat: "კატამ ყველაფერი იცის, მაგრამ ცოტას ამბობს",
+    tour_cat: "შავი კატა: ჰკითხე რამე და დიახ ან არა გიპასუხებს.",
+    ct_hello: "კატას ჰკითხე.|ის მხოლოდ დიახ-ს ან არა-ს ამბობს.",
+    ct_intro: "დასვი კითხვა, რომელსაც დიახ ან არა ეპასუხება, და შეეხე კატას. მთვარის ქვა ამბობს დიახ, ობსიდიანი ამბობს არა.",
+    ct_ph: "შენი კითხვა (ან გულში ჩაიფიქრე)", ct_ask: "კატას ვკითხავ", ct_cat: "კატა: შეეხე და ჰკითხე",
+    ct_left: "დღეს დარჩა {n} კითხვა {max}-დან", ct_note: "გასართობად და საკუთარ თავზე დასაფიქრებლად.",
+    ct_think: "კატა ფიქრობს…|კუდის წვერი უთრთის.",
+    ct_yes: "დიახ", ct_no: "არა",
+    ct_yes0: "კატამ ნელა დაახამხამა.|ეს დიახ-ს ნიშნავს.", ct_yes1: "მთვარის ქვა გაბრწყინდა.|დიახ.",
+    ct_yes2: "კატა კმაყოფილად კრუტუნებს.|დიახ, ასე იქნება.", ct_yes3: "კუდი მაღლა აწია.|დიახ, თამამად.",
+    ct_no0: "კატამ ზურგი შეგაქცია.|არა.", ct_no1: "ობსიდიანი ჩაბნელდა.|ამჯერად არა.",
+    ct_no2: "კატამ ყურები უკან გადაწია.|არა, ჯობია არა.", ct_no3: "კატამ თვალი მოხუჭა.|არა, ჯერ არა.",
+    ct_again: "კიდევ ერთი კითხვა",
+    ct_repeat: "ეს უკვე იკითხე.|კატა აზრს არ იცვლის.", ct_repeatLine: "იგივე კითხვა დღეს ისევ იმავე პასუხს იღებს და კითხვას არ გაკლებს.",
+    ct_lastLine: "დღევანდელი კითხვები ამოიწურა. კატა ხვალ ისევ გიპასუხებს.",
+    ct_sleeps: "კატას სძინავს.|ხვალ მოდი.", ct_sleepsLine: "დღეში სამი კითხვა: კატამ ყველას უპასუხა. ხვალ ისევ მოდი.",
+    ct_h_ask: "შეეხე კატას", ct_s_ask: "კითხვა", ct_s_answer: "პასუხი",
+  },
+  en: {
+    st_cat: "The black cat", sub_cat: "Yes or no: ask the cat, three times a day for free", motto_cat: "The cat knows everything and says little",
+    tour_cat: "The black cat: ask it anything and it answers yes or no.",
+    ct_hello: "Ask the cat.|It only says yes or no.",
+    ct_intro: "Ask a question that can be answered with yes or no, then touch the cat. The moonstone says yes, the obsidian says no.",
+    ct_ph: "Your question (or keep it in your heart)", ct_ask: "Ask the cat", ct_cat: "The cat: touch to ask",
+    ct_left: "{n} of {max} questions left today", ct_note: "For fun and self-reflection.",
+    ct_think: "The cat is thinking…|the tip of its tail twitches.",
+    ct_yes: "Yes", ct_no: "No",
+    ct_yes0: "The cat blinks slowly.|That means yes.", ct_yes1: "The moonstone glows.|Yes.",
+    ct_yes2: "The cat purrs, pleased.|Yes, it will be so.", ct_yes3: "Its tail goes up.|Yes, go boldly.",
+    ct_no0: "The cat turns its back.|No.", ct_no1: "The obsidian darkens.|Not this time.",
+    ct_no2: "Its ears go back.|No, better not.", ct_no3: "The cat narrows its eyes.|No, not yet.",
+    ct_again: "Ask another",
+    ct_repeat: "You asked that already.|The cat does not change its mind.", ct_repeatLine: "The same question gets the same answer today and costs no question.",
+    ct_lastLine: "That was today's last question. The cat will answer again tomorrow.",
+    ct_sleeps: "The cat is asleep.|Come back tomorrow.", ct_sleepsLine: "Three questions a day: the cat has answered them all. Come back tomorrow.",
+    ct_h_ask: "Touch the cat", ct_s_ask: "The question", ct_s_answer: "The answer",
+  },
+  ru: {
+    st_cat: "Чёрная кошка", sub_cat: "Да или нет: спроси кошку, три раза в день бесплатно", motto_cat: "Кошка знает всё, но говорит мало",
+    tour_cat: "Чёрная кошка: спроси её о чём угодно, и она ответит да или нет.",
+    ct_hello: "Спроси кошку.|Она говорит только да или нет.",
+    ct_intro: "Задай вопрос, на который можно ответить да или нет, и коснись кошки. Лунный камень говорит да, обсидиан говорит нет.",
+    ct_ph: "Твой вопрос (или задумай его)", ct_ask: "Спросить кошку", ct_cat: "Кошка: коснись, чтобы спросить",
+    ct_left: "Сегодня осталось {n} из {max} вопросов", ct_note: "Для развлечения и размышлений о себе.",
+    ct_think: "Кошка думает…|кончик хвоста подрагивает.",
+    ct_yes: "Да", ct_no: "Нет",
+    ct_yes0: "Кошка медленно моргнула.|Это значит да.", ct_yes1: "Лунный камень засиял.|Да.",
+    ct_yes2: "Кошка довольно мурлычет.|Да, так и будет.", ct_yes3: "Хвост трубой.|Да, смелее.",
+    ct_no0: "Кошка отвернулась.|Нет.", ct_no1: "Обсидиан потемнел.|Не в этот раз.",
+    ct_no2: "Кошка прижала уши.|Нет, лучше не надо.", ct_no3: "Кошка прищурилась.|Нет, пока нет.",
+    ct_again: "Ещё вопрос",
+    ct_repeat: "Ты уже спрашивал(а) это.|Кошка не меняет решений.", ct_repeatLine: "Тот же вопрос сегодня получает тот же ответ и не тратит попытку.",
+    ct_lastLine: "Это был последний вопрос на сегодня. Завтра кошка снова ответит.",
+    ct_sleeps: "Кошка спит.|Приходи завтра.", ct_sleepsLine: "Три вопроса в день: кошка ответила на все. Приходи завтра.",
+    ct_h_ask: "Коснись кошки", ct_s_ask: "Вопрос", ct_s_answer: "Ответ",
+  },
+};
+for (const l of Object.keys(TX4)) Object.assign(TX[l], TX4[l]);

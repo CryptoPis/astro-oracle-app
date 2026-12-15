@@ -8,13 +8,13 @@
 <title>Astro Room</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#0d0a24">
-<link rel="modulepreload" href="./static/next/chamber/main.js?v=dc15f13dee">
-<link rel="modulepreload" href="./static/next/chamber/budget.js?v=dc15f13dee">
-<link rel="modulepreload" href="./static/next/chamber/stations.js?v=dc15f13dee">
-<link rel="modulepreload" href="./static/next/chamber/room2.js?v=dc15f13dee">
-<link rel="modulepreload" href="./static/next/chamber/living.js?v=dc15f13dee">
-<link rel="modulepreload" href="./static/next/chamber/tour.js?v=dc15f13dee">
-<link rel="modulepreload" href="./static/next/chamber/magic.js?v=dc15f13dee">
+<link rel="modulepreload" href="./static/next/chamber/main.js?v=ac9e0fb64a">
+<link rel="modulepreload" href="./static/next/chamber/budget.js?v=ac9e0fb64a">
+<link rel="modulepreload" href="./static/next/chamber/stations.js?v=ac9e0fb64a">
+<link rel="modulepreload" href="./static/next/chamber/room2.js?v=ac9e0fb64a">
+<link rel="modulepreload" href="./static/next/chamber/living.js?v=ac9e0fb64a">
+<link rel="modulepreload" href="./static/next/chamber/tour.js?v=ac9e0fb64a">
+<link rel="modulepreload" href="./static/next/chamber/magic.js?v=ac9e0fb64a">
 <link rel="modulepreload" href="./static/next/chamber/room-player.js">
 <link rel="modulepreload" href="./static/next/chamber/media.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1408,7 +1408,7 @@ window.__astroAudio = (() => {
   return A;
 })();
 /* the room (static/chamber/) is the interface: its module is loaded at boot; the build stamps a content hash */
-const CHAMBER_URL = "./static/next/chamber/main.js?v=dc15f13dee";
+const CHAMBER_URL = "./static/next/chamber/main.js?v=ac9e0fb64a";
 
 /* PICK_LANG: the interface language at boot. The server's user.lang (written by every explicit switch, on any device)
    wins over this device's stored choice, which can be stale (another device switched since): otherwise the app's own
@@ -1971,6 +1971,14 @@ const Demo = (() => {
           steps: ["Light one white candle and breathe calmly for a few minutes.", "Place a glass of water on a windowsill where moonlight falls.",
             "Write one wish in the present tense, as if it has already come true.", "Put the paper under the glass and drink the water in the morning."],
           affirmation: "I grow with the moon, and my wishes gather strength.", avoid: "Arguments and large spending." } }; }
+    /* The cat (the server: app/api/cat.py): three a day, the same typed question keeps its answer that day */
+    if (p === "/api/cat") { await wait(300); const C = (db.cat = db.cat && db.cat.day === todayIso() ? db.cat : { day: todayIso(), used: 0, asked: {} });
+      if (method === "GET") return { left: 3 - C.used, max: 3 };
+      const q = ((body && body.question) || "").toLowerCase().split(/\s+/).join(" ").replace(/^[\s?!.,…]+|[\s?!.,…]+$/g, "");
+      const repeat = !!q && q in C.asked;
+      if (!repeat) { if (C.used >= 3) throw new ApiError(429, "cat_sleeps"); C.used++; }
+      const r = q ? hash(todayIso() + q) % 8 : Math.floor(Math.random() * 8); if (q) C.asked[q] = 1;
+      return { answer: r < 4 ? "yes" : "no", line: r % 4, repeat, left: 3 - C.used, max: 3 }; }
     /* Two candles (the server: app/api/candles.py). ?startapp=c_<22 chars> plays the friend's side: "Nino" lit it; a token
        starting with "Gone" is a burned-out link */
     if (p.startsWith("/api/candles")) { await wait(350); const [, , , tok, act] = p.split("/"), C = (db.candles = db.candles || []);
@@ -2391,6 +2399,7 @@ const MOTIF = {
   compat: () => `<circle cx="50" cy="60" r="19"/><circle cx="70" cy="60" r="19"/>${star4(60, 60, 5)}<path d="M40 88 Q60 96 80 88" stroke-opacity=".5"/>`,
   advisor: () => `<path d="M30 60 Q60 34 90 60 Q60 86 30 60Z"/><circle cx="60" cy="60" r="10"/><circle cx="60" cy="60" r="3.4" fill="${G}" stroke="none"/>
     ${[-150, -120, -90, -60, -30].map((d) => { const a = d * Math.PI / 180; return `<line x1="${(60 + Math.cos(a) * 30).toFixed(1)}" y1="${(60 + Math.sin(a) * 30).toFixed(1)}" x2="${(60 + Math.cos(a) * 37).toFixed(1)}" y2="${(60 + Math.sin(a) * 37).toFixed(1)}"/>`; }).join("")}`,
+  cat: () => `<path d="M42 86 C36 70 40 56 48 50 L44 34 L54 44 C58 43 62 43 66 44 L76 34 L72 50 C80 56 84 70 78 86Z"/><path d="M52 56 L56 58 M68 56 L64 58" stroke-opacity=".8"/><path d="M60 64 V67 M54 70 Q60 73 66 70" stroke-opacity=".6"/><path d="M78 84 C90 84 92 72 86 66" stroke-opacity=".7"/>${star4(60, 24, 3)}`,
   candles: () => `<rect x="40" y="52" width="13" height="34" rx="1.5"/><rect x="67" y="46" width="13" height="40" rx="1.5"/><path d="M46.5 52 V47 M73.5 46 V41"/><path d="M46.5 46 C43.5 42 45 37 46.5 33 C48 37 49.5 42 46.5 46Z" fill="${G}" stroke="none"/><path d="M73.5 40 C70.5 36 72 31 73.5 27 C75 31 76.5 36 73.5 40Z" fill="${G}" stroke="none"/><path d="M32 88 H88"/>${star4(60, 34, 3.4)}`,
   day: () => `<circle cx="60" cy="60" r="13"/><circle cx="60" cy="60" r="8" stroke-width=".6" stroke-opacity=".6"/>${sunRays(60, 60, 17, 30, 16)}`,
   week: () => `<path d="M34 76 H86"/><path d="M45 76 A15 15 0 0 1 75 76"/>${sunRays(60, 76, 19, 25, 9).replace(/<line/g, '<line stroke-opacity=".7"')}

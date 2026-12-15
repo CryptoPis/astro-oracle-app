@@ -139,7 +139,7 @@ const FADE = 48, RAMP = [[0, 1], [.12, .93], [.26, .78], [.42, .56], [.58, .34],
 const rgba = (hex, a) => { const n = parseInt(hex.slice(1, 7), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 const ramp = (c, dir) => `linear-gradient(${dir},${rgba(c, 1)} 0px,${RAMP.map(([o, a]) => `${rgba(c, a)} ${2 + o * FADE}px`).join(",")})`;   // opaque for the 2 px past the edge
 const ROOM = "room3";
-const ORDER = ["horo", "moon", "aura", "num", "dream", "sphere", "tarot", "coffee", "advisor", "gift", "chart"];   // on-screen order, top to bottom (the room's prefetch)
+const ORDER = ["horo", "moon", "aura", "num", "dream", "sphere", "tarot", "coffee", "advisor", "gift", "chart", "cat"];   // on-screen order, top to bottom (the room's prefetch)
 const clipsOf = (m) => (m && (m.clips || (m.clip ? [m.clip] : []))) || [];
 /* the room's loops: media.js room.loops, already in play order (scripts/next_media.json `room`, the white-owl set:
    owl, cat-idle, owl, cat-lick, smoke, cat-idle, ball-swirl: never two cat clips in a row, the ball never next to the
