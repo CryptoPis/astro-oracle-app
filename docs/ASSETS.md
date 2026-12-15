@@ -61,7 +61,7 @@ and `static/chamber/audio/`. Only processed copies enter the repository; the ori
 
 | what | where | source | licence |
 |---|---|---|---|
-| The effects without a recorded file (tap, station whoosh, pick, page, candle, crystal shimmer, chest + chime, coin, wipe, reveal, breath; on /next the crystal ball's hold is filtered noise, no tone) | `static/chamber/sound.js` | synthesised at run time with the Web Audio API by the project's own code (no generated music any more) | own |
+| The effects without a recorded file (tap, station whoosh, pick, page, candle, crystal shimmer, chest + chime, coin, wipe, reveal, breath; the singing bowl and crystal glass of the magic moments; the room's omens: whisper, floor creak, far bowl; on /next the crystal ball's hold is filtered noise, no tone) | `static/chamber/sound.js` | synthesised at run time with the Web Audio API by the project's own code (no generated music any more) | own |
 | Recorded music, ambience and effects | `static/chamber/audio/` listed in `audio.json` by `scripts/room2_assets.py` (checked by `scripts/audio_assets.py`) | see "Room v2" above | Pixabay |
 
 ### Sound mode (/next)

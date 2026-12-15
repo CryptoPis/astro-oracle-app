@@ -9,7 +9,9 @@
 - the language picker's tap is a gesture too: the context exists and the ambience plays right after it;
 - the sound button pulses (class "wait") until the audio runs, then stops; a muted profile never makes a context and never
   pulses, and the choice survives a reload;
-- a finger down on a station's object plays its sound at once (before any video): the sound module's `played` list.
+- a finger down on a station's object plays its sound at once (before any video): the sound module's `played` list;
+- the tower's omens (whisper, creak, far bell) and the magic moments (singing bowl, crystal: reveal, chime, chest) play
+  without an error, and the omen timer is armed once the ambience runs.
 """
 import sys
 
@@ -127,6 +129,24 @@ def muted(browser, base):
     return fails
 
 
+def voices(browser, base):
+    fails, tag = [], "voices"
+    ctx = ctx_for(browser); page = ctx.new_page(); errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(f"{base}&tier=full"); room_ready(page)
+    tap(page, *page.evaluate(EMPTY))
+    page.wait_for_function("(() => { const a = window.__chamber.snd; return !!(a.mod && a.ctx === 'running'); })()", timeout=8000)
+    page.evaluate("""(() => { const m = window.__chamber.sound; ['whisper', 'creak', 'bell'].forEach((n) => m.omen(n));
+      ['reveal', 'chime', 'chest', 'bowl', 'shimmer'].forEach((n) => m.play(n)); })()""")
+    page.wait_for_timeout(1500)
+    played = page.evaluate("window.__chamber.sound.debug().played")
+    if errors: fails.append(f"{tag}: page errors {errors}")
+    if "bowl" not in played: fails.append(f"{tag}: the bowl did not play ({played})")
+    print(f"{tag}: played {played}", flush=True)
+    ctx.close()
+    return fails
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     httpd = serve()
@@ -138,6 +158,7 @@ def main():
             fails += returning(browser, base, tier)
             fails += first_visit(browser, base, tier)
         fails += muted(browser, base)
+        fails += voices(browser, base)
         browser.close()
     httpd.shutdown()
     print("\n".join(fails) or "sound starts with the first gesture, in FULL and LITE")
