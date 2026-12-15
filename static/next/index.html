@@ -8,13 +8,13 @@
 <title>Astro Room</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#0d0a24">
-<link rel="modulepreload" href="./static/next/chamber/main.js?v=c21edfafc7">
-<link rel="modulepreload" href="./static/next/chamber/budget.js?v=c21edfafc7">
-<link rel="modulepreload" href="./static/next/chamber/stations.js?v=c21edfafc7">
-<link rel="modulepreload" href="./static/next/chamber/room2.js?v=c21edfafc7">
-<link rel="modulepreload" href="./static/next/chamber/living.js?v=c21edfafc7">
-<link rel="modulepreload" href="./static/next/chamber/tour.js?v=c21edfafc7">
-<link rel="modulepreload" href="./static/next/chamber/magic.js?v=c21edfafc7">
+<link rel="modulepreload" href="./static/next/chamber/main.js?v=a3a02a964e">
+<link rel="modulepreload" href="./static/next/chamber/budget.js?v=a3a02a964e">
+<link rel="modulepreload" href="./static/next/chamber/stations.js?v=a3a02a964e">
+<link rel="modulepreload" href="./static/next/chamber/room2.js?v=a3a02a964e">
+<link rel="modulepreload" href="./static/next/chamber/living.js?v=a3a02a964e">
+<link rel="modulepreload" href="./static/next/chamber/tour.js?v=a3a02a964e">
+<link rel="modulepreload" href="./static/next/chamber/magic.js?v=a3a02a964e">
 <link rel="modulepreload" href="./static/next/chamber/room-player.js">
 <link rel="modulepreload" href="./static/next/chamber/media.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1408,7 +1408,7 @@ window.__astroAudio = (() => {
   return A;
 })();
 /* the room (static/chamber/) is the interface: its module is loaded at boot; the build stamps a content hash */
-const CHAMBER_URL = "./static/next/chamber/main.js?v=c21edfafc7";
+const CHAMBER_URL = "./static/next/chamber/main.js?v=a3a02a964e";
 
 /* PICK_LANG: the interface language at boot. The server's user.lang (written by every explicit switch, on any device)
    wins over this device's stored choice, which can be stale (another device switched since): otherwise the app's own
@@ -1971,6 +1971,10 @@ const Demo = (() => {
           steps: ["Light one white candle and breathe calmly for a few minutes.", "Place a glass of water on a windowsill where moonlight falls.",
             "Write one wish in the present tense, as if it has already come true.", "Put the paper under the glass and drink the water in the morning."],
           affirmation: "I grow with the moon, and my wishes gather strength.", avoid: "Arguments and large spending." } }; }
+    /* The rug (the server: app/api/meditation.py): the day's and the week's count of finished practices */
+    if (p.startsWith("/api/meditation")) { await wait(200); const M = (db.calm = db.calm || { today: 0, days: 2, week_days: 1, total: 3 });
+      if (method === "POST") { if (!M.today) { M.days++; M.week_days++; } M.today++; M.total++; return { counted: true, ...M, minutes: [1, 3] }; }
+      return { ...M, minutes: [1, 3] }; }
     /* Medea's Academy (the server: app/api/academy.py builds the lessons from app/astro_kb): the tarot and zodiac courses
        with their real names, a sample text, a fixed question (the right answer: the first option of the server's order) */
     if (p.startsWith("/api/academy")) { await wait(250);
