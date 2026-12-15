@@ -10,12 +10,17 @@
    - the cat: a tap, its eyes catch the light and it purrs. The white owl, rarely, hoots; a tap: it hoots (sound.js owl(): a recorded tawny owl, owl-1/owl-2.m4a). sound.js "owl-only": the owl tap alone sounds.
    Screen readers get one hidden button per object. The same interface as the room before it (main.js): ready, show,
    hide, layout, setTexts, setNew, setLife, dispose.
-   The tour (tour.js, TR) lives here: the finger guide that points at each object in turn with a whispered line; never in a station. */
+   The tour (tour.js, TR) lives here: the finger guide that points at three objects with a whispered line; never in a station.
+   Finding the rest (the person's own discovery): every station not opened yet breathes a faint glow of its own colour (opacity
+   only, out of step with the others) until its first opening (astro.fgOpened, shared with the tour's nudges); the "?" button in
+   the top corner shows how many are found ("4/12", gone once all are) and, tapped, names every object with one line of what it
+   does (hint_<station>) over the dimmed room; a tap on a name opens that station, a tap anywhere else closes it. */
 
 const ICON = {
   menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M5 7.5h14M7 12h10M9 16.5h6"/></svg>',
   sound: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 9.5h3l4-3.5v12l-4-3.5h-3z"/><path class="on" d="M15 9.2a4 4 0 0 1 0 5.6M17.4 7a7.2 7.2 0 0 1 0 10"/><path class="off" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>',
 };
+ICON.help = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M9.2 9.3a2.9 2.9 0 1 1 4.1 2.6c-.8.4-1.3 1-1.3 1.9v.6"/><path d="M12 17.6v.1" stroke-width="2.2"/></svg>';
 const NAME = (h) => (h.station ? "st_" + h.station : "obj_" + h.id);
 const HOLD_MS = 520;
 const SCENES = new Set(["tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura", "horo", "num", "chart", "candles"]);   // Medea's own scenes: the walk crossfades straight into them
@@ -30,9 +35,11 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
   mute.type = menu.type = "button"; mute.innerHTML = ICON.sound; menu.innerHTML = ICON.menu;
   name.setAttribute("aria-hidden", "true");
   const panel = createPanel({ B, T, lv, mute, menu, openTarot: () => { const h = lv.json && lv.json.hotspots.find((x) => x.station === "tarot"); if (h) tap(h); } });
-  rv.append(touch, name, panel.el, sr);
+  const ui = el("div", "r2-ui"), help = el("button", "r2-ic r2-help"), count = el("span", "r2-count"), legend = el("div", "r2-legend");
+  help.type = "button"; help.innerHTML = ICON.help; help.append(count); ui.append(help); legend.hidden = true;
+  rv.append(touch, name, panel.el, legend, ui, sr);
   const hotRim = (id, on) => { const h = lv.json && lv.json.hotspots.find((x) => x.id === id); if (h) rim(h, on); };
-  const tour = TR ? TR.createTour({ host: rv, B, T, lv, sound, glow: hotRim, life, openAt: (x, y) => { const p = lv.toArt(x, y), h = lv.hitAt(p.x, p.y); if (h) tap(h); }, canShow: () => canTour() && !busy && rv.classList.contains("on"), onTourEnd: () => pulseAll() }) : null;
+  const tour = TR ? TR.createTour({ host: rv, B, T, lv, sound, glow: hotRim, life, openAt: (x, y) => { const p = lv.toArt(x, y), h = lv.hitAt(p.x, p.y); if (h) tap(h); }, canShow: () => canTour() && !busy && !legendOn() && rv.classList.contains("on"), onTourEnd: () => { pulseAll(); hintHelp(); } }) : null;
 
   /* ── the creatures ── */
   let glintAt = -1e9;
@@ -66,7 +73,61 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     Object.assign(g.style, { left: h.x * 100 + "%", top: h.y * 100 + "%", width: h.w * 100 + "%", height: h.h * 100 + "%" });
     lv.groups.plate.append(g); glows.set(h.id, g); return g;
   }
-  lv.ready.then((ok) => { if (ok) for (const h of lv.json.hotspots) if (h.station) makeHint(h); });
+  lv.ready.then((ok) => { if (ok) { for (const h of lv.json.hotspots) if (h.station) makeHint(h); syncFound(); } });
+
+  /* ── finding the room: the unfound objects breathe, the "?" counts them ── */
+  const opened = () => { try { return JSON.parse(B.store.get("astro.fgOpened") || "[]"); } catch { return []; } };
+  const stationsAll = () => (lv.json ? lv.json.hotspots.filter((h) => h.station) : []);
+  function syncFound() {
+    const seen = opened(), all = stationsAll(), n = all.filter((h) => seen.includes(h.station)).length;
+    all.forEach((h, i) => { const g = glows.get(h.id); if (!g) return;
+      g.classList.toggle("fresh", !seen.includes(h.station)); g.style.animationDelay = (-(i * 1.37) % 4.2).toFixed(2) + "s"; });
+    const done = all.length > 0 && n >= all.length;
+    count.textContent = all.length ? `${n}/${all.length}` : ""; count.hidden = done || !all.length;
+    help.setAttribute("aria-label", T("hint_help") + (all.length ? ". " + (done ? T("hint_allFound") : T("hint_found", { n, all: all.length })) : ""));
+  }
+  function found(s) {
+    if (!s) return; const l = opened(); if (l.includes(s)) return;
+    l.push(s); B.store.set("astro.fgOpened", JSON.stringify(l)); syncFound();
+  }
+  /* the "?" glows softly after the tour (or on a visit with the tour already done) until it is used once */
+  function hintHelp() { if (!B.store.get("astro.helpSeen")) help.classList.add("hint"); }
+
+  /* ── the "?": every object's name and what it does, over the dimmed room ── */
+  const legendOn = () => !legend.hidden;
+  function openLegend() {
+    if (busy || !lv.json) return;
+    if (tour && tour.mode === "tour") tour.next(); else if (tour) tour.stop();
+    help.classList.remove("hint"); B.store.set("astro.helpSeen", "1");
+    legend.replaceChildren(); const r = rv.getBoundingClientRect(), W = r.width, H = r.height, top = lv.safeTop() + 64, seen = opened();
+    const note = el("p", "r2-lg-note"); note.textContent = T("hint_close"); legend.append(note);
+    legend.hidden = false;
+    const placed = [], BOTTOM = () => (panel.el.offsetHeight || 0);
+    // the lower objects first: their labels sit on the object, the ones above move up out of the way if they would meet
+    const list = stationsAll().slice().sort((a, b) => (b.y + b.h / 2) - (a.y + a.h / 2));
+    for (const h of list) {
+      const b = el("button", "r2-lg" + (seen.includes(h.station) ? "" : " new")); b.type = "button";
+      const t = el("b"), d = el("span"); t.textContent = T(NAME(h)); d.textContent = T("hint_" + h.station); b.append(t, d);
+      b.addEventListener("click", (e) => { e.stopPropagation(); closeLegend(); tap(h); });
+      legend.append(b);
+      const c = lv.toScreen(h.x + h.w / 2, h.y + h.h / 2), bw = b.offsetWidth, bh = b.offsetHeight;
+      let x = Math.max(8, Math.min(W - 8 - bw, c.x - r.left - bw / 2)), y = Math.max(top, Math.min(H - 12 - bh - BOTTOM(), c.y - r.top - bh / 2));   // above the bottom panel
+      // the nearest free spot: the label's own column first, then the left and right edges; up or down in 6 px steps
+      const free = (px, py) => !placed.some((q) => px < q.x + q.w + 4 && q.x < px + bw + 4 && py < q.y + q.h + 4 && q.y < py + bh + 4);
+      const lo = top, hi = Math.max(top, H - 12 - bh - BOTTOM()); let best = null;
+      for (const px of [x, 8, W - 8 - bw]) for (let d = 0; d <= hi - lo; d += 6) {
+        const hit = [y - d, y + d].find((py) => py >= lo && py <= hi && free(px, py));
+        if (hit != null) { if (!best || d + (px === x ? 0 : 30) < best.d) best = { x: px, y: hit, d: d + (px === x ? 0 : 30) }; break; }
+      }
+      if (best) { x = best.x; y = best.y; }
+      b.style.transform = `translate3d(${x.toFixed(0)}px, ${y.toFixed(0)}px, 0)`; placed.push({ x, y, w: bw, h: bh });
+    }
+    B.haptic.tap(); requestAnimationFrame(() => legend.classList.add("on"));
+  }
+  function closeLegend() { if (legend.hidden) return; legend.classList.remove("on"); legend.hidden = true; legend.replaceChildren(); }
+  legend.addEventListener("click", () => { closeLegend(); if (tour) tour.start(); });
+  help.addEventListener("click", () => (legendOn() ? closeLegend() : openLegend()));
+
     function rim(h, on) {
     if (!h) return;
     const g = glows.get(h.id) || makeHint(h);
@@ -103,7 +164,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     pick(h);
   }
   async function pick(h) {
-    busy = true; last = h; panel.off(true); onPrep(h.station); B.haptic.tap(); rim(h, true); if (sound) sound.play("whoosh"); if (tour) { tour.opened(h.station); tour.stop(); }
+    busy = true; last = h; panel.off(true); onPrep(h.station); B.haptic.tap(); rim(h, true); if (sound) sound.play("whoosh"); if (tour) { tour.opened(h.station); tour.stop(); } found(h.station);
     await new Promise((r) => setTimeout(r, B.reduced ? 0 : 220));
     if (SCENES.has(h.station)) return into(h);
     await lv.dolly(h.x + h.w / 2, h.y + h.h / 2, 1);
@@ -133,7 +194,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     setTexts(); });
   function setTexts() {
     for (const [id, b] of buttons) { const h = lv.json.hotspots.find((x) => x.id === id); b.textContent = T(NAME(h)); }
-    menu.setAttribute("aria-label", T("compass")); syncMute(); panel.setTexts(); if (tour) tour.setTexts();
+    menu.setAttribute("aria-label", T("compass")); syncMute(); panel.setTexts(); syncFound(); if (tour) tour.setTexts();
   }
   /* a faint pulse on the sound button until the audio runs (a muted profile has none) */
   const waiting = () => document.documentElement.dataset.soundMode !== "owl-only" && B.store.get("astro.sound") !== "off" && document.documentElement.dataset.audio !== "running";   // "owl-only": nothing to wait for
@@ -160,8 +221,10 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
       else requestAnimationFrame(() => rv.classList.add("on"));
       if (last) { const h = last, p = aim(h); last = null; busy = true; lv.dolly(p.x, p.y, -1, 1050, SCENES.has(h.station) ? 0 : 1).then(() => { busy = false; }); }
       else lv.ready.then(firstPulse);
+      lv.ready.then(() => { syncFound(); if (B.store.get("astro.ghTour")) hintHelp(); });
     },
-    hide() { rv.classList.remove("on", "out"); rv.hidden = true; lv.hide(); creatures(false); panel.stop(); if (tour) tour.stop(); },
+    openLegend, closeLegend, get legendOn() { return legendOn(); },   // scripts and tests
+    hide() { closeLegend(); rv.classList.remove("on", "out"); rv.hidden = true; lv.hide(); creatures(false); panel.stop(); if (tour) tour.stop(); },
     get panel() { return panel; },
     get tour() { return tour; },
     replayTour() { if (tour) { tour.replay(); return true; } return false; },
