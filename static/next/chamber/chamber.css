@@ -1030,3 +1030,20 @@ button.x2-buy:focus-visible { outline: 2px solid var(--gold); outline-offset: 2p
 .wc-row { margin: 0; padding: 2px 0; font: italic .92rem/1.3 var(--oracle); opacity: .85; overflow-wrap: anywhere; }
 .wc-ans { display: flex; gap: 6px; } .wc-ans .c2-go { flex: 1; padding: 10px 6px; font-size: .98rem; }
 .wc-out { margin-top: 6px; }
+
+/* ── The book of fate (fate2.js): the pages as rows, the three answers ── */
+.x2-parch.bf-parch { max-height: min(56vh, 420px); overflow: auto; overscroll-behavior: contain; text-align: center; }
+.bf-line { margin: 2px 0 8px; font: italic 500 1rem/1.4 var(--oracle); }
+.bf-count { margin: 0 0 6px; font: 600 .88rem var(--oracle); color: #7a4a12; }
+.bf-q { margin: 0 0 6px; font: italic 600 1.02rem/1.4 var(--oracle); color: #5a2e0c; overflow-wrap: anywhere; }
+.bf-cards { margin: 0 0 4px; font: 600 .9rem var(--oracle); letter-spacing: .04em; color: #7a4a12; }
+.bf-title { margin: 0 0 4px; font: 600 1rem var(--oracle); }
+.bf-said { margin: 0 0 8px; font: italic .95rem/1.4 var(--oracle); }
+.bf-ans { display: flex; gap: 6px; } .bf-ans .c2-go { flex: 1; padding: 10px 4px; font-size: .96rem; }
+.bf-row { display: grid; grid-template-columns: 18px 1fr auto; gap: 2px 8px; align-items: baseline; width: 100%; margin: 0; padding: 7px 2px;
+  border: 0; border-top: 1px solid rgba(90,54,20,.2); background: none; color: #3a2614; text-align: left; font: italic .95rem/1.3 var(--oracle); }
+.bf-mark { color: #9a6a14; font-style: normal; text-align: center; }
+.bf-when { font-weight: 600; } .bf-kind { opacity: .75; font-size: .86rem; }
+.bf-sub { grid-column: 2 / 4; opacity: .8; font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bf-note { margin: 8px 0 2px; font: italic .8rem var(--oracle); opacity: .65; }
+.bf-read .bf-ans { margin-top: 6px; }

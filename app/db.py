@@ -61,7 +61,9 @@ ADDED_COLUMNS = {"users": {"lang_chosen": "BOOLEAN NOT NULL DEFAULT FALSE",
                            "last_daily_claim_at": "TIMESTAMP", "tz": "VARCHAR(64)", "tz_changed_at": "TIMESTAMP",
                            "push_blocked": "BOOLEAN NOT NULL DEFAULT FALSE"},
                  # referrals made before the paid economy were paid at join: TRUE, so they are never paid twice
-                 "referrals": {"rewarded": "BOOLEAN NOT NULL DEFAULT TRUE"}}
+                 "referrals": {"rewarded": "BOOLEAN NOT NULL DEFAULT TRUE"},
+                 # the book of fate: "did it come true?" on a past reading
+                 "readings": {"fate": "VARCHAR(10)", "fate_at": "TIMESTAMP"}}
 
 
 # Indexes added after a table already existed (create_all only creates the indexes of NEW tables). IF NOT EXISTS: idempotent.

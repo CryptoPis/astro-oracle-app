@@ -105,6 +105,9 @@ class Reading(Base):
     question: Mapped[str | None] = mapped_column(Text)
     payload: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    # the book of fate (app/api/fate.py): did it come true? yes | partly | no ; NULL until the person says
+    fate: Mapped[str | None] = mapped_column(String(10))
+    fate_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class DreamEntry(Base):

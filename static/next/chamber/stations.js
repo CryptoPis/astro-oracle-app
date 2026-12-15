@@ -21,6 +21,7 @@ export const EXTRA = [
   { id: "candles", view: "candles", art: "candles" },   // Two candles: compatibility with a friend by link (candles2.js)
   { id: "cat", view: "cat", art: "cat" },   // the cat on the sill: a yes/no oracle, free, 3 a day (cat2.js)
   { id: "wish", view: "wish", art: "candles" },   // the wish candle: burns 24 h, then "did it come true?" (wish2.js)
+  { id: "fate", view: "fate", art: "moon" },   // the skull: the book of fate, past readings and "did it come true?" (fate2.js)
   { id: "profile", view: "profile", art: "month" },
 ];
 export const byId = (id) => STATIONS.find((s) => s.id === id) || EXTRA.find((s) => s.id === id);
@@ -1141,3 +1142,56 @@ const TX5 = {
   },
 };
 for (const l of Object.keys(TX5)) Object.assign(TX[l], TX5[l]);
+
+/* The book of fate (fate2.js): bf_. ka/en/ru keep the same keys */
+const TX6 = {
+  ka: {
+    st_fate: "ბედისწერის წიგნი", sub_fate: "შენი წარსული მკითხაობები: ახდა თუ არა?", motto_fate: "მედეას ყველაფერი ახსოვს",
+    tour_fate: "ბედისწერის წიგნი: აქ შენი მკითხაობები იწერება. ახდა?",
+    bf_hello: "ეს შენი წიგნია.|აქ ყველაფერი ჩაწერილია.", bf_intro: "აქ იწერება ყველაფერი, რაც კარტებმა, ფინჯანმა და ვარსკვლავებმა გითხრეს. შეეხე გვერდს და მითხარი, ახდა თუ არა.",
+    bf_counts: "ახდა: {y}, ნაწილობრივ: {p}, სულ მონიშნული: {n}",
+    bf_remember: "მახსოვს…|ერთხელ ეს გითხარი.", bf_rememberLine: "მახსოვს, {date}, {what}:", bf_cameTrue: "ახდა?",
+    bf_later: "მერე გეტყვი",
+    bf_v_yes: "ახდა", bf_v_partly: "ნაწილობრივ", bf_v_no: "არ ახდა",
+    bf_r_yes: "ვიცოდი.|ბედი არ ტყუის.", bf_r_partly: "ნაწილობრივ…|ბედი ზოგჯერ ნაწილ-ნაწილ ამბობს.", bf_r_no: "ჩავწერე.|ბედიც იცვლის გზას.",
+    bf_t_yes: "ახდა. ეს გვერდი ოქროთი მოინიშნა.", bf_t_partly: "ნაწილობრივ ახდა. ეს გვერდი მთვარით მოინიშნა.", bf_t_no: "არ ახდა. ესეც შენი ისტორიის ნაწილია.",
+    bf_tooSoon: "ჯერ ადრეა. ხვალიდან შეგიძლია მონიშნო, ახდა თუ არა.",
+    bf_empty: "წიგნი ჯერ ცარიელია.", bf_emptyLine: "წიგნი ჯერ ცარიელია. როცა კარტებს, ფინჯანს ან კვირის ჰოროსკოპს ჰკითხავ, აქ ჩაიწერება და მერე გკითხავ, ახდა თუ არა.",
+    bf_note: "გასართობად და საკუთარ თავზე დასაფიქრებლად.",
+    bf_k_tarot: "ტაროს კარტები", bf_k_coffee: "ყავის ფინჯანი", bf_k_compat: "თავსებადობა", bf_k_horoscope_week: "კვირის ჰოროსკოპი", bf_k_horoscope_month: "თვის ჰოროსკოპი",
+    bf_s_open: "წიგნი", bf_s_remember: "მოგონება", bf_s_answer: "პასუხი",
+  },
+  en: {
+    st_fate: "The book of fate", sub_fate: "Your past readings: did they come true?", motto_fate: "Medea remembers everything",
+    tour_fate: "The book of fate: your readings are written here. Did they come true?",
+    bf_hello: "This is your book.|Everything is written here.", bf_intro: "Everything the cards, the cup and the stars told you is written here. Touch a page and tell me whether it came true.",
+    bf_counts: "Came true: {y}, partly: {p}, marked: {n}",
+    bf_remember: "I remember…|I told you this once.", bf_rememberLine: "I remember, on {date}, {what}:", bf_cameTrue: "Did it come true?",
+    bf_later: "I'll tell you later",
+    bf_v_yes: "It did", bf_v_partly: "Partly", bf_v_no: "It didn't",
+    bf_r_yes: "I knew it.|Fate does not lie.", bf_r_partly: "Partly…|fate sometimes speaks in pieces.", bf_r_no: "Noted.|Fate changes its road too.",
+    bf_t_yes: "It came true. This page is marked in gold.", bf_t_partly: "It partly came true. This page is marked with a moon.", bf_t_no: "It didn't come true. That too is part of your story.",
+    bf_tooSoon: "Too soon. From tomorrow you can mark whether it came true.",
+    bf_empty: "The book is still empty.", bf_emptyLine: "The book is still empty. When you ask the cards, the cup or the week's horoscope, it is written here, and later I will ask whether it came true.",
+    bf_note: "For fun and self-reflection.",
+    bf_k_tarot: "Tarot cards", bf_k_coffee: "Coffee cup", bf_k_compat: "Compatibility", bf_k_horoscope_week: "Week's horoscope", bf_k_horoscope_month: "Month's horoscope",
+    bf_s_open: "The book", bf_s_remember: "A memory", bf_s_answer: "The answer",
+  },
+  ru: {
+    st_fate: "Книга судьбы", sub_fate: "Твои прошлые гадания: сбылось ли?", motto_fate: "Медея помнит всё",
+    tour_fate: "Книга судьбы: здесь записаны твои гадания. Сбылось ли?",
+    bf_hello: "Это твоя книга.|Здесь записано всё.", bf_intro: "Здесь записано всё, что тебе сказали карты, чашка и звёзды. Коснись страницы и скажи, сбылось ли.",
+    bf_counts: "Сбылось: {y}, отчасти: {p}, отмечено: {n}",
+    bf_remember: "Я помню…|однажды я сказала тебе это.", bf_rememberLine: "Я помню, {date}, {what}:", bf_cameTrue: "Сбылось?",
+    bf_later: "Скажу потом",
+    bf_v_yes: "Сбылось", bf_v_partly: "Отчасти", bf_v_no: "Не сбылось",
+    bf_r_yes: "Я знала.|Судьба не лжёт.", bf_r_partly: "Отчасти…|судьба иногда говорит по частям.", bf_r_no: "Записала.|Судьба тоже меняет путь.",
+    bf_t_yes: "Сбылось. Эта страница отмечена золотом.", bf_t_partly: "Сбылось отчасти. Эта страница отмечена луной.", bf_t_no: "Не сбылось. Это тоже часть твоей истории.",
+    bf_tooSoon: "Ещё рано. С завтрашнего дня можно отметить, сбылось ли.",
+    bf_empty: "Книга пока пуста.", bf_emptyLine: "Книга пока пуста. Когда спросишь карты, чашку или гороскоп на неделю, это запишется здесь, а потом я спрошу, сбылось ли.",
+    bf_note: "Для развлечения и размышлений о себе.",
+    bf_k_tarot: "Карты Таро", bf_k_coffee: "Кофейная чашка", bf_k_compat: "Совместимость", bf_k_horoscope_week: "Гороскоп на неделю", bf_k_horoscope_month: "Гороскоп на месяц",
+    bf_s_open: "Книга", bf_s_remember: "Воспоминание", bf_s_answer: "Ответ",
+  },
+};
+for (const l of Object.keys(TX6)) Object.assign(TX[l], TX6[l]);

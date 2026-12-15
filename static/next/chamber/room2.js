@@ -23,7 +23,7 @@ const ICON = {
 ICON.help = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M9.2 9.3a2.9 2.9 0 1 1 4.1 2.6c-.8.4-1.3 1-1.3 1.9v.6"/><path d="M12 17.6v.1" stroke-width="2.2"/></svg>';
 const NAME = (h) => (h.station ? "st_" + h.station : "obj_" + h.id);
 const HOLD_MS = 520;
-const SCENES = new Set(["tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura", "horo", "num", "chart", "candles", "cat", "wish"]);   // Medea's own scenes: the walk crossfades straight into them
+const SCENES = new Set(["tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura", "horo", "num", "chart", "candles", "cat", "wish", "fate"]);   // Medea's own scenes: the walk crossfades straight into them
 
 export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, sound, canTour = () => true, onWarm = () => {}, onCool = () => {}, onDown = () => {}, onPrep = () => {} }) {
   const el = B.el;
@@ -67,7 +67,8 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     num: { k: "brass", p: ["glint", 3] },      // the armillary: thin brass ring glints, turning
     chart: { k: "ink", p: ["ink", 3] },        // the scroll: sepia-gold ink shimmer along its edge
     cat: { k: "glass", p: ["dust", 3] },
-    wish: { k: "flame", p: ["ember", 3] },      // the wish candle: a warm flame glow, a few embers (wish2.js)       // the cat on the moonlit sill: a cool moonlight shimmer (its yes/no oracle: cat2.js)
+    wish: { k: "flame", p: ["ember", 3] },
+    fate: { k: "plain", p: ["dust", 3] },      // the skull: the book of fate, a pale glow (fate2.js)      // the wish candle: a warm flame glow, a few embers (wish2.js)       // the cat on the moonlit sill: a cool moonlight shimmer (its yes/no oracle: cat2.js)
   };
   const glows = new Map();   // a soft glow in the object's box, invisible at rest
   function makeHint(h) {
