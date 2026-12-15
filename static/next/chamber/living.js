@@ -164,7 +164,8 @@ export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false
   const paint = () => { barNow = bars; paintTg(B, bars);
     if (!barHooked && B.tg && B.tg.onEvent) { barHooked = true; try { B.tg.onEvent("themeChanged", () => paintTg(B, barNow)); } catch {} } };
   const fl = name === ROOM ? candles(B) : null;
-  stage.append(box9); if (fl) stage.append(fl.el);
+  const fe = name === ROOM ? feathers(B, () => player) : null;
+  stage.append(box9); if (fl) stage.append(fl.el); if (fe) stage.append(fe.el);
   /* the painted continuations (optional): full clip width, natural height, against the picture's edge, in the stage so the
      dolly carries them; a missing or broken file leaves the flat band */
   for (const [key, at] of [["extTop", "bottom"], ["extBottom", "top"]]) if (med && med[key]) {
@@ -205,9 +206,9 @@ export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false
     for (const o of players) if (o !== me) o.pause();
     if (!started) { started = true; setTimeout(() => { p.start(); if (!visible) p.pause(); }, 0); }   // the next task: after the room's pause() has let go of the line
     else p.resume();
-    if (fl) fl.play();
+    if (fl) fl.play(); if (fe) fe.play();
   }
-  const me = { pause() { if (player && started) player.pause(); if (fl) fl.pause(); } };
+  const me = { pause() { if (player && started) player.pause(); if (fl) fl.pause(); if (fe) fe.pause(); } };
   players.add(me);
 
   /* ── the scene's data ── */
@@ -305,8 +306,8 @@ export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false
       return J.hotspots.find((h) => x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) || null;
     },
     show() { visible = true; layout(); paint(); if (!lazy) play(); else makePlayer(); run(true); },   // the room: at once (Back)
-    hide() { visible = false; run(false); if (player && started) player.pause(); if (fl) fl.pause(); },
-    dispose() { run(false); visible = false; removeEventListener("resize", layout); document.removeEventListener("visibilitychange", onVis); players.delete(me); if (player) player.destroy(); root.remove(); },
+    hide() { visible = false; run(false); if (player && started) player.pause(); if (fl) fl.pause(); if (fe) fe.pause(); },
+    dispose() { if (fe) fe.dispose(); run(false); visible = false; removeEventListener("resize", layout); document.removeEventListener("visibilitychange", onVis); players.delete(me); if (player) player.destroy(); root.remove(); },
   };
 }
 
@@ -362,6 +363,66 @@ function ballLight(B) {
   if (B.reduced || !el.animate) return { el, anim: null };
   const anim = el.animate([{ opacity: 1 }, { opacity: .88 }, { opacity: 1 }], { duration: 6000, iterations: Infinity, easing: "ease-in-out" });
   anim.pause(); return { el, anim };
+}
+
+/* /next: the white owl's feathers. In the owl loop (owl.<hash>.mp4, media.js room.loops) the owl spreads its wings at
+   about 4.2 s and folds them by 5 s; then a few small white feathers come loose from the wings, are tossed a little
+   outward by the beat, fall swaying like a leaf and fade away in the air before they land. Measured on that clip (720x1280
+   clip px): the left wing about 495-540 x 235-280, the right wing 590-665 x 195-250, the branch at y 300. The layer sits in
+   the clip's stage with the candles (the video's fit and dolly, under every control, no pointer events). The clip's time
+   is read from the player's front video (room-player.js tags each element with its clip: dataset.clip) ten times a second
+   while the room plays; once per play-through of the clip. Transform + opacity only (Web Animations, on the compositor).
+   Reduced motion, Data Saver, the poster: no video, so no feathers. */
+const OWL_CLIP = /\/owl\.[0-9a-f]+\.mp4$/, OWL_AT = [4.15, 4.75];   // the window in which the wings open (s)
+const WINGS = [   // spawn box (clip px): x0, y0, x1, y1, outward direction
+  [495, 235, 540, 280, -1], [590, 195, 665, 250, 1]];
+const FEATHER = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 32">' +
+  '<path d="M6.2 1C10.4 5.6 11.6 13.4 10 20.6 9 25 7.6 27.6 6.2 29.4 4.7 27.7 3.3 25.1 2.3 20.9.6 13.6 1.9 5.9 6.2 1z" fill="#fff6ea" fill-opacity=".93"/>' +
+  '<path d="M3 12.5l2.6 1.6M8.9 10.6l-2.5 1.8M2.6 18.4l3.1 1.5M9.6 17l-3 1.9" stroke="#d9c6b0" stroke-opacity=".55" stroke-width=".5"/>' +
+  '<path d="M6.1 31.2L6.3 3" stroke="#cdb79f" stroke-opacity=".8" stroke-width=".6" stroke-linecap="round"/></svg>');
+function feathers(B, getPlayer) {
+  const el = document.createElement("div"); el.className = "lv-feathers";
+  el.style.cssText = "position:absolute;inset:0;pointer-events:none;overflow:hidden";
+  const live = new Set(), rnd = (a, b) => a + Math.random() * (b - a);
+  let timer = 0, done = false, lastT = 0;
+  function one(wing, delay) {
+    const [x0, y0, x1, y1, dir] = wing, x = rnd(x0, x1), y = rnd(y0, y1), len = rnd(16, 23), k = (el.clientWidth || 720) / 720;
+    const f = document.createElement("i");
+    f.style.cssText = `position:absolute;left:${x / 7.2}%;top:${y / 12.8}%;width:${len * 12 / 32 / 7.2}%;height:${len / 12.8}%;` +
+      `background:url("${FEATHER}") center / 100% 100% no-repeat;opacity:0;will-change:transform,opacity`;
+    el.append(f);
+    /* tossed outward and a touch up by the wingbeat, then falling and swaying side to side, the tilt following the sway,
+       slower as it goes (air), fading out and shrinking a little on the way down: gone well above the floor */
+    const fall = rnd(130, 230), sway = rnd(9, 17), push = dir * rnd(14, 34), spin = rnd(-30, 30), N = 9, kf = [];
+    for (let i = 0; i <= N; i++) {
+      const p = i / N, ph = p * Math.PI * rnd(2.6, 3.2), up = p < .15 ? -10 * Math.sin(p / .15 * Math.PI / 2) : 0;
+      const dx = push * Math.min(1, p / .25) + Math.sin(ph) * sway * Math.min(1, p * 3), dy = up + fall * Math.pow(p, 1.25);
+      const rot = spin + Math.cos(ph) * 38 * Math.min(1, p * 3), sc = 1 - .3 * p;
+      const op = p === 0 ? 0 : p < .1 ? .95 * p / .1 : p < .5 ? .95 : .95 * Math.max(0, 1 - (p - .5) / .5);
+      kf.push({ offset: p, opacity: +op.toFixed(3), transform: `translate(${(dx * k).toFixed(1)}px,${(dy * k).toFixed(1)}px) rotate(${rot.toFixed(1)}deg) scale(${sc.toFixed(3)})` });
+    }
+    const a = f.animate(kf, { duration: rnd(2600, 3800), delay, easing: "linear", fill: "both" });
+    live.add(a); a.onfinish = a.oncancel = () => { live.delete(a); f.remove(); };
+  }
+  function burst() {
+    const n = 5 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) one(WINGS[i % 2 === 0 ? 1 : 0], i * rnd(70, 130));   // the right wing (nearer, wider) a little more often
+  }
+  function check() {
+    const p = getPlayer(), v = p && p.front; if (!v || v.paused || !OWL_CLIP.test(v.dataset.clip || "")) { done = false; return; }
+    const t = v.currentTime;
+    if (t < lastT || t < OWL_AT[0] - .5) done = false;   // a new play-through (the clip replayed or came round again)
+    lastT = t;
+    if (!done && t >= OWL_AT[0] && t <= OWL_AT[1]) { done = true; burst(); }
+  }
+  const ok = () => !B.reduced && !!el.animate;
+  return {
+    el,
+    play() { if (!ok()) return; live.forEach((a) => a.play()); clearInterval(timer); timer = setInterval(check, 100); },
+    pause() { clearInterval(timer); timer = 0; live.forEach((a) => a.pause()); },
+    dispose() { clearInterval(timer); live.forEach((a) => a.cancel()); },
+    burst,   // the checks (scripts) call it directly
+  };
 }
 
 /* the visible area changes without a window resize (the browser's toolbar, a zoom, the keyboard, a turn): one listener for the page turns
