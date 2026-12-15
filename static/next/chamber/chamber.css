@@ -1022,3 +1022,48 @@ button.x2-buy:focus-visible { outline: 2px solid var(--gold); outline-offset: 2p
 .bf-sub { grid-column: 2 / 4; opacity: .8; font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bf-note { margin: 8px 0 2px; font: italic .8rem var(--oracle); opacity: .65; }
 .bf-read .bf-ans { margin-top: 6px; }
+
+/* ── Medea's Academy (academy2.js): the shelf, the courses, a lesson, its question ── */
+.x2-parch.ac-parch { max-height: min(60vh, 460px); overflow: auto; overscroll-behavior: contain; text-align: left; }
+.ac-line { margin: 2px 0 8px; font: italic 500 1rem/1.4 var(--oracle); text-align: center; }
+.ac-level { display: grid; gap: 3px; margin: 0 0 8px; text-align: center; } .ac-level b { font: 600 1.05rem var(--oracle); color: #5a2e0c; }
+.ac-sub { font: italic .86rem var(--oracle); opacity: .8; }
+.ac-bar { display: block; height: 4px; margin: 3px 0 0; border-radius: 2px; background: rgba(90,54,20,.18); overflow: hidden; }
+.ac-bar i { display: block; height: 100%; background: linear-gradient(90deg, #b07a22, #e2bd6a); }
+.ac-today { margin: 0 0 6px; font: italic .86rem/1.3 var(--oracle); color: #7a4a12; text-align: center; }
+.ac-course { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; width: 100%; margin: 0; padding: 8px 2px 7px; border: 0; border-top: 1px solid rgba(90,54,20,.2);
+  background: none; color: #3a2614; text-align: left; font: 600 .98rem/1.3 var(--oracle); }
+.ac-course .ac-bar { grid-column: 1 / 3; } .ac-cnum { font-weight: 500; font-size: .86rem; opacity: .75; }
+.ac-note { margin: 8px 0 2px; font: italic .8rem/1.3 var(--oracle); opacity: .65; text-align: center; }
+.ac-src { margin: 8px 0 2px; font: italic .74rem/1.3 var(--oracle); opacity: .55; text-align: center; }
+.ac-ctitle { margin: 6px 0 8px; font: 600 1.05rem var(--oracle); color: #5a2e0c; text-align: center; }
+.ac-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 5px; }
+.ac-card { position: relative; display: grid; gap: 2px; justify-items: center; margin: 0; padding: 0; border: 0; background: none; color: #3a2614; font: .7rem/1.15 var(--oracle); }
+.ac-face { display: block; width: 100%; aspect-ratio: 7 / 12; border-radius: 4px; overflow: hidden; background: #2a1a0c; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+.ac-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ac-card:not(.done) .ac-face { filter: saturate(.75) brightness(.92); } .ac-card.done .ac-face { box-shadow: 0 0 0 1.5px #c9952e, 0 0 10px rgba(226,189,106,.6); }
+.ac-cardname { max-width: 100%; font-size: .64rem; letter-spacing: -.01em; overflow-wrap: break-word; text-align: center; }
+.ac-drawn { position: absolute; top: 3px; right: 3px; padding: 0 4px; border-radius: 6px; background: rgba(20,12,6,.75); color: #f0d28e; font: 600 .66rem var(--oracle); }
+.ac-list { display: grid; }
+.ac-row { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0; padding: 8px 2px; border: 0; border-top: 1px solid rgba(90,54,20,.2); background: none;
+  color: #3a2614; text-align: left; font: italic .98rem/1.3 var(--oracle); }
+.ac-mark { width: 14px; color: #9a6a14; font-style: normal; text-align: center; } .ac-row.done .ac-rname { font-style: normal; font-weight: 600; }
+.ac-dot { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(60,36,14,.35); flex: none; }
+.ac-top { display: flex; gap: 12px; align-items: center; margin: 0 0 8px; }
+.ac-art { flex: none; display: grid; place-items: center; width: 64px; height: 64px; }
+.ac-art svg { width: 100%; height: 100%; } .ac-art-tarot { width: 56px; height: 96px; } .ac-art-tarot img { width: 100%; height: 100%; object-fit: cover; border-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.ac-art-zodiac, .ac-art-planets, .ac-art-moon { border-radius: 50%; background: radial-gradient(circle, #1c1546 55%, rgba(28,21,70,0) 72%); }
+.ac-swatch { width: 40px; height: 40px; border-radius: 50%; } .ac-star { color: #9a6a14; font-size: 1.6rem; }
+.ac-head { display: grid; gap: 2px; } .ac-kicker { font: italic .78rem var(--oracle); opacity: .7; } .ac-title { font: 600 1.2rem/1.2 var(--oracle); color: #5a2e0c; }
+.ac-part { margin: 0 0 7px; font: .96rem/1.42 var(--oracle); }
+.ac-label { display: block; font: 600 .74rem var(--oracle); letter-spacing: .06em; text-transform: uppercase; color: #8a5a14; }
+.ac-facts { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 2px 0 6px; font: .92rem/1.3 var(--oracle); }
+.ac-facts dt { font-weight: 600; color: #8a5a14; } .ac-facts dd { margin: 0; }
+.ac-check { margin-top: 8px; }
+.ac-q { margin: 2px 0 10px; font: 600 1.02rem/1.35 var(--oracle); color: #5a2e0c; text-align: center; }
+.ac-opt { display: block; width: 100%; margin: 0 0 7px; padding: 10px 12px; border: 1px solid rgba(90,54,20,.45); border-radius: 4px; background: rgba(255,248,230,.55);
+  color: #3a2614; text-align: left; font: italic .95rem/1.35 var(--oracle); transition: background .25s, border-color .25s; }
+.ac-opt.yes { background: rgba(226,189,106,.55); border-color: #b07a22; } .ac-opt.no { background: rgba(120,60,40,.18); border-color: rgba(120,60,40,.5); }
+.ac-coins { margin: 0 0 6px; font: 600 1rem var(--oracle); color: #8a5a14; text-align: center; }
+.ac-lvup { margin: 0 0 8px; font: 600 1.05rem var(--oracle); color: #5a2e0c; text-align: center; text-shadow: 0 0 10px rgba(226,189,106,.8); }
+.ac-parch .c2-back { display: block; margin: 4px auto 0; }
