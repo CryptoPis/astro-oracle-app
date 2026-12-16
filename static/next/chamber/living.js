@@ -228,7 +228,10 @@ export function createLiving({ B, V, name, life, host, conn = "ok", lazy = false
   function layout(force) {
     const W = root.clientWidth, H = root.clientHeight; if (!W || !H) return;
     const k = [W, H, J ? 1 : 0].join(); if (k === lkey && force !== true) return; lkey = k;
-    const vw = Math.min(W, H * 9 / 16), vh = vw * 16 / 9, vx = Math.round((W - vw) / 2), vy = Math.round((H - vh) / 2);
+    /* json `zoom` (the room: 720/650, its door jambs off the screen's sides): only into the empty band above the picture,
+       its bottom edge stays where it was (the bottom panel keeps its strip); a screen with no band above: no zoom */
+    const v0 = Math.min(W, H * 9 / 16), h0 = v0 * 16 / 9, y0 = (H - h0) / 2, zk = Math.max(1, Math.min((J && J.zoom) || 1, (y0 + h0) / h0));
+    const vw = v0 * zk, vh = vw * 16 / 9, vx = Math.round((W - vw) / 2), vy = Math.round(y0 + h0 - vh);
     /* the bands: top colour down to the picture, bottom colour from its end (the switch is hidden behind the picture); beside a
        picture on a wide screen the two blend top to bottom */
     root.style.background = `linear-gradient(${top} 0px,${top} ${vy}px,${bot} ${vy + vh}px,${bot} 100%)`;
@@ -373,7 +376,7 @@ function ballLight(B) {
    is read from the player's front video (room-player.js tags each element with its clip: dataset.clip) ten times a second
    while the room plays; once per play-through of the clip. Transform + opacity only (Web Animations, on the compositor).
    Reduced motion, Data Saver, the poster: no video, so no feathers. */
-const OWL_CLIP = /\/owl\.[0-9a-f]+\.mp4$/, OWL_AT = [4.15, 4.75];   // the window in which the wings open (s)
+const OWL_CLIP = /\/owl(-a)?\.[0-9a-f]+\.mp4$/, OWL_AT = [4.15, 4.75];   // the window in which the wings open (s)
 const WINGS = [   // spawn box (clip px): x0, y0, x1, y1, outward direction
   [495, 235, 540, 280, -1], [590, 195, 665, 250, 1]];
 const FEATHER = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 32">' +
