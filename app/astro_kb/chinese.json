@@ -1,0 +1,45 @@
+{
+ "_note": "Chinese zodiac (knowledge/claude/CHINESE_STATION.md): names in ka/en/ru for the screen; `traits` are the meaning the AI phrases (it never invents Chinese words or 'ancient secrets'). Hand-written, our own words.",
+ "animals": {
+  "rat": {"ka": "ვირთხა", "en": "Rat", "ru": "Крыса", "emoji": "🐀", "traits": "quick-witted, resourceful, charming, careful with what it has; can worry and over-plan"},
+  "ox": {"ka": "ხარი", "en": "Ox", "ru": "Бык", "emoji": "🐂", "traits": "patient, steady, hard-working, loyal; can be stubborn and slow to change"},
+  "tiger": {"ka": "ვეფხვი", "en": "Tiger", "ru": "Тигр", "emoji": "🐅", "traits": "brave, generous, passionate, a natural leader; can be impulsive and restless"},
+  "rabbit": {"ka": "კურდღელი", "en": "Rabbit", "ru": "Кролик", "emoji": "🐇", "traits": "gentle, tactful, elegant, a lover of peace and beauty; can avoid conflict too long"},
+  "dragon": {"ka": "დრაკონი", "en": "Dragon", "ru": "Дракон", "emoji": "🐉", "traits": "bold, magnetic, ambitious, full of energy; can be proud and demanding"},
+  "snake": {"ka": "გველი", "en": "Snake", "ru": "Змея", "emoji": "🐍", "traits": "wise, intuitive, calm, deep; can be secretive and suspicious"},
+  "horse": {"ka": "ცხენი", "en": "Horse", "ru": "Лошадь", "emoji": "🐎", "traits": "free-spirited, warm, energetic, loves movement; can lose patience and focus"},
+  "goat": {"ka": "თხა", "en": "Goat", "ru": "Коза", "emoji": "🐐", "traits": "kind, artistic, gentle, caring; can be anxious and indecisive"},
+  "monkey": {"ka": "მაიმუნი", "en": "Monkey", "ru": "Обезьяна", "emoji": "🐒", "traits": "clever, playful, inventive, curious; can be restless and a little tricky"},
+  "rooster": {"ka": "მამალი", "en": "Rooster", "ru": "Петух", "emoji": "🐓", "traits": "honest, observant, hard-working, proud of good work; can be critical and blunt"},
+  "dog": {"ka": "ძაღლი", "en": "Dog", "ru": "Собака", "emoji": "🐕", "traits": "loyal, fair, protective, sincere; can worry and see things in black and white"},
+  "pig": {"ka": "ღორი", "en": "Pig", "ru": "Свинья", "emoji": "🐖", "traits": "generous, warm, easy-going, enjoys life; can be too trusting"}
+ },
+ "elements": {
+  "wood": {"ka": "ხე", "en": "Wood", "ru": "Дерево", "traits": "growth, kindness, new beginnings"},
+  "fire": {"ka": "ცეცხლი", "en": "Fire", "ru": "Огонь", "traits": "passion, courage, warmth"},
+  "earth": {"ka": "მიწა", "en": "Earth", "ru": "Земля", "traits": "stability, care, patience"},
+  "metal": {"ka": "ლითონი", "en": "Metal", "ru": "Металл", "traits": "clarity, will, order"},
+  "water": {"ka": "წყალი", "en": "Water", "ru": "Вода", "traits": "intuition, flexibility, depth"}
+ },
+ "yin_yang": {
+  "yang": {"ka": "იანი", "en": "Yang", "ru": "Ян", "traits": "active, outward, starting things"},
+  "yin": {"ka": "ინი", "en": "Yin", "ru": "Инь", "traits": "receptive, inward, finishing things"}
+ },
+ "outlook": {
+  "own": "the person's own animal year (ben ming nian): traditionally a year of change and care; not bad luck, a year to move thoughtfully",
+  "clash": "the person's animal clashes with the year's animal: more friction, go slower, choose calm",
+  "support": "the person's animal is in harmony with the year's animal: a supportive year, good for steps forward",
+  "neutral": "a neutral year for this animal: steady, it gives back what the person puts in"
+ },
+ "relation": {
+  "trine": "the same group of three (best match): they understand each other easily",
+  "harmony": "a secret friend pair (good match): they complete each other",
+  "clash": "opposite animals (hard match): strong attraction and friction, needs patience",
+  "neutral": "neither friends nor rivals: the match is what the two make of it"
+ },
+ "flow": {
+  "generating": "their year elements feed each other: softer",
+  "controlling": "one year element restrains the other: more friction",
+  "same": "the same year element: they mirror each other"
+ }
+}

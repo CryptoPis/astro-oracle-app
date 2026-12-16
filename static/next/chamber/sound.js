@@ -277,6 +277,7 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
     fate: () => { hiss({ dur: .35, freq: 1800, q: .7, gain: .045, sweep: [[1, 3600]], attack: .05 }); bowl(NOTE(57), { gain: .014, at: .3, dur: 5 }); },
     academy: () => [74, 78, 81].forEach((n, i) => glass(NOTE(n), { gain: .011, at: i * .18, dur: 3.2 })),
     meditation: () => bowl(NOTE(62), { gain: .022, dur: 8, wet: .85 }),
+    chinese: () => { [69, 72, 74, 76, 79].forEach((n, i) => tone(NOTE(n + 12), { dur: 2.2, gain: .009, at: i * .16, wet: .8, attack: .004 })); bowl(NOTE(57), { gain: .012, at: .9, dur: 5 }); },   // a pentatonic pluck, then a far gong
   };
   let sigT = 0;
   function signature(id) {

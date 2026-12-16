@@ -2,7 +2,7 @@
    not drawn by hand. */
 /* the seal of each station: {n/k} star polygon, the inner mark (0 dot, 1 crescent, 2 cross, 3 eye) */
 const SEALS = { tarot: [7, 3, 3], sphere: [5, 2, 0], moon: [6, 2, 1], advisor: [3, 1, 0], dream: [8, 3, 1], num: [9, 4, 0],
-  chart: [4, 1, 2], aura: [7, 2, 3], coffee: [6, 1, 0], gift: [5, 1, 2], horo: [12, 5, 0], profile: [6, 1, 3], cat: [5, 2, 1], wish: [8, 3, 0], fate: [7, 3, 3], academy: [9, 2, 3], meditation: [8, 1, 1] };
+  chart: [4, 1, 2], aura: [7, 2, 3], coffee: [6, 1, 0], gift: [5, 1, 2], horo: [12, 5, 0], profile: [6, 1, 3], cat: [5, 2, 1], wish: [8, 3, 0], fate: [7, 3, 3], academy: [9, 2, 3], meditation: [8, 1, 1], chinese: [6, 2, 0] };
 
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 /* the SVG path of a seal in a 100 x 100 box (centre 50, 50) */
