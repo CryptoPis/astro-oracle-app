@@ -365,7 +365,7 @@ def test_next_station_is_wired():
         assert not missing, (lang, missing)
     media = (ch / "media.js").read_text(encoding="utf-8")
     m = json.loads(media[media.index("{"):media.rindex("}") + 1])["stations"]["candles"]
-    assert m["clips"] == [] and (root / m["poster"].lstrip("/")).is_file()
+    assert m["clips"] and all((root / c.lstrip("/")).is_file() for c in m["clips"]) and (root / m["poster"].lstrip("/")).is_file()   # the filmed loop (2026-12-16)
     todo = json.loads((root / "scripts" / "next_media.json").read_text(encoding="utf-8"))["stations_add"]["candles"]["todo"]
     assert {"plate", "light1", "lit1", "light2", "both"} <= set(todo)
     page = (root / "frontend" / "app-next.html").read_text(encoding="utf-8")

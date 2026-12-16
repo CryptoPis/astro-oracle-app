@@ -157,7 +157,7 @@ export async function start(B) {
   /* the tour (tour.js) lives in the room only, and shows itself only when nothing else is over the room */
   const canTour = () => state.room && !state.tarot && !state.sphere && !state.scene && !state.panel && !state.stage && !state.compass && !state.intro && !B.S.sheetOpen && !B.S.onboarding;
   const roomP = Promise.all([load("room2"), load("living"), load("tour")])
-    .then(([RV, L, TR]) => RV.createRoom2({ root, B, T, V, L, TR, life: lifeLevel(), conn, onPick: pickFromRoom, onWarm: (id) => warmScene(id, true), onPrep: prepScene, onCool: (id) => { if (!busyPick(id)) warmScene(id, false); }, onDown: (id) => sound.play(OPEN_FX[id] || "pick"), onMenu: () => openCompass(), sound, canTour }))
+    .then(([RV, L, TR]) => RV.createRoom2({ root, B, T, V, L, TR, life: lifeLevel(), conn, onPick: pickFromRoom, onWarm: (id) => warmScene(id, true), onPrep: prepScene, onCool: (id) => { if (!busyPick(id)) warmScene(id, false); }, onDown: (id) => sound.play(OPEN_FX[id] || "pick", { open: true }), onMenu: () => openCompass(), sound, canTour }))
     .catch((e) => { console.warn("room view", e); return null; });
   let rview = null;
 
@@ -455,7 +455,7 @@ export async function start(B) {
   /* a soft tap for the room's own buttons (a station's object has its own sound) */
   root.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.closest(".ch-item, .rv-hs") && b.id !== "chPlaque") sound.play("tap"); });
   scroller.addEventListener("click", (e) => { if (e.target.closest(".seg button, .ch-tabs button, #chPClose")) sound.play("tap"); });
-  /* each station's own sound when it opens */
+  /* each station's own sound when it opens ("full" only: "calm" plays its signature as the scene settles, sound.js SIG) */
   const OPEN_FX = { cat: "purr", wish: "candle", fate: "page", academy: "page", meditation: "candle", advisor: "candle", sphere: "shimmer", dream: "page", chart: "page" };
   /* ── opening a station ── */
   async function open(id) {
@@ -464,7 +464,7 @@ export async function start(B) {
     if (id === "sphere") return openSphere();   // so does Medea's ball
     if (SCENE2[id]) return openScene(id);   // and her other stations: the old panels are no longer reached
     if (state.tarot) closeTarot(false); if (state.sphere) closeSphere(false); if (state.scene) closeScene(false);
-    state.opening = true; B.haptic.tap(); sound.play(OPEN_FX[id] || "pick");
+    state.opening = true; B.haptic.tap(); sound.play(OPEN_FX[id] || "pick", { open: true });
     oneSheet("station");   // one sheet at a time: the list of practices and a bottom sheet close first
     if (id !== "profile") leaveRoom();   // e.g. chosen from the compass over the Room (the profile opens over the Room)
     if (state.panel && state.station !== id) leaveCurrent();   // e.g. another object chosen from the compass

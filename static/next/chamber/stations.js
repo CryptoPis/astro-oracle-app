@@ -129,6 +129,9 @@ const TX = {
     hint_num: "ნუმეროლოგია: შენი ცხოვრების რიცხვი", hint_chart: "ნატალური რუკა შენი დაბადების დღით",
     hint_advisor: "ჰკითხე ასტროლოგს ნებისმიერი რამ",
     hint_candles: "თავსებადობა: ერთი სანთელი შენ, მეორე მეგობარს ბმულით",
+    hint_cat: "დიახ თუ არა: ჰკითხე კატას", hint_wish: "ჩაიფიქრე სურვილი და აანთე სანთელი",
+    hint_fate: "შენი წარსული მკითხაობები: ახდა თუ არა?", hint_academy: "მოკლე გაკვეთილები და ტესტი",
+    hint_meditation: "ერთი წუთი სუნთქვა მედეასთან ერთად",
   },
   en: {
     st_tarot: "Tarot table", st_sphere: "Crystal ball", st_moon: "Moon window", st_advisor: "The oracle's candle",
@@ -229,6 +232,9 @@ const TX = {
     hint_num: "Numerology: your life path number", hint_chart: "Your birth chart from your birth date",
     hint_advisor: "Ask the astrologer anything",
     hint_candles: "Compatibility: one candle for you, one for a friend by link",
+    hint_cat: "Yes or no: ask the cat", hint_wish: "Make a wish and light a candle",
+    hint_fate: "Your past readings: did they come true?", hint_academy: "Short lessons and a quiz",
+    hint_meditation: "One minute of breathing with Medea",
   },
   ru: {
     st_tarot: "Стол таро", st_sphere: "Хрустальный шар", st_moon: "Лунное окно", st_advisor: "Свеча оракула",
@@ -329,6 +335,9 @@ const TX = {
     hint_num: "Нумерология: твоё число жизненного пути", hint_chart: "Натальная карта по дате рождения",
     hint_advisor: "Спроси астролога о чём угодно",
     hint_candles: "Совместимость: одна свеча тебе, другая другу по ссылке",
+    hint_cat: "Да или нет: спроси кошку", hint_wish: "Загадай желание и зажги свечу",
+    hint_fate: "Твои прошлые гадания: сбылось ли?", hint_academy: "Короткие уроки и тест",
+    hint_meditation: "Минута дыхания вместе с Медеей",
   },
   es: {   // the room's own Spanish (the rest falls back to en, then the app's i18n)
     hint_help: "Qué hace cada objeto", hint_close: "Toca para cerrar", hint_found: "Encontrados {n} / {all}", hint_allFound: "Has descubierto toda la sala",
@@ -338,6 +347,9 @@ const TX = {
     hint_gift: "Un regalo diario de monedas", hint_horo: "Horóscopo: día, semana, mes",
     hint_num: "Numerología: tu número del camino de vida", hint_chart: "Tu carta natal según tu fecha de nacimiento",
     hint_advisor: "Pregunta lo que quieras a la astróloga", hint_candles: "Compatibilidad: una vela para ti, otra para un amigo por enlace",
+    hint_cat: "Sí o no: pregúntale al gato", hint_wish: "Pide un deseo y enciende una vela",
+    hint_fate: "Tus lecturas pasadas: ¿se cumplieron?", hint_academy: "Lecciones breves y un test",
+    hint_meditation: "Un minuto de respiración con Medea",
     obj_owl: "El búho",
   },
 };
