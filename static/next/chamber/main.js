@@ -164,7 +164,7 @@ export async function start(B) {
   /* ── what is open ── */
   const state = { station: null, panel: false, compass: false, intro: false, busy: 0, opening: false, room: false, tarot: false, sphere: false, scene: null };
   /* Medea's other stations (station2.js): id -> its module; made scenes, and their promises */
-  const SCENE2 = { gift: "gift2", coffee: "coffee2", advisor: "advisor2", dream: "dream2", moon: "moon2", aura: "aura2", horo: "horo2", num: "num2", chart: "chart2", candles: "candles2", cat: "cat2", wish: "wish2", fate: "fate2", academy: "academy2", meditation: "meditation2", chinese: "chinese2" }, scenes = {}, sceneP = {};
+  const SCENE2 = { gift: "gift2", coffee: "coffee2", advisor: "advisor2", dream: "dream2", moon: "moon2", aura: "aura2", horo: "horo2", num: "num2", chart: "chart2", candles: "candles2", cat: "cat2", wish: "wish2", fate: "fate2", academy: "academy2", meditation: "meditation2", chinese: "chinese2", rituals: "rituals2" }, scenes = {}, sceneP = {};
   /* Two candles: the token of a friend's link (startapp=c_<token>; app-next.html sends it once the person has a birth date)
      opens the pair; with the station already open, it switches to that pair */
   document.addEventListener("astro:candle", (e) => { const tok = e.detail && e.detail.token; if (!tok) return;
@@ -456,7 +456,7 @@ export async function start(B) {
   root.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.closest(".ch-item, .rv-hs") && b.id !== "chPlaque") sound.play("tap"); });
   scroller.addEventListener("click", (e) => { if (e.target.closest(".seg button, .ch-tabs button, #chPClose")) sound.play("tap"); });
   /* each station's own sound when it opens ("full" only: "calm" plays its signature as the scene settles, sound.js SIG) */
-  const OPEN_FX = { cat: "purr", wish: "candle", fate: "page", academy: "page", meditation: "candle", chinese: "page", advisor: "candle", sphere: "shimmer", dream: "page", chart: "page" };
+  const OPEN_FX = { cat: "purr", wish: "candle", fate: "page", academy: "page", meditation: "candle", chinese: "page", rituals: "page", advisor: "candle", sphere: "shimmer", dream: "page", chart: "page" };
   /* ── opening a station ── */
   async function open(id) {
     if (state.opening) return; const s = byId(id); if (!s) return;

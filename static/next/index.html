@@ -8,13 +8,13 @@
 <title>Astro Room</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#0d0a24">
-<link rel="modulepreload" href="./static/next/chamber/main.js?v=adefd2c614">
-<link rel="modulepreload" href="./static/next/chamber/budget.js?v=adefd2c614">
-<link rel="modulepreload" href="./static/next/chamber/stations.js?v=adefd2c614">
-<link rel="modulepreload" href="./static/next/chamber/room2.js?v=adefd2c614">
-<link rel="modulepreload" href="./static/next/chamber/living.js?v=adefd2c614">
-<link rel="modulepreload" href="./static/next/chamber/tour.js?v=adefd2c614">
-<link rel="modulepreload" href="./static/next/chamber/magic.js?v=adefd2c614">
+<link rel="modulepreload" href="./static/next/chamber/main.js?v=db1fd79977">
+<link rel="modulepreload" href="./static/next/chamber/budget.js?v=db1fd79977">
+<link rel="modulepreload" href="./static/next/chamber/stations.js?v=db1fd79977">
+<link rel="modulepreload" href="./static/next/chamber/room2.js?v=db1fd79977">
+<link rel="modulepreload" href="./static/next/chamber/living.js?v=db1fd79977">
+<link rel="modulepreload" href="./static/next/chamber/tour.js?v=db1fd79977">
+<link rel="modulepreload" href="./static/next/chamber/magic.js?v=db1fd79977">
 <link rel="modulepreload" href="./static/next/chamber/room-player.js">
 <link rel="modulepreload" href="./static/next/chamber/media.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1408,7 +1408,7 @@ window.__astroAudio = (() => {
   return A;
 })();
 /* the room (static/chamber/) is the interface: its module is loaded at boot; the build stamps a content hash */
-const CHAMBER_URL = "./static/next/chamber/main.js?v=adefd2c614";
+const CHAMBER_URL = "./static/next/chamber/main.js?v=db1fd79977";
 
 /* PICK_LANG: the interface language at boot. The server's user.lang (written by every explicit switch, on any device)
    wins over this device's stored choice, which can be stale (another device switched since): otherwise the app's own
@@ -1971,6 +1971,18 @@ const Demo = (() => {
           steps: ["Light one white candle and breathe calmly for a few minutes.", "Place a glass of water on a windowsill where moonlight falls.",
             "Write one wish in the present tense, as if it has already come true.", "Put the paper under the glass and drink the water in the morning."],
           affirmation: "I grow with the moon, and my wishes gather strength.", avoid: "Arguments and large spending." } }; }
+    /* The Book of rituals (the server: app/api/rituals.py; a fixed sample here) */
+    if (p === "/api/rituals") { await wait(300); const it = (id, name, meaning, x) => ({ id, name, meaning, ...x });
+      return { moon: { code: "waxing_crescent", icon: "🌒", name: "Waxing Crescent", illumination: 22, waxing: true, lore: "As the crescent grows, old custom says to start what you want to grow." },
+        ritual: { phase: "waxing_crescent", title: "The first sprout", intent: "Feed what is growing.",
+          steps: ["Light a green candle.", "Name aloud one small step you will take tomorrow.", "Put a sprig of basil by the window as a sign of growth."],
+          candle: it("green", "Green", "Growth, money and health of plans", { color: "#5e9a5a" }), herb: it("basil", "Basil", "Growth, prosperity and kindness", { emoji: "🌱" }),
+          crystal: it("aventurine", "Aventurine", "Luck and steady growth", { emoji: "💚" }) },
+        day: { planet: "mercury", color: "#d9a441", color_name: "amber", stone: "agate", plant: "lavender", tip: "A day for words: write the message you have been putting off." },
+        herbs: [it("lavender", "Lavender", "Calm, sleep and peace at home", { emoji: "💜" }), it("rosemary", "Rosemary", "Memory, clarity and protection", { emoji: "🌿" })],
+        crystals: [it("amethyst", "Amethyst", "Calm mind and intuition", { emoji: "💜" }), it("moonstone", "Moonstone", "New beginnings and the moon's cycles", { emoji: "🌙" })],
+        candles: [it("white", "White", "Purity and new beginnings", { color: "#f4efe2" }), it("red", "Red", "Courage, passion and action", { color: "#b8342c" })],
+        note: "Symbolic only: herbs are for scent, a candle or a sachet, never to drink, eat or use as medicine." }; }
     /* The Chinese horoscope (the server: app/api/chinese.py; a fixed sample here) */
     if (p === "/api/chinese") { await wait(400); const f = (a, e, em, an, en, yy, yn, y, st) => ({ year: y, animal: a, element: e, emoji: em, animal_name: an, element_name: en, yin_yang: yy, yin_yang_name: yn, starts: st });
       return { me: f("horse", "metal", "🐎", "Horse", "Metal", "yang", "Yang", 1990, "1990-01-27"), year: f("horse", "fire", "🐎", "Horse", "Fire", "yang", "Yang", 2026, "2026-02-17"), outlook: "own",

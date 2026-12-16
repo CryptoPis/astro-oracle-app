@@ -1,0 +1,662 @@
+{
+ "_about": "The Book of rituals (room object: hanging herbs and jars). Hand-written, symbolic only: a ritual for each moon phase (after the folk rule in moon.json: begin what should grow while the moon waxes, release while it wanes), the traditional symbolism of herbs, crystals and candle colours. Herbs are ONLY for scent, a candle or a sachet: never to drink, eat or use as medicine. For entertainment and reflection only.",
+ "note": {
+  "en": "Symbolic only: herbs are for scent, a candle or a sachet, never to drink, eat or use as medicine. Never leave a candle burning unattended.",
+  "ka": "მხოლოდ სიმბოლურია: ბალახები სურნელისთვის, სანთლისთვის ან ჩანთისთვისაა, არასდროს დასალევად, საჭმელად ან წამლად. ანთებული სანთელი უყურადღებოდ არ დატოვო.",
+  "ru": "Только символически: травы для аромата, свечи или саше, никогда не пить, не есть и не лечиться ими. Не оставляйте горящую свечу без присмотра."
+ },
+ "phases": {
+  "new_moon": {
+   "candle": "white",
+   "herb": "bay",
+   "crystal": "moonstone",
+   "en": {
+    "title": "The seed of intention",
+    "intent": "Begin something new.",
+    "steps": [
+     "Light a white candle in a quiet room.",
+     "Write one wish on paper, in the present tense.",
+     "Fold the paper around a bay leaf and keep it until the full moon."
+    ]
+   },
+   "ka": {
+    "title": "განზრახვის თესლი",
+    "intent": "რაღაც ახლის დაწყება.",
+    "steps": [
+     "წყნარ ოთახში თეთრი სანთელი აანთე.",
+     "ქაღალდზე ერთი სურვილი დაწერე, აწმყო დროში.",
+     "ქაღალდი დაფნის ფოთოლს შემოახვიე და სავსე მთვარემდე შეინახე."
+    ]
+   },
+   "ru": {
+    "title": "Семя намерения",
+    "intent": "Начать что-то новое.",
+    "steps": [
+     "Зажгите белую свечу в тихой комнате.",
+     "Запишите одно желание на бумаге в настоящем времени.",
+     "Заверните в бумагу лавровый лист и храните до полнолуния."
+    ]
+   }
+  },
+  "waxing_crescent": {
+   "candle": "green",
+   "herb": "basil",
+   "crystal": "aventurine",
+   "en": {
+    "title": "The first sprout",
+    "intent": "Feed what is growing.",
+    "steps": [
+     "Light a green candle.",
+     "Name aloud one small step you will take tomorrow.",
+     "Put a sprig of basil by the window as a sign of growth."
+    ]
+   },
+   "ka": {
+    "title": "პირველი ყლორტი",
+    "intent": "იმის გამოკვება, რაც იზრდება.",
+    "steps": [
+     "მწვანე სანთელი აანთე.",
+     "ხმამაღლა თქვი ერთი პატარა ნაბიჯი, რომელსაც ხვალ გადადგამ.",
+     "რეჰანის ტოტი ფანჯარასთან დადე, როგორც ზრდის ნიშანი."
+    ]
+   },
+   "ru": {
+    "title": "Первый росток",
+    "intent": "Питать то, что растёт.",
+    "steps": [
+     "Зажгите зелёную свечу.",
+     "Назовите вслух один маленький шаг, который сделаете завтра.",
+     "Положите веточку базилика у окна как знак роста."
+    ]
+   }
+  },
+  "first_quarter": {
+   "candle": "red",
+   "herb": "rosemary",
+   "crystal": "carnelian",
+   "en": {
+    "title": "The brave step",
+    "intent": "Act and decide.",
+    "steps": [
+     "Light a red candle.",
+     "Write the decision you have been putting off.",
+     "Hold a carnelian and do the first part of it today."
+    ]
+   },
+   "ka": {
+    "title": "მამაცი ნაბიჯი",
+    "intent": "მოქმედება და გადაწყვეტა.",
+    "steps": [
+     "წითელი სანთელი აანთე.",
+     "დაწერე გადაწყვეტილება, რომელსაც დიდხანს აჭიანურებდი.",
+     "ხელში სარდიონი დაიჭირე და მისი პირველი ნაწილი დღესვე შეასრულე."
+    ]
+   },
+   "ru": {
+    "title": "Смелый шаг",
+    "intent": "Действовать и решать.",
+    "steps": [
+     "Зажгите красную свечу.",
+     "Запишите решение, которое вы откладывали.",
+     "Подержите сердолик и сделайте первую часть уже сегодня."
+    ]
+   }
+  },
+  "waxing_gibbous": {
+   "candle": "yellow",
+   "herb": "chamomile",
+   "crystal": "citrine",
+   "en": {
+    "title": "The polishing",
+    "intent": "Refine what you started.",
+    "steps": [
+     "Light a yellow candle.",
+     "Reread your new-moon wish and improve one word.",
+     "Set a pinch of chamomile in a small bowl for a calm, sunny scent."
+    ]
+   },
+   "ka": {
+    "title": "დახვეწა",
+    "intent": "დაწყებულის გაუმჯობესება.",
+    "steps": [
+     "ყვითელი სანთელი აანთე.",
+     "ახალი მთვარის სურვილი ხელახლა წაიკითხე და ერთი სიტყვა გააუმჯობესე.",
+     "პატარა თასში ცოტა გვირილა ჩაყარე, მშვიდი, მზიანი სურნელისთვის."
+    ]
+   },
+   "ru": {
+    "title": "Шлифовка",
+    "intent": "Доработать начатое.",
+    "steps": [
+     "Зажгите жёлтую свечу.",
+     "Перечитайте желание новолуния и улучшите одно слово.",
+     "Положите щепотку ромашки в маленькую чашу ради спокойного, солнечного аромата."
+    ]
+   }
+  },
+  "full_moon": {
+   "candle": "silver",
+   "herb": "lavender",
+   "crystal": "clear_quartz",
+   "en": {
+    "title": "The moonlit gratitude",
+    "intent": "Give thanks for what has ripened.",
+    "steps": [
+     "Light a silver or white candle.",
+     "Write three things you are thankful for this month.",
+     "Leave a clear quartz on the windowsill in the moonlight overnight."
+    ]
+   },
+   "ka": {
+    "title": "მთვარის მადლიერება",
+    "intent": "მადლობა იმისთვის, რაც მომწიფდა.",
+    "steps": [
+     "ვერცხლისფერი ან თეთრი სანთელი აანთე.",
+     "დაწერე სამი რამ, რისთვისაც ამ თვეს მადლიერი ხარ.",
+     "მთის ბროლი ღამით ფანჯრის რაფაზე, მთვარის შუქზე დატოვე."
+    ]
+   },
+   "ru": {
+    "title": "Лунная благодарность",
+    "intent": "Поблагодарить за то, что созрело.",
+    "steps": [
+     "Зажгите серебряную или белую свечу.",
+     "Запишите три вещи, за которые вы благодарны в этом месяце.",
+     "Оставьте горный хрусталь на подоконнике в лунном свете на ночь."
+    ]
+   }
+  },
+  "waning_gibbous": {
+   "candle": "blue",
+   "herb": "sage",
+   "crystal": "amethyst",
+   "en": {
+    "title": "The sharing",
+    "intent": "Pass on what you learned.",
+    "steps": [
+     "Light a blue candle.",
+     "Write one lesson this month taught you.",
+     "Tell it to someone, or write it to a friend."
+    ]
+   },
+   "ka": {
+    "title": "გაზიარება",
+    "intent": "ნასწავლის გადაცემა.",
+    "steps": [
+     "ცისფერი სანთელი აანთე.",
+     "დაწერე ერთი გაკვეთილი, რაც ამ თვემ გასწავლა.",
+     "უამბე ვინმეს ან მეგობარს მისწერე."
+    ]
+   },
+   "ru": {
+    "title": "Делиться",
+    "intent": "Передать усвоенное.",
+    "steps": [
+     "Зажгите синюю свечу.",
+     "Запишите один урок, который преподал этот месяц.",
+     "Расскажите его кому-то или напишите другу."
+    ]
+   }
+  },
+  "last_quarter": {
+   "candle": "black",
+   "herb": "mint",
+   "crystal": "obsidian",
+   "en": {
+    "title": "The letting go",
+    "intent": "Release what is too much.",
+    "steps": [
+     "Light a dark candle.",
+     "Write a habit or worry you want to drop.",
+     "Tear the paper up and throw it away; clear one shelf."
+    ]
+   },
+   "ka": {
+    "title": "გაშვება",
+    "intent": "ზედმეტის გათავისუფლება.",
+    "steps": [
+     "მუქი სანთელი აანთე.",
+     "დაწერე ჩვევა ან საზრუნავი, რომლის მოშორებაც გინდა.",
+     "ქაღალდი დახიე და გადააგდე; ერთი თარო გაასუფთავე."
+    ]
+   },
+   "ru": {
+    "title": "Отпускание",
+    "intent": "Освободиться от лишнего.",
+    "steps": [
+     "Зажгите тёмную свечу.",
+     "Запишите привычку или тревогу, от которой хотите избавиться.",
+     "Порвите бумагу и выбросьте; разберите одну полку."
+    ]
+   }
+  },
+  "waning_crescent": {
+   "candle": "purple",
+   "herb": "lavender",
+   "crystal": "selenite",
+   "en": {
+    "title": "The quiet rest",
+    "intent": "Rest before the new cycle.",
+    "steps": [
+     "Light a purple candle for a few calm minutes.",
+     "Tidy the room and open the window.",
+     "Put a lavender sachet by your pillow and go to bed early."
+    ]
+   },
+   "ka": {
+    "title": "მშვიდი დასვენება",
+    "intent": "დასვენება ახალ ციკლამდე.",
+    "steps": [
+     "რამდენიმე მშვიდი წუთით იისფერი სანთელი აანთე.",
+     "ოთახი დაალაგე და ფანჯარა გააღე.",
+     "ლავანდის ჩანთა ბალიშთან დადე და ადრე დაწექი."
+    ]
+   },
+   "ru": {
+    "title": "Тихий отдых",
+    "intent": "Отдохнуть перед новым циклом.",
+    "steps": [
+     "Зажгите фиолетовую свечу на несколько спокойных минут.",
+     "Приберите комнату и откройте окно.",
+     "Положите саше с лавандой у подушки и ложитесь пораньше."
+    ]
+   }
+  }
+ },
+ "herbs": {
+  "lavender": {
+   "emoji": "💜",
+   "en": {
+    "name": "Lavender",
+    "meaning": "Calm, sleep and peace at home"
+   },
+   "ka": {
+    "name": "ლავანდა",
+    "meaning": "სიმშვიდე, ძილი და მშვიდობა სახლში"
+   },
+   "ru": {
+    "name": "Лаванда",
+    "meaning": "Покой, сон и мир в доме"
+   }
+  },
+  "rosemary": {
+   "emoji": "🌿",
+   "en": {
+    "name": "Rosemary",
+    "meaning": "Memory, clarity and protection"
+   },
+   "ka": {
+    "name": "როზმარინი",
+    "meaning": "მეხსიერება, სიცხადე და დაცვა"
+   },
+   "ru": {
+    "name": "Розмарин",
+    "meaning": "Память, ясность и защита"
+   }
+  },
+  "sage": {
+   "emoji": "🍃",
+   "en": {
+    "name": "Sage",
+    "meaning": "Wisdom and a clean start"
+   },
+   "ka": {
+    "name": "სალბი",
+    "meaning": "სიბრძნე და სუფთა დასაწყისი"
+   },
+   "ru": {
+    "name": "Шалфей",
+    "meaning": "Мудрость и чистый старт"
+   }
+  },
+  "bay": {
+   "emoji": "🍂",
+   "en": {
+    "name": "Bay laurel",
+    "meaning": "Victory and wishes"
+   },
+   "ka": {
+    "name": "დაფნა",
+    "meaning": "გამარჯვება და სურვილები"
+   },
+   "ru": {
+    "name": "Лавр",
+    "meaning": "Победа и желания"
+   }
+  },
+  "basil": {
+   "emoji": "🌱",
+   "en": {
+    "name": "Basil",
+    "meaning": "Growth, prosperity and kindness"
+   },
+   "ka": {
+    "name": "რეჰანი",
+    "meaning": "ზრდა, კეთილდღეობა და სიკეთე"
+   },
+   "ru": {
+    "name": "Базилик",
+    "meaning": "Рост, достаток и доброта"
+   }
+  },
+  "chamomile": {
+   "emoji": "🌼",
+   "en": {
+    "name": "Chamomile",
+    "meaning": "Gentleness, luck and calm"
+   },
+   "ka": {
+    "name": "გვირილა",
+    "meaning": "სინაზე, იღბალი და სიმშვიდე"
+   },
+   "ru": {
+    "name": "Ромашка",
+    "meaning": "Мягкость, удача и спокойствие"
+   }
+  },
+  "mint": {
+   "emoji": "🌿",
+   "en": {
+    "name": "Mint",
+    "meaning": "Freshness, change and new energy"
+   },
+   "ka": {
+    "name": "პიტნა",
+    "meaning": "სიახლე, ცვლილება და ახალი ენერგია"
+   },
+   "ru": {
+    "name": "Мята",
+    "meaning": "Свежесть, перемены и новая энергия"
+   }
+  },
+  "rose": {
+   "emoji": "🌹",
+   "en": {
+    "name": "Rose",
+    "meaning": "Love and self-care"
+   },
+   "ka": {
+    "name": "ვარდი",
+    "meaning": "სიყვარული და საკუთარ თავზე ზრუნვა"
+   },
+   "ru": {
+    "name": "Роза",
+    "meaning": "Любовь и забота о себе"
+   }
+  }
+ },
+ "crystals": {
+  "clear_quartz": {
+   "emoji": "🔮",
+   "en": {
+    "name": "Clear quartz",
+    "meaning": "Clarity; amplifies an intention"
+   },
+   "ka": {
+    "name": "მთის ბროლი",
+    "meaning": "სიცხადე; განზრახვას აძლიერებს"
+   },
+   "ru": {
+    "name": "Горный хрусталь",
+    "meaning": "Ясность; усиливает намерение"
+   }
+  },
+  "amethyst": {
+   "emoji": "💜",
+   "en": {
+    "name": "Amethyst",
+    "meaning": "Calm mind and intuition"
+   },
+   "ka": {
+    "name": "ამეთვისტო",
+    "meaning": "მშვიდი გონება და ინტუიცია"
+   },
+   "ru": {
+    "name": "Аметист",
+    "meaning": "Спокойный ум и интуиция"
+   }
+  },
+  "rose_quartz": {
+   "emoji": "🩷",
+   "en": {
+    "name": "Rose quartz",
+    "meaning": "Tenderness and love"
+   },
+   "ka": {
+    "name": "ვარდისფერი კვარცი",
+    "meaning": "სინაზე და სიყვარული"
+   },
+   "ru": {
+    "name": "Розовый кварц",
+    "meaning": "Нежность и любовь"
+   }
+  },
+  "moonstone": {
+   "emoji": "🌙",
+   "en": {
+    "name": "Moonstone",
+    "meaning": "New beginnings and the moon's cycles"
+   },
+   "ka": {
+    "name": "მთვარის ქვა",
+    "meaning": "ახალი დასაწყისი და მთვარის ციკლები"
+   },
+   "ru": {
+    "name": "Лунный камень",
+    "meaning": "Новые начала и лунные циклы"
+   }
+  },
+  "citrine": {
+   "emoji": "💛",
+   "en": {
+    "name": "Citrine",
+    "meaning": "Joy, warmth and abundance"
+   },
+   "ka": {
+    "name": "ციტრინი",
+    "meaning": "სიხარული, სითბო და სიუხვე"
+   },
+   "ru": {
+    "name": "Цитрин",
+    "meaning": "Радость, тепло и изобилие"
+   }
+  },
+  "carnelian": {
+   "emoji": "🧡",
+   "en": {
+    "name": "Carnelian",
+    "meaning": "Courage and drive"
+   },
+   "ka": {
+    "name": "სარდიონი",
+    "meaning": "სიმამაცე და ენერგია"
+   },
+   "ru": {
+    "name": "Сердолик",
+    "meaning": "Смелость и напор"
+   }
+  },
+  "aventurine": {
+   "emoji": "💚",
+   "en": {
+    "name": "Aventurine",
+    "meaning": "Luck and steady growth"
+   },
+   "ka": {
+    "name": "ავანტიურინი",
+    "meaning": "იღბალი და მდგრადი ზრდა"
+   },
+   "ru": {
+    "name": "Авантюрин",
+    "meaning": "Удача и устойчивый рост"
+   }
+  },
+  "obsidian": {
+   "emoji": "🖤",
+   "en": {
+    "name": "Obsidian",
+    "meaning": "Letting go and grounding"
+   },
+   "ka": {
+    "name": "ობსიდიანი",
+    "meaning": "გათავისუფლება და დამიწება"
+   },
+   "ru": {
+    "name": "Обсидиан",
+    "meaning": "Отпускание и заземление"
+   }
+  },
+  "selenite": {
+   "emoji": "🤍",
+   "en": {
+    "name": "Selenite",
+    "meaning": "Rest and a clean space"
+   },
+   "ka": {
+    "name": "სელენიტი",
+    "meaning": "დასვენება და სუფთა სივრცე"
+   },
+   "ru": {
+    "name": "Селенит",
+    "meaning": "Отдых и чистое пространство"
+   }
+  }
+ },
+ "candles": {
+  "white": {
+   "color": "#f4efe2",
+   "en": {
+    "name": "White",
+    "meaning": "Purity and new beginnings"
+   },
+   "ka": {
+    "name": "თეთრი",
+    "meaning": "სისუფთავე და ახალი დასაწყისი"
+   },
+   "ru": {
+    "name": "Белая",
+    "meaning": "Чистота и новые начала"
+   }
+  },
+  "silver": {
+   "color": "#c9ccd6",
+   "en": {
+    "name": "Silver",
+    "meaning": "The moon, intuition and dreams"
+   },
+   "ka": {
+    "name": "ვერცხლისფერი",
+    "meaning": "მთვარე, ინტუიცია და სიზმრები"
+   },
+   "ru": {
+    "name": "Серебряная",
+    "meaning": "Луна, интуиция и сны"
+   }
+  },
+  "green": {
+   "color": "#5e9a5a",
+   "en": {
+    "name": "Green",
+    "meaning": "Growth, money and health of plans"
+   },
+   "ka": {
+    "name": "მწვანე",
+    "meaning": "ზრდა, ფული და გეგმების სიჯანსაღე"
+   },
+   "ru": {
+    "name": "Зелёная",
+    "meaning": "Рост, деньги и крепость планов"
+   }
+  },
+  "red": {
+   "color": "#b8342c",
+   "en": {
+    "name": "Red",
+    "meaning": "Courage, passion and action"
+   },
+   "ka": {
+    "name": "წითელი",
+    "meaning": "სიმამაცე, ვნება და მოქმედება"
+   },
+   "ru": {
+    "name": "Красная",
+    "meaning": "Смелость, страсть и действие"
+   }
+  },
+  "pink": {
+   "color": "#e39ab0",
+   "en": {
+    "name": "Pink",
+    "meaning": "Love, friendship and tenderness"
+   },
+   "ka": {
+    "name": "ვარდისფერი",
+    "meaning": "სიყვარული, მეგობრობა და სინაზე"
+   },
+   "ru": {
+    "name": "Розовая",
+    "meaning": "Любовь, дружба и нежность"
+   }
+  },
+  "yellow": {
+   "color": "#e8c14a",
+   "en": {
+    "name": "Yellow",
+    "meaning": "Joy, mind and success"
+   },
+   "ka": {
+    "name": "ყვითელი",
+    "meaning": "სიხარული, გონება და წარმატება"
+   },
+   "ru": {
+    "name": "Жёлтая",
+    "meaning": "Радость, ум и успех"
+   }
+  },
+  "blue": {
+   "color": "#4a6fb5",
+   "en": {
+    "name": "Blue",
+    "meaning": "Calm, truth and communication"
+   },
+   "ka": {
+    "name": "ცისფერი",
+    "meaning": "სიმშვიდე, სიმართლე და ურთიერთობა"
+   },
+   "ru": {
+    "name": "Синяя",
+    "meaning": "Спокойствие, правда и общение"
+   }
+  },
+  "purple": {
+   "color": "#7a4fa0",
+   "en": {
+    "name": "Purple",
+    "meaning": "Intuition, rest and wisdom"
+   },
+   "ka": {
+    "name": "იისფერი",
+    "meaning": "ინტუიცია, დასვენება და სიბრძნე"
+   },
+   "ru": {
+    "name": "Фиолетовая",
+    "meaning": "Интуиция, отдых и мудрость"
+   }
+  },
+  "black": {
+   "color": "#2a2730",
+   "en": {
+    "name": "Dark",
+    "meaning": "Endings and letting go"
+   },
+   "ka": {
+    "name": "მუქი",
+    "meaning": "დასრულება და გაშვება"
+   },
+   "ru": {
+    "name": "Тёмная",
+    "meaning": "Завершение и отпускание"
+   }
+  }
+ }
+}
