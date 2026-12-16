@@ -24,7 +24,8 @@ export const EXTRA = [
   { id: "fate", view: "fate", art: "moon" },   // the skull: the book of fate, past readings and "did it come true?" (fate2.js)
   { id: "academy", view: "academy", art: "month" },   // the shelf books: Medea's Academy, lessons + a question, levels (academy2.js)
   { id: "meditation", view: "meditation", art: "moon" },   // the rug: a one-minute breathing practice, free (meditation2.js)
-  { id: "chinese", view: "chinese", art: "month" },   // the hanging bundles: the Chinese horoscope, animal, year, pair (chinese2.js)
+  { id: "chinese", view: "chinese", art: "month" },
+  { id: "rituals", view: "rituals", art: "month" },   // the hanging herbs right: the Book of rituals, by the moon (rituals2.js)   // the hanging bundles: the Chinese horoscope, animal, year, pair (chinese2.js)
   { id: "profile", view: "profile", art: "month" },
 ];
 export const byId = (id) => STATIONS.find((s) => s.id === id) || EXTRA.find((s) => s.id === id);
@@ -132,7 +133,7 @@ const TX = {
     hint_candles: "თავსებადობა: ერთი სანთელი შენ, მეორე მეგობარს ბმულით",
     hint_cat: "დიახ თუ არა: ჰკითხე კატას", hint_wish: "ჩაიფიქრე სურვილი და აანთე სანთელი",
     hint_fate: "შენი წარსული მკითხაობები: ახდა თუ არა?", hint_academy: "მოკლე გაკვეთილები და ტესტი",
-    hint_meditation: "ერთი წუთი სუნთქვა მედეასთან ერთად", hint_chinese: "ჩინური ჰოროსკოპი: შენი ცხოველი და წელი",
+    hint_meditation: "ერთი წუთი სუნთქვა მედეასთან ერთად", hint_chinese: "ჩინური ჰოროსკოპი: შენი ცხოველი და წელი", hint_rituals: "რიტუალების წიგნი: დღის რიტუალი მთვარის ფაზით",
   },
   en: {
     st_tarot: "Tarot table", st_sphere: "Crystal ball", st_moon: "Moon window", st_advisor: "The oracle's candle",
@@ -235,7 +236,7 @@ const TX = {
     hint_candles: "Compatibility: one candle for you, one for a friend by link",
     hint_cat: "Yes or no: ask the cat", hint_wish: "Make a wish and light a candle",
     hint_fate: "Your past readings: did they come true?", hint_academy: "Short lessons and a quiz",
-    hint_meditation: "One minute of breathing with Medea", hint_chinese: "Chinese horoscope: your animal and the year",
+    hint_meditation: "One minute of breathing with Medea", hint_chinese: "Chinese horoscope: your animal and the year", hint_rituals: "Book of rituals: the ritual of the day by the moon",
   },
   ru: {
     st_tarot: "Стол таро", st_sphere: "Хрустальный шар", st_moon: "Лунное окно", st_advisor: "Свеча оракула",
@@ -338,7 +339,7 @@ const TX = {
     hint_candles: "Совместимость: одна свеча тебе, другая другу по ссылке",
     hint_cat: "Да или нет: спроси кошку", hint_wish: "Загадай желание и зажги свечу",
     hint_fate: "Твои прошлые гадания: сбылось ли?", hint_academy: "Короткие уроки и тест",
-    hint_meditation: "Минута дыхания вместе с Медеей", hint_chinese: "Китайский гороскоп: твоё животное и год",
+    hint_meditation: "Минута дыхания вместе с Медеей", hint_chinese: "Китайский гороскоп: твоё животное и год", hint_rituals: "Книга ритуалов: ритуал дня по фазе Луны",
   },
   es: {   // the room's own Spanish (the rest falls back to en, then the app's i18n)
     hint_help: "Qué hace cada objeto", hint_close: "Toca para cerrar", hint_found: "Encontrados {n} / {all}", hint_allFound: "Has descubierto toda la sala",
@@ -350,7 +351,7 @@ const TX = {
     hint_advisor: "Pregunta lo que quieras a la astróloga", hint_candles: "Compatibilidad: una vela para ti, otra para un amigo por enlace",
     hint_cat: "Sí o no: pregúntale al gato", hint_wish: "Pide un deseo y enciende una vela",
     hint_fate: "Tus lecturas pasadas: ¿se cumplieron?", hint_academy: "Lecciones breves y un test",
-    hint_meditation: "Un minuto de respiración con Medea", hint_chinese: "Horóscopo chino: tu animal y el año",
+    hint_meditation: "Un minuto de respiración con Medea", hint_chinese: "Horóscopo chino: tu animal y el año", hint_rituals: "Libro de rituales: el ritual del día según la luna",
     obj_owl: "El búho",
   },
 };
@@ -1399,3 +1400,47 @@ const TX9 = {
   },
 };
 for (const l of Object.keys(TX9)) Object.assign(TX[l], TX9[l]);
+
+/* The Book of rituals (rituals2.js): ri_. ka/en/ru keep the same keys */
+const TX10 = {
+  ka: {
+    st_rituals: "რიტუალების წიგნი", sub_rituals: "დღის რიტუალი მთვარის ფაზით", motto_rituals: "ბალახი, ქვა და სანთელი",
+    tour_rituals: "რიტუალების წიგნი: დღის რიტუალი მთვარის ფაზის მიხედვით, ბალახები, კრისტალები და სანთლის ფერები.",
+    ri_hello: "წიგნი ღიაა.|ბალახებს უკვე სუნი ასდით.", ri_think: "ვფურცლავ წიგნს…",
+    ri_intro: "ყოველ მთვარის ფაზას თავისი პატარა რიტუალი აქვს: სანთელი, ბალახი, ქვა და სამი ნაბიჯი. ვნახოთ, დღეს რას გვთავაზობს წიგნი.",
+    ri_open: "წიგნის გადაშლა", ri_note: "მხოლოდ სიმბოლურია: ბალახები სურნელისთვის, სანთლისთვის ან ჩანთისთვისაა, არასდროს დასალევად, საჭმელად ან წამლად.",
+    ri_grow: "მთვარე იზრდება.|დაიწყე ის, რაც უნდა გაიზარდოს.", ri_release: "მთვარე იკლებს.|გაუშვი ზედმეტი.",
+    ri_today: "დღეს", ri_herbs: "ბალახები", ri_stones: "კრისტალები", ri_candles: "სანთლები",
+    ri_intent: "განზრახვა", ri_candle: "სანთელი", ri_herb: "ბალახი", ri_crystal: "კრისტალი", ri_steps: "სამი ნაბიჯი",
+    ri_dayOf: "დღის ფერი და ქვა", ri_color: "ფერი",
+    ri_p_herbs: "ყოველ ბალახს თავისი ენა აქვს.", ri_p_stones: "ქვები ჩუმად ლაპარაკობენ.", ri_p_candles: "ფერი განზრახვას აძლიერებს.",
+    ri_s_day: "დღე", ri_s_herbs: "ბალახები", ri_s_stones: "ქვები",
+  },
+  en: {
+    st_rituals: "Book of rituals", sub_rituals: "The ritual of the day, by the moon", motto_rituals: "Herb, stone and candle",
+    tour_rituals: "The Book of rituals: the ritual of the day by the moon's phase, herbs, crystals and candle colours.",
+    ri_hello: "The book is open.|The herbs already smell sweet.", ri_think: "Turning the pages…",
+    ri_intro: "Every phase of the moon has its own small ritual: a candle, a herb, a stone and three steps. Let's see what the book offers today.",
+    ri_open: "Open the book", ri_note: "Symbolic only: herbs are for scent, a candle or a sachet, never to drink, eat or use as medicine.",
+    ri_grow: "The moon is growing.|Begin what should grow.", ri_release: "The moon is waning.|Let go of what is too much.",
+    ri_today: "Today", ri_herbs: "Herbs", ri_stones: "Crystals", ri_candles: "Candles",
+    ri_intent: "Intention", ri_candle: "Candle", ri_herb: "Herb", ri_crystal: "Crystal", ri_steps: "Three steps",
+    ri_dayOf: "The day's colour and stone", ri_color: "Colour",
+    ri_p_herbs: "Every herb has its own language.", ri_p_stones: "Stones speak quietly.", ri_p_candles: "A colour strengthens an intention.",
+    ri_s_day: "Day", ri_s_herbs: "Herbs", ri_s_stones: "Stones",
+  },
+  ru: {
+    st_rituals: "Книга ритуалов", sub_rituals: "Ритуал дня по фазе Луны", motto_rituals: "Трава, камень и свеча",
+    tour_rituals: "Книга ритуалов: ритуал дня по фазе Луны, травы, кристаллы и цвета свечей.",
+    ri_hello: "Книга открыта.|Травы уже пахнут.", ri_think: "Листаю страницы…",
+    ri_intro: "У каждой фазы Луны свой маленький ритуал: свеча, трава, камень и три шага. Посмотрим, что книга предлагает сегодня.",
+    ri_open: "Открыть книгу", ri_note: "Только символически: травы для аромата, свечи или саше, никогда не пить, не есть и не лечиться ими.",
+    ri_grow: "Луна растёт.|Начни то, что должно расти.", ri_release: "Луна убывает.|Отпусти лишнее.",
+    ri_today: "Сегодня", ri_herbs: "Травы", ri_stones: "Кристаллы", ri_candles: "Свечи",
+    ri_intent: "Намерение", ri_candle: "Свеча", ri_herb: "Трава", ri_crystal: "Кристалл", ri_steps: "Три шага",
+    ri_dayOf: "Цвет и камень дня", ri_color: "Цвет",
+    ri_p_herbs: "У каждой травы свой язык.", ri_p_stones: "Камни говорят тихо.", ri_p_candles: "Цвет усиливает намерение.",
+    ri_s_day: "День", ri_s_herbs: "Травы", ri_s_stones: "Камни",
+  },
+};
+for (const l of Object.keys(TX10)) Object.assign(TX[l], TX10[l]);
