@@ -581,3 +581,58 @@ def kundli_prompt(lang: str, chart_text: str) -> tuple[str, str]:
     task = ("Interpret this Vedic (sidereal, Lahiri) birth chart. Positions are computed astronomically; "
             "do not invent other placements.")
     return _system(lang, task, KUNDLI_SCHEMA), chart_text
+
+
+# ───────────────────────── Chinese horoscope (app/core/chinese.py decides every fact; the AI only phrases) ─────────────────────────
+class ChineseAI(BaseModel):
+    title: str
+    essence: str
+    year: str
+    love: str
+    work: str
+    advice: str
+
+
+CHINESE_SCHEMA = """{
+  "title": "a short poetic name for this person's animal and element",
+  "essence": "3 sentences: the character of this animal with this element and yin/yang",
+  "year": "2-3 sentences: what the current Chinese year brings this animal (follow the given outlook exactly)",
+  "love": "1-2 sentences on love and friendship",
+  "work": "1-2 sentences on work and everyday matters",
+  "advice": "one warm practical sentence for this year"
+}"""
+
+
+def chinese_prompt(lang: str, facts: dict, cur: dict, outlook: str, kb: dict) -> tuple[str, str]:
+    a, e, yy = kb["animals"][facts["animal"]], kb["elements"][facts["element"]], kb["yin_yang"][facts["yin_yang"]]
+    ca, ce = kb["animals"][cur["animal"]], kb["elements"][cur["element"]]
+    task = ("A Chinese zodiac reading from the facts below. Use only these facts; never recalculate them, never invent "
+            "Chinese words, legends or 'ancient secrets'. No verdicts about health, money or death.")
+    user = (f"Animal: {a['en']} ({a['traits']})\nYear element: {e['en']} ({e['traits']})\n{yy['en']}: {yy['traits']}\n"
+            f"Fixed element of the animal: {kb['elements'][facts['fixed_element']]['en']}\n"
+            f"Current Chinese year: {cur['yin_yang']} {ce['en']} {ca['en']} (from {cur['starts']})\n"
+            f"Outlook for this person: {kb['outlook'][outlook]}")
+    return _system(lang, task, CHINESE_SCHEMA), user
+
+
+class ChineseCompatAI(BaseModel):
+    title: str
+    summary: str
+    advice: str
+
+
+CHINESE_COMPAT_SCHEMA = """{
+  "title": "a short poetic name for these two animals together",
+  "summary": "3 sentences on how these two meet, consistent with the relation and the percent",
+  "advice": "one sentence for the pair"
+}"""
+
+
+def chinese_compat_prompt(lang: str, a: dict, b: dict, res: dict, kb: dict) -> tuple[str, str]:
+    an, bn = kb["animals"][a["animal"]], kb["animals"][b["animal"]]
+    task = ("Chinese zodiac compatibility of two people from the facts below. The relation and the percent are fixed: "
+            "explain them, never change them. Never invent Chinese words or legends.")
+    user = (f"A: {kb['elements'][a['element']]['en']} {an['en']} ({an['traits']})\n"
+            f"B: {kb['elements'][b['element']]['en']} {bn['en']} ({bn['traits']})\n"
+            f"Relation: {kb['relation'][res['relation']]}\nElements: {kb['flow'][res['flow']]}\nOverall: {res['percent']}%")
+    return _system(lang, task, CHINESE_COMPAT_SCHEMA), user

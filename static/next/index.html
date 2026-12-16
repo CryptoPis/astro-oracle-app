@@ -8,13 +8,13 @@
 <title>Astro Room</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#0d0a24">
-<link rel="modulepreload" href="./static/next/chamber/main.js?v=a24441ba63">
-<link rel="modulepreload" href="./static/next/chamber/budget.js?v=a24441ba63">
-<link rel="modulepreload" href="./static/next/chamber/stations.js?v=a24441ba63">
-<link rel="modulepreload" href="./static/next/chamber/room2.js?v=a24441ba63">
-<link rel="modulepreload" href="./static/next/chamber/living.js?v=a24441ba63">
-<link rel="modulepreload" href="./static/next/chamber/tour.js?v=a24441ba63">
-<link rel="modulepreload" href="./static/next/chamber/magic.js?v=a24441ba63">
+<link rel="modulepreload" href="./static/next/chamber/main.js?v=adefd2c614">
+<link rel="modulepreload" href="./static/next/chamber/budget.js?v=adefd2c614">
+<link rel="modulepreload" href="./static/next/chamber/stations.js?v=adefd2c614">
+<link rel="modulepreload" href="./static/next/chamber/room2.js?v=adefd2c614">
+<link rel="modulepreload" href="./static/next/chamber/living.js?v=adefd2c614">
+<link rel="modulepreload" href="./static/next/chamber/tour.js?v=adefd2c614">
+<link rel="modulepreload" href="./static/next/chamber/magic.js?v=adefd2c614">
 <link rel="modulepreload" href="./static/next/chamber/room-player.js">
 <link rel="modulepreload" href="./static/next/chamber/media.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1408,7 +1408,7 @@ window.__astroAudio = (() => {
   return A;
 })();
 /* the room (static/chamber/) is the interface: its module is loaded at boot; the build stamps a content hash */
-const CHAMBER_URL = "./static/next/chamber/main.js?v=a24441ba63";
+const CHAMBER_URL = "./static/next/chamber/main.js?v=adefd2c614";
 
 /* PICK_LANG: the interface language at boot. The server's user.lang (written by every explicit switch, on any device)
    wins over this device's stored choice, which can be stale (another device switched since): otherwise the app's own
@@ -1971,6 +1971,13 @@ const Demo = (() => {
           steps: ["Light one white candle and breathe calmly for a few minutes.", "Place a glass of water on a windowsill where moonlight falls.",
             "Write one wish in the present tense, as if it has already come true.", "Put the paper under the glass and drink the water in the morning."],
           affirmation: "I grow with the moon, and my wishes gather strength.", avoid: "Arguments and large spending." } }; }
+    /* The Chinese horoscope (the server: app/api/chinese.py; a fixed sample here) */
+    if (p === "/api/chinese") { await wait(400); const f = (a, e, em, an, en, yy, yn, y, st) => ({ year: y, animal: a, element: e, emoji: em, animal_name: an, element_name: en, yin_yang: yy, yin_yang_name: yn, starts: st });
+      return { me: f("horse", "metal", "🐎", "Horse", "Metal", "yang", "Yang", 1990, "1990-01-27"), year: f("horse", "fire", "🐎", "Horse", "Fire", "yang", "Yang", 2026, "2026-02-17"), outlook: "own",
+        reading: { title: "The silver horse", essence: "A free and warm spirit with a will of metal.", year: "Your own year: change, and care with every step.", love: "Love asks for patience.", work: "Work rewards steady effort.", advice: "Move, but look where you step." } }; }
+    if (p === "/api/chinese/compat") { await wait(500); const f = (a, em, an, en) => ({ animal: a, emoji: em, animal_name: an, element_name: en });
+      return { me: f("horse", "🐎", "Horse", "Metal"), partner: f("goat", "🐐", "Goat", "Water"), relation: "harmony", flow: "generating", percent: 85,
+        reading: { title: "The horse and the goat", summary: "Secret friends: one runs, the other makes a home to return to.", advice: "Give each other room and warmth." } }; }
     /* The rug (the server: app/api/meditation.py): the day's and the week's count of finished practices */
     if (p.startsWith("/api/meditation")) { await wait(200); const M = (db.calm = db.calm || { today: 0, days: 2, week_days: 1, total: 3 });
       if (method === "POST") { if (!M.today) { M.days++; M.week_days++; } M.today++; M.total++; return { counted: true, ...M, minutes: [1, 3] }; }

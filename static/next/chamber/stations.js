@@ -24,6 +24,7 @@ export const EXTRA = [
   { id: "fate", view: "fate", art: "moon" },   // the skull: the book of fate, past readings and "did it come true?" (fate2.js)
   { id: "academy", view: "academy", art: "month" },   // the shelf books: Medea's Academy, lessons + a question, levels (academy2.js)
   { id: "meditation", view: "meditation", art: "moon" },   // the rug: a one-minute breathing practice, free (meditation2.js)
+  { id: "chinese", view: "chinese", art: "month" },   // the hanging bundles: the Chinese horoscope, animal, year, pair (chinese2.js)
   { id: "profile", view: "profile", art: "month" },
 ];
 export const byId = (id) => STATIONS.find((s) => s.id === id) || EXTRA.find((s) => s.id === id);
@@ -131,7 +132,7 @@ const TX = {
     hint_candles: "თავსებადობა: ერთი სანთელი შენ, მეორე მეგობარს ბმულით",
     hint_cat: "დიახ თუ არა: ჰკითხე კატას", hint_wish: "ჩაიფიქრე სურვილი და აანთე სანთელი",
     hint_fate: "შენი წარსული მკითხაობები: ახდა თუ არა?", hint_academy: "მოკლე გაკვეთილები და ტესტი",
-    hint_meditation: "ერთი წუთი სუნთქვა მედეასთან ერთად",
+    hint_meditation: "ერთი წუთი სუნთქვა მედეასთან ერთად", hint_chinese: "ჩინური ჰოროსკოპი: შენი ცხოველი და წელი",
   },
   en: {
     st_tarot: "Tarot table", st_sphere: "Crystal ball", st_moon: "Moon window", st_advisor: "The oracle's candle",
@@ -234,7 +235,7 @@ const TX = {
     hint_candles: "Compatibility: one candle for you, one for a friend by link",
     hint_cat: "Yes or no: ask the cat", hint_wish: "Make a wish and light a candle",
     hint_fate: "Your past readings: did they come true?", hint_academy: "Short lessons and a quiz",
-    hint_meditation: "One minute of breathing with Medea",
+    hint_meditation: "One minute of breathing with Medea", hint_chinese: "Chinese horoscope: your animal and the year",
   },
   ru: {
     st_tarot: "Стол таро", st_sphere: "Хрустальный шар", st_moon: "Лунное окно", st_advisor: "Свеча оракула",
@@ -337,7 +338,7 @@ const TX = {
     hint_candles: "Совместимость: одна свеча тебе, другая другу по ссылке",
     hint_cat: "Да или нет: спроси кошку", hint_wish: "Загадай желание и зажги свечу",
     hint_fate: "Твои прошлые гадания: сбылось ли?", hint_academy: "Короткие уроки и тест",
-    hint_meditation: "Минута дыхания вместе с Медеей",
+    hint_meditation: "Минута дыхания вместе с Медеей", hint_chinese: "Китайский гороскоп: твоё животное и год",
   },
   es: {   // the room's own Spanish (the rest falls back to en, then the app's i18n)
     hint_help: "Qué hace cada objeto", hint_close: "Toca para cerrar", hint_found: "Encontrados {n} / {all}", hint_allFound: "Has descubierto toda la sala",
@@ -349,7 +350,7 @@ const TX = {
     hint_advisor: "Pregunta lo que quieras a la astróloga", hint_candles: "Compatibilidad: una vela para ti, otra para un amigo por enlace",
     hint_cat: "Sí o no: pregúntale al gato", hint_wish: "Pide un deseo y enciende una vela",
     hint_fate: "Tus lecturas pasadas: ¿se cumplieron?", hint_academy: "Lecciones breves y un test",
-    hint_meditation: "Un minuto de respiración con Medea",
+    hint_meditation: "Un minuto de respiración con Medea", hint_chinese: "Horóscopo chino: tu animal y el año",
     obj_owl: "El búho",
   },
 };
@@ -1336,3 +1337,65 @@ const TX8 = {
   },
 };
 for (const l of Object.keys(TX8)) Object.assign(TX[l], TX8[l]);
+
+/* The Chinese horoscope (chinese2.js): cn_. ka/en/ru keep the same keys */
+const TX9 = {
+  ka: {
+    st_chinese: "ჩინური ჰოროსკოპი", sub_chinese: "შენი ცხოველი, ელემენტი და ეს წელი", motto_chinese: "თორმეტი ცხოველი, ერთი გზა",
+    tour_chinese: "ჩინური ჰოროსკოპი: შენი ცხოველი და რას გიმზადებს წელი.",
+    cn_hello: "გრაგნილი უკვე გაშლილია.|შენი ცხოველი გელოდება.", cn_think: "ვკითხულობ გრაგნილს…",
+    cn_intro: "ჩინურ ზოდიაქოში წელი 1 იანვარს კი არ იცვლება, არამედ მთვარის ახალ წელს. ვნახოთ, რომელი ცხოველი ხარ.",
+    cn_reveal: "ჩემი ცხოველის გაგება", cn_note: "გასართობად და საკუთარ თავზე დასაფიქრებლად.",
+    cn_animal: "ცხოველი", cn_element: "ელემენტი", cn_year: "ეს წელი", cn_thisYear: "რას მოგიტანს ეს წელი",
+    cn_own: "ეს შენი წელია.|ცვლილების და სიფრთხილის დრო.", cn_clash: "ეს წელი გამოგცდის.|ნელა იარე.",
+    cn_support: "წელი შენს მხარესაა.|გადადგი ნაბიჯი.", cn_neutral: "მშვიდი წელია.|რასაც ჩადებ, იმას მიიღებ.",
+    cn_pair: "თავსებადობა სხვასთან", cn_pairAsk: "ვისზე ფიქრობ?|დაბადების თარიღი მითხარი.",
+    cn_pairIntro: "ჩაწერე მეორე ადამიანის დაბადების თარიღი.", cn_date: "დაბადების თარიღი", cn_check: "შემოწმება",
+    cn_mine: "ჩემს ცხოველზე დაბრუნება", cn_another: "სხვა ადამიანი", cn_you: "შენ", cn_them: "ის", cn_relation: "კავშირი",
+    cn_r_trine: "ერთი სამეულიდან: საუკეთესო წყვილი", cn_r_harmony: "საიდუმლო მეგობრები: კარგი წყვილი",
+    cn_r_clash: "საპირისპირო ცხოველები: ძლიერი მიზიდულობა და ხახუნი", cn_r_neutral: "არც მეგობრები, არც მეტოქეები: ყველაფერი თქვენზეა",
+    cn_rel_trine: "ერთ სამეულში ხართ.|ერთმანეთს ადვილად გებით.", cn_rel_harmony: "საიდუმლო მეგობრები ხართ.|ერთმანეთს ავსებთ.",
+    cn_rel_clash: "საპირისპირონი ხართ.|მოთმინება გჭირდებათ.", cn_rel_neutral: "თავისუფალი გზაა.|რასაც ააშენებთ, ის იქნება.",
+    cn_needDate: "შენი დაბადების თარიღი მჭირდება.", cn_addDate: "დაბადების თარიღის დამატება",
+    cn_s_animal: "ცხოველი", cn_s_year: "წელი", cn_s_pair: "წყვილი",
+  },
+  en: {
+    st_chinese: "Chinese horoscope", sub_chinese: "Your animal, element and this year", motto_chinese: "Twelve animals, one path",
+    tour_chinese: "The Chinese horoscope: your animal and what the year holds.",
+    cn_hello: "The scroll is open.|Your animal is waiting.", cn_think: "Reading the scroll…",
+    cn_intro: "In the Chinese zodiac the year does not turn on January 1 but at the lunar New Year. Let's see which animal you are.",
+    cn_reveal: "Reveal my animal", cn_note: "For entertainment and self-reflection.",
+    cn_animal: "Animal", cn_element: "Element", cn_year: "This year", cn_thisYear: "What this year brings",
+    cn_own: "This is your own year.|A time of change and care.", cn_clash: "This year will test you.|Go slowly.",
+    cn_support: "The year is on your side.|Take a step.", cn_neutral: "A calm year.|It gives back what you put in.",
+    cn_pair: "Compatibility with someone", cn_pairAsk: "Who is on your mind?|Tell me their birth date.",
+    cn_pairIntro: "Enter the other person's birth date.", cn_date: "Birth date", cn_check: "Check",
+    cn_mine: "Back to my animal", cn_another: "Someone else", cn_you: "You", cn_them: "Them", cn_relation: "Bond",
+    cn_r_trine: "The same group of three: the best match", cn_r_harmony: "Secret friends: a good match",
+    cn_r_clash: "Opposite animals: strong pull and friction", cn_r_neutral: "Neither friends nor rivals: it is up to you",
+    cn_rel_trine: "You belong to one group.|You understand each other easily.", cn_rel_harmony: "Secret friends.|You complete each other.",
+    cn_rel_clash: "Opposites.|You will need patience.", cn_rel_neutral: "An open road.|It will be what you build.",
+    cn_needDate: "I need your birth date.", cn_addDate: "Add my birth date",
+    cn_s_animal: "Animal", cn_s_year: "Year", cn_s_pair: "Pair",
+  },
+  ru: {
+    st_chinese: "Китайский гороскоп", sub_chinese: "Твоё животное, стихия и этот год", motto_chinese: "Двенадцать животных, один путь",
+    tour_chinese: "Китайский гороскоп: твоё животное и что готовит год.",
+    cn_hello: "Свиток уже развёрнут.|Твоё животное ждёт.", cn_think: "Читаю свиток…",
+    cn_intro: "В китайском зодиаке год меняется не 1 января, а в лунный Новый год. Посмотрим, какое ты животное.",
+    cn_reveal: "Узнать моё животное", cn_note: "Для развлечения и размышлений о себе.",
+    cn_animal: "Животное", cn_element: "Стихия", cn_year: "Этот год", cn_thisYear: "Что принесёт этот год",
+    cn_own: "Это твой год.|Время перемен и бережности.", cn_clash: "Этот год испытает тебя.|Не спеши.",
+    cn_support: "Год на твоей стороне.|Сделай шаг.", cn_neutral: "Спокойный год.|Он вернёт то, что вложишь.",
+    cn_pair: "Совместимость с кем-то", cn_pairAsk: "О ком ты думаешь?|Скажи дату рождения.",
+    cn_pairIntro: "Введи дату рождения другого человека.", cn_date: "Дата рождения", cn_check: "Проверить",
+    cn_mine: "К моему животному", cn_another: "Другой человек", cn_you: "Ты", cn_them: "Он или она", cn_relation: "Связь",
+    cn_r_trine: "Одна тройка: лучшая пара", cn_r_harmony: "Тайные друзья: хорошая пара",
+    cn_r_clash: "Противоположные животные: сильное притяжение и трения", cn_r_neutral: "Ни друзья, ни соперники: всё зависит от вас",
+    cn_rel_trine: "Вы из одной тройки.|Понимаете друг друга легко.", cn_rel_harmony: "Тайные друзья.|Дополняете друг друга.",
+    cn_rel_clash: "Противоположности.|Нужно терпение.", cn_rel_neutral: "Открытая дорога.|Будет то, что построите.",
+    cn_needDate: "Мне нужна твоя дата рождения.", cn_addDate: "Добавить дату рождения",
+    cn_s_animal: "Животное", cn_s_year: "Год", cn_s_pair: "Пара",
+  },
+};
+for (const l of Object.keys(TX9)) Object.assign(TX[l], TX9[l]);
