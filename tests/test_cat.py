@@ -75,5 +75,5 @@ def test_next_station_is_wired():
         missing = [k for k in keys if f"{k}:" not in part]
         assert not missing, (lang, missing)
     media = (ch / "media.js").read_text(encoding="utf-8")
-    m = re.search(r'"cat":\{[^}]*"clips":\["(/static/next/media/cat-loop\.[0-9a-f]{10}\.mp4)"\]', media)
+    m = re.search(r'"cat":\{[^}]*"clips":\["(/static/next/media/cat-loop(?:-a)?\.[0-9a-f]{10}\.mp4)"\]', media)
     assert m and (root / m.group(1).lstrip("/")).is_file()
