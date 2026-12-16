@@ -376,7 +376,7 @@ function ballLight(B) {
    is read from the player's front video (room-player.js tags each element with its clip: dataset.clip) ten times a second
    while the room plays; once per play-through of the clip. Transform + opacity only (Web Animations, on the compositor).
    Reduced motion, Data Saver, the poster: no video, so no feathers. */
-const OWL_CLIP = /\/owl\.[0-9a-f]+\.mp4$/, OWL_AT = [4.15, 4.75];   // the window in which the wings open (s)
+const OWL_CLIP = /\/owl(-a)?\.[0-9a-f]+\.mp4$/, OWL_AT = [4.15, 4.75];   // the window in which the wings open (s)
 const WINGS = [   // spawn box (clip px): x0, y0, x1, y1, outward direction
   [495, 235, 540, 280, -1], [590, 195, 665, 250, 1]];
 const FEATHER = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 32">' +
