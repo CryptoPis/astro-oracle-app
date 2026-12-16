@@ -449,3 +449,19 @@ def test_the_tour_is_a_finger_guide():
     assert not re.search(r"gh_\w+:|tour_hi|tour_last|tour_skip", st) and st.count("tour_replay:") == 3 and st.count("tour_chart:") == 3
     for tour_text in ("It never lies… mostly.", "ის არასდროს ტყუის… თითქმის.", "Он никогда не врёт… почти."):
         assert tour_text in st
+
+
+def test_the_live_room_has_the_hints_too():
+    """/ (ROOT_APP=next) serves static/next/chamber/: the same short tour (with the two candles as its third stop), the breathing
+    unfound objects and the "?" legend, with a hint_<id> line for each of its 17 stations in ka, en and ru."""
+    nx = ROOT / "static" / "next" / "chamber"
+    g = (nx / "tour.js").read_text(encoding="utf-8")
+    assert json.loads(re.search(r"const STEPS = (\[[^\]]*\]);", g).group(1)) == ["tarot", "sphere", "candles"]
+    ids = [h["station"] for h in json.loads((nx / "room2" / "room3.json").read_text(encoding="utf-8"))["hotspots"] if h.get("station")]
+    st = (nx / "stations.js").read_text(encoding="utf-8")
+    assert len(ids) == 17 and "candles" in ids
+    for s in ids:
+        assert st.count(f"hint_{s}:") >= 3, s
+    room2 = (nx / "room2.js").read_text(encoding="utf-8")
+    assert 'g.classList.toggle("fresh", !seen.includes(h.station))' in room2 and "found(h.station);" in room2 and 'T("hint_" + h.station)' in room2
+    assert ".r2-glow.fresh { animation: r2-fresh" in (nx / "chamber.css").read_text(encoding="utf-8")

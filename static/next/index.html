@@ -8,13 +8,13 @@
 <title>Astro Room</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#0d0a24">
-<link rel="modulepreload" href="./static/next/chamber/main.js?v=64e675ae85">
-<link rel="modulepreload" href="./static/next/chamber/budget.js?v=64e675ae85">
-<link rel="modulepreload" href="./static/next/chamber/stations.js?v=64e675ae85">
-<link rel="modulepreload" href="./static/next/chamber/room2.js?v=64e675ae85">
-<link rel="modulepreload" href="./static/next/chamber/living.js?v=64e675ae85">
-<link rel="modulepreload" href="./static/next/chamber/tour.js?v=64e675ae85">
-<link rel="modulepreload" href="./static/next/chamber/magic.js?v=64e675ae85">
+<link rel="modulepreload" href="./static/next/chamber/main.js?v=e2740a326d">
+<link rel="modulepreload" href="./static/next/chamber/budget.js?v=e2740a326d">
+<link rel="modulepreload" href="./static/next/chamber/stations.js?v=e2740a326d">
+<link rel="modulepreload" href="./static/next/chamber/room2.js?v=e2740a326d">
+<link rel="modulepreload" href="./static/next/chamber/living.js?v=e2740a326d">
+<link rel="modulepreload" href="./static/next/chamber/tour.js?v=e2740a326d">
+<link rel="modulepreload" href="./static/next/chamber/magic.js?v=e2740a326d">
 <link rel="modulepreload" href="./static/next/chamber/room-player.js">
 <link rel="modulepreload" href="./static/next/chamber/media.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1408,7 +1408,7 @@ window.__astroAudio = (() => {
   return A;
 })();
 /* the room (static/chamber/) is the interface: its module is loaded at boot; the build stamps a content hash */
-const CHAMBER_URL = "./static/next/chamber/main.js?v=64e675ae85";
+const CHAMBER_URL = "./static/next/chamber/main.js?v=e2740a326d";
 
 /* PICK_LANG: the interface language at boot. The server's user.lang (written by every explicit switch, on any device)
    wins over this device's stored choice, which can be stale (another device switched since): otherwise the app's own
@@ -1971,6 +1971,62 @@ const Demo = (() => {
           steps: ["Light one white candle and breathe calmly for a few minutes.", "Place a glass of water on a windowsill where moonlight falls.",
             "Write one wish in the present tense, as if it has already come true.", "Put the paper under the glass and drink the water in the morning."],
           affirmation: "I grow with the moon, and my wishes gather strength.", avoid: "Arguments and large spending." } }; }
+    /* The rug (the server: app/api/meditation.py): the day's and the week's count of finished practices */
+    if (p.startsWith("/api/meditation")) { await wait(200); const M = (db.calm = db.calm || { today: 0, days: 2, week_days: 1, total: 3 });
+      if (method === "POST") { if (!M.today) { M.days++; M.week_days++; } M.today++; M.total++; return { counted: true, ...M, minutes: [1, 3] }; }
+      return { ...M, minutes: [1, 3] }; }
+    /* Medea's Academy (the server: app/api/academy.py builds the lessons from app/astro_kb): the tarot and zodiac courses
+       with their real names, a sample text, a fixed question (the right answer: the first option of the server's order) */
+    if (p.startsWith("/api/academy")) { await wait(250);
+      const A = (db.academy = db.academy || { done: new Set(), paid: 0 }), CS = { tarot: ARCANA.map((a) => a[0]), zodiac: SIGNS, planets: 10, moon: 8, aura: 15, stones: 7 };
+      const keys = (c) => (Array.isArray(CS[c]) ? CS[c] : Array.from({ length: CS[c] }, (_, i) => String(i + 1)));
+      const ttl = (c, k) => (c === "tarot" ? cardName(k) : c === "zodiac" ? sname(k) : (ka() ? "გაკვეთილი " : "Lesson ") + k);
+      const total = Object.keys(CS).reduce((n, c) => n + keys(c).length, 0), LV = [0, 5, 15, 30, 50, 74];
+      const level = () => { const d = A.done.size, n = LV.filter((x) => d >= x).length - 1; return { n, done: d, next_at: LV[n + 1] || null, max: 5 }; };
+      const nxt = () => { for (const c of Object.keys(CS)) for (const k of keys(c)) if (!A.done.has(`${c}.${k}`)) return `${c}.${k}`; return null; };
+      const courses = () => Object.keys(CS).map((c) => ({ id: c, total: keys(c).length, done: keys(c).filter((k) => A.done.has(`${c}.${k}`)).length }));
+      const today = () => ({ paid: A.paid, cap: 3 }), [, , , what, lid] = p.split("/");
+      if (!what) return { courses: courses(), total, level: level(), next: nxt(), today: today(), reward: 2, bonus: 10 };
+      if (what === "course") { const c = lid; return { id: c, source: "Demo", lessons: keys(c).map((k) => ({ id: `${c}.${k}`, key: k, title: ttl(c, k), done: A.done.has(`${c}.${k}`), ...(c === "tarot" ? { drawn: k === "star" ? 2 : 0 } : c === "aura" || c === "stones" ? { hex: "#8b6cff" } : {}) })) }; }
+      const [c, k] = lid.split("."), n = keys(c).indexOf(k) + 1, t = ttl(c, k);
+      const opts = [ka() ? `${t}: ეს გაკვეთილის სტრიქონია.` : `${t}: the lesson's own line.`, ka() ? "სხვა გაკვეთილის სტრიქონი." : "Another lesson's line.", ka() ? "მესამე სტრიქონი." : "A third line."];
+      if (method === "POST") { if (body.choice !== 0) return { correct: false }; const first = !A.done.has(lid); A.done.add(lid);
+        const coins = first && A.paid < 3 ? (A.paid++, 2) : 0, c1 = courses().find((x) => x.id === c), bonus = first && c1.done === c1.total ? 10 : 0;
+        return { correct: true, first, coins, bonus, level: level(), leveled: first && LV.includes(A.done.size), next: nxt(), today: today(), course: c1,
+          ...(coins + bonus ? { reward: { coins_earned: coins + bonus, balance: (S.user && S.user.astro_coins || 0) + coins + bonus } } : {}) }; }
+      return { id: lid, course: c, key: k, n, of: keys(c).length, title: t, source: "Demo", done: A.done.has(lid),
+        parts: [{ k: c === "tarot" ? "meaning" : "themes", t: opts[0] }, { k: "advice", t: ka() ? "ნაბიჯი გადადგი, ოღონდ ფრთხილად." : "Take the step, but carefully." }],
+        facts: c === "zodiac" ? [{ k: "element", v: ka() ? "ცეცხლი" : "Fire" }] : [], art: { kind: c, ref: k, hex: "#8b6cff", phase: .25 }, quiz: { options: opts } }; }
+    /* The book of fate (the server: app/api/fate.py): three sample pages, Medea asks about the oldest; ?fateempty: an empty book */
+    if (p.startsWith("/api/fate")) { await wait(300); const [, , , rid] = p.split("/"), day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+      const F = (db.fate = db.fate || (new URLSearchParams(location.search).has("fateempty") ? [] : [
+        { id: 3, kind: "coffee", variant: null, day: day(0), question: null, cards: [], title: ka() ? "ჩიტი ფინჯნის კიდეზე" : "A bird on the rim", line: ka() ? "კარგი ამბავი შორიდან მოვა." : "Good news comes from afar.", fate: null, can_mark: false },
+        { id: 2, kind: "horoscope", variant: "week", day: day(6), question: null, cards: [], title: ka() ? "დატვირთული კვირა" : "A busy week", line: ka() ? "ჯერ საქმე, მერე დასვენება." : "Work first, rest later.", fate: "partly", can_mark: false },
+        { id: 1, kind: "tarot", variant: "three", day: day(12), question: ka() ? "გადავალ ახალ ბინაში?" : "Will I move to a new flat?", cards: ka() ? ["ვარსკვლავი", "ეტლი", "მზე"] : ["The Star", "The Chariot", "The Sun"], title: "", line: ka() ? "გზა ნათელია: ნაბიჯი შენზეა." : "The road is bright: the step is yours.", fate: null, can_mark: true }]));
+      if (method === "POST") { const it = F.find((x) => x.id === +rid); if (!it || it.fate) throw new ApiError(409, "fate_marked"); it.fate = body.verdict; it.can_mark = false; return { id: it.id, fate: it.fate }; }
+      const counts = { yes: 0, partly: 0, no: 0 }; F.forEach((x) => { if (x.fate) counts[x.fate]++; });
+      const ask = F.filter((x) => !x.fate && x.can_mark).pop() || null;
+      return { items: F, more: false, total: F.length, ask, counts }; }
+    /* The wish candle (the server: app/api/wish.py): ?wishdone lights it already burned down (to see the question) */
+    if (p.startsWith("/api/wish")) { await wait(300); const W = (db.wish = db.wish || { cur: null, hist: [], n: 0 }), [, , , cid, act] = p.split("/");
+      const iso = (t) => new Date(t).toISOString().replace(/\.\d+Z$/, "Z"), now = Date.now();
+      const view = (c) => ({ ...c, burning: Date.parse(c.burns_until) > now, ask: !c.outcome && Date.parse(c.burns_until) <= now });
+      const state = () => { const counts = { yes: 0, not_yet: 0, no: 0 }; W.hist.forEach((c) => counts[c.outcome]++);
+        return { current: W.cur && view(W.cur), can_light: !W.cur, hours: 24, history: W.hist.slice(0, 10).map(view), counts }; };
+      if (method === "GET") return state();
+      if (!cid && method === "POST") { if (W.cur) throw new ApiError(409, "wish_burning");
+        const at = new URLSearchParams(location.search).has("wishdone") ? now - 25 * 36e5 : now;
+        W.cur = { id: ++W.n, wish: ((body && body.wish) || "").trim() || null, lit_at: iso(at), burns_until: iso(at + 24 * 36e5), outcome: null }; return state(); }
+      if (method === "DELETE") { W.cur = null; return state(); }
+      if (act === "answer") { W.cur.outcome = body.outcome; W.hist.unshift(W.cur); W.cur = null; return state(); } }
+    /* The cat (the server: app/api/cat.py): three a day, the same typed question keeps its answer that day */
+    if (p === "/api/cat") { await wait(300); const C = (db.cat = db.cat && db.cat.day === todayIso() ? db.cat : { day: todayIso(), used: 0, asked: {} });
+      if (method === "GET") return { left: 3 - C.used, max: 3 };
+      const q = ((body && body.question) || "").toLowerCase().split(/\s+/).join(" ").replace(/^[\s?!.,…]+|[\s?!.,…]+$/g, "");
+      const repeat = !!q && q in C.asked;
+      if (!repeat) { if (C.used >= 3) throw new ApiError(429, "cat_sleeps"); C.used++; }
+      const r = q ? hash(todayIso() + q) % 8 : Math.floor(Math.random() * 8); if (q) C.asked[q] = 1;
+      return { answer: r < 4 ? "yes" : "no", line: r % 4, repeat, left: 3 - C.used, max: 3 }; }
     /* Two candles (the server: app/api/candles.py). ?startapp=c_<22 chars> plays the friend's side: "Nino" lit it; a token
        starting with "Gone" is a burned-out link */
     if (p.startsWith("/api/candles")) { await wait(350); const [, , , tok, act] = p.split("/"), C = (db.candles = db.candles || []);
@@ -2391,6 +2447,7 @@ const MOTIF = {
   compat: () => `<circle cx="50" cy="60" r="19"/><circle cx="70" cy="60" r="19"/>${star4(60, 60, 5)}<path d="M40 88 Q60 96 80 88" stroke-opacity=".5"/>`,
   advisor: () => `<path d="M30 60 Q60 34 90 60 Q60 86 30 60Z"/><circle cx="60" cy="60" r="10"/><circle cx="60" cy="60" r="3.4" fill="${G}" stroke="none"/>
     ${[-150, -120, -90, -60, -30].map((d) => { const a = d * Math.PI / 180; return `<line x1="${(60 + Math.cos(a) * 30).toFixed(1)}" y1="${(60 + Math.sin(a) * 30).toFixed(1)}" x2="${(60 + Math.cos(a) * 37).toFixed(1)}" y2="${(60 + Math.sin(a) * 37).toFixed(1)}"/>`; }).join("")}`,
+  cat: () => `<path d="M42 86 C36 70 40 56 48 50 L44 34 L54 44 C58 43 62 43 66 44 L76 34 L72 50 C80 56 84 70 78 86Z"/><path d="M52 56 L56 58 M68 56 L64 58" stroke-opacity=".8"/><path d="M60 64 V67 M54 70 Q60 73 66 70" stroke-opacity=".6"/><path d="M78 84 C90 84 92 72 86 66" stroke-opacity=".7"/>${star4(60, 24, 3)}`,
   candles: () => `<rect x="40" y="52" width="13" height="34" rx="1.5"/><rect x="67" y="46" width="13" height="40" rx="1.5"/><path d="M46.5 52 V47 M73.5 46 V41"/><path d="M46.5 46 C43.5 42 45 37 46.5 33 C48 37 49.5 42 46.5 46Z" fill="${G}" stroke="none"/><path d="M73.5 40 C70.5 36 72 31 73.5 27 C75 31 76.5 36 73.5 40Z" fill="${G}" stroke="none"/><path d="M32 88 H88"/>${star4(60, 34, 3.4)}`,
   day: () => `<circle cx="60" cy="60" r="13"/><circle cx="60" cy="60" r="8" stroke-width=".6" stroke-opacity=".6"/>${sunRays(60, 60, 17, 30, 16)}`,
   week: () => `<path d="M34 76 H86"/><path d="M45 76 A15 15 0 0 1 75 76"/>${sunRays(60, 76, 19, 25, 9).replace(/<line/g, '<line stroke-opacity=".7"')}

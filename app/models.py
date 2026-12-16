@@ -10,7 +10,7 @@ Changes vs. the legacy bot schema (astro_bot.db):
 """
 from datetime import date, datetime, time
 
-from sqlalchemy import (JSON, BigInteger, Date, DateTime, ForeignKey, Index, Integer, String, Text,
+from sqlalchemy import (JSON, BigInteger, Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text,
                         Time, UniqueConstraint, false, func)
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -105,6 +105,9 @@ class Reading(Base):
     question: Mapped[str | None] = mapped_column(Text)
     payload: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    # the book of fate (app/api/fate.py): did it come true? yes | partly | no ; NULL until the person says
+    fate: Mapped[str | None] = mapped_column(String(10))
+    fate_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class DreamEntry(Base):
@@ -186,3 +189,33 @@ class CandlePair(Base):
     deep_started_at: Mapped[datetime | None] = mapped_column(DateTime)
     deep_lang: Mapped[str | None] = mapped_column(String(8))
     deep: Mapped[dict | None] = mapped_column(JSON)
+
+
+class WishCandle(Base):
+    """The wish candle (knowledge/claude/ROOM_OBJECTS.md): a wish (optional, private, never sent anywhere) under a black
+    candle that burns WISH_HOURS; once it has burned down Medea asks "did it come true?" and the answer is kept here.
+    One unanswered candle at a time. Deleted with the person's data (services/erasure.py)."""
+    __tablename__ = "wish_candles"
+    __table_args__ = (Index("ix_wish_candles_user_lit", "user_id", "lit_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.telegram_id"))
+    wish: Mapped[str | None] = mapped_column(String(200))
+    lit_at: Mapped[datetime] = mapped_column(DateTime)
+    burns_until: Mapped[datetime] = mapped_column(DateTime)
+    outcome: Mapped[str | None] = mapped_column(String(10))        # yes | not_yet | no ; NULL until answered
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class AcademyLesson(Base):
+    """Medea's Academy (knowledge/claude/ROOM_OBJECTS.md, the shelf books): one row per lesson the person has passed (its
+    quiz answered right). `paid` records whether this pass earned coins (only the first ACADEMY_DAILY_PAID passes of a
+    day do). Deleted with the person's data (services/erasure.py)."""
+    __tablename__ = "academy_lessons"
+    __table_args__ = (UniqueConstraint("user_id", "lesson"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.telegram_id"), index=True)
+    lesson: Mapped[str] = mapped_column(String(40))            # "<course>.<key>", e.g. "tarot.fool", "zodiac.Aries"
+    passed_at: Mapped[datetime] = mapped_column(DateTime)
+    paid: Mapped[bool] = mapped_column(Boolean, default=False)

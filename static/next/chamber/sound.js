@@ -33,16 +33,33 @@
      2.2 s reverb) is never built, and no AudioContext exists before the first owl tap: that tap, a user gesture, makes
      and unlocks it (main.js). The profile's music/effects switches are hidden; its sound switch and the room's sound
      button still mute the owl.
+   - "calm" (2026-12-15, the owner: "mysterious, mystical, quiet and pleasant, never intrusive"): the lighter set. The
+     music bed (a little lower), the gusts, the owl (taps and its rare call), the tower's omens (omens(): a far singing
+     bowl, a faint whisper, the old floor creaking, 60-120 s apart, at the edge of hearing) and the magic moments only:
+     a reading's reveal, the glass's answer and the chest as a Tibetan singing bowl and crystal glass. Nothing plays
+     as a station opens or on a tap (no tap, whoosh, pick, page, candle, shimmer...), the moment the old dropouts came;
+     the synthesiser is built while the room idles, never at a reveal.
+     2026-12-16 (the owner: "every station with its own sound"): each station has its own voice, at the edge of hearing.
+     As a station's scene settles (SIG_DELAY after it opens, never at the open itself, the old dropout moment) one soft
+     signature plays once (SIG: the cat purrs, the candles catch, the cards riffle, the bowl rings on the rug...), and
+     inside a station its own small effects play again, softer than "full" (SOFT, gain MODE.soft): pages, the purr, a
+     candle, the shimmer, the coin. Still never on a tap, a whoosh, or as a station opens (opts.open).
    - "full": everything above (the music bed, the gusts, every effect), the context made at the first touch anywhere. */
-export const SOUND_MODE = "owl-only";
+export const SOUND_MODE = "calm";
 const MODES = {
-  "owl-only": { only: new Set(["owl"]), bed: false, calls: false, eager: false },
-  full: { only: null, bed: true, calls: true, eager: true },
+  "owl-only": { only: new Set(["owl"]), bed: false, calls: false, eager: false, omens: false, music: 1 },
+  calm: { only: new Set(["owl", "reveal", "chime", "chest", "bowl", "purr", "candle", "page", "shimmer", "shuffle", "flip", "coin", "breath", "wipe"]),
+    bed: true, calls: true, eager: true, omens: true, music: .75, sig: true, openFx: false, soft: .5 },
+  full: { only: null, bed: true, calls: true, eager: true, omens: true, music: 1, sig: false, openFx: true, soft: 1 },
 };
 /* only: the sounds play() lets through (null = all); bed: the music and the gusts; calls: the owl's rare unprompted hoot;
-   eager: the first touch anywhere makes the context (main.js and the gate in app-next.html read it) */
+   eager: the first touch anywhere makes the context (main.js and the gate in app-next.html read it); omens: the tower's
+   rare quiet voices; music: the bed's level against BUS.music; sig: a station's signature as its scene settles; openFx: the
+   sound played as a station opens (main.js OPEN_FX, opts.open); soft: the gain of the station effects (SOFT) */
 export const MODE = MODES[SOUND_MODE] || MODES.full;
 const allowed = (name) => !MODE.only || MODE.only.has(name);
+const SOFT = new Set(["purr", "candle", "page", "shimmer", "shuffle", "flip", "coin", "breath", "wipe"]);   // a station's own small effects
+export const SIG_DELAY = 1800;   // ms after a station opens: its scene has faded in, its video runs, nothing else is loading
 
 const BUS = { music: .34, amb: .55, sfx: .62 }, DUCK = .4, HUSH = .63;   // HUSH: the music under the owl's hoot (-4 dB)
 const LOOPS = { music: { xf: 2 } };   // seamLoop per loop: crossfade (s), the bed's own 2 s fades
@@ -100,7 +117,7 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
     param.linearRampToValueAtTime(to, t + Math.max(EDGE, s));
   }
   const bg = () => (on && musicOn ? (ducked ? DUCK : 1) : 0);
-  const mus = () => BUS.music * bg() * (hushed && !ducked ? HUSH : 1);   // a reveal's duck is already deeper than the owl's hush
+  const mus = () => BUS.music * MODE.music * bg() * (hushed && !ducked ? HUSH : 1);   // a reveal's duck is already deeper than the owl's hush
   function levels(s = .8) {
     ramp(master.gain, on && !hidden ? 1 : 0, s); ramp(music.gain, mus(), s * 1.5); ramp(amb.gain, BUS.amb * bg(), s * 1.5);
     ramp(sfx.gain, on && sfxOn ? BUS.sfx : 0, .2);
@@ -139,7 +156,9 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
     const v = loops.get(name); loops.delete(name); if (!v) return;
     ramp(v.g.gain, 0, fade); setTimeout(() => { try { v.src.stop(); } catch {} v.g.disconnect(); }, fade * 1000 + 80);
   }
-  function setScene(s) { scene = s || "room"; }   // which scene is on screen (the stations tell it; debug shows it): the mix is the same everywhere
+  /* which scene is on screen (the stations tell it, often twice: as the walk begins and as the scene shows; debug shows it):
+     the mix is the same everywhere; a new station gets its signature (MODE.sig) */
+  function setScene(s) { const was = scene; scene = s || "room"; if (scene !== was) { if (scene === "room") clearTimeout(sigT); else signature(scene); } }
   /* a gust of wind now and then, from one side or the other */
   function gusts() {
     clearTimeout(gustT);
@@ -151,9 +170,31 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
       gusts();
     }, (22 + Math.random() * 30) * 1000);
   }
+  /* the tower's omens, in the room only, rarely and softly, at the edge of hearing (60-120 s apart, never under a reading):
+     a far singing bowl (most often), a faint whisper from a corner, the old floor creaking. Synthesised, through the
+     gusts' bus (the music switch silences them too) */
+  let omenT = 0;
+  const OMENS = {
+    whisper() { const pan = (Math.random() < .5 ? -1 : 1) * (.4 + Math.random() * .45), n = 4 + Math.floor(Math.random() * 4); let at = 0;
+      for (let i = 0; i < n; i++) { const d = .09 + Math.random() * .14;
+        hiss({ dur: d + .14, freq: 1700 + Math.random() * 1300, q: 2.2, gain: .012 + Math.random() * .012, at, attack: .05, wet: .8, out: amb, pan }); at += d + Math.random() * .08; } },
+    creak() { synth(); const t = now() + .02, o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(), len = .6 + Math.random() * .7;
+      o.type = "triangle"; o.frequency.setValueAtTime(60 + Math.random() * 25, t); for (let i = 1; i <= 8; i++) o.frequency.linearRampToValueAtTime(50 + Math.random() * 50, t + len * i / 8);
+      f.type = "bandpass"; f.frequency.value = 450 + Math.random() * 300; f.Q.value = 3.5;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.018, t + .15); g.gain.setValueAtTime(.018, t + len - .15); g.gain.linearRampToValueAtTime(0, t + len);
+      o.connect(f); f.connect(g); g.connect(panned((Math.random() - .5) * 1.4, amb)); o.start(t); o.stop(t + len + .05); },
+    bell() { bowl(NOTE([57, 62][Math.floor(Math.random() * 2)]), { gain: .02, dur: 7, wet: .95, out: amb }); },
+  };
+  function omens() {
+    clearTimeout(omenT);
+    omenT = setTimeout(() => {
+      if (on && musicOn && !hidden && !ducked && scene === "room") { const r = Math.random(); OMENS[r < .25 ? "whisper" : r < .5 ? "creak" : "bell"](); played.unshift("omen"); played.length = Math.min(played.length, 5); }
+      omens();
+    }, (60 + Math.random() * 60) * 1000);
+  }
   function background(go) {
-    if (go && MODE.bed) { startLoop("music", music, 6); gusts(); }
-    else { stopLoop("music"); clearTimeout(gustT); }
+    if (go && MODE.bed) { startLoop("music", music, 6); gusts(); if (MODE.omens) omens(); }
+    else { stopLoop("music"); clearTimeout(gustT); clearTimeout(omenT); }
   }
 
   /* ── synthesised effects (no file, or Data Saver): a tone with an envelope, a filtered noise, a bell. The reverb (a
@@ -168,23 +209,36 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
     verb.buffer = ir; verbIn.connect(verb); verb.connect(sfx);
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  function tone(freq, { dur = 2, gain = .1, type = "sine", at = 0, attack = .01, wet = .4, glide = 0 } = {}) {
-    synth(); const o = ctx.createOscillator(), g = ctx.createGain(), t = now() + at; o.type = type; o.frequency.setValueAtTime(freq, t); attack = Math.max(attack, Math.min(EDGE, dur / 3));
-    if (glide) o.frequency.exponentialRampToValueAtTime(freq * glide, t + dur);
+  /* a voice placed left or right (the room's omens come from its corners) */
+  function panned(pan, out) { if (!pan || !ctx.createStereoPanner) return out; const p = ctx.createStereoPanner(); p.pan.value = pan; p.connect(out); return p; }
+  let K = 1;   // the synthesiser's level: MODE.soft while a station's small effect (SOFT) plays, else 1
+  function tone(freq, { dur = 2, gain = .1, type = "sine", at = 0, attack = .01, wet = .4, glide = 0, det = 0, out = sfx, pan = 0 } = {}) {
+    synth(); gain *= K; const o = ctx.createOscillator(), g = ctx.createGain(), t = now() + at; o.type = type; o.frequency.setValueAtTime(freq, t); attack = Math.max(attack, Math.min(EDGE, dur / 3));
+    if (glide) o.frequency.exponentialRampToValueAtTime(freq * glide, t + dur); o.detune.value = det;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
-    o.connect(g); g.connect(sfx); if (wet) { const w = ctx.createGain(); w.gain.value = wet; g.connect(w); w.connect(verbIn); }
+    o.connect(g); g.connect(panned(pan, out)); if (wet) { const w = ctx.createGain(); w.gain.value = wet; g.connect(w); w.connect(verbIn); }
     o.start(t); o.stop(t + dur + .05);
   }
-  function hiss({ dur = .12, freq = 2000, q = 1, gain = .2, type = "bandpass", sweep = null, at = 0, attack = .004, wet = 0 } = {}) {
-    synth(); const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = now() + at; attack = Math.max(attack, Math.min(EDGE, dur / 3));
+  function hiss({ dur = .12, freq = 2000, q = 1, gain = .2, type = "bandpass", sweep = null, at = 0, attack = .004, wet = 0, out = sfx, pan = 0 } = {}) {
+    synth(); gain *= K; const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = now() + at; attack = Math.max(attack, Math.min(EDGE, dur / 3));
     s.buffer = noise; f.type = type; f.frequency.setValueAtTime(freq, t); if (sweep) for (const [k, v] of sweep) f.frequency.exponentialRampToValueAtTime(v, t + dur * k); f.Q.value = q;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
-    s.connect(f); f.connect(g); g.connect(sfx); if (wet) { const w = ctx.createGain(); w.gain.value = wet; g.connect(w); w.connect(verbIn); }
+    s.connect(f); f.connect(g); g.connect(panned(pan, out)); if (wet) { const w = ctx.createGain(); w.gain.value = wet; g.connect(w); w.connect(verbIn); }
     s.start(t, Math.random() * .5); s.stop(t + dur + .02);
   }
   const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12);
   const bell = (f, { gain = .08, at = 0, dur = 3.5, wet = .7 } = {}) =>
     [[1, 1, 1], [2.76, .45, .55], [5.4, .25, .3], [8.93, .12, .18]].forEach(([k, a, d]) => tone(f * k, { gain: gain * a, at, dur: dur * d, wet, attack: .004 }));
+  /* a Tibetan singing bowl: each partial twice, a few cents apart, so it beats and sings for seconds (its body above 250 Hz:
+     a phone's speaker plays it); a soft mallet's knock at the start */
+  const bowl = (f, { gain = .05, at = 0, dur = 6, wet = .75, out = sfx } = {}) => {
+    [[1, 1, 1], [2.71, .5, .7], [5.13, .22, .45], [8.4, .08, .3]].forEach(([k, a, d]) => [-3.5, 3.5].forEach((c) =>
+      tone(f * k, { gain: gain * a * .5, at, dur: dur * d, wet, attack: .006, det: c, out })));
+    hiss({ dur: .05, freq: f * 2, q: 1.5, gain: gain * .25, at, out });
+  };
+  /* crystal glass: nearly harmonic partials, long and bright */
+  const glass = (f, { gain = .04, at = 0, dur = 4, wet = .85 } = {}) =>
+    [[1, 1, 1], [2.01, .3, .6], [3.02, .12, .4]].forEach(([k, a, d]) => tone(f * k, { gain: gain * a, at, dur: dur * d, wet, attack: .003, det: k > 1 ? 4 : 0 }));
   const SYN = {
     tap() { tone(1320, { dur: .07, gain: .04, wet: 0, attack: .002 }); },
     whoosh() { hiss({ dur: .55, freq: 380, type: "lowpass", q: .6, gain: .14, sweep: [[.45, 2600], [1, 500]], attack: .18, wet: .25 }); },
@@ -194,13 +248,41 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
     page() { hiss({ dur: .22, freq: 2400, q: .7, gain: .12, sweep: [[1, 4200]], attack: .03 }); hiss({ dur: .16, freq: 3600, q: .8, gain: .07, at: .16, sweep: [[1, 1800]] }); },
     candle() { hiss({ dur: .7, freq: 300, type: "lowpass", q: .7, gain: .2, sweep: [[.35, 1700], [1, 520]], attack: .12, wet: .3 }); },
     shimmer() { for (let i = 0; i < 9; i++) tone(1800 + Math.random() * 3600, { dur: 1.4 + Math.random(), gain: .018, at: i * .045, wet: .9, attack: .02 }); },
-    chest() { tone(82.4, { dur: .45, gain: .25, type: "triangle", wet: .1 }); [84, 88, 91, 96].forEach((n, i) => bell(NOTE(n), { gain: .045, at: .35 + i * .1, dur: 3 })); },
+    chest() { tone(82.4, { dur: .45, gain: .25, type: "triangle", wet: .1 }); bowl(NOTE(62), { gain: .04, at: .3 }); [84, 88, 91, 96].forEach((n, i) => glass(NOTE(n), { gain: .02, at: .45 + i * .1, dur: 3 })); },
     coin() { [[96, 0], [100, .07], [103, .16]].forEach(([n, at]) => bell(NOTE(n), { gain: .035, at, dur: 1.4, wet: .4 })); },
     wipe() { hiss({ dur: .14, freq: 1400, q: .6, gain: .05, type: "lowpass" }); },
-    reveal() { [79, 83, 86, 91].forEach((n, i) => bell(NOTE(n), { gain: .04, at: i * .13, dur: 3.2 })); },
-    chime() { bell(NOTE(86), { gain: .05, dur: 4.2, wet: .85 }); bell(NOTE(93), { gain: .028, at: .14, dur: 3.6, wet: .9 }); },   // the answer, in the glass
+    reveal() { bowl(NOTE(62), { gain: .05, dur: 7 }); [86, 90, 93].forEach((n, i) => glass(NOTE(n), { gain: .015, at: .5 + i * .16, dur: 3.4 })); },   // a reading: the bowl, then crystal
+    chime() { glass(NOTE(86), { gain: .035, dur: 4.4 }); glass(NOTE(93), { gain: .02, at: .14, dur: 3.8 }); },   // the answer, in the glass
+    bowl() { bowl(NOTE([62, 64, 67][Math.floor(Math.random() * 3)])); },
     breath() { hiss({ dur: 1.2, freq: 500, type: "lowpass", q: .5, gain: .08, sweep: [[.5, 1400], [1, 400]], attack: .5, wet: .5 }); },
   };
+  /* each station's own voice (MODE.sig): played once as its scene settles, very soft (the room's omens' level, a little
+     above): recorded where a file exists (the purr, the cards), otherwise the synthesiser */
+  const fileSig = (name, gain) => decode(name).then((b) => { if (b && on && sfxOn) playBuffer(b, { gain }); else if (!b && SYN[name]) SYN[name](); });
+  const SIG = {
+    tarot: () => fileSig("flip", .35),
+    sphere: () => { hiss({ dur: 1.6, freq: 500, type: "lowpass", q: .5, gain: .045, sweep: [[.5, 1500], [1, 420]], attack: .6, wet: .6 }); glass(NOTE(93), { gain: .012, at: .7, dur: 3.5 }); },
+    coffee: () => { hiss({ dur: 1.4, freq: 700, type: "lowpass", q: .5, gain: .04, sweep: [[.6, 1600], [1, 500]], attack: .5, wet: .4 }); bowl(NOTE(69), { gain: .012, at: .6, dur: 4 }); },
+    moon: () => { glass(NOTE(88), { gain: .016, dur: 4.5 }); glass(NOTE(95), { gain: .01, at: .35, dur: 4 }); },
+    aura: () => { for (let i = 0; i < 7; i++) tone(1900 + Math.random() * 3000, { dur: 1.6 + Math.random(), gain: .008, at: i * .07, wet: .9, attack: .03 }); },
+    num: () => [79, 83, 86].forEach((n, i) => bell(NOTE(n), { gain: .016, at: i * .22, dur: 2.6, wet: .6 })),
+    dream: () => { hiss({ dur: 2, freq: 420, type: "lowpass", q: .5, gain: .035, sweep: [[.5, 1100], [1, 380]], attack: .8, wet: .7 }); glass(NOTE(81), { gain: .01, at: 1, dur: 4 }); },
+    horo: () => { glass(NOTE(86), { gain: .016, dur: 4 }); glass(NOTE(91), { gain: .011, at: .2, dur: 3.6 }); glass(NOTE(98), { gain: .007, at: .4, dur: 3 }); },
+    chart: () => { hiss({ dur: .3, freq: 2200, q: .7, gain: .04, sweep: [[1, 3800]], attack: .05 }); bell(NOTE(74), { gain: .014, at: .25, dur: 3, wet: .7 }); },
+    advisor: () => { hiss({ dur: .8, freq: 300, type: "lowpass", q: .7, gain: .07, sweep: [[.35, 1500], [1, 500]], attack: .15, wet: .3 }); bowl(NOTE(60), { gain: .014, at: .5, dur: 5 }); },
+    gift: () => [[96, 0], [100, .09], [103, .2]].forEach(([n, at]) => bell(NOTE(n), { gain: .012, at, dur: 1.6, wet: .5 })),
+    candles: () => { hiss({ dur: .8, freq: 300, type: "lowpass", q: .7, gain: .06, sweep: [[.35, 1500], [1, 500]], attack: .15, wet: .3 }); hiss({ dur: .8, freq: 320, type: "lowpass", q: .7, gain: .05, at: .55, sweep: [[.35, 1600], [1, 520]], attack: .15, wet: .3 }); },
+    cat: () => fileSig("purr", .35),
+    wish: () => { hiss({ dur: .8, freq: 300, type: "lowpass", q: .7, gain: .06, sweep: [[.35, 1500], [1, 500]], attack: .15, wet: .3 }); glass(NOTE(90), { gain: .012, at: .6, dur: 4 }); },
+    fate: () => { hiss({ dur: .35, freq: 1800, q: .7, gain: .045, sweep: [[1, 3600]], attack: .05 }); bowl(NOTE(57), { gain: .014, at: .3, dur: 5 }); },
+    academy: () => [74, 78, 81].forEach((n, i) => glass(NOTE(n), { gain: .011, at: i * .18, dur: 3.2 })),
+    meditation: () => bowl(NOTE(62), { gain: .022, dur: 8, wet: .85 }),
+  };
+  let sigT = 0;
+  function signature(id) {
+    clearTimeout(sigT); if (!MODE.sig || !SIG[id]) return;
+    sigT = setTimeout(() => { if (on && sfxOn && !hidden && scene === id) { try { SIG[id](); played.unshift("sig:" + id); played.length = Math.min(played.length, 5); } catch {} } }, SIG_DELAY);
+  }
   /* the white owl: a recorded hoot (-16 LUFS, peak <= -3 dBFS in the file), a variant at random but never the last one
      again; the music steps 4 dB down for the hoot's length. o.gain: the room's rare call is quieter than a tap */
   let lastOwl = -1;
@@ -233,9 +315,9 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
   ctx.onstatechange = () => { if (on && !hidden && ctx.state !== "running") setTimeout(wake, 300); };
 
   /* the small effects come first, the music last (the biggest file); only what the mode can play */
-  function preload() { if (conn === "save") return; [...(MODE.only ? [] : Object.keys(files.sfx || {})), ...OWLS.map(([k]) => k), ...(MODE.bed ? ["wind"] : [])].forEach(decode); }
+  function preload() { if (conn === "save") return; [...Object.keys(files.sfx || {}).filter(allowed), ...OWLS.map(([k]) => k), ...(MODE.bed ? ["wind"] : [])].forEach(decode); }
   /* the profile's music/effects switches: "owl-only" hides them, the owl follows the sound switch alone */
-  const mixOf = (m, s) => (MODE.only ? [false, true] : [!!m, !!s]);
+  const mixOf = (m, s) => (MODE.bed ? [!!m, !!s] : [false, true]);
 
   return {
     get on() { return on; },
@@ -245,6 +327,7 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
       [musicOn, sfxOn] = mixOf(m, s); if (on) { levels(); background(musicOn); return; } on = true;
       try { await ctx.resume(); } catch {}
       levels(1.5); preload(); background(musicOn);
+      if (MODE.omens) (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(() => synth(), { timeout: 5000 });   // the reverb is ready before any reveal
     },
     disable() { if (!on) return; on = false; levels(.6); setTimeout(() => { if (!on) { background(false); ctx.suspend().catch(() => {}); } }, 700); },
     setMusic(v) { [musicOn] = mixOf(v, sfxOn); levels(); if (on) background(musicOn); },
@@ -253,12 +336,13 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
     duck,
     /* o.call: the room's rare unprompted hoot (not a tap) */
     async play(name, opts) {
-      if (!allowed(name) || (opts && opts.call && !MODE.calls)) return;
+      if (!allowed(name) || (opts && opts.call && !MODE.calls) || (opts && opts.open && !MODE.openFx)) return;
+      if (SOFT.has(name) && MODE.soft !== 1) opts = { ...(opts || {}), gain: ((opts && opts.gain) || 1) * MODE.soft };
       if (!on || !sfxOn) return; const t = performance.now(); if (GAP[name] && t - (lastAt[name] ?? -1e9) < GAP[name]) return; lastAt[name] = t;   // a fresh page's first tap is never swallowed
       if (name === "reveal" || name === "chest") duck();
       played.unshift(name); played.length = Math.min(played.length, 5);
       if (name === "owl") return owl(opts || {});
-      try { const b = meta(name) ? await decode(name) : null; if (b) { playBuffer(b, opts); return; } if (SYN[name]) SYN[name](opts || {}); } catch {}
+      try { const b = meta(name) ? await decode(name) : null; if (b) { playBuffer(b, opts); return; } if (SYN[name]) { K = SOFT.has(name) ? MODE.soft : 1; try { SYN[name](opts || {}); } finally { K = 1; } } } catch {}
     },
     /* a held sound (the deck shuffled while held): loops until stop() */
     hold(name) {
@@ -285,6 +369,9 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
       };
     },
     names: [...Object.keys(SYN), "raven", "purr", "owl"],
+    sigs: Object.keys(SIG),
+    sig(id) { if (on && SIG[id]) SIG[id](); },   // for checks and ?debug=sound
+    omen(name) { if (on && OMENS[name]) OMENS[name](); },   // for checks and ?debug=sound
     debug() {
       const g = (n) => n.gain.value.toFixed(2);
       return { mode: SOUND_MODE, ctx: ctx.state, on, musicOn, sfxOn, hidden, scene, conn, buses: { master: g(master), music: g(music), gusts: g(amb), sfx: g(sfx) },

@@ -157,14 +157,14 @@ export async function start(B) {
   /* the tour (tour.js) lives in the room only, and shows itself only when nothing else is over the room */
   const canTour = () => state.room && !state.tarot && !state.sphere && !state.scene && !state.panel && !state.stage && !state.compass && !state.intro && !B.S.sheetOpen && !B.S.onboarding;
   const roomP = Promise.all([load("room2"), load("living"), load("tour")])
-    .then(([RV, L, TR]) => RV.createRoom2({ root, B, T, V, L, TR, life: lifeLevel(), conn, onPick: pickFromRoom, onWarm: (id) => warmScene(id, true), onPrep: prepScene, onCool: (id) => { if (!busyPick(id)) warmScene(id, false); }, onDown: (id) => sound.play(OPEN_FX[id] || "pick"), onMenu: () => openCompass(), sound, canTour }))
+    .then(([RV, L, TR]) => RV.createRoom2({ root, B, T, V, L, TR, life: lifeLevel(), conn, onPick: pickFromRoom, onWarm: (id) => warmScene(id, true), onPrep: prepScene, onCool: (id) => { if (!busyPick(id)) warmScene(id, false); }, onDown: (id) => sound.play(OPEN_FX[id] || "pick", { open: true }), onMenu: () => openCompass(), sound, canTour }))
     .catch((e) => { console.warn("room view", e); return null; });
   let rview = null;
 
   /* ── what is open ── */
   const state = { station: null, panel: false, compass: false, intro: false, busy: 0, opening: false, room: false, tarot: false, sphere: false, scene: null };
   /* Medea's other stations (station2.js): id -> its module; made scenes, and their promises */
-  const SCENE2 = { gift: "gift2", coffee: "coffee2", advisor: "advisor2", dream: "dream2", moon: "moon2", aura: "aura2", horo: "horo2", num: "num2", chart: "chart2", candles: "candles2" }, scenes = {}, sceneP = {};
+  const SCENE2 = { gift: "gift2", coffee: "coffee2", advisor: "advisor2", dream: "dream2", moon: "moon2", aura: "aura2", horo: "horo2", num: "num2", chart: "chart2", candles: "candles2", cat: "cat2", wish: "wish2", fate: "fate2", academy: "academy2", meditation: "meditation2" }, scenes = {}, sceneP = {};
   /* Two candles: the token of a friend's link (startapp=c_<token>; app-next.html sends it once the person has a birth date)
      opens the pair; with the station already open, it switches to that pair */
   document.addEventListener("astro:candle", (e) => { const tok = e.detail && e.detail.token; if (!tok) return;
@@ -455,8 +455,8 @@ export async function start(B) {
   /* a soft tap for the room's own buttons (a station's object has its own sound) */
   root.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.closest(".ch-item, .rv-hs") && b.id !== "chPlaque") sound.play("tap"); });
   scroller.addEventListener("click", (e) => { if (e.target.closest(".seg button, .ch-tabs button, #chPClose")) sound.play("tap"); });
-  /* each station's own sound when it opens */
-  const OPEN_FX = { advisor: "candle", sphere: "shimmer", dream: "page", chart: "page" };
+  /* each station's own sound when it opens ("full" only: "calm" plays its signature as the scene settles, sound.js SIG) */
+  const OPEN_FX = { cat: "purr", wish: "candle", fate: "page", academy: "page", meditation: "candle", advisor: "candle", sphere: "shimmer", dream: "page", chart: "page" };
   /* ── opening a station ── */
   async function open(id) {
     if (state.opening) return; const s = byId(id); if (!s) return;
@@ -464,7 +464,7 @@ export async function start(B) {
     if (id === "sphere") return openSphere();   // so does Medea's ball
     if (SCENE2[id]) return openScene(id);   // and her other stations: the old panels are no longer reached
     if (state.tarot) closeTarot(false); if (state.sphere) closeSphere(false); if (state.scene) closeScene(false);
-    state.opening = true; B.haptic.tap(); sound.play(OPEN_FX[id] || "pick");
+    state.opening = true; B.haptic.tap(); sound.play(OPEN_FX[id] || "pick", { open: true });
     oneSheet("station");   // one sheet at a time: the list of practices and a bottom sheet close first
     if (id !== "profile") leaveRoom();   // e.g. chosen from the compass over the Room (the profile opens over the Room)
     if (state.panel && state.station !== id) leaveCurrent();   // e.g. another object chosen from the compass

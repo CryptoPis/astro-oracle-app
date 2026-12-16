@@ -1,5 +1,5 @@
 /* Two candles (docs/TWO_CANDLES_PLAN.md): compatibility with a friend through a link. The scene is the room's own shelf by
-   the hourglass, two small candles (room2/candles: a STILL poster until the Flow clips exist; the light is drawn here).
+   the hourglass, two candles before Medea (room2/candles: the filmed loop, scripts/next_media.json; each flame's glow is drawn here).
      intro    the inviter: her line, "Light mine"; below, the candles already sent (time left, send again, results)
      share    my candle burns (POST /api/candles): send the link in Telegram (t.me/share) or copy it; waiting for the friend
      invite   the friend came by startapp=c_<token> (main.js gives the token): "<name> lit a candle for you", "Light the second"

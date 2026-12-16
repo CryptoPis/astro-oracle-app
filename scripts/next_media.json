@@ -27,7 +27,13 @@
   "horo": "data:image/webp;base64,UklGRp4BAABXRUJQVlA4IJIBAAAQCgCdASokAEAAPu1kqU2ppaOiLVmckTAdiUmACrhv1Ri0ZpaeZILIisdfYxHNjEbp3Tu+qKcIO0iKk/yfLtiGbZ26QcPfSPmHQG+uYE6ncTyzsbcSKGHDAAD++l7r45Nw0U/CpBqWy3S9hwNPVsImpeVKykZj5sc1HEU1jp9sMLqK5Nl5CXLoazgxBdFp0y1jroOjK6clfz3+KWo/NjRh0Ckxx1JrvRkiDYKHtR9XiRjy9avTB6QPDVJn7F4PPPj/gTkiPz8D3pBKrCkfVZxn0gXZmQLYQLSA4p0UIWwAJ9+1HLkES845YbdgBbG4KhrOOdq6SgXyrOVUDhHXfDSaZaOpmMd4Ww6lAlRQN25garMeBRPSlo/pYYHPdtqRVQnmKlOHMXA6K0kRbkLtM/jMByRSFqKYPuvPH4RmDDNp3jElUtBpeay+78buEW9X756rsUTJj0iqLj4XcC92wW4C6pxuVAgvs5hMHS7mF+we7991+4d3lUIBBv3RwCaX/w+PVUCR99uEIq/yzCy7l2/+AAA=",
   "coffee": "data:image/webp;base64,UklGRigCAABXRUJQVlA4IBwCAADQDACdASokAEAAPu1kqU4ppaOiMBVcATAdiWQAt+twutg5bPztIxseYJl+LQVeh41+B5wgurZ93kKeWymHd2yq7DVx/UmPJMnr7CjjeCRVk3OVOSyjKpkF/4afIhlZ1Do7OpMZ3f3/ZopTadfsqgAA/vV5gdpwUCK8O8OxY2Dtjfz4Zk16CJsGrLszd798IXr9uL3NA8EgxNVZ9VUBBxtahtODhrZvmEMNwOB+NQqgKG/i5LqKNgDy/bMYaoIAVD77N0mOG0ve/GRWYxeo5luBs06MSTuLCkMHUy1HYq9HNfVQ0OPKb3tucJzm5bVFZ339uutJx417ZmpFQltQoNWJ5mWueLcwQcokv3UkfTyuGI9V9AZoUypNEiuOt3rET5MScQegwoaoEzZ1NbORY+8Og84dMn+Nmvg4Ozs/e7OTjF0HHbiupxJ6tZAO7q/wLA3/DNGIkAbe528xXht/kEdL+oAX0w31+67cM5qB7lPno/9URYri7TUjuP0rFeXneyf3f10x0/W2npfzJl2QhMWWFwbiT4MU0IRfHgJ3eYhm5SC44IWT/meAVX2Rx+G91TaJxY0zD9OmsqXaJHds+fNgeoFNKKz8X5n2vcvKpma9uokYWGfwWr+vXM4Nlm4oZ4Qq94cZ4JqmoPIGybc4Td5UAtoCIGb5+HfHPsksxujx/yDfkGJmfS5qaWZR8f4cxnbo/TSQp+XqP58AAAA=",
   "room": "data:image/webp;base64,UklGRhwCAABXRUJQVlA4IBACAACwCwCdASokAEAAPtFcp06oJKMiKBVccQAaCUrz6gDda3i3jjf6XRp0yYfidpmzHWVWIuLJMJ66oGG/CUbpbmg8PMY4oC/smuXmiInkhuF7SNyXp1nsYUDbK1BRTdY5CIzNfHISA4AA/vTHuLX+hQKJYxiNUBFNQq4eY2gOuXfoyxgZ+YUBFoikT5c3gqfT6FWxCeVJCN8XhcEySkBfzaV0lngv+RcbhWYnj0+TxzkZO2GOG5VqjRPwNm3cDBhin3OQ3VT8rTSRs4b2ERJMOFPVcBMann9flZ4T5u66qyHqMsOBbdoWx+d+O3uJ0MP0tYMW6M5x702DyVV3PWYVWvmu2vnj/DRv9VdJwdKTN8fVQaR9OtMf/zSVe38+UV/BcuqlLs2boM1XgLU6eAELsA4qdFOdWFFn1eWZD35RKbsDkwr2vfn+/igIHQlA6UUsOqnCGuF5OQ8J+olrDY0yEEgsHjCrHpWQBM58y6nqpZxtCKGfGE6i2alVYX3z/bOvKKQEi3L/QPBCUIaph2DMkeGJATwITjZ3cI5od8mbOWkJnZi2poMlmB39xcd+WaAJP5fl9rNHFMCgETvucFF5VIrfmLyzZETn25y65Z2P6IpMMsv5U4fBO3acfejLgKgrzSwapWqYnlVXAmIVZw3M7LEpzieEJcSRIfraaujkWD5z6qg4ersSp1HR9YMvlg+QAAA=",
-  "aura": "data:image/webp;base64,UklGRvQBAABXRUJQVlA4IOgBAAAQDACdASokAEAAPu1kqFAppSOisBK8ATAdiWYAtvs8hTQn7QO44pzD+urfZ3a8uV29yChBNhaQZzSEFlX9T81RM4h1mxfnFcqqFM2tWPlTCTdm5eIsqxmN2ldE8045QTP88YmjL7KSqgAA/vQmDLWkHUIEQM7u3xPzjZqvzMulqeWZzpqHpzYhUL14PNnc3STTjBfAVsSOfsOlwS8XjAD8usOKHhxnuoRQgKsTMZI92vMBdERdwJNt4oIM/zfW0cIGcJ+SW6CDMgDClNFTIKgKYjlfzA3yukB+PKnIgI7Uy/yr92C1Q5nHgltreKz2LkCxMDi24GBxHCf/PEP+Qle27dBxlIkiJm9hkWOxBSl/UAfKn3ppYBF0VGtHxTjIJJ8yYC0ocgB1PMA4MDjAYS/oQd8GsTuY+Y0o8tiRLJFSJfZlzeAJasJL6fNcy8QUZhy0Mp+A9nJgFN10Av4cK+RuPpHqRDEJmUnvF+UTb+U7W/RqdhFE032KxGGnlxFM3iFKx6ySjM61rl3UzzICFPsXMM1XPEsTc/d/95ts/8mpN4Rr+E255ovG9xCvqdb0EZje9glTJA62vQHTMhZJb0GAAjGZkdR9BUeXhzDwoEu6iT5D3JzENZPIWDdv4eEHROHKgP6gXDlgAA=="
+  "aura": "data:image/webp;base64,UklGRvQBAABXRUJQVlA4IOgBAAAQDACdASokAEAAPu1kqFAppSOisBK8ATAdiWYAtvs8hTQn7QO44pzD+urfZ3a8uV29yChBNhaQZzSEFlX9T81RM4h1mxfnFcqqFM2tWPlTCTdm5eIsqxmN2ldE8045QTP88YmjL7KSqgAA/vQmDLWkHUIEQM7u3xPzjZqvzMulqeWZzpqHpzYhUL14PNnc3STTjBfAVsSOfsOlwS8XjAD8usOKHhxnuoRQgKsTMZI92vMBdERdwJNt4oIM/zfW0cIGcJ+SW6CDMgDClNFTIKgKYjlfzA3yukB+PKnIgI7Uy/yr92C1Q5nHgltreKz2LkCxMDi24GBxHCf/PEP+Qle27dBxlIkiJm9hkWOxBSl/UAfKn3ppYBF0VGtHxTjIJJ8yYC0ocgB1PMA4MDjAYS/oQd8GsTuY+Y0o8tiRLJFSJfZlzeAJasJL6fNcy8QUZhy0Mp+A9nJgFN10Av4cK+RuPpHqRDEJmUnvF+UTb+U7W/RqdhFE032KxGGnlxFM3iFKx6ySjM61rl3UzzICFPsXMM1XPEsTc/d/95ts/8mpN4Rr+E255ovG9xCvqdb0EZje9glTJA62vQHTMhZJb0GAAjGZkdR9BUeXhzDwoEu6iT5D3JzENZPIWDdv4eEHROHKgP6gXDlgAA==",
+  "cat": "data:image/webp;base64,UklGRhoCAABXRUJQVlA4IA4CAABQDQCdASokAEAAPu1oq08ppiQiLVZraTAdiWIAsR/Mbo9ds06uWvC7eHZoaLWeHLPAKzxlvvzhX6mhowJIlkyxGqU3Pb9cKUmXnRCkpbtLOZC+vNJZahBRpnMo6Yo2zxROugbP4i6kUgcVBm/AXe1VIeIAAP70Z8SOO+oe0yv57eMdlBT/SA2PCyqhzKzGRSbKUUX6RGI+CoIXlt7z6ict+R0ohmU67fBugT6N+VxdEHTnAqnL/FV1dq/F0e0hSRFjVzu3dyzWNQ1Nz964CtS0SL8Yb1CoxXzooccItUsKoez2B20UCZL6ORvz74Mw2BjOqPTLzaVE8G9OZGJE1ZuNsY9CQ3t1TgZ8VHzMqcecYoLriH2grob5ckU99LfH57JwJYyQ99bxCJDPTg2BpUuOR8NL++4wSETbI1YSdSwCBDBU834r59vRmDbnOqJ7CG+5KrtCo0sVbaR21NUVfnSjJyph9761qMmtoJqn+lSNWU1Z3cE1R4+wUwDW93WOWZD9wr9bIcIySU2pHwdV0l5mLIugz09fOrReekyItnG1aNn5c0q7vVuvcjToAlSI6SbvB3V3MwJDZxhekXJ8UQSQtmkUC5xSDOoH4Ef1t+YqiYIh6KXfEdYyEi4rtBXOZBL34CtVkm+40RjA/8h+qoDZ8twjGXJrrrTyPS21DATqO3vz1c4Xh8NkCvTeF+AA",
+  "wish": "data:image/webp;base64,UklGRhACAABXRUJQVlA4IAQCAACQCwCdASokAEAAPu1op06ppiMiMBVaqTAdiUAW34lpGo1Tm48ek4yS8fOE0MPszz7310tSOM8vlNBqQv8uVswHe4QAsFSLKHQZijaDUjrya5L6GItudVTfpQ+FhFqxjQgoETSUAAD+9CtwZhAT83qoVNKI2gFPTtP3ipAVChUFualMoBe9K7YyMmgcffSds3kve7vAy+/Ok1l0q0FnYsmOzGTTZGrdsLfLYnWSaGnjWx9yVqMk5VHBVGdnphR4mecFkypKDR3lh5Aoy2AwWOAzSS/ry9o94+2r6QNiTNRgII74vPiQ+5WpjLLw0NFl37/AUz8+2HP4vk+1XG1TZRmiqrxHaqAyqJZdFaFOf/xLcWEZL5/xumfbAxauG6EBrDN4Xja7D3W4jEUqUcMWBsHXD1n/slsLz7qrcWHxZk+G2+GTJrIY0/SaDk9uxEqlH/jwFEnT4PNDPrmR8eDj1EeE45H653YXa1taEI2JdUGobl4JuEv1KDjh4PgRab6L4je7iuFPG0gNcxnGqkp9QaK7fGouvQf2U0Mcs2Cr27porlKOGIPlO76oZgMkZN6BeILkVf9VW/VjXDeAe8RWs2FM340/IADNqlleB0zq27dmSUzeTDkivCVcL5ihyX+bA0FucsOXeY8SBeMWshooATqOpGSV9hkt+vJXhFoR/vaWdMp8AAA=",
+  "fate": "data:image/webp;base64,UklGRt4BAABXRUJQVlA4INIBAADQCwCdASokAEAAPrVQokwnJKMiKrgKAOAWiWUAwFwwyDhlvcm3/ykA+7x5Pz4Q8HvyGyB1WrU9Ohvj3cYyDXk0o3FTfcoVY1bK/Sm6iy7Tn6JO7J3aT9YGCBdLlGhKjNYi0BYUuLSwAP73omLvQ8P2e1CD9sKiFJNKIXxO5Qto9/pJlZIymuuoEsdEvinnKCZ3IzTglTzXCh2lcWNqzn1zi7CTDnDa/DDyL9X/4vU8oqqsgFIEEbn9UI29Uyq29gBVit1bfz7mtiKREkymk+vbWOTHAi5YoqF4q8eNTbPzZj6bfNGC+9YGBRvct3NVxLA1UBal445h506HwbwOESZInc5Kb8hdJAGrTZtQ2Rucks/MWcfVgPQHJVvLLuk/C8bZAWgrzmEQEK3icUhFsn9Rk1Q43fS1MclTYfqFPm18cjH2+dKxp5WohKUfTujWnJgPF8cWE9Pl75Y/RkvnL/b/mXYQI6SL+SFh7Yqbw8YCKUyPxR6LDH8sdhgmDxy+Zgc8Sj/itU3WJPHIzJLfxfrq4CBTLtTEsOg7hM0+3ZM1PYJal/9gkHbPvCAJdPhglrM7E/14rQG9SwsN+4jyRLbv2PjqwXZCl9ehlmz3uT3qmLgA",
+  "academy": "data:image/webp;base64,UklGRhYCAABXRUJQVlA4IAoCAACwCwCdASokAEAAPqlGm0mmJCKhMrbeYMAVCWMAv2vM8QbsnmQxNLRxRHtqFrzlLSM+mIfF3L70Yd/qjMQ6i//lo4GJqgUa3HcvtlTQLfa/ynlNVWlNJqkv8ODeAxCSzUWp03146wAA/vtrp40eVlEgR0g+S1CFoWCYD3BBdrFAZP7HzOTCSL6j79NY6TBMqbybuZ6eypMAAahIX74DZFBx4J1BzIaD7sMd2W6aVMk1WHN4PW2Was8MbmMAoSZX9fG+mnioBm3EE2aOTmAHPcAV8AM13Al5YEtDG+mYI75aidjXi8IAOGubM6M2F1RM7HYO5oiB2mmqMq7bZ2T4f8vomrF39RZLW/YQqJs/ANEcLAHneTM16TZgN6nkd/MEZAAm2vrm3yQj9Cj3LVEwjpT7JKUA3zqroxZ9/2gWZvaAmfqrpzjffG88N/xx2Dg8eg8TqcsGBXnZBZyDq6Q/D9TPUKASYAQYLOTNmeXVXKBl5uZDvyiV6Swb0QLj418f9M8j1QsgAXxHKYbEn/T0gs9Qf4acS4yO/1cZ+qypidKaK68o6a2n2LBgUqa+K/rESmC5h08jmbDkuQcmXSLAtZ1sF7lYqaHXt/c5JOnknWZcPnE5Yejy6X5hishxmNKfl8OntmAWSd7J/N06kePc44nv0HnwTIg5MR8726NPz7hro/Ui7LfoJ5Y8AAA=",
+  "meditation": "data:image/webp;base64,UklGRlQCAABXRUJQVlA4IEgCAADQCwCdASokAEAAPq1KnUmmJKMhMBVeqMAViWMAvYuDw8kFlXZPMSX63NZ20lk2+aZgnYl6/075CIHjXdyI3W6/ENjKOrl0f23FxhHPYdty6xVr+IY1oYl2ibEkE/lFv7/VB/J4/P4AAP766upJZ1ecx5Y93lJc8JyZ9x1DjiAMKeObbUbBEG8UqGZJXICrp6ZYpH9xAZM7QYheuXq2GusUiODn6fm6YOHvY5RsCJoz5b5kJR8BPx5pgO6HbBonKZQMhrd10Y7W9PVJdrqkFKtc1txMqPw6sPqjoK9MLkZNzFtOXHSJv4u4/X7ASKtkvwtCCRL1TYNx5cdpQTGI6yatSQjX7axTA+UOF8Ev96WA8oaIIHJp+yRrJsVk/haXyw4XM+T+rh3SV5xINP7sOLUMDA9Esz23qek2yn9OnKaxgdM1/frj6q1n4ERtVIGlNL1WlBx9zAtdD4kH0YxQmR4OrMXxgQAxb6OSeK+i8mDJeH2ogf+mUJR8AcAMHVGbLOqvisa34TmM0QoSH1VZyGhlc8tt7YR5NSX9Hzx8Tr+XYoW3h/gMTMsdNmCDqLKT+3qJRlozM+4oUUuOtK0kgq9vpUAVtEWestTz+tDoahUWc9ZnsTMnzwpS0chn/U6Kb2WP9iSQ+0LvhptonJsLzTYPTH6KPg6YZFCSwauzPcirVnf003by/UlCSR8rGZ4N9vyz8UJfkpHmANbw8DMGt7ZSWLAvJXmy2TUj7xK1v289LcZYrUglKMGyCM9eor2xDN775c0BcOfgAA==",
+  "candles": "data:image/webp;base64,UklGRlIBAABXRUJQVlA4IEYBAAAwCgCdASokAEAAPu1ipk8ppSMiMBgKqTAdiWUAudQQ8ADNOWbsTdDXO48eLp7VYT9nBfsS1pXlLF3SCGhoWYkT1VSosPucDV/gNY6Wqo5OCwffN0OfGmSg4IAA/vDUqbmrM6fLGG+G3y7Jj8eQE5/nLURv/dXJmR528IJLavjn4XvSTk/w/tkJaHY0adxpApnRD88LsYMQeRV+x/n+EcqIKQej4ZAd9ptWjnKwonq62UqZ0r2zDIC+WxcUdtLFMO50Dpa4XY5qDPpRKaWqo2eQTj63GBSWYZ63W2e++Czeu2Xe85dLwsFaJk2yGZLOQ4HWUI86THxg8W2OI0z+/JEE00Mw3uyp+VTZDG3o7f1NTwJIA2dUWDNzDxxrBQAoJQid52dEm/grUidlECiV8jgeXAocgDVkmm163kQwWc2Rpt8DsUgAAA=="
  },
  "bar": {
   "room": "#1b0c06",
@@ -58,16 +64,48 @@
  },
  "stations_add": {
   "candles": {
-   "poster": "/static/next/media/candles-still.1df5af8937.webp",
-   "clips": [],
+   "poster": "/static/next/media/candles-poster.3d39888756.webp",
+   "clips": [
+    "/static/next/media/candles-loop.b058901cb2.mp4"
+   ],
    "todo": {
-    "_note": "Two candles (docs/TWO_CANDLES_PLAN.md section 5): a still poster cropped from the room until the Flow clips exist. When they come: put them in static/next/media/ (name.<hash>.ext), list the loop(s) in clips, replace poster with the new plate, then python -m scripts.build_next",
+    "_note": "2026-12-16: the filmed clip (art-reference/video3/compat-loop.mp4: Medea behind two lit candles; the raven on the shelf blurred away, owl only) is now the station's loop (scripts/object_clip.py); candles2.js draws each flame's glow over it (room2/candles.json `candles`). Optional later: the separate lighting clips below.",
     "plate": "TODO 720x1280 webp: two tall candles on a brass tray by the hourglass, wicks unlit, a thin smoke thread",
     "light1": "TODO mp4 2.0-2.5 s, play once: the left candle catches; its last frame = lit1's first",
     "lit1": "TODO mp4 3-4 s, seamless loop: the left flame alive, the right wick dark (the waiting screen)",
     "light2": "TODO mp4 2.5-3 s, play once: the right candle catches from a spark of the left",
     "both": "TODO mp4 3-4 s, seamless loop: both flames breathing, leaning together (the result screen)"
    }
+  },
+  "cat": {
+   "poster": "/static/next/media/cat-poster.6793683b59.webp",
+   "clips": [
+    "/static/next/media/cat-loop.c1346b0c3a.mp4"
+   ]
+  },
+  "wish": {
+   "poster": "/static/next/media/wish-poster.725899881f.webp",
+   "clips": [
+    "/static/next/media/wish-loop.08a4d5009d.mp4"
+   ]
+  },
+  "fate": {
+   "poster": "/static/next/media/fate-poster.830f3ac1c1.webp",
+   "clips": [
+    "/static/next/media/fate-loop.a2045b3769.mp4"
+   ]
+  },
+  "academy": {
+   "poster": "/static/next/media/academy-poster.16393d635d.webp",
+   "clips": [
+    "/static/next/media/academy-loop.3ff6555e75.mp4"
+   ]
+  },
+  "meditation": {
+   "poster": "/static/next/media/meditation-poster.f5db6edc2f.webp",
+   "clips": [
+    "/static/next/media/meditation-loop.637de830a0.mp4"
+   ]
   }
  }
 }

@@ -353,7 +353,7 @@ def test_next_station_is_wired():
             assert apart, h["id"]
     main = (ch / "main.js").read_text(encoding="utf-8")
     assert 'candles: "candles2"' in main and 'document.addEventListener("astro:candle"' in main
-    assert '"chart", "candles"]' in (ch / "room2.js").read_text(encoding="utf-8")
+    assert '"chart", "candles"' in (ch / "room2.js").read_text(encoding="utf-8")
     mod = (ch / "candles2.js").read_text(encoding="utf-8")
     keys = set(re.findall(r'"(c2_[A-Za-z]+)"', mod)) | {k + "Line" for k in ("c2_gone", "c2_own")} \
         | {f"c2_area_{a}" for a in ("love", "talk", "conflict", "growth")} | {f"c2_s_{s}" for s in ("light", "send", "both")}
@@ -365,7 +365,7 @@ def test_next_station_is_wired():
         assert not missing, (lang, missing)
     media = (ch / "media.js").read_text(encoding="utf-8")
     m = json.loads(media[media.index("{"):media.rindex("}") + 1])["stations"]["candles"]
-    assert m["clips"] == [] and (root / m["poster"].lstrip("/")).is_file()
+    assert m["clips"] and all((root / c.lstrip("/")).is_file() for c in m["clips"]) and (root / m["poster"].lstrip("/")).is_file()   # the filmed loop (2026-12-16)
     todo = json.loads((root / "scripts" / "next_media.json").read_text(encoding="utf-8"))["stations_add"]["candles"]["todo"]
     assert {"plate", "light1", "lit1", "light2", "both"} <= set(todo)
     page = (root / "frontend" / "app-next.html").read_text(encoding="utf-8")

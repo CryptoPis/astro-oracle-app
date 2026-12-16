@@ -113,7 +113,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     legend.replaceChildren(); const r = rv.getBoundingClientRect(), W = r.width, H = r.height, top = lv.safeTop() + 64, seen = opened();
     const note = el("p", "r2-lg-note"); note.textContent = T("hint_close"); legend.append(note);
     legend.hidden = false;
-    const placed = [];
+    const placed = [], BOTTOM = () => 0;
     // the lower objects first: their labels sit on the object, the ones above move up out of the way if they would meet
     const list = stationsAll().slice().sort((a, b) => (b.y + b.h / 2) - (a.y + a.h / 2));
     for (const h of list) {
@@ -122,11 +122,15 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
       b.addEventListener("click", (e) => { e.stopPropagation(); closeLegend(); tap(h); });
       legend.append(b);
       const c = lv.toScreen(h.x + h.w / 2, h.y + h.h / 2), bw = b.offsetWidth, bh = b.offsetHeight;
-      let x = Math.max(8, Math.min(W - 8 - bw, c.x - r.left - bw / 2)), y = Math.max(top, Math.min(H - 12 - bh, c.y - r.top - bh / 2));
-      for (let k = 0; k < 24; k++) {   // nudge up (then down) until it meets no label placed before it
-        const hit = placed.find((q) => x < q.x + q.w + 4 && q.x < x + bw + 4 && y < q.y + q.h + 4 && q.y < y + bh + 4);
-        if (!hit) break; const upY = hit.y - bh - 4; y = upY >= top ? upY : hit.y + hit.h + 4;
+      let x = Math.max(8, Math.min(W - 8 - bw, c.x - r.left - bw / 2)), y = Math.max(top, Math.min(H - 12 - bh - BOTTOM(), c.y - r.top - bh / 2));
+      // the nearest free spot: the label's own column first, then the left and right edges; up or down in 6 px steps
+      const free = (px, py) => !placed.some((q) => px < q.x + q.w + 4 && q.x < px + bw + 4 && py < q.y + q.h + 4 && q.y < py + bh + 4);
+      const lo = top, hi = Math.max(top, H - 12 - bh - BOTTOM()); let best = null;
+      for (const px of [x, 8, W - 8 - bw]) for (let d = 0; d <= hi - lo; d += 6) {
+        const hit = [y - d, y + d].find((py) => py >= lo && py <= hi && free(px, py));
+        if (hit != null) { if (!best || d + (px === x ? 0 : 30) < best.d) best = { x: px, y: hit, d: d + (px === x ? 0 : 30) }; break; }
       }
+      if (best) { x = best.x; y = best.y; }
       b.style.transform = `translate3d(${x.toFixed(0)}px, ${y.toFixed(0)}px, 0)`; placed.push({ x, y, w: bw, h: bh });
     }
     B.haptic.tap(); requestAnimationFrame(() => legend.classList.add("on"));
