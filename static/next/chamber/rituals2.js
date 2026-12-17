@@ -1,5 +1,5 @@
-/* The Book of rituals (room object: the hanging herbs and jars; knowledge/claude/ROOM_OBJECTS.md). Its scene is a still
-   painting (static/next/media/rituals-poster-*.webp: Medea tying a lavender sachet over the open book, an incense burner).
+/* The Book of rituals (room object: the hanging herbs and jars; knowledge/claude/ROOM_OBJECTS.md). Its scene is its own
+   filmed loop (static/next/media/rituals-loop-*.mp4: Medea tying a lavender sachet over the open book, incense smoke).
      intro    her line; "Open the book"
      day      today's moon phase and its ritual: a candle colour, a herb, a crystal, three steps; the day's planet
               (GET /api/rituals: hand-written, no AI)
