@@ -279,6 +279,8 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
     meditation: () => bowl(NOTE(62), { gain: .022, dur: 8, wet: .85 }),
     letters: () => { fileSig("page", .25); glass(NOTE(83), { gain: .01, at: .45, dur: 3.5 }); glass(NOTE(88), { gain: .008, at: .75, dur: 3.5 }); },   // paper, then two soft bells
     rituals: () => { fileSig("page", .3); glass(NOTE(86), { gain: .01, at: .5, dur: 4 }); bowl(NOTE(60), { gain: .012, at: .8, dur: 5 }); },   // a page turns, a far crystal bell, a low bowl
+    newyear: () => { [88, 91, 95, 100, 95, 100].forEach((n, i) => bell(NOTE(n), { gain: .011, at: i * .13, dur: 1.8, wet: .55 }));
+      for (let i = 0; i < 6; i++) tone(2600 + Math.random() * 2600, { dur: 1.2, gain: .006, at: .9 + i * .06, wet: .9, attack: .02 }); },   // little bells, then a shimmer of snow
     chinese: () => { [69, 72, 74, 76, 79].forEach((n, i) => tone(NOTE(n + 12), { dur: 2.2, gain: .009, at: i * .16, wet: .8, attack: .004 })); bowl(NOTE(57), { gain: .012, at: .9, dur: 5 }); },   // a pentatonic pluck, then a far gong
   };
   let sigT = 0;

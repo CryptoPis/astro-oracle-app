@@ -19,11 +19,15 @@ from app.config import get_settings
 from app.core import astro
 from app.db import SessionLocal
 from app.i18n import DEFAULT_LANG, LANGUAGES, pick
-from app.models import User
+from app.models import NewYearWish, User
 from app.services import content, economy
 
 log = logging.getLogger(__name__)
 HEADER = {"ka": "🌅 შენი დილის ჰოროსკოპი", "ru": "🌅 Твой утренний гороскоп", "en": "🌅 Your morning horoscope"}
+# 1 January: people who sealed a New Year wish (app/api/newyear.py) hear that Medea has opened it
+WISH_OPENED = {"ka": "🎄 მედეამ შენი საახალწლო სურვილი გახსნა. შემოდი ოთახში და წაიკითხე, რა გიპასუხა.",
+               "ru": "🎄 Медея открыла твоё новогоднее желание. Загляни в комнату и прочти её ответ.",
+               "en": "🎄 Medea has opened your New Year wish. Come to the room and read her answer."}
 
 
 async def warm_cache(session, langs: set[str], day) -> None:
@@ -46,6 +50,9 @@ async def send_morning_horoscopes(bot: Bot) -> None:
         users = (await session.execute(select(User.telegram_id, User.lang, User.birth_date)
                                        .where(User.birth_date.is_not(None), User.is_blocked.is_(False),
                                               User.push_blocked.is_(False)))).all()
+        wished: set[int] = set()
+        if day.month == 1 and day.day == 1:
+            wished = set((await session.scalars(select(NewYearWish.user_id).where(NewYearWish.year == day.year))).all())
         sent, gone = 0, []
         for uid, lang, bdate in users:
             sign = astro.zodiac_sign(bdate)
@@ -57,6 +64,8 @@ async def send_morning_horoscopes(bot: Bot) -> None:
             text = (f"<b>{pick(HEADER, lang)}</b>\n"
                     f"{astro.SIGN_EMOJI[sign]} <b>{html.escape(astro.SIGN_NAMES[sign][lang])}</b>\n\n"
                     f"<i>{html.escape(h['title'])}</i>\n{html.escape(h['summary'])}")
+            if uid in wished:
+                text += f"\n\n{pick(WISH_OPENED, lang)}"
             outcome = await send_safely(bot, uid, text, reply_markup=open_app_kb(lang))
             sent += outcome == "sent"
             if outcome == "blocked":   # blocked the bot: not tried again until they write to it

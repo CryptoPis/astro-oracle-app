@@ -78,7 +78,8 @@ function fullscreen(tg) {
 export async function start(B) {
   performance.mark("chamber-start");
   const [st, BG] = await Promise.all([load("stations"), load("budget"), css()]);
-  const { STATIONS, EXTRA, STEP, byId, stationOfView, makeT } = st;
+  const { STATIONS, EXTRA, STEP, byId, stationOfView, makeT, newYearOn } = st;
+  const nyOn = () => !!(newYearOn && newYearOn(B));   // the New Year season (stations.js): the chest, the room's dress
   const T = makeT(B), $ = B.$, el = B.el, html = document.documentElement;
   try { $("#splashText").textContent = T("loading"); } catch {}
   const choice = chooseTier(B);
@@ -164,7 +165,7 @@ export async function start(B) {
   /* ── what is open ── */
   const state = { station: null, panel: false, compass: false, intro: false, busy: 0, opening: false, room: false, tarot: false, sphere: false, scene: null };
   /* Medea's other stations (station2.js): id -> its module; made scenes, and their promises */
-  const SCENE2 = { gift: "gift2", coffee: "coffee2", advisor: "advisor2", dream: "dream2", moon: "moon2", aura: "aura2", horo: "horo2", num: "num2", chart: "chart2", candles: "candles2", cat: "cat2", wish: "wish2", fate: "fate2", academy: "academy2", meditation: "meditation2", chinese: "chinese2", rituals: "rituals2", letters: "letters2" }, scenes = {}, sceneP = {};
+  const SCENE2 = { gift: "gift2", coffee: "coffee2", advisor: "advisor2", dream: "dream2", moon: "moon2", aura: "aura2", horo: "horo2", num: "num2", chart: "chart2", candles: "candles2", cat: "cat2", wish: "wish2", fate: "fate2", academy: "academy2", meditation: "meditation2", chinese: "chinese2", rituals: "rituals2", letters: "letters2", newyear: "newyear2" }, scenes = {}, sceneP = {};
   /* Two candles: the token of a friend's link (startapp=c_<token>; app-next.html sends it once the person has a birth date)
      opens the pair; with the station already open, it switches to that pair */
   document.addEventListener("astro:candle", (e) => { const tok = e.detail && e.detail.token; if (!tok) return;
@@ -181,6 +182,11 @@ export async function start(B) {
     else { showRoom(); rview.ready.then((ok) => { if (!ok) dropRoom(); }); }
   }
   setTimeout(dropWarmVideo, 4000);
+  /* the New Year season: the room's dress (festive.js: snow, a garland, the ornament that opens the chest) */
+  let festive = null;
+  if (rview && nyOn()) rview.ready.then((ok) => { if (!ok || !rview) return;
+    load("festive").then((m) => { festive = m.decorate({ B, T, rv: $("#chRoom"), life: lifeLevel(), onOpen: () => open("newyear") }); })
+      .catch((e) => console.warn("festive", e)); });
   /* the stations' seals (magic.js) in the list of practices */
   let sealOf = null;
   load("magic").then((m) => { sealOf = m.seal; document.querySelectorAll("#chList [data-seal]").forEach((p) => p.setAttribute("d", sealOf(p.dataset.seal))); })
@@ -289,7 +295,7 @@ export async function start(B) {
     if (state.scene === id) return; if (state.scene) closeScene(false); if (state.tarot) closeTarot(false); if (state.sphere) closeSphere(false);
     state.scene = id; closeCompass(); if (B.S.sheetOpen && B.Sheet) B.Sheet.close();
     if (state.panel) await closeAll();
-    if (["horo", "moon"].includes(id)) B.store.set("astro.chSeen." + id, B.todayKey());
+    if (["horo", "moon", "newyear"].includes(id)) B.store.set("astro.chSeen." + id, B.todayKey());
     B.store.set("astro.lastStation", id);   // made first while the room idles next time
     syncBack();
     try { const s = await stationScene(id); if (state.scene === id) await s.show(); }
@@ -304,7 +310,7 @@ export async function start(B) {
     refreshNew(); syncBack();
   }
   function dropRoom() {   // the painting failed after all: the room as before
-    if (!rview) return; const was = state.room; rview.dispose(); rview = null; state.room = false;
+    if (!rview) return; const was = state.room; if (festive) { festive.dispose(); festive = null; } rview.dispose(); rview = null; state.room = false;
     root.classList.remove("room-on"); $("#chRoomBtn").hidden = true; syncBack(); if (was) openCompass();   // the list of practices stands in
   }
 
@@ -316,7 +322,7 @@ export async function start(B) {
     $("#chMe").setAttribute("aria-label", T("profile"));
     $("#chCatch").setAttribute("aria-label", T("toRoom"));
     $("#chRoomLbl").textContent = T("room"); $("#chRoomBtn").setAttribute("aria-label", T("toRoom")); if (rview) rview.setTexts();
-    $("#chList").replaceChildren(...[...STATIONS, ...EXTRA].map((s) => {
+    $("#chList").replaceChildren(...[...STATIONS, ...EXTRA].filter((s) => s.season !== "newyear" || nyOn()).map((s) => {
       /* a gilded card: the practice in a medallion, its name, its motto (the mystical line) and what it does, a price badge
          (a placeholder: the prices come with the coin economy) and the station's seal faint in the corner */
       const b = el("button", "ch-item"); b.type = "button"; b.dataset.id = s.id;
@@ -330,6 +336,7 @@ export async function start(B) {
       b.append(seal, art, txt, price, dot); b.addEventListener("click", () => { closeCompass(); open(s.id); }); return b; }));
     refreshNew(); syncPrices();
     if (tarot2) tarot2.setTexts(); if (sphere2) sphere2.setTexts(); Object.values(scenes).forEach((s) => s.setTexts());
+    if (festive) festive.setTexts();
   }
 
   /* ── the price pills in the list of practices: from the server's wallet (B.Wallet), never decided here ── */
@@ -348,7 +355,8 @@ export async function start(B) {
   /* ── "something new today" glow ── */
   function newMap() {
     const u = B.S.user || {}, day = B.todayKey(), seen = (k) => B.store.get("astro.chSeen." + k) === day;
-    return { gift: u.daily_reward_available !== false, tarot: !seen("tarot"), horo: !!u.birth_date && !seen("horo"), moon: !seen("moon") };
+    return { gift: u.daily_reward_available !== false, tarot: !seen("tarot"), horo: !!u.birth_date && !seen("horo"), moon: !seen("moon"),
+      newyear: nyOn() && !seen("newyear") };
   }
   function refreshNew() {
     const m = newMap(); if (rview) rview.setNew(m);
@@ -456,7 +464,7 @@ export async function start(B) {
   root.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.closest(".ch-item, .rv-hs") && b.id !== "chPlaque") sound.play("tap"); });
   scroller.addEventListener("click", (e) => { if (e.target.closest(".seg button, .ch-tabs button, #chPClose")) sound.play("tap"); });
   /* each station's own sound when it opens ("full" only: "calm" plays its signature as the scene settles, sound.js SIG) */
-  const OPEN_FX = { cat: "purr", wish: "candle", fate: "page", academy: "page", meditation: "candle", chinese: "page", rituals: "page", letters: "page", advisor: "candle", sphere: "shimmer", dream: "page", chart: "page" };
+  const OPEN_FX = { newyear: "chime", cat: "purr", wish: "candle", fate: "page", academy: "page", meditation: "candle", chinese: "page", rituals: "page", letters: "page", advisor: "candle", sphere: "shimmer", dream: "page", chart: "page" };
   /* ── opening a station ── */
   async function open(id) {
     if (state.opening) return; const s = byId(id); if (!s) return;

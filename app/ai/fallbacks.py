@@ -152,6 +152,8 @@ def _model_list(model: type[BaseModel], tx: dict) -> list[dict]:
         return [{"name": n, "hex": h, "meaning": m} for n, h, m in tx["colors"]]
     if "symbol" in fields:
         return [{"symbol": tx["symbol"][0], "meaning": tx["symbol"][1]}]
+    if "month" in fields:   # the New Year's month-by-month list: all twelve, calm
+        return [{"month": m, "text": _value("text", str, tx), "score": 3} for m in range(1, 13)]
     return [{k: _value(k, f.annotation, tx) for k, f in fields.items()}]
 
 
