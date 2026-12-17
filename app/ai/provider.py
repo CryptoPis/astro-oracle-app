@@ -353,6 +353,8 @@ class MockProvider:
                            "for_a": "Mock for A.", "for_b": "Mock for B.", "ritual": "Mock ritual."},
         P.ChineseAI: lambda: {"title": "Fire horse", "essence": "Mock essence.", "year": "Mock year.", "love": "Mock love.",
                               "work": "Mock work.", "advice": "Mock advice."},
+        P.LetterAI: lambda: {"title": "A letter by moonlight", "greeting": "Mock greeting.", "body": "Mock body.",
+                             "sky": "Mock sky.", "advice": "Mock advice.", "sign_off": "Yours, Medea"},
         P.ChineseCompatAI: lambda: {"title": "Two animals", "summary": "Mock summary.", "advice": "Mock advice."},
         P.AdvisorAI: lambda: {"answer": "Mock astrologer answer.", "follow_ups": ["What about love?", "And career?"]},
         P.AuraAI: lambda: {"image_ok": True, "subject": "face", "title": "Violet dawn",

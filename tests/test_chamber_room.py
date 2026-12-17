@@ -453,13 +453,13 @@ def test_the_tour_is_a_finger_guide():
 
 def test_the_live_room_has_the_hints_too():
     """/ (ROOT_APP=next) serves static/next/chamber/: the same short tour (with the two candles as its third stop), the breathing
-    unfound objects and the "?" legend, with a hint_<id> line for each of its 19 stations in ka, en and ru."""
+    unfound objects and the "?" legend, with a hint_<id> line for each of its 20 stations in ka, en and ru."""
     nx = ROOT / "static" / "next" / "chamber"
     g = (nx / "tour.js").read_text(encoding="utf-8")
     assert json.loads(re.search(r"const STEPS = (\[[^\]]*\]);", g).group(1)) == ["tarot", "sphere", "candles"]
     ids = [h["station"] for h in json.loads((nx / "room2" / "room3.json").read_text(encoding="utf-8"))["hotspots"] if h.get("station")]
     st = (nx / "stations.js").read_text(encoding="utf-8")
-    assert len(ids) == 19 and "candles" in ids
+    assert len(ids) == 20 and "candles" in ids
     for s in ids:
         assert st.count(f"hint_{s}:") >= 3, s
     room2 = (nx / "room2.js").read_text(encoding="utf-8")

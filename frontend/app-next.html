@@ -1955,6 +1955,13 @@ const Demo = (() => {
           steps: ["Light one white candle and breathe calmly for a few minutes.", "Place a glass of water on a windowsill where moonlight falls.",
             "Write one wish in the present tense, as if it has already come true.", "Put the paper under the glass and drink the water in the morning."],
           affirmation: "I grow with the moon, and my wishes gather strength.", avoid: "Arguments and large spending." } }; }
+    /* Medea's letters (the server: app/api/letters.py; a fixed sample here) */
+    if (p === "/api/letters") { await wait(400);
+      return { week: "2026-12-21", sign: { id: "Leo", name: "Leo", emoji: "♌" },
+        events: [{ date: "2026-12-21", kind: "ingress", icon: "☉", text: "Sun → Capricorn ♑" }, { date: "2026-12-24", kind: "moon", icon: "🌕", text: "Full Moon" }],
+        letter: { title: "A letter by moonlight", greeting: "My dear Leo,", body: "This week asks you to slow down and finish what you began. The longest night turns the year toward the light, and you can turn with it.",
+          sky: "The Sun enters Capricorn on the solstice, and the full moon on the 24th lights up what has ripened.", advice: "Choose one thing to finish before the full moon.", sign_off: "Yours, Medea" },
+        invite: "https://t.me/astrogm2026bot/app?startapp=ref_1" }; }
     /* The Book of rituals (the server: app/api/rituals.py; a fixed sample here) */
     if (p === "/api/rituals") { await wait(300); const it = (id, name, meaning, x) => ({ id, name, meaning, ...x });
       return { moon: { code: "waxing_crescent", icon: "🌒", name: "Waxing Crescent", illumination: 22, waxing: true, lore: "As the crescent grows, old custom says to start what you want to grow." },

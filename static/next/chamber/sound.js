@@ -277,6 +277,7 @@ export function createSound({ ctx, B, conn = "ok", files = {} }) {
     fate: () => { hiss({ dur: .35, freq: 1800, q: .7, gain: .045, sweep: [[1, 3600]], attack: .05 }); bowl(NOTE(57), { gain: .014, at: .3, dur: 5 }); },
     academy: () => [74, 78, 81].forEach((n, i) => glass(NOTE(n), { gain: .011, at: i * .18, dur: 3.2 })),
     meditation: () => bowl(NOTE(62), { gain: .022, dur: 8, wet: .85 }),
+    letters: () => { fileSig("page", .25); glass(NOTE(83), { gain: .01, at: .45, dur: 3.5 }); glass(NOTE(88), { gain: .008, at: .75, dur: 3.5 }); },   // paper, then two soft bells
     rituals: () => { fileSig("page", .3); glass(NOTE(86), { gain: .01, at: .5, dur: 4 }); bowl(NOTE(60), { gain: .012, at: .8, dur: 5 }); },   // a page turns, a far crystal bell, a low bowl
     chinese: () => { [69, 72, 74, 76, 79].forEach((n, i) => tone(NOTE(n + 12), { dur: 2.2, gain: .009, at: i * .16, wet: .8, attack: .004 })); bowl(NOTE(57), { gain: .012, at: .9, dur: 5 }); },   // a pentatonic pluck, then a far gong
   };

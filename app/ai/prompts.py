@@ -615,6 +615,34 @@ def chinese_prompt(lang: str, facts: dict, cur: dict, outlook: str, kb: dict) ->
     return _system(lang, task, CHINESE_SCHEMA), user
 
 
+class LetterAI(BaseModel):
+    title: str
+    greeting: str
+    body: str
+    sky: str
+    advice: str
+    sign_off: str
+
+
+LETTER_SCHEMA = """{
+  "title": "a short poetic title for this week's letter",
+  "greeting": "one warm opening line addressed to the reader (no name)",
+  "body": "4-5 sentences: the mood of the week for this reader, in Medea's voice, gentle and concrete",
+  "sky": "2-3 sentences that explain ONLY the listed sky events of the week in plain words (if none, say the sky is quiet)",
+  "advice": "one practical sentence for the week",
+  "sign_off": "a short closing line signed by Medea"
+}"""
+
+
+def letter_prompt(lang: str, sign: str | None, week: str, events: list[str]) -> tuple[str, str]:
+    task = ("Medea, a kind astrologer, writes her weekly letter. Use only the sky events listed; never invent other "
+            "planets, dates or eclipses. No verdicts about health, money or death. For entertainment and reflection.")
+    who = f"Reader's sun sign: {sign}" if sign else "The reader's sign is unknown: write for everyone"
+    ev = "\n".join(f"- {e}" for e in events) or "- none (a quiet week)"
+    user = f"Week starting {week}\n{who}\nSky events this week:\n{ev}"
+    return _system(lang, task, LETTER_SCHEMA), user
+
+
 class ChineseCompatAI(BaseModel):
     title: str
     summary: str

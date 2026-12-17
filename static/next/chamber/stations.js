@@ -25,7 +25,8 @@ export const EXTRA = [
   { id: "academy", view: "academy", art: "month" },   // the shelf books: Medea's Academy, lessons + a question, levels (academy2.js)
   { id: "meditation", view: "meditation", art: "moon" },   // the rug: a one-minute breathing practice, free (meditation2.js)
   { id: "chinese", view: "chinese", art: "month" },
-  { id: "rituals", view: "rituals", art: "month" },   // the hanging herbs right: the Book of rituals, by the moon (rituals2.js)   // the hanging bundles: the Chinese horoscope, animal, year, pair (chinese2.js)
+  { id: "rituals", view: "rituals", art: "month" },
+  { id: "letters", view: "letters", art: "month" },   // the white owl: Medea's letters, one a week (letters2.js)   // the hanging herbs right: the Book of rituals, by the moon (rituals2.js)   // the hanging bundles: the Chinese horoscope, animal, year, pair (chinese2.js)
   { id: "profile", view: "profile", art: "month" },
 ];
 export const byId = (id) => STATIONS.find((s) => s.id === id) || EXTRA.find((s) => s.id === id);
@@ -133,7 +134,7 @@ const TX = {
     hint_candles: "თავსებადობა: ერთი სანთელი შენ, მეორე მეგობარს ბმულით",
     hint_cat: "დიახ თუ არა: ჰკითხე კატას", hint_wish: "ჩაიფიქრე სურვილი და აანთე სანთელი",
     hint_fate: "შენი წარსული მკითხაობები: ახდა თუ არა?", hint_academy: "მოკლე გაკვეთილები და ტესტი",
-    hint_meditation: "ერთი წუთი სუნთქვა მედეასთან ერთად", hint_chinese: "ჩინური ჰოროსკოპი: შენი ცხოველი და წელი", hint_rituals: "რიტუალების წიგნი: დღის რიტუალი მთვარის ფაზით",
+    hint_meditation: "ერთი წუთი სუნთქვა მედეასთან ერთად", hint_chinese: "ჩინური ჰოროსკოპი: შენი ცხოველი და წელი", hint_rituals: "რიტუალების წიგნი: დღის რიტუალი მთვარის ფაზით", hint_letters: "მედეას წერილი: ბუ ყოველ კვირას ახალს მოგიტანს",
   },
   en: {
     st_tarot: "Tarot table", st_sphere: "Crystal ball", st_moon: "Moon window", st_advisor: "The oracle's candle",
@@ -236,7 +237,7 @@ const TX = {
     hint_candles: "Compatibility: one candle for you, one for a friend by link",
     hint_cat: "Yes or no: ask the cat", hint_wish: "Make a wish and light a candle",
     hint_fate: "Your past readings: did they come true?", hint_academy: "Short lessons and a quiz",
-    hint_meditation: "One minute of breathing with Medea", hint_chinese: "Chinese horoscope: your animal and the year", hint_rituals: "Book of rituals: the ritual of the day by the moon",
+    hint_meditation: "One minute of breathing with Medea", hint_chinese: "Chinese horoscope: your animal and the year", hint_rituals: "Book of rituals: the ritual of the day by the moon", hint_letters: "Medea's letter: the owl brings a new one every week",
   },
   ru: {
     st_tarot: "Стол таро", st_sphere: "Хрустальный шар", st_moon: "Лунное окно", st_advisor: "Свеча оракула",
@@ -339,7 +340,7 @@ const TX = {
     hint_candles: "Совместимость: одна свеча тебе, другая другу по ссылке",
     hint_cat: "Да или нет: спроси кошку", hint_wish: "Загадай желание и зажги свечу",
     hint_fate: "Твои прошлые гадания: сбылось ли?", hint_academy: "Короткие уроки и тест",
-    hint_meditation: "Минута дыхания вместе с Медеей", hint_chinese: "Китайский гороскоп: твоё животное и год", hint_rituals: "Книга ритуалов: ритуал дня по фазе Луны",
+    hint_meditation: "Минута дыхания вместе с Медеей", hint_chinese: "Китайский гороскоп: твоё животное и год", hint_rituals: "Книга ритуалов: ритуал дня по фазе Луны", hint_letters: "Письмо Медеи: сова приносит новое каждую неделю",
   },
   es: {   // the room's own Spanish (the rest falls back to en, then the app's i18n)
     hint_help: "Qué hace cada objeto", hint_close: "Toca para cerrar", hint_found: "Encontrados {n} / {all}", hint_allFound: "Has descubierto toda la sala",
@@ -351,7 +352,7 @@ const TX = {
     hint_advisor: "Pregunta lo que quieras a la astróloga", hint_candles: "Compatibilidad: una vela para ti, otra para un amigo por enlace",
     hint_cat: "Sí o no: pregúntale al gato", hint_wish: "Pide un deseo y enciende una vela",
     hint_fate: "Tus lecturas pasadas: ¿se cumplieron?", hint_academy: "Lecciones breves y un test",
-    hint_meditation: "Un minuto de respiración con Medea", hint_chinese: "Horóscopo chino: tu animal y el año", hint_rituals: "Libro de rituales: el ritual del día según la luna",
+    hint_meditation: "Un minuto de respiración con Medea", hint_chinese: "Horóscopo chino: tu animal y el año", hint_rituals: "Libro de rituales: el ritual del día según la luna", hint_letters: "La carta de Medea: el búho trae una nueva cada semana",
     obj_owl: "El búho",
   },
 };
@@ -1444,3 +1445,41 @@ const TX10 = {
   },
 };
 for (const l of Object.keys(TX10)) Object.assign(TX[l], TX10[l]);
+
+/* Medea's letters (letters2.js): lt_. ka/en/ru keep the same keys */
+const TX11 = {
+  ka: {
+    st_letters: "მედეას წერილები", sub_letters: "კვირის წერილი და ცის მოვლენები", motto_letters: "ბუ წერილს მოგიტანს",
+    tour_letters: "მედეას წერილები: ბუ ყოველ კვირას ახალ წერილს მოგიტანს ცის მოვლენებით.",
+    lt_hello: "ბუმ წერილი მოგიტანა.|ბეჭედი ჯერ მთელია.", lt_think: "ბეჭედს ვტეხ…",
+    lt_intro: "ყოველ კვირას გწერ: რა ხდება ცაში და რას ნიშნავს ეს შენთვის. ბეჭედი გატეხე და წაიკითხე.",
+    lt_open: "ბეჭდის გატეხა", lt_note: "გასართობად და საკუთარ თავზე დასაფიქრებლად. ახალი წერილი ყოველ ორშაბათს.",
+    lt_read: "ეს შენთვის დავწერე.|ნელა წაიკითხე.", lt_sky: "ამ კვირის ცა",
+    lt_send: "მეგობრისთვის გაგზავნა", lt_sent: "ბუ უკვე გაფრინდა.|მეგობარი მადლობას გეტყვის.",
+    lt_shareText: "მედეამ წერილი გამომიგზავნა. შენც გახსენი შენი 🦉✉️",
+    lt_s_seal: "ბეჭედი", lt_s_letter: "წერილი", lt_s_friend: "მეგობარი",
+  },
+  en: {
+    st_letters: "Medea's letters", sub_letters: "The week's letter and the sky's events", motto_letters: "The owl brings a letter",
+    tour_letters: "Medea's letters: the owl brings a new letter every week, with the sky's events.",
+    lt_hello: "The owl brought you a letter.|The seal is still whole.", lt_think: "Breaking the seal…",
+    lt_intro: "Every week I write to you: what happens in the sky and what it means for you. Break the seal and read.",
+    lt_open: "Break the seal", lt_note: "For entertainment and self-reflection. A new letter every Monday.",
+    lt_read: "I wrote this for you.|Read it slowly.", lt_sky: "This week's sky",
+    lt_send: "Send to a friend", lt_sent: "The owl has flown.|Your friend will thank you.",
+    lt_shareText: "Medea sent me a letter. Open yours too 🦉✉️",
+    lt_s_seal: "Seal", lt_s_letter: "Letter", lt_s_friend: "Friend",
+  },
+  ru: {
+    st_letters: "Письма Медеи", sub_letters: "Письмо недели и события неба", motto_letters: "Сова принесёт письмо",
+    tour_letters: "Письма Медеи: каждую неделю сова приносит новое письмо с событиями неба.",
+    lt_hello: "Сова принесла тебе письмо.|Печать ещё цела.", lt_think: "Ломаю печать…",
+    lt_intro: "Каждую неделю я пишу тебе: что происходит на небе и что это значит для тебя. Сломай печать и читай.",
+    lt_open: "Сломать печать", lt_note: "Для развлечения и размышлений. Новое письмо каждый понедельник.",
+    lt_read: "Я написала это для тебя.|Читай не спеша.", lt_sky: "Небо этой недели",
+    lt_send: "Отправить другу", lt_sent: "Сова уже улетела.|Друг скажет спасибо.",
+    lt_shareText: "Медея прислала мне письмо. Открой и своё 🦉✉️",
+    lt_s_seal: "Печать", lt_s_letter: "Письмо", lt_s_friend: "Друг",
+  },
+};
+for (const l of Object.keys(TX11)) Object.assign(TX[l], TX11[l]);
