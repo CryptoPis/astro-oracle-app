@@ -207,6 +207,20 @@ class WishCandle(Base):
     answered_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
+class NewYearWish(Base):
+    """The New Year wish (app/api/newyear.py): written to Medea in December, sealed, and opened by her on 1 January of
+    `year`. One per person and year; private (only its owner ever reads it). Deleted with the person's data."""
+    __tablename__ = "newyear_wishes"
+    __table_args__ = (UniqueConstraint("user_id", "year", name="uq_newyear_wishes_user_year"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.telegram_id"))
+    year: Mapped[int] = mapped_column(Integer)
+    wish: Mapped[str] = mapped_column(String(200))
+    written_at: Mapped[datetime] = mapped_column(DateTime)
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
 class AcademyLesson(Base):
     """Medea's Academy (knowledge/claude/ROOM_OBJECTS.md, the shelf books): one row per lesson the person has passed (its
     quiz answered right). `paid` records whether this pass earned coins (only the first ACADEMY_DAILY_PAID passes of a

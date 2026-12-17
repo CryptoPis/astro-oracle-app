@@ -84,3 +84,14 @@ def year_outlook(mine: str, year_animal: str) -> str:
         return "own"
     r = relation(mine, year_animal)
     return "clash" if r == "clash" else "support" if r in ("trine", "harmony") else "neutral"
+
+
+UPCOMING_DAYS = 75   # the coming Chinese year is shown from about 20 November (2027's starts on 6 February)
+
+
+def upcoming(d: date) -> dict | None:
+    """The next Chinese year's facts while its New Year is at most UPCOMING_DAYS away, else None."""
+    y = chinese_year(d) + 1
+    if not FIRST <= y < FIRST + len(NEW_YEAR):
+        return None
+    return year_facts(y) if (new_year(y) - d).days <= UPCOMING_DAYS else None

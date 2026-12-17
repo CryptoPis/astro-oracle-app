@@ -34,11 +34,14 @@ QUESTS = {"channel": 30, "profile": 20}         # once per person
 SHARE_REWARD = 10                               # sharing a reading to a story, once a day
 REFERRAL_REWARD_INVITER = 50                    # both paid when the invited friend finishes a first reading
 REFERRAL_REWARD_NEW = 50
+NEWYEAR_GIFT = 100                              # the New Year chest: once a year, inside the season (core/newyear.py)
+NEWYEAR_REFERRAL_FACTOR = 2                     # an invite paid inside the New Year season pays both sides double
 
 # ── prices: coins per reading ──
 PRICES = {"horoscope_week": 10, "horoscope_month": 20, "tarot_single": 5, "tarot_three": 15, "sphere": 5,
           "advisor": 10, "dream": 20, "numerology": 20, "compat": 25, "aura": 30, "coffee": 30, "kundli": 60,
-          "compat_pair": 40}   # Two candles: the deep reading, paid by one of the two, seen by both
+          "compat_pair": 40,   # Two candles: the deep reading, paid by one of the two, seen by both
+          "tarot_year": 30}    # the New Year spread (12 cards, one per month): free inside the season
 FREE_DAILY = {"sphere": 1, "advisor": 1}        # free uses a day before the price applies
 # Always free (they still go through bill(), so a first reading counts for an invite): the own sign's day horoscope,
 # the card of the day (one a day, tarot_daily), the moon ritual. Other signs' horoscopes are shared texts, also free.
@@ -305,9 +308,22 @@ async def pay_referral(session: AsyncSession, invitee_id: int) -> bool:
                                 .values(rewarded=True))
     if res.rowcount != 1:
         return False
-    await credit(session, inviter, REFERRAL_REWARD_INVITER, "referral_inviter")
-    await credit(session, invitee_id, REFERRAL_REWARD_NEW, "referral_new")
+    k = NEWYEAR_REFERRAL_FACTOR if newyear_on() else 1
+    await credit(session, inviter, REFERRAL_REWARD_INVITER * k, "referral_inviter")
+    await credit(session, invitee_id, REFERRAL_REWARD_NEW * k, "referral_new")
     return True
+
+
+def newyear_on() -> bool:
+    """Inside the New Year season (20 December .. 14 January, the person's own day)."""
+    from app.core.newyear import season
+    return season(today_utc())["on"]
+
+
+def referral_rewards() -> dict:
+    """What an invite pays today (doubled inside the New Year season): the app shows these numbers."""
+    k = NEWYEAR_REFERRAL_FACTOR if newyear_on() else 1
+    return {"inviter": REFERRAL_REWARD_INVITER * k, "new": REFERRAL_REWARD_NEW * k, "boosted": k > 1}
 
 
 # ── owning a reading: re-opening it is free ──

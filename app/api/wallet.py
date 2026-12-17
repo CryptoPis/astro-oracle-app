@@ -48,7 +48,7 @@ async def wallet(session: AsyncSession, user: User) -> dict:
         "earn": {
             "chest": {"available": economy.daily_available(user), "min": economy.CHEST_MIN, "max": economy.CHEST_MAX,
                       "streak_rewards": economy.STREAK_REWARDS},
-            "invite": {"reward": economy.REFERRAL_REWARD_INVITER, "friend_reward": economy.REFERRAL_REWARD_NEW,
+            "invite": {"reward": (rr := economy.referral_rewards())["inviter"], "friend_reward": rr["new"], "boosted": rr["boosted"],
                        "link": f"https://t.me/{s.bot_username}/{s.mini_app_short_name}?startapp=ref_{uid}"},
             "quests": quests,
             "share": {"reward": economy.SHARE_REWARD,

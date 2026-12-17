@@ -1,0 +1,29 @@
+{
+  "_": "The New Year (app/api/newyear.py): Medea's words when she opens a person's sealed New Year wish on 1 January. One is chosen by the person's id, so the same person always hears the same one in a year. Hand-written, no AI.",
+  "blessings": {
+    "ka": [
+      "შენი სურვილი შუაღამისას გავხსენი და სანთელთან დავდე. მთელი წელი ჩემს მაგიდაზე იქნება.",
+      "ვარსკვლავებმა შენი სიტყვები უკვე წაიკითხეს. ახლა შენი ნაბიჯების ჯერია.",
+      "სურვილი, რომელიც ხმამაღლა დაიწერა, ნახევრად უკვე ახდენილია. დანარჩენი ნახევარი შენს ხელშია.",
+      "შენი სურვილი ბუმ წაიღო მთვარისკენ. ყოველ ახალ მთვარეზე გაიხსენე იგი.",
+      "წელი ახალია და შენი სურვილიც მასთან ერთად დაიბადა. ფრთხილად მოუარე, როგორც ახალ ყვავილს.",
+      "შენი სიტყვები ოქროსფრად ანათებს. ეს კარგი ნიშანია: გულით დაწერე."
+    ],
+    "en": [
+      "I opened your wish at midnight and set it by the candle. It stays on my table all year.",
+      "The stars have already read your words. Now it is your steps' turn.",
+      "A wish written down is half come true. The other half is in your hands.",
+      "The owl carried your wish to the moon. Remember it at every new moon.",
+      "The year is new, and your wish was born with it. Tend it gently, like a young flower.",
+      "Your words glow gold. That is a good sign: you wrote them from the heart."
+    ],
+    "ru": [
+      "Я открыла твоё желание в полночь и поставила его у свечи. Весь год оно будет на моём столе.",
+      "Звёзды уже прочли твои слова. Теперь очередь твоих шагов.",
+      "Записанное желание уже наполовину сбылось. Вторая половина в твоих руках.",
+      "Сова отнесла твоё желание к луне. Вспоминай о нём в каждое новолуние.",
+      "Год новый, и твоё желание родилось вместе с ним. Береги его, как молодой цветок.",
+      "Твои слова светятся золотом. Это добрый знак: они идут от сердца."
+    ]
+  }
+}

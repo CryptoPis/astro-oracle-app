@@ -664,3 +664,91 @@ def chinese_compat_prompt(lang: str, a: dict, b: dict, res: dict, kb: dict) -> t
             f"B: {kb['elements'][b['element']]['en']} {bn['en']} ({bn['traits']})\n"
             f"Relation: {kb['relation'][res['relation']]}\nElements: {kb['flow'][res['flow']]}\nOverall: {res['percent']}%")
     return _system(lang, task, CHINESE_COMPAT_SCHEMA), user
+
+
+# ───────────────────────── The New Year (app/core/newyear.py decides every fact; the AI only phrases) ─────────────────────────
+class YearMonthAI(BaseModel):
+    month: int = Field(description="1-12")
+    text: str
+    score: int = Field(3, description="1-5")
+
+    @field_validator("score", mode="before")
+    @classmethod
+    def _clamp(cls, v):
+        return _clamp_score(v)
+
+    @field_validator("month", mode="before")
+    @classmethod
+    def _month(cls, v):
+        try:
+            return max(1, min(12, int(v)))
+        except (TypeError, ValueError):
+            return 1
+
+
+class YearHoroscopeAI(BaseModel):
+    title: str
+    overview: str
+    love: str
+    career: str
+    months: list[YearMonthAI] = Field(min_length=6)
+    advice: str
+
+
+YEAR_HOROSCOPE_SCHEMA = """{
+  "title": "a short evocative headline for this sign's year",
+  "overview": "3 sentences: the main theme of the year for this sign",
+  "love": "2 sentences on love and close people over the year",
+  "career": "2 sentences on work and money over the year",
+  "months": [
+    {"month": 1, "text": "1-2 short sentences for January", "score": 1-5},
+    {"month": 2, ...}, ... exactly 12 entries, months 1 to 12 in order
+  ],
+  "advice": "one warm practical sentence for the whole year"
+}"""
+
+
+def year_horoscope_prompt(lang: str, sign: str, year: int, sky: list[str]) -> tuple[str, str]:
+    task = (f"Write the yearly horoscope of the sign {sign} for {year}, month by month (12 entries in 'months'). "
+            "Build it only on the sky listed below (computed astronomically): mention a month's event only in its own "
+            "month, never invent other planets, dates or eclipses, and when a month has no major event keep its text "
+            "short and calm. Retrogrades and eclipses are real slow-downs or turning points: say so plainly and pair "
+            "them with practical advice. The month's score (1-5) must follow how that month's events touch this sign. "
+            "No verdicts about health, money or death. For entertainment and reflection.")
+    user = f"Sign: {sign}\nYear: {year}\nThe sky of {year}:\n" + "\n".join(f"- {line}" for line in sky)
+    return _system(lang, task, YEAR_HOROSCOPE_SCHEMA), user
+
+
+YEAR_MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+               "november", "december"]
+
+
+def year_tarot_prompt(lang: str, year: int, drawn: list[dict], sign: str | None) -> tuple[str, str]:
+    """The New Year spread: twelve cards, one per month (positions january..december). The TarotAI schema."""
+    system, user = tarot_prompt(lang, f"year {year}: one card per month", drawn, YEAR_MONTHS, sign, None)
+    system = system.replace("3-4 short sentences for this position", "2 short sentences: what this card brings in this month")
+    user += (f"\nThis is a New Year spread for {year}: each position is a month. 'synthesis' is the year's whole story "
+             "in 3 sentences; 'advice' is one sentence to carry through the year.")
+    return system, user
+
+
+class ChineseYearAI(BaseModel):
+    year: str
+    advice: str
+
+
+CHINESE_YEAR_SCHEMA = """{
+  "year": "3 sentences: what the coming Chinese year brings this animal (follow the given outlook exactly)",
+  "advice": "one warm practical sentence for that year"
+}"""
+
+
+def chinese_year_prompt(lang: str, facts: dict, nxt: dict, outlook: str, kb: dict) -> tuple[str, str]:
+    a, na, ne = kb["animals"][facts["animal"]], kb["animals"][nxt["animal"]], kb["elements"][nxt["element"]]
+    task = ("What the coming Chinese year brings one animal, from the facts below. Use only these facts; never "
+            "recalculate them, never invent Chinese words, legends or 'ancient secrets'. No verdicts about health, "
+            "money or death.")
+    user = (f"Person's animal: {kb['elements'][facts['element']]['en']} {a['en']} ({a['traits']})\n"
+            f"Coming Chinese year: {nxt['yin_yang']} {ne['en']} {na['en']} ({na['traits']}; {ne['traits']}), "
+            f"from {nxt['starts']}\nOutlook for this person: {kb['outlook'][outlook]}")
+    return _system(lang, task, CHINESE_YEAR_SCHEMA), user

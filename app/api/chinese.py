@@ -52,7 +52,19 @@ async def mine(user: User = Depends(current_user), session: AsyncSession = Depen
 
     key = f"{me['year'] % 60}:{cur['year']}:{user.lang}"   # the 60-year cycle: animal + element + yin/yang
     reading, _ = await cached_ai(session, "chinese", key, gen)
-    return {"me": _named(me, user.lang), "year": _named(cur, user.lang), "outlook": outlook, "reading": reading}
+    out = {"me": _named(me, user.lang), "year": _named(cur, user.lang), "outlook": outlook, "reading": reading}
+    # the coming year (the New Year season: 2027's Fire Goat from 6 February): its facts, my outlook in it, a short text
+    if (nxt := C.upcoming(economy.today_utc())) is not None:
+        n_out = C.year_outlook(me["animal"], nxt["animal"])
+
+        async def gen_next():
+            system, prompt = P.chinese_year_prompt(user.lang, me, nxt, n_out, load("chinese"))
+            return (await get_ai().complete_json(system, prompt, P.ChineseYearAI, max_tokens=500)).model_dump()
+
+        n_key = f"{me['year'] % 60}:{nxt['year']}:{user.lang}"
+        n_reading, _ = await cached_ai(session, "chinese_next", n_key, gen_next)
+        out["next"] = {"year": _named(nxt, user.lang), "outlook": n_out, "reading": n_reading}
+    return out
 
 
 class CompatBody(BaseModel):
