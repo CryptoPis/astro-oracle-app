@@ -23,7 +23,7 @@ const ICON = {
 ICON.help = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M9.2 9.3a2.9 2.9 0 1 1 4.1 2.6c-.8.4-1.3 1-1.3 1.9v.6"/><path d="M12 17.6v.1" stroke-width="2.2"/></svg>';
 const NAME = (h) => (h.station ? "st_" + h.station : "obj_" + h.id);
 const HOLD_MS = 520;
-const SCENES = new Set(["tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura", "horo", "num", "chart", "candles", "cat", "wish", "fate", "academy", "meditation", "chinese", "rituals"]);   // Medea's own scenes: the walk crossfades straight into them
+const SCENES = new Set(["tarot", "sphere", "gift", "coffee", "advisor", "dream", "moon", "aura", "horo", "num", "chart", "candles", "cat", "wish", "fate", "academy", "meditation", "chinese", "rituals", "letters"]);   // Medea's own scenes: the walk crossfades straight into them
 
 export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, sound, canTour = () => true, onWarm = () => {}, onCool = () => {}, onDown = () => {}, onPrep = () => {} }) {
   const el = B.el;
@@ -72,7 +72,8 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
     academy: { k: "ink", p: ["glint", 3] },    // the shelf books: Medea's Academy, a gold glint along the spines (academy2.js)
     meditation: { k: "plain", p: ["ember", 2] },   // the rug: a slow violet-warm glow (meditation2.js)
     chinese: { k: "flame", p: ["ember", 2] },
-    rituals: { k: "flame", p: ["ember", 2] },  // the hanging herbs right: the Book of rituals, a soft candle warmth (rituals2.js)  // the hanging bundles: the Chinese horoscope, a red-lantern warmth (chinese2.js)
+    rituals: { k: "flame", p: ["ember", 2] },
+    letters: { k: "flame", p: ["ember", 2] },  // the white owl: Medea's letters, one a week (letters2.js)  // the hanging herbs right: the Book of rituals, a soft candle warmth (rituals2.js)  // the hanging bundles: the Chinese horoscope, a red-lantern warmth (chinese2.js)
   };
   const glows = new Map();   // a soft glow in the object's box, invisible at rest
   function makeHint(h) {
@@ -166,7 +167,7 @@ export function createRoom2({ root, B, T, V, L, TR, life, conn, onPick, onMenu, 
 
   function tap(h) {
     if (busy || !rv.classList.contains("on")) return;
-    if (h.id === "owl") { B.haptic.tap(); owlHoot(); return; }
+    if (h.id === "owl") { owlHoot(); if (!h.station) { B.haptic.tap(); return; } }   // the owl hoots, then brings the week's letter (letters2.js)
     pick(h);
   }
   async function pick(h) {
