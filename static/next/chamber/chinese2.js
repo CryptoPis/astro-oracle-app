@@ -65,8 +65,17 @@ export function create({ root, B, T, V, L, St, life, conn, sound, onClose }) {
       line("cn_year", `${y.emoji} ${y.yin_yang_name} ${y.element_name} ${y.animal_name} (${y.starts})`),
       el("p", "cn-text", rd.essence || ""), el("p", "cn-h", T("cn_thisYear")), el("p", "cn-text", rd.year || ""),
       el("p", "cn-text", [rd.love, rd.work].filter(Boolean).join(" ")), el("p", "cn-adv", rd.advice || ""),
+      ...nextYear(r.next),
       btn("c2-go", "cn_pair", pairAsk), el("p", "cn-note", T("cn_note")),
     ]));
+  }
+
+  /* the coming Chinese year, while its New Year is near (the server sends `next`: 2027's Fire Goat from 6 February) */
+  function nextYear(n) {
+    if (!n || !n.year) return [];
+    const y = n.year, rd = n.reading || {};
+    return [el("p", "cn-h", T("cn_next", { y: `${y.emoji} ${y.element_name} ${y.animal_name}`, d: y.starts })),
+      el("p", "cn-adv", T("cn_" + n.outlook).replace("|", " ")), el("p", "cn-text", rd.year || ""), el("p", "cn-text", rd.advice || "")];
   }
 
   /* ── compatibility with another birth date ── */

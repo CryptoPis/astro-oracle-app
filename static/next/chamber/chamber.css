@@ -1159,3 +1159,39 @@ button.x2-buy:focus-visible { outline: 2px solid var(--gold); outline-offset: 2p
 .lt-sign { margin: 4px 0 10px; font: italic .95rem var(--oracle); text-align: right; }
 .lt-note { margin: 8px 0 0; font: italic .78rem/1.3 var(--oracle); opacity: .65; text-align: center; }
 @media (prefers-reduced-motion: reduce) { .lt-big { transition-duration: 1ms; } }
+
+/* ── the New Year (festive.js: the room's dress; newyear2.js: Medea's New Year chest) ── */
+.ny-dress { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+.ny-snow { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ny-garland { position: absolute; left: 0; right: 0; top: calc(var(--ch-top) + 52px); height: 46px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)); }
+.ny-garland svg { display: block; }
+.ny-l { animation: ny-twinkle 2.4s ease-in-out infinite; }
+@keyframes ny-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.r2-ic.ny-orn { color: #f3cd72; background: radial-gradient(circle, rgba(120,20,24,.55), rgba(8,6,14,.4)); filter: drop-shadow(0 0 6px rgba(243,205,114,.55)); }
+.r2-ic.ny-orn.hint { animation: r2-hint 1.8s ease-in-out infinite; }
+.ny-big { position: absolute; z-index: 3; margin: 0; transform: translate(-50%, -50%) scale(.9); white-space: nowrap; pointer-events: none; opacity: 0;
+  color: #ffe6b0; font: 700 2.6rem var(--oracle); letter-spacing: .06em; filter: drop-shadow(0 0 2px rgba(0,0,0,.85)) drop-shadow(0 0 16px rgba(255,190,90,.85));
+  transition: opacity .8s ease, transform .8s ease; }
+.ny-big.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.x2-parch.ny-parch { max-height: min(60vh, 460px); overflow: auto; overscroll-behavior: contain; }
+.ny-line { margin: 2px 0 10px; font: italic 500 1.02rem/1.4 var(--oracle); text-align: center; }
+.ny-title { margin: 0 0 4px; font: 700 1.14rem/1.3 var(--oracle); text-align: center; color: #6a2a0c; }
+.ny-sub { margin: 0 0 6px; font: italic 600 1rem/1.35 var(--oracle); text-align: center; color: #7a4a12; }
+.ny-text { margin: 4px 0; font: .95rem/1.45 var(--oracle); }
+.ny-adv { margin: 8px 0 10px; font: italic 600 .95rem/1.4 var(--oracle); }
+.ny-note { margin: 6px 0 2px; font: italic .8rem/1.3 var(--oracle); opacity: .68; text-align: center; }
+.ny-back { display: block; margin: 8px auto 0; }
+.ny-row { margin: 2px 0; } .ny-row .c2-mini { flex: 1; }
+.c2-go.ny-gift { background: linear-gradient(#8a2a1c, #5a160e); }
+.ny-share { display: block; width: 100%; }
+.ny-month { margin: 6px 0; padding: 6px 0 4px; border-top: 1px solid rgba(90,54,20,.25); }
+.ny-mhead { display: flex; justify-content: space-between; align-items: baseline; margin: 0; font: 700 .98rem var(--oracle); color: #6a2a0c; }
+.ny-stars { font-size: .85rem; letter-spacing: .08em; color: #8a5a14; }
+.ny-sky { margin: 2px 0; font: italic .82rem/1.3 var(--oracle); color: #5a3a12; opacity: .85; }
+.ny-signs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .ny-signs .c2-mini { margin: 0; padding: 7px 4px; font-size: .86rem; }
+.ny-card { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0; text-align: left; }
+.ny-card img { flex: none; width: 46px; height: 76px; object-fit: cover; border-radius: 3px; box-shadow: 0 2px 6px rgba(40,20,4,.45); }
+.ny-card img.rev { transform: rotate(180deg); }
+.ny-ctxt b { display: block; font: 700 .92rem/1.25 var(--oracle); color: #6a2a0c; } .ny-ctxt p { margin: 2px 0 0; font: .88rem/1.4 var(--oracle); }
+.ny-parch .share-btn { display: block; width: 100%; margin: 6px 0; }
+@media (prefers-reduced-motion: reduce) { .ny-l, .r2-ic.ny-orn.hint { animation: none; } .ny-big { transition-duration: 1ms; } }

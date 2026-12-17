@@ -149,6 +149,15 @@
    "clips": [
     "/static/next/media/letters-loop-a.3b1ab498f7.mp4"
    ]
+  },
+  "newyear": {
+   "poster": "/static/next/media/gift-poster-a.412ab090a4.webp",
+   "clips": [
+    "/static/next/media/gift-a.bf6252030c.mp4"
+   ],
+   "todo": {
+    "_note": "2026-12-17: the New Year chest (newyear2.js, in the season only) borrows the gift chest's own loop (Medea at the open chest, golden sparks rising); snow is drawn over it. Optional later: a festive plate of its own."
+   }
   }
  }
 }
