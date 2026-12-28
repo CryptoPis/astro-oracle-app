@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timezone
 
 from sqlalchemy.exc import IntegrityError
@@ -35,6 +36,18 @@ async def candle_inviter(session: AsyncSession, start_param: str | None) -> int 
         return None
     from sqlalchemy import select
     return await session.scalar(select(CandlePair.inviter_id).where(CandlePair.token == token))
+
+
+_SOURCE_TAG = re.compile(r"[a-z0-9_-]{1,24}")
+
+
+def parse_source(start_param: str | None) -> str | None:
+    """'src_<tag>' (a campaign link: t.me/<bot>/<app>?startapp=src_tiktok or the bot's ?start=src_tiktok) -> 'tiktok'.
+    Lowercase letters, digits, '_' and '-', at most 24 characters; anything else is no source."""
+    if not start_param or not start_param.startswith("src_"):
+        return None
+    tag = start_param[4:].lower()
+    return tag if _SOURCE_TAG.fullmatch(tag) else None
 
 
 async def apply_referral(session: AsyncSession, invitee: User, inviter_id: int | None) -> bool:
@@ -81,7 +94,9 @@ async def upsert_user(session: AsyncSession, init: InitData, with_referral: bool
         user, is_new = await get_or_create(session, init.user)
     referred = False
     if is_new and with_referral:
-        referred = await apply_referral(session, user, parse_ref(init.start_param) or await candle_inviter(session, init.start_param))
+        candle = await candle_inviter(session, init.start_param)
+        referred = await apply_referral(session, user, parse_ref(init.start_param) or candle)
+        user.source = parse_source(init.start_param) or ("candle" if candle else "ref" if referred else None)
     await session.flush()
     await session.refresh(user)
     return user, {"is_new": is_new, "referral_applied": referred}

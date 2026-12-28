@@ -30,23 +30,29 @@ WISH_OPENED = {"ka": "🎄 მედეამ შენი საახალწ
                "en": "🎄 Medea has opened your New Year wish. Come to the room and read her answer."}
 
 
-async def warm_cache(session, langs: set[str], day) -> None:
-    """Pre-generates today's horoscope and energy for every sign in every language in use, so the
-    first person to open the app in the morning doesn't wait for the AI."""
-    for lang in sorted(langs):
-        for sign in astro.SIGNS:
-            for job in (content.get_horoscope(session, sign, "day", lang, day), content.get_daily_energy(session, sign, lang, day)):
-                try:
-                    await job
-                except Exception:
-                    log.warning("warm-up failed for %s/%s", sign, lang, exc_info=True)
+async def warm_cache(session, pairs, day) -> None:
+    """Pre-generates today's horoscope and energy for each (sign, language) that someone actually has, so the first
+    person to open the app in the morning doesn't wait for the AI. Only the pairs in use: 12 signs x 3 languages x 2
+    texts would be 72 AI calls every morning, most of a free daily AI quota, for signs nobody reads."""
+    for sign, lang in sorted(pairs):
+        for job in (content.get_horoscope(session, sign, "day", lang, day), content.get_daily_energy(session, sign, lang, day)):
+            try:
+                await job
+            except Exception:
+                log.warning("warm-up failed for %s/%s", sign, lang, exc_info=True)
+
+
+async def _pairs_in_use(session) -> set[tuple[str, str]]:
+    """(sign, language) of everyone with a birth date: the texts the morning message and the app will ask for."""
+    rows = (await session.execute(select(User.lang, User.birth_date).where(User.birth_date.is_not(None),
+                                                                           User.is_blocked.is_(False)))).all()
+    return {(astro.zodiac_sign(b), l if l in LANGUAGES else DEFAULT_LANG) for l, b in rows}
 
 
 async def send_morning_horoscopes(bot: Bot) -> None:
     day = economy.today_utc()
     async with SessionLocal() as session:
-        langs = set((await session.scalars(select(User.lang).distinct())).all()) or {DEFAULT_LANG}
-        await warm_cache(session, {l for l in langs if l in LANGUAGES}, day)
+        await warm_cache(session, await _pairs_in_use(session), day)
         users = (await session.execute(select(User.telegram_id, User.lang, User.birth_date)
                                        .where(User.birth_date.is_not(None), User.is_blocked.is_(False),
                                               User.push_blocked.is_(False)))).all()
