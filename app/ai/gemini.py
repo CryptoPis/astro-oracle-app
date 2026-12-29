@@ -16,7 +16,7 @@ import httpx
 from pydantic import ValidationError
 
 from app.ai import quality, stats
-from app.ai.provider import AIBusy, AIError, AITimeout, extract_json, lang_of
+from app.ai.provider import AIBusy, AIError, AITimeout, daily_cap_check, extract_json, lang_of
 
 log = logging.getLogger(__name__)
 API = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -56,6 +56,7 @@ class GeminiProvider:
         """One request; returns the model's text. Sets self.last_usage (tokens) for cost estimates."""
         if time.monotonic() < self.cooldown_until:
             raise AIBusy("gemini is cooling down", int(self.cooldown_until - time.monotonic()) + 1)
+        await daily_cap_check()   # AI_DAILY_REQUESTS_CAP counts every model request, Groq's and Gemini's
         stats.count("requests")
         try:
             async with self._sem():
