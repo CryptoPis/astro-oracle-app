@@ -73,12 +73,16 @@ class Settings(BaseSettings):
     groq_model_ka: str = ""
     groq_model_ru: str = ""
     # Per-language provider: "" or groq = the default; anthropic | openai | gemini = a paid provider for that
-    # language only (needs its key below; the adapters are stubs until implemented, see app/ai/provider.py).
+    # language only (needs its key below; gemini is implemented in app/ai/gemini.py, the others are stubs).
     ai_provider_ka: str = ""
     ai_provider_ru: str = ""
     anthropic_api_key: str = ""
     openai_api_key: str = ""
     gemini_api_key: str = ""
+    # Gemini models (AI_PROVIDER_KA=gemini). Flash-Lite is the cheap one; gemini-3.8-flash writes better but costs ~3x.
+    gemini_text_model: str = "gemini-3.5-flash-lite"
+    gemini_fast_model: str = "gemini-3.5-flash-lite"
+    gemini_vision_model: str = "gemini-3.5-flash-lite"
 
     cors_origins: Annotated[list[str], NoDecode] = []
 

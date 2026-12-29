@@ -9,7 +9,8 @@
   (lower temperature, repetition penalties), then the next model is tried, then a short hand-written text
   (app/ai/fallbacks.py) is returned and marked so it is never cached.
 - Per-language routing: GROQ_MODEL_KA / GROQ_MODEL_RU pick the model; AI_PROVIDER_KA / AI_PROVIDER_RU can
-  send one language to another provider (paid adapters are stubs for now).
+  send one language to another provider (Gemini is implemented in app/ai/gemini.py; Anthropic and OpenAI
+  are stubs for now).
 """
 import asyncio
 import contextvars
@@ -441,7 +442,12 @@ def get_ai() -> AIProvider:
         for lang, name in (("ka", s.ai_provider_ka), ("ru", s.ai_provider_ru)):
             name = (name or "").strip().lower()
             if name in PAID_KEYS:
-                if getattr(s, PAID_KEYS[name]):
+                if name == "gemini" and s.gemini_api_key:
+                    from app.ai.gemini import GeminiProvider
+                    per_lang[lang] = GeminiProvider(s.gemini_api_key, s.gemini_text_model, s.gemini_fast_model,
+                                                    s.gemini_vision_model, timeout=s.ai_timeout_seconds,
+                                                    max_concurrency=s.ai_max_concurrency)
+                elif getattr(s, PAID_KEYS[name]):
                     per_lang[lang] = PaidProviderStub(name)
                 else:
                     log.warning("AI_PROVIDER_%s=%s but its API key is not set; using the default", lang.upper(), name)
