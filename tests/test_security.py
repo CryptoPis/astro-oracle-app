@@ -27,13 +27,19 @@ def test_cron_post_with_header_and_get_behind_the_flag(client, monkeypatch, capl
     from app.config import get_settings
     secret = "cron-test-secret"
     caplog.set_level(logging.INFO)
-    assert client.post("/cron/morning", headers={"X-Cron-Key": secret}).status_code == 503       # accepted (bot off in tests)
+    assert client.get(f"/cron/morning?key={secret}").status_code == 503                          # allowed by default...
+    assert [r for r in caplog.records if "cron via GET is deprecated" in r.getMessage()]         # ...with a warning
+    caplog.clear()
     assert client.post("/cron/morning").status_code == 403
     assert client.post("/cron/morning", headers={"X-Cron-Key": "wrong"}).status_code == 403
     assert client.post(f"/cron/morning?key={secret}").status_code == 403                         # POST never reads ?key=
+    assert client.get(f"/cron/morning?key={secret}").status_code == 503                          # wrong POSTs lock nothing
+    caplog.clear()
+    assert client.post("/cron/morning", headers={"X-Cron-Key": secret}).status_code == 503       # accepted (bot off in tests)
     assert not [r for r in caplog.records if "deprecated" in r.getMessage()]
-    assert client.get(f"/cron/morning?key={secret}").status_code == 503                          # allowed by default...
-    assert [r for r in caplog.records if "cron via GET is deprecated" in r.getMessage()]         # ...with a warning
+    for kw in ({"params": {"key": secret}}, {"headers": {"X-Cron-Key": secret}}):               # one good POST: GET is over
+        r = client.get("/cron/morning", **kw)
+        assert r.status_code == 405 and r.headers["allow"] == "POST"
     monkeypatch.setattr(get_settings(), "cron_allow_get", False)
     for kw in ({"params": {"key": secret}}, {"headers": {"X-Cron-Key": secret}}, {}):
         r = client.get("/cron/morning", **kw)
@@ -169,3 +175,76 @@ def test_root_serves_the_flagged_app_and_both_stay_reachable(client, monkeypatch
     r = client.get("/")
     assert r.content == classic and r.headers["cache-control"] == "no-cache"
     assert client.get("/next").content == nxt and client.get("/classic").content == classic
+
+
+# ───────── Dec 29, 2026 audit: headers, failed-login log, app-wide AI cap, re-encoded share images ─────────
+
+def test_pages_get_the_full_csp_and_api_the_short_one(client):
+    page = client.get("/privacy")
+    csp = page.headers["content-security-policy"]
+    for part in ("default-src 'self'", "script-src 'self' 'unsafe-inline' https://telegram.org", "object-src 'none'",
+                 "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org", "connect-src 'self'"):
+        assert part in csp
+    api = client.get("/api/user/profile")
+    assert api.headers["content-security-policy"] == "object-src 'none'; base-uri 'self'"
+    assert api.headers["x-content-type-options"] == "nosniff"
+
+
+def test_hsts_only_on_https(client, monkeypatch):
+    import app.main as m
+    assert "strict-transport-security" not in client.get("/healthz").headers or m.HTTPS_ONLY
+    monkeypatch.setattr(m, "HTTPS_ONLY", True)
+    assert client.get("/healthz").headers["strict-transport-security"] == "max-age=31536000"
+    monkeypatch.setattr(m, "HTTPS_ONLY", False)
+    assert "strict-transport-security" not in client.get("/healthz").headers
+
+
+def test_owner_pages_are_noindex(client):
+    for path in ("/canary", "/next"):
+        r = client.get(path)
+        if r.status_code == 200:
+            assert r.headers["x-robots-tag"] == "noindex, nofollow"
+
+
+def test_failed_logins_are_logged_without_the_init_data(client, caplog):
+    caplog.set_level(logging.WARNING, logger="astro.auth")
+    bad = "user=%7B%22id%22%3A1%7D&auth_date=1&hash=deadbeefsecretvalue"
+    assert client.get("/api/user/profile", headers={"Authorization": f"tma {bad}"}).status_code == 401
+    assert client.get("/api/user/profile").status_code == 401
+    lines = [r.getMessage() for r in caplog.records if r.name == "astro.auth"]
+    assert any("bad signature" in x and "path=/api/user/profile" in x for x in lines)
+    assert any("missing initData" in x for x in lines)
+    assert all("deadbeef" not in x and "hash=" not in x for x in lines)
+
+
+def test_app_wide_daily_ai_cap(monkeypatch):
+    import asyncio
+    from app.ai import provider, stats
+    from app.config import get_settings
+
+    def used(n):
+        async def fake():
+            return {"requests": n}
+        return fake
+    monkeypatch.setattr(get_settings(), "ai_daily_requests_cap", 10)
+    monkeypatch.setattr(stats, "today", used(9))
+    asyncio.run(provider.daily_cap_check())                # under the cap: nothing
+    monkeypatch.setattr(stats, "today", used(10))
+    with pytest.raises(provider.AIBusy) as e:
+        asyncio.run(provider.daily_cap_check())
+    assert e.value.retry_after >= 60
+    monkeypatch.setattr(get_settings(), "ai_daily_requests_cap", 0)
+    asyncio.run(provider.daily_cap_check())                # 0 = off
+
+
+def test_share_image_is_written_again(client):
+    import io
+    from PIL import Image
+    buf = io.BytesIO(); Image.new("RGB", (32, 32), (10, 20, 30)).save(buf, "PNG")
+    tail = b"<script>alert(1)</script>"
+    r = client.post("/api/share/image", headers=auth(700), files={"file": ("s.png", buf.getvalue() + tail, "image/png")})
+    assert r.status_code == 200
+    img = client.get(r.json()["url"].split("astro.test")[1])
+    assert tail not in img.content and Image.open(io.BytesIO(img.content)).size == (32, 32)
+    fake = b"\x89PNG\r\n\x1a\n" + b"not really a png"
+    assert client.post("/api/share/image", headers=auth(700), files={"file": ("s.png", fake, "image/png")}).status_code == 415

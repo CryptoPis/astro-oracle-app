@@ -573,7 +573,11 @@ def test_share_image(client):
     url = r.json()["url"]
     assert url.startswith("https://astro.test/share/") and url.endswith(".png")
     img = client.get(url.replace("https://astro.test", ""))
-    assert img.status_code == 200 and img.content == png and img.headers["content-type"] == "image/png"
+    assert img.status_code == 200 and img.headers["content-type"] == "image/png"
+    from PIL import Image
+    import io as _io
+    back, orig = Image.open(_io.BytesIO(img.content)), Image.open(_io.BytesIO(png))
+    assert back.format == "PNG" and back.size == orig.size   # written again from its pixels, same picture
     bad = client.post("/api/share/image", headers=auth(100), files={"file": ("x.png", b"<svg/>", "image/png")})
     assert bad.status_code == 415
     assert client.post("/api/share/image", files={"file": ("x.png", png, "image/png")}).status_code == 401

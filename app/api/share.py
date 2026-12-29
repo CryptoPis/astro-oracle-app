@@ -2,6 +2,7 @@
 rendered on a canvas and gets a short-lived link back. Images live in memory only (one process on Render):
 at most MAX_ITEMS and MAX_TOTAL_BYTES in all (oldest go first), each deleted after TTL seconds. Uploads need a logged-in user and are capped per day.
 """
+import io
 import os
 import secrets
 import time
@@ -28,6 +29,26 @@ _MAGIC = {b"\x89PNG\r\n\x1a\n": ("png", "image/png"), b"\xff\xd8\xff": ("jpg", "
 
 
 _total = 0   # bytes held in _images
+MAX_PIXELS = 4096 * 4096   # a story card is 1080x1920; checked before any decoding
+
+
+def reencode(raw: bytes, kind: str) -> bytes | None:
+    """Decodes the upload and writes it again in the same format: only real pixels go out, no metadata or extra bytes
+    hidden after the image. None = not a readable image of that kind (or too large)."""
+    from PIL import Image, UnidentifiedImageError
+    fmt = "PNG" if kind == "png" else "JPEG"
+    try:
+        im = Image.open(io.BytesIO(raw))
+        if im.format != fmt or im.width * im.height > MAX_PIXELS:
+            return None
+        im.load()
+        if fmt == "JPEG" and im.mode not in ("RGB", "L"):
+            im = im.convert("RGB")
+        out = io.BytesIO()
+        im.save(out, fmt, **({"quality": 92} if fmt == "JPEG" else {}))
+        return out.getvalue()
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+        return None
 
 
 def _drop_oldest() -> None:
@@ -60,7 +81,7 @@ async def upload(file: UploadFile = File(...), purpose: str | None = None, user:
     if len(raw) > MAX_BYTES:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, {"code": "too_large"})
     kind = next((v for magic, v in _MAGIC.items() if raw.startswith(magic)), None)
-    if kind is None:
+    if kind is None or (raw := reencode(raw, kind[0])) is None:
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, {"code": "bad_image"})
     if not await economy.bump_counter(session, user.telegram_id, "share", DAILY_UPLOADS):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, {"code": "daily_quota"})

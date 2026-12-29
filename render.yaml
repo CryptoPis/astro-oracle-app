@@ -6,7 +6,7 @@ services:
     runtime: python
     plan: free
     region: frankfurt            # closest Render region to Georgia; pick Neon in Frankfurt too
-    buildCommand: pip install -r requirements.txt && python -m scripts.build_frontend --no-preview
+    buildCommand: pip install -r requirements.txt -c constraints.txt && python -m scripts.build_frontend --no-preview
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips "*"
     healthCheckPath: /healthz
     autoDeploy: true             # every push to main redeploys

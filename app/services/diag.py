@@ -26,6 +26,10 @@ async def run_checks(bot=None) -> list[tuple[str, str, str]]:
     add("ok" if s.webhook_secret else "warn", "WEBHOOK_SECRET", "set" if s.webhook_secret else "missing: bot falls back to polling")
     add("ok" if s.cron_secret or s.morning_push_mode != "external" else "warn", "CRON_SECRET",
         "set" if s.cron_secret else "missing: /cron/morning is disabled")
+    add("warn" if s.cron_allow_get else "ok", "CRON_ALLOW_GET",
+        "true: GET /cron/morning is accepted until the job first calls with POST (then set it to false)" if s.cron_allow_get else "false: POST only")
+    add("ok" if s.ai_daily_requests_cap > 0 else "warn", "AI_DAILY_REQUESTS_CAP",
+        f"{s.ai_daily_requests_cap} model requests a day for the whole app" if s.ai_daily_requests_cap > 0 else "0: no app-wide daily AI limit")
     add("ok" if s.admin_ids else "warn", "ADMIN_IDS", f"{len(s.admin_ids)} admin(s)" if s.admin_ids else "none: /stats, /send, /diag unavailable")
     sqlite = s.database_url.startswith("sqlite")
     add("warn" if sqlite and not s.is_dev else "ok", "DATABASE_URL",

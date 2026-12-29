@@ -17,7 +17,9 @@ there are no session tokens to store, leak or expire. Never trust
 import hashlib
 import hmac
 import json
+import logging
 import time
+from collections import deque
 from dataclasses import dataclass, field
 from urllib.parse import parse_qsl, urlencode
 
@@ -28,6 +30,9 @@ from app.config import get_settings
 from app.db import get_session
 from app.models import User
 
+log = logging.getLogger("astro.auth")
+_LOG_PER_MINUTE = 30          # failed-login lines a minute at most (the per-IP limit in guard.py stops the flood itself)
+_logged: deque = deque()
 _FUTURE_SKEW = 60  # seconds of clock skew tolerated for auth_date in the future
 DEFAULT_MAX_AGE = 86400   # used when INIT_DATA_MAX_AGE is 0 or negative: a missing setting never turns expiry off
 
@@ -102,6 +107,20 @@ def sign_init_data(fields: dict, bot_token: str) -> str:
     return urlencode(pairs)
 
 
+def log_auth_failure(request: Request, reason: str, user_id: int | None = None) -> None:
+    """One line per failed login: the reason, the client IP, the path and (when the signature was good) the user id.
+    Never the initData, its hash or any header."""
+    now = time.monotonic()
+    while _logged and now - _logged[0] > 60:
+        _logged.popleft()
+    if len(_logged) >= _LOG_PER_MINUTE:
+        return
+    _logged.append(now)
+    from app.guard import client_ip  # avoid import cycle
+    log.warning("auth failed: %s ip=%s path=%s%s", reason, client_ip(request.scope), request.url.path,
+                f" user={user_id}" if user_id is not None else "")
+
+
 # ───────────────────────── FastAPI dependencies ─────────────────────────
 
 async def require_init_data(request: Request) -> InitData:
@@ -114,11 +133,13 @@ async def require_init_data(request: Request) -> InitData:
                         auth_date=int(time.time()))
 
     if scheme.lower() != "tma" or not raw:
+        log_auth_failure(request, "missing initData")
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing Telegram initData",
                             headers={"WWW-Authenticate": "tma"})
     try:
         return validate_init_data(raw, s.bot_token, s.init_data_max_age)
     except InitDataError as e:
+        log_auth_failure(request, str(e))
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, f"invalid initData: {e}") from e
 
 
@@ -130,6 +151,7 @@ async def current_user(request: Request, init: InitData = Depends(require_init_d
         user, _ = await upsert_user(session, init, with_referral=False)
         await session.commit()
     if user.is_blocked:
+        log_auth_failure(request, "account blocked", user.telegram_id)
         raise HTTPException(status.HTTP_403_FORBIDDEN, "account blocked")
     request.state.lang = user.lang   # lets error handlers answer in the person's language
     await apply_timezone(request, user, session)

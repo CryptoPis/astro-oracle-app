@@ -19,6 +19,7 @@ import logging
 import random
 import re
 import time
+from datetime import datetime, timedelta, timezone
 from typing import Protocol, TypeVar
 
 from pydantic import BaseModel, ValidationError
@@ -50,6 +51,27 @@ class AIBusy(AIError):
 class AITimeout(AIBusy):
     """The model did not answer within the time budget."""
     code = "ai_timeout"
+
+
+_cap_warned: set[str] = set()   # the days the app-wide cap was hit (one warning a day)
+
+
+async def daily_cap_check() -> None:
+    """AI_DAILY_REQUESTS_CAP: the whole app's raw model requests today (stats "requests", kept in the database) against
+    the cap. Over it: AIBusy until midnight UTC (the reading is not charged; economy.bill gives the slot back)."""
+    from app.config import get_settings
+    cap = get_settings().ai_daily_requests_cap
+    if cap <= 0:
+        return
+    used = (await stats.today()).get("requests", 0)
+    if used < cap:
+        return
+    now = datetime.now(timezone.utc)
+    if (day := now.date().isoformat()) not in _cap_warned:
+        _cap_warned.add(day)
+        log.warning("AI_DAILY_REQUESTS_CAP reached (%s requests today): readings wait until midnight UTC", used)
+    midnight = datetime.combine(now.date() + timedelta(days=1), datetime.min.time(), timezone.utc)
+    raise AIBusy("app-wide daily AI limit", max(60, int((midnight - now).total_seconds())))
 
 
 _LANG = re.compile(r"Output language code: ([a-z]{2})")
@@ -218,6 +240,7 @@ class GroqProvider:
                 await self._sleep(delay)
 
     async def _call(self, model: str, messages: list, max_tokens: int, temperature: float, penalties: bool = False) -> str:
+        await daily_cap_check()
         stats.count("requests")   # every raw request counts against the Groq quota
         kwargs = {"model": model, "messages": messages, "temperature": temperature}
         if penalties and model not in self.no_penalty:

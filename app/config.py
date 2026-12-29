@@ -98,6 +98,9 @@ class Settings(BaseSettings):
     # Key of the hashes in deleted_accounts (services/erasure.py). Required when ENV=production; never rotate it.
     erasure_salt: str = ""
     ai_rate_per_minute: int = 8
+    # The whole app's raw model requests a day (UTC), retries included: past it every reading answers "Medea is busy"
+    # until midnight UTC and nothing is charged. A ceiling on the AI bill if many accounts are made; 0 = off.
+    ai_daily_requests_cap: int = 1500
     ai_daily_total: int = 80
     # Coin packs for Telegram Stars (services/stars.py). false = no invoice can be created and the packs show "coming soon".
     # Turn it on only after docs/STARS_ENABLE.md.
