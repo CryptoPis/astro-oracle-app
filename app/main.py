@@ -105,6 +105,27 @@ CHAMBER_MEDIA = (".mp4", ".webm", ".webp", ".m4a")
 
 
 _LIMITED = ("/api/", "/share/", "/cron/")
+HTTPS_ONLY = settings.public_base_url.startswith("https://")
+PAGE_PATHS = {"/", "/next", "/classic", "/canary", "/privacy", "/terms"}
+OWNER_PAGES = {"/canary", "/next"}
+# Inline scripts stay allowed (the pages are built with them); outside scripts only from telegram.org. frame-ancestors:
+# Telegram Web (web.telegram.org) shows the app in an iframe; the phone and desktop apps open it top-level.
+PAGE_CSP = "; ".join((
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://telegram.org",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https://t.me https://*.t.me https://telegram.org https://*.telegram.org"
+    " https://*.telesco.pe",   # t.me profile photos redirect to cdnN.telesco.pe
+    "media-src 'self' blob: data:",
+    "connect-src 'self'",
+    "worker-src 'self' blob:",
+    "frame-src 'none'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org",
+))
 
 
 @app.middleware("http")
@@ -120,8 +141,14 @@ async def security_headers(request: Request, call_next):
         ip_limiter.failed(ip)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    # No frame-ancestors / script-src here: Telegram Web embeds the app in an iframe and the page uses inline scripts.
-    response.headers.setdefault("Content-Security-Policy", "object-src 'none'; base-uri 'self'")
+    if HTTPS_ONLY:   # the browser keeps to https:// for a year (never sent on a local http:// run)
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    # The app pages get the full policy (only our own code, Telegram's script and Google Fonts; framed only by
+    # Telegram Web); everything else (JSON, media) keeps the short one.
+    page = path in PAGE_PATHS or response.headers.get("content-type", "").startswith("text/html")
+    response.headers.setdefault("Content-Security-Policy", PAGE_CSP if page else "object-src 'none'; base-uri 'self'")
+    if path in OWNER_PAGES:   # the owner's test pages: never in search results
+        response.headers.setdefault("X-Robots-Tag", "noindex, nofollow")
     if path.startswith("/api/"):
         response.headers.setdefault("Cache-Control", "no-store")
     elif path.startswith("/static/img/"):
@@ -229,12 +256,14 @@ async def cron_morning(request: Request, key: str = ""):
     POST with the secret in the X-Cron-Key header. The old GET (header or ?key=) works only while CRON_ALLOW_GET is true,
     and logs a warning: a ?key= in the URL ends up in the cron service's history. POST never reads ?key=."""
     if request.method == "GET":
-        if not settings.cron_allow_get:
+        if not settings.cron_allow_get or await _cron_post_seen():
+            # once the job has called with POST, the old GET (and its ?key= in a URL) is refused for good
             raise HTTPException(405, headers={"Allow": "POST"})
         _check_cron(request.headers.get("X-Cron-Key") or key)
         log.warning("cron via GET is deprecated: set the job to POST with the X-Cron-Key header, then CRON_ALLOW_GET=false")
     else:
         _check_cron(request.headers.get("X-Cron-Key", ""))
+        await _mark_cron_post()
     from app.bot.scheduler import send_morning_horoscopes
     bot = getattr(app.state, "bot", None)
     if bot is None:
@@ -245,6 +274,36 @@ async def cron_morning(request: Request, key: str = ""):
         return JSONResponse(status_code=200, content={"ok": True, "started": False, "reason": "already_sent_today"})
     run_in_background(send_morning_horoscopes(bot))
     return JSONResponse(status_code=202, content={"ok": True, "started": True})
+
+
+CRON_POST_KEY = "post_seen"   # ai_cache row (kind "cron"): the cron job has used POST with the right key at least once
+
+
+async def _cron_post_seen() -> bool:
+    from sqlalchemy import select
+    from app.db import SessionLocal
+    from app.models import AICache
+    try:
+        async with SessionLocal() as session:
+            return await session.scalar(select(AICache.id).where(AICache.kind == "cron", AICache.cache_key == CRON_POST_KEY)) is not None
+    except Exception:
+        log.exception("cron: could not read the POST mark")
+        return False
+
+
+async def _mark_cron_post() -> None:
+    from sqlalchemy.exc import IntegrityError
+    from app.db import SessionLocal
+    from app.models import AICache
+    if await _cron_post_seen():
+        return
+    async with SessionLocal() as session:
+        session.add(AICache(kind="cron", cache_key=CRON_POST_KEY, payload={"post": True}))
+        try:
+            await session.commit()
+            log.info("cron: the job uses POST now; GET /cron/morning is refused from here on")
+        except IntegrityError:
+            await session.rollback()
 
 
 async def _claim_morning(day) -> bool:

@@ -19,7 +19,7 @@ from app.config import get_settings
 from app.db import SessionLocal
 from app.i18n import normalize, pick
 from app.models import User
-from app.services.users import apply_referral, get_or_create, parse_ref
+from app.services.users import apply_referral, get_or_create, parse_ref, parse_source
 
 settings = get_settings()
 router = Router()
@@ -142,8 +142,9 @@ async def cmd_start(message: Message, command: CommandObject):
     async with SessionLocal() as session:
         user, is_new = await get_or_create(session, message.from_user.model_dump())
         user.push_blocked = False   # writing to the bot means it can message them again
-        if is_new:  # legacy links: t.me/astrogm2026bot?start=<inviter_id>
-            await apply_referral(session, user, parse_ref(command.args))
+        if is_new:  # legacy links: t.me/astrogm2026bot?start=<inviter_id>; campaign links: ?start=src_<tag>
+            referred = await apply_referral(session, user, parse_ref(command.args))
+            user.source = parse_source(command.args) or ("ref" if referred else None)
         await session.commit()
         lang = user.lang
     await message.answer(pick(WELCOME, lang), reply_markup=open_app_kb(lang))

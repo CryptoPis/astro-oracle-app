@@ -59,7 +59,8 @@ async def init_models() -> None:
 # once (idempotent: only when missing). Works on SQLite and PostgreSQL.
 ADDED_COLUMNS = {"users": {"lang_chosen": "BOOLEAN NOT NULL DEFAULT FALSE",
                            "last_daily_claim_at": "TIMESTAMP", "tz": "VARCHAR(64)", "tz_changed_at": "TIMESTAMP",
-                           "push_blocked": "BOOLEAN NOT NULL DEFAULT FALSE"},
+                           "push_blocked": "BOOLEAN NOT NULL DEFAULT FALSE",
+                           "source": "VARCHAR(32)"},
                  # referrals made before the paid economy were paid at join: TRUE, so they are never paid twice
                  "referrals": {"rewarded": "BOOLEAN NOT NULL DEFAULT TRUE"},
                  # the book of fate: "did it come true?" on a past reading

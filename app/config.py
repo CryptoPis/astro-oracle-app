@@ -73,12 +73,16 @@ class Settings(BaseSettings):
     groq_model_ka: str = ""
     groq_model_ru: str = ""
     # Per-language provider: "" or groq = the default; anthropic | openai | gemini = a paid provider for that
-    # language only (needs its key below; the adapters are stubs until implemented, see app/ai/provider.py).
+    # language only (needs its key below; gemini is implemented in app/ai/gemini.py, the others are stubs).
     ai_provider_ka: str = ""
     ai_provider_ru: str = ""
     anthropic_api_key: str = ""
     openai_api_key: str = ""
     gemini_api_key: str = ""
+    # Gemini models (AI_PROVIDER_KA=gemini). Flash-Lite is the cheap one; gemini-3.8-flash writes better but costs ~3x.
+    gemini_text_model: str = "gemini-3.5-flash-lite"
+    gemini_fast_model: str = "gemini-3.5-flash-lite"
+    gemini_vision_model: str = "gemini-3.5-flash-lite"
 
     cors_origins: Annotated[list[str], NoDecode] = []
 
@@ -94,6 +98,9 @@ class Settings(BaseSettings):
     # Key of the hashes in deleted_accounts (services/erasure.py). Required when ENV=production; never rotate it.
     erasure_salt: str = ""
     ai_rate_per_minute: int = 8
+    # The whole app's raw model requests a day (UTC), retries included: past it every reading answers "Medea is busy"
+    # until midnight UTC and nothing is charged. A ceiling on the AI bill if many accounts are made; 0 = off.
+    ai_daily_requests_cap: int = 1500
     ai_daily_total: int = 80
     # Coin packs for Telegram Stars (services/stars.py). false = no invoice can be created and the packs show "coming soon".
     # Turn it on only after docs/STARS_ENABLE.md.

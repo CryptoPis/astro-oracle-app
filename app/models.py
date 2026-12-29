@@ -49,6 +49,9 @@ class User(Base):
     is_blocked: Mapped[bool] = mapped_column(default=False)
     # True once Telegram said the person blocked the bot or left the chat: no pushes until they write to the bot again
     push_blocked: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # where a new person came from (first touch): a link tag startapp=src_<tag> (e.g. src_tiktok), "ref" for an invite,
+    # "candle" for a Two candles link, NULL = opened directly. Read only by the admin /stats.
+    source: Mapped[str | None] = mapped_column(String(32))
 
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     last_seen_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
