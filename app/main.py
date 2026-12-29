@@ -115,7 +115,8 @@ PAGE_CSP = "; ".join((
     "script-src 'self' 'unsafe-inline' https://telegram.org",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
-    "img-src 'self' data: blob: https://t.me https://*.t.me https://telegram.org https://*.telegram.org",
+    "img-src 'self' data: blob: https://t.me https://*.t.me https://telegram.org https://*.telegram.org"
+    " https://*.telesco.pe",   # t.me profile photos redirect to cdnN.telesco.pe
     "media-src 'self' blob: data:",
     "connect-src 'self'",
     "worker-src 'self' blob:",

@@ -185,6 +185,8 @@ def test_pages_get_the_full_csp_and_api_the_short_one(client):
     for part in ("default-src 'self'", "script-src 'self' 'unsafe-inline' https://telegram.org", "object-src 'none'",
                  "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org", "connect-src 'self'"):
         assert part in csp
+    img = next(d for d in csp.split("; ") if d.startswith("img-src"))
+    assert "https://*.telesco.pe" in img.split()   # Telegram profile photos: t.me redirects to cdnN.telesco.pe
     api = client.get("/api/user/profile")
     assert api.headers["content-security-policy"] == "object-src 'none'; base-uri 'self'"
     assert api.headers["x-content-type-options"] == "nosniff"
